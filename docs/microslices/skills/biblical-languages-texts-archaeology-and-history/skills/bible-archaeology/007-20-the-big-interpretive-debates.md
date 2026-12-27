@@ -1,7 +1,7 @@
 ---
 id: skill-20-the-big-interpretive-debates-5b448e7b4f
 purpose: 20 the big interpretive debates
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-19-epigraphy-when-the-dirt-talks-e26354f350"]
 links: ["skill-21-what-s-new-in-2026-a-snapshot-as-of-2026-134b38ca15"]
 ---

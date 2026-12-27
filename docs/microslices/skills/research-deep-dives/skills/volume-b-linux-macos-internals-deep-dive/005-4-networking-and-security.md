@@ -1,7 +1,7 @@
 ---
 id: skill-4-networking-and-security-d52cd9dfc8
 purpose: 4 networking and security
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-3-processes-services-and-ipc-e1d6858daf"]
 links: ["skill-5-ubuntu-29ae4479f8"]
 ---

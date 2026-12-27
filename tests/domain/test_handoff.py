@@ -3,26 +3,26 @@ import dataclasses
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import (
-    ArtifactRef,
-    AssumptionRef,
-    BudgetSnapshot,
-    DecisionRef,
-    GateMode,
-    GateResult,
-    GateRule,
-    HandoffBrief,
-    HandoffEnvelope,
-    HandoffReason,
-    LedgerRef,
-    QuestionRef,
-    RemainingItem,
-    RepoState,
-    Violation,
-)
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.contracts.handoff_envelope import HandoffEnvelope
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.artifact_ref import ArtifactRef
+from vibey.domain.engine.models.assumption_ref import AssumptionRef
+from vibey.domain.engine.models.decision_ref import DecisionRef
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.gate_result import GateResult
+from vibey.domain.engine.models.gate_rule import GateRule
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.handoff_reason import HandoffReason
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.question_ref import QuestionRef
+from vibey.domain.engine.models.remaining_item import RemainingItem
+from vibey.domain.engine.models.repo_state import RepoState
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.violation import Violation
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.domain.engine.services.ledger_ref import LedgerRef
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -119,6 +119,41 @@ def test_full_envelope_constructs_and_round_trips_via_replace() -> None:
     assert envelope.to_engine is EngineId.CODEXLOOP
     assert rotated.to_engine is EngineId.CLAUDELOOP
     assert rotated.brief == envelope.brief  # unaffected fields survive the replace
+
+
+def test_a_ledger_ref_covers_exactly_the_events_it_is_given() -> None:
+    from uuid import uuid4
+
+    from vibey.domain.engine.models.event_kind import EventKind
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
+    from vibey.domain.engine.models.provenance import Provenance
+    from vibey.domain.engine.services.ledger import Ledger
+
+    def event(seq: int) -> LedgerEvent:
+        return LedgerEvent(
+            event_id=uuid4(),
+            project_id=uuid4(),
+            cycle=1,
+            phase=Phase.BUILD,
+            seq=seq,
+            kind=EventKind.BUDGET_SPENT,
+            engine_id=None,
+            job_id=None,
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.TRUSTED,
+            produced_at=NOW,
+            payload={},
+            digest=f"d{seq}",
+        )
+
+    events = [event(7), event(3), event(5)]
+    ref = LedgerRef.covering(events, uri="u")
+    assert (ref.uri, ref.from_seq, ref.to_seq, ref.event_count) == ("u", 3, 7, 3)
+    assert ref.digest == Ledger.digest_range(events)
+    empty = LedgerRef.covering([], uri="u")
+    assert (empty.from_seq, empty.to_seq, empty.event_count) == (0, 0, 0)
+    assert empty.digest == Ledger.digest_range(())
 
 
 def test_envelope_from_engine_none_when_synthesized() -> None:

@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-0e73b8c214
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-1ffb29cd74"]
 links: ["skill-19-quick-reference-ccc69a2397"]
 ---

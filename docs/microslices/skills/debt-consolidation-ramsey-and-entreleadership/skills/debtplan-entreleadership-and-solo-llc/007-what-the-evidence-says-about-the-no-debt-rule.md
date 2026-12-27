@@ -1,7 +1,7 @@
 ---
 id: skill-what-the-evidence-says-about-the-no-debt-rule-1b6eb5854a
 purpose: what the evidence says about the no debt rule
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-offerings-and-prices-published-dates-mostly-unpublished-prices-f329661c8d"]
 links: ["skill-how-entreleadership-compares-with-other-frameworks-aab6b75ef6"]
 ---

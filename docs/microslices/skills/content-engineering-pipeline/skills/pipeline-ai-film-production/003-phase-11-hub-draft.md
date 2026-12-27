@@ -1,7 +1,7 @@
 ---
 id: skill-phase-11-hub-draft-f32ce24081
 purpose: phase 11 hub draft
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
 requires: ["skill-phase-10-hub-architecture-4ca884051a"]
 links: ["skill-phase-12-spoke-architecture-049156b3b8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-snapshot-verified-august-2026-ae617ba534
 purpose: 17 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-reference/SKILL.md
+source: plugins/assembly-programming/skills/assembly-reference/SKILL.md
 requires: ["skill-16-contested-questions-45d015266e"]
 links: ["skill-18-the-canon-92b270feaa"]
 ---

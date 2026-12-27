@@ -1,7 +1,7 @@
 ---
 id: skill-27-anti-patterns-5c699a83fa
 purpose: 27 anti patterns
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
 requires: []
 links: ["skill-28-misconceptions-e9944ffe13"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-high-voltage-safety-aeeee4f1a6
 purpose: 22 high voltage safety
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
 requires: ["skill-21-batteries-and-degradation-eeb5036a77"]
 links: ["skill-23-hybrids-2299fd053e"]
 ---

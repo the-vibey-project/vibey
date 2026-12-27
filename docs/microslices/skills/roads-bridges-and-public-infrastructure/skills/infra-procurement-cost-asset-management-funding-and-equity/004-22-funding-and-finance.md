@@ -1,7 +1,7 @@
 ---
 id: skill-22-funding-and-finance-502a6654e3
 purpose: 22 funding and finance
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
 requires: ["skill-21-asset-management-3336020e40"]
 links: ["skill-23-environmental-review-and-permitting-8c90c3297d"]
 ---

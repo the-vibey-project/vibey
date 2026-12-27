@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-4-3-state-is-not-a-mutable-cross-page-accumulator-the-paginatedata-custom-parameter-limitation-5985dbdf1a
 purpose: quirk 4 3 state is not a mutable cross page accumulator the paginatedata custom parameter limitation
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-hooks-streaming/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-hooks-streaming/SKILL.md
 requires: ["skill-quirk-4-2-streaming-helper-flow-contract-is-rigid-inputs-must-be-named-record-and-state-both-object-6d3f511981"]
 links: ["skill-quirk-4-4-event-hook-hard-limits-and-no-ordering-guarantee-0cadf56166"]
 ---

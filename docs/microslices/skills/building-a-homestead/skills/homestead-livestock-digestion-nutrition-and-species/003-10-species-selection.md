@@ -1,7 +1,7 @@
 ---
 id: skill-10-species-selection-ab3abf49bb
 purpose: 10 species selection
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-livestock-digestion-nutrition-and-species/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-livestock-digestion-nutrition-and-species/SKILL.md
 requires: ["skill-9-livestock-nutrition-94f831323f"]
 links: []
 ---

@@ -1,61 +1,49 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""`vibey ledger search`, end to end against real Postgres."""
+"""`vibey ledger search`, end to end over the in-memory app (#430)."""
 
 import asyncio
 import json
-import os
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.interfaces import (
+from tests.fakes.app import InMemoryApp
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.ledger_search_command_interface import (
     LedgerSearchCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.ledger_search_presenter_interface import (
     LedgerSearchPresenterInterface,
+)
+from vibey.cli.engine.services.interfaces.time_bound_parser_interface import (
     TimeBoundParserInterface,
 )
-from vibey.cli.ledger_search import (
-    LEDGER_SEARCH,
-    PRESENTER,
-    TIME_BOUNDS,
-    LedgerSearchPresenter,
-    TimeBoundParser,
-)
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-)
-from vibey.domain.ledger_query import InvalidLedgerQuery, LedgerSearchResult
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.cli.engine.services.ledger_search_presenter import LedgerSearchPresenter
+from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
+from vibey.cli.engine.services.time_bound_parser import TimeBoundParser
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
-pytestmark = pytest.mark.integration
-# See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
+# See tests/cli/ops_support.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture(autouse=True)
-async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
-    )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-    await conn.close()
+@pytest.fixture
+def app() -> InMemoryApp:
+    return InMemoryApp()
 
 
 def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDraft:
@@ -72,14 +60,16 @@ def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDra
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(minutes=minute),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEventDraft(**fields)  # type: ignore[arg-type]
 
 
-async def _seed(tmp_path: Path, name: str = "search-proj") -> tuple[UUID, list[LedgerEvent]]:
-    async with build_app() as resources:
+async def _seed(
+    app: InMemoryApp, tmp_path: Path, name: str = "search-proj"
+) -> tuple[UUID, list[LedgerEvent]]:
+    async with app.open_app() as resources:
         project = await resources.projects.create(
             name, tmp_path, max_cycles=5, config={"project": {"name": name}}
         )
@@ -101,17 +91,17 @@ async def _seed(tmp_path: Path, name: str = "search-proj") -> tuple[UUID, list[L
         return pid, events
 
 
-def _search(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["ledger", "search", *args])
+def _search(app: InMemoryApp, *args: str) -> tuple[int, str]:
+    result = runner.invoke(Main.app, ["ledger", "search", *args], obj=app.composition())
     return result.exit_code, result.output
 
 
 # -- the happy paths --------------------------------------------------------
 
 
-def test_no_criteria_lists_the_latest_events_oldest_first(tmp_path: Path) -> None:
-    pid, events = asyncio.run(_seed(tmp_path))
-    code, out = _search(str(pid))
+def test_no_criteria_lists_the_latest_events_oldest_first(app: InMemoryApp, tmp_path: Path) -> None:
+    pid, events = asyncio.run(_seed(app, tmp_path))
+    code, out = _search(app, str(pid))
 
     assert code == 0, out
     lines = out.strip().splitlines()
@@ -124,46 +114,52 @@ def test_no_criteria_lists_the_latest_events_oldest_first(tmp_path: Path) -> Non
     assert lines[-1] == "3 matching events"
 
 
-def test_the_latest_project_is_searched_when_none_is_named(tmp_path: Path) -> None:
-    asyncio.run(_seed(tmp_path))
-    code, out = _search("--kind", "findingraised")
+def test_the_latest_project_is_searched_when_none_is_named(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    asyncio.run(_seed(app, tmp_path))
+    code, out = _search(app, "--kind", "findingraised")
     assert code == 0, out
     assert "FindingRaised" in out
     assert out.strip().endswith("1 matching event")
 
 
-def test_every_criterion_reaches_the_search(tmp_path: Path) -> None:
-    pid, events = asyncio.run(_seed(tmp_path))
+def test_every_criterion_reaches_the_search(app: InMemoryApp, tmp_path: Path) -> None:
+    pid, events = asyncio.run(_seed(app, tmp_path))
 
-    assert "#2 " in _search(str(pid), "--id", str(events[1].event_id))[1]
-    by_digest = _search(str(pid), "--digest", events[2].digest.upper())[1]
+    assert "#2 " in _search(app, str(pid), "--id", str(events[1].event_id))[1]
+    by_digest = _search(app, str(pid), "--digest", events[2].digest.upper())[1]
     assert "#3 " in by_digest
     assert "1 matching event" in by_digest
-    assert "#3 " in _search(str(pid), "--actor", "codexloop")[1]
-    assert "2 matching events" in _search(str(pid), "--actor", "vibey")[1]
-    assert "2 matching events" in _search(str(pid), "--actor", "Trusted")[1]
-    assert "#1 " in _search(str(pid), "--text", "GOAL")[1]
-    both = _search(str(pid), "--kind", "QuestionAsked", "--kind", "ANSWER_GIVEN")[1]
+    assert "#3 " in _search(app, str(pid), "--actor", "codexloop")[1]
+    assert "2 matching events" in _search(app, str(pid), "--actor", "vibey")[1]
+    assert "2 matching events" in _search(app, str(pid), "--actor", "Trusted")[1]
+    assert "#1 " in _search(app, str(pid), "--text", "GOAL")[1]
+    both = _search(app, str(pid), "--kind", "QuestionAsked", "--kind", "ANSWER_GIVEN")[1]
     assert "2 matching events" in both
 
 
-def test_a_time_window_reads_iso_8601_with_or_without_a_zone(tmp_path: Path) -> None:
-    pid, _ = asyncio.run(_seed(tmp_path))
+def test_a_time_window_reads_iso_8601_with_or_without_a_zone(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    pid, _ = asyncio.run(_seed(app, tmp_path))
 
-    naive = _search(str(pid), "--since", "2026-09-18T12:01:00", "--until", "2026-09-18T12:02:00")
+    naive = _search(
+        app, str(pid), "--since", "2026-09-18T12:01:00", "--until", "2026-09-18T12:02:00"
+    )
     assert naive[0] == 0, naive[1]
     assert "#2 " in naive[1]
     assert "1 matching event" in naive[1]
 
     # 14:02 in UTC+2 is 12:02 UTC: only the third event is at or after it.
-    zoned = _search(str(pid), "--since", "2026-09-18T14:02:00+02:00")
+    zoned = _search(app, str(pid), "--since", "2026-09-18T14:02:00+02:00")
     assert "#3 " in zoned[1]
     assert "1 matching event" in zoned[1]
 
 
-def test_the_limit_says_when_older_matches_were_left_out(tmp_path: Path) -> None:
-    pid, _ = asyncio.run(_seed(tmp_path))
-    code, out = _search(str(pid), "--limit", "2")
+def test_the_limit_says_when_older_matches_were_left_out(app: InMemoryApp, tmp_path: Path) -> None:
+    pid, _ = asyncio.run(_seed(app, tmp_path))
+    code, out = _search(app, str(pid), "--limit", "2")
     assert code == 0, out
     assert "#1 " not in out
     assert "#2 " in out
@@ -171,16 +167,16 @@ def test_the_limit_says_when_older_matches_were_left_out(tmp_path: Path) -> None
     assert "older matches were left out" in out
 
 
-def test_no_match_says_so(tmp_path: Path) -> None:
-    pid, _ = asyncio.run(_seed(tmp_path))
-    code, out = _search(str(pid), "--text", "nowhere to be found")
+def test_no_match_says_so(app: InMemoryApp, tmp_path: Path) -> None:
+    pid, _ = asyncio.run(_seed(app, tmp_path))
+    code, out = _search(app, str(pid), "--text", "nowhere to be found")
     assert code == 0, out
     assert out.strip() == "no events match"
 
 
-def test_json_carries_every_field_of_every_event(tmp_path: Path) -> None:
-    pid, events = asyncio.run(_seed(tmp_path))
-    code, out = _search(str(pid), "--json", "--limit", "2")
+def test_json_carries_every_field_of_every_event(app: InMemoryApp, tmp_path: Path) -> None:
+    pid, events = asyncio.run(_seed(app, tmp_path))
+    code, out = _search(app, str(pid), "--json", "--limit", "2")
 
     assert code == 0, out
     document = json.loads(out)
@@ -210,37 +206,43 @@ def test_json_carries_every_field_of_every_event(tmp_path: Path) -> None:
 # -- a kind a newer vibey wrote (vibey#275) ----------------------------------
 
 
-async def _seed_with_a_newer_kind(tmp_path: Path) -> UUID:
-    pid, _ = await _seed(tmp_path)
+async def _seed_with_a_newer_kind(app: InMemoryApp, tmp_path: Path) -> UUID:
+    pid, _ = await _seed(app, tmp_path)
     payload = {"transcript_ref": "runs/1/t.jsonl"}
-    async with build_app() as resources, resources.ledger._pool.acquire() as conn:
-        # A newer vibey's appender, through the same SQL function.
-        await conn.execute(
-            "SELECT append_event($1, 1, 'build', 'FutureKindX', 'claudeloop', NULL, NULL, "
-            "$1, 'agent', $2, $3::jsonb, $4)",
-            pid,
-            T0 + timedelta(minutes=3),
-            json.dumps(payload),
-            digest_event(payload),
+    async with app.open_app() as resources:
+        await resources.ledger.append(
+            _draft(
+                pid,
+                3,
+                phase=Phase.BUILD,
+                kind=UnrecognizedEventKind("FutureKindX"),
+                engine_id=EngineId.CLAUDELOOP,
+                provenance=Provenance.AGENT,
+                payload=payload,
+            )
         )
     return pid
 
 
 def test_the_ledger_stays_searchable_with_a_kind_this_vibey_does_not_know(
-    tmp_path: Path,
+    app: InMemoryApp, tmp_path: Path
 ) -> None:
-    pid = asyncio.run(_seed_with_a_newer_kind(tmp_path))
+    pid = asyncio.run(_seed_with_a_newer_kind(app, tmp_path))
 
-    code, out = _search(str(pid))
+    code, out = _search(app, str(pid))
     assert code == 0, out
     assert "[BUILD] FutureKindX [claudeloop]" in out
     assert out.strip().endswith("4 matching events")
 
 
-def test_a_kind_this_vibey_does_not_know_is_found_by_its_exact_text(tmp_path: Path) -> None:
-    pid = asyncio.run(_seed_with_a_newer_kind(tmp_path))
+def test_a_kind_this_vibey_does_not_know_is_found_by_its_exact_text(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    pid = asyncio.run(_seed_with_a_newer_kind(app, tmp_path))
 
-    result = runner.invoke(app, ["ledger", "search", str(pid), "--kind", "FutureKindX"])
+    result = runner.invoke(
+        Main.app, ["ledger", "search", str(pid), "--kind", "FutureKindX"], obj=app.composition()
+    )
     assert result.exit_code == 0, result.output
     assert "#4 " in result.stdout
     assert result.stdout.strip().endswith("1 matching event")
@@ -250,10 +252,16 @@ def test_a_kind_this_vibey_does_not_know_is_found_by_its_exact_text(tmp_path: Pa
     assert "not an event kind" not in result.stdout
 
 
-def test_json_stays_one_document_when_a_kind_is_matched_literally(tmp_path: Path) -> None:
-    pid = asyncio.run(_seed_with_a_newer_kind(tmp_path))
+def test_json_stays_one_document_when_a_kind_is_matched_literally(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    pid = asyncio.run(_seed_with_a_newer_kind(app, tmp_path))
 
-    result = runner.invoke(app, ["ledger", "search", str(pid), "--kind", "FutureKindX", "--json"])
+    result = runner.invoke(
+        Main.app,
+        ["ledger", "search", str(pid), "--kind", "FutureKindX", "--json"],
+        obj=app.composition(),
+    )
     assert result.exit_code == 0, result.output
     document = json.loads(result.stdout)
     assert [record["kind"] for record in document["events"]] == ["FutureKindX"]
@@ -271,16 +279,16 @@ def test_the_presenter_notes_only_the_kinds_it_matched_literally() -> None:
 # -- nothing to search ------------------------------------------------------
 
 
-def test_no_projects_exits_1() -> None:
-    code, out = _search()
+def test_no_projects_exits_1(app: InMemoryApp) -> None:
+    code, out = _search(app)
     assert code == 1
     assert "no projects found" in out
 
 
-def test_an_unknown_project_exits_1(tmp_path: Path) -> None:
-    asyncio.run(_seed(tmp_path))
+def test_an_unknown_project_exits_1(app: InMemoryApp, tmp_path: Path) -> None:
+    asyncio.run(_seed(app, tmp_path))
     stranger = uuid4()
-    code, out = _search(str(stranger))
+    code, out = _search(app, str(stranger))
     assert code == 1
     assert f"unknown project {stranger}" in out
 
@@ -301,19 +309,19 @@ def test_an_unknown_project_exits_1(tmp_path: Path) -> None:
     ],
     ids=["actor", "kind", "digest", "since", "until", "window", "text"],
 )
-def test_bad_input_is_a_usage_error(args: list[str], fragment: str) -> None:
-    code, out = _search(*args)
+def test_bad_input_is_a_usage_error(app: InMemoryApp, args: list[str], fragment: str) -> None:
+    code, out = _search(app, *args)
     assert code == 2, out
     assert fragment in " ".join(out.split())
 
 
-def test_a_limit_below_one_is_refused_by_typer() -> None:
-    code, _ = _search("--limit", "0")
+def test_a_limit_below_one_is_refused_by_typer(app: InMemoryApp) -> None:
+    code, _ = _search(app, "--limit", "0")
     assert code == 2
 
 
 def test_search_is_listed_under_ledger() -> None:
-    result = runner.invoke(app, ["ledger", "--help"])
+    result = runner.invoke(Main.app, ["ledger", "--help"])
     assert result.exit_code == 0
     assert "search" in result.output
 
@@ -344,7 +352,7 @@ def test_the_digest_width_is_configurable() -> None:
         provenance=Provenance.AGENT,
         produced_at=T0,
         payload={},
-        digest=digest_event({}),
+        digest=Ledger.digest_event({}),
     )
     result = LedgerSearchResult(events=(event,), truncated=False)
     line = LedgerSearchPresenter(digest_width=4).human(result)[0]
@@ -355,6 +363,6 @@ def test_the_digest_width_is_configurable() -> None:
 
 
 def test_the_classes_satisfy_their_declared_seams() -> None:
-    assert isinstance(LEDGER_SEARCH, LedgerSearchCommandInterface)
-    assert isinstance(PRESENTER, LedgerSearchPresenterInterface)
-    assert isinstance(TIME_BOUNDS, TimeBoundParserInterface)
+    assert isinstance(LedgerSearchSupport.ledger_search_instance(), LedgerSearchCommandInterface)
+    assert isinstance(LedgerSearchSupport.presenter(), LedgerSearchPresenterInterface)
+    assert isinstance(LedgerSearchSupport.time_bounds(), TimeBoundParserInterface)

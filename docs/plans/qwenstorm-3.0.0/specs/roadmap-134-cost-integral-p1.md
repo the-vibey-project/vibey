@@ -11,16 +11,16 @@ It is lane 1 of 4:
 - `-p3`: the estimate report shows cost;
 - `-p4`: `vibey-gh estimate` reads the billing ledger.
 
-Sub-doctrine 8.a (`src/vibey_tools/gh/docs/doctrines.md:99-118`) makes the local lane's cost
+Sub-doctrine 8.a (`docs/governance/doctrines.md:99-118`) makes the local lane's cost
 real. 8.g (`:316-324`) measures it.
 
 qwenloop now records each turn's timing (lane `qwenloop-run-telemetry`, #382, landed as
 `d76c2e20`). Its `turn.completed` event carries three timing fields
-(`src/vibey_runners/qwen/src/qwenloop/application/runner.py:323-335`):
+(`src/vibey/application/qwenloop/runner.py:323-335`):
 - `duration_ms`, which includes the turn's tool runs;
 - `model_ms`, the time until the model answered;
 - `server_timings`, only when llama-server reports them. That is `prompt_ms`, `predicted_ms`
-  and the counts (`src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:237-250`).
+  and the counts (`src/vibey/infrastructure/qwenloop/inference.py:237-250`).
 
 The conductor stores these fields as the payload of the ledger's `TurnCompleted`:
 - qwenloop's events are flat, so every key except the type and the timestamp becomes the

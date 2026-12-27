@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-f9462082eb
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
 requires: ["skill-18-currency-snapshot-verified-august-2026-d7566cf238"]
 links: ["skill-20-sources-and-method-1392fc1eb8"]
 ---

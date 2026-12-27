@@ -1,7 +1,7 @@
 ---
 id: skill-2-minerals-and-rocks-94912e4ba5
 purpose: 2 minerals and rocks
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
+source: plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
 requires: ["skill-1-earth-structure-and-plate-tectonics-f8e1f2696a"]
 links: ["skill-3-deep-time-cf2fad30f2"]
 ---

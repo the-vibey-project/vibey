@@ -1,7 +1,7 @@
 ---
 id: skill-part-ii-how-the-bible-is-actually-translated-0136b2c0ec
 purpose: part ii how the bible is actually translated
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-how-translation-is-done/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-how-translation-is-done/SKILL.md
 requires: []
 links: ["skill-6-major-language-committee-translation-the-real-workflow-3d03a190cc"]
 ---

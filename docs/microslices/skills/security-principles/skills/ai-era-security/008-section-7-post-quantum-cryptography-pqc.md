@@ -1,7 +1,7 @@
 ---
 id: skill-section-7-post-quantum-cryptography-pqc-401de13328
 purpose: section 7 post quantum cryptography pqc
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-6-controls-for-agentic-systems-4eacbc54c6"]
 links: ["skill-section-8-10-point-agentic-security-design-checklist-9a315ee0f1"]
 ---

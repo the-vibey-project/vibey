@@ -5,7 +5,7 @@ docs(adr): decision records for 7.c (the thorough ledger) and 8.g (always measur
 Sub-doctrine 12.b and ADR-0020: "an ADR records the decision; the canon records the law. Both
 get written." Two ratified sub-doctrines have no decision record: no file under
 `docs/architecture/decisions/` cites 7.c or 8.g (`issue-audit/gaps.md` M8, lines 684-692).
-- 7.c, the thorough ledger: `src/vibey_tools/gh/docs/doctrines.md:82-91`.
+- 7.c, the thorough ledger: `docs/governance/doctrines.md:82-91`.
 - 8.g, always measured: `doctrines.md:316-324`.
 Their mechanism now exists in lanes: the redactor records each redaction
 (`gap-ledger-redaction-recorded`), and measurements have a port and sinks (`gap-measure-port`,

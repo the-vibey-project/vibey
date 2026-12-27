@@ -1,7 +1,7 @@
 ---
 id: skill-the-cia-triad-what-security-protects-2f84706f8a
 purpose: the cia triad what security protects
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-the-saltzer-schroeder-eight-principles-d6169a079e"]
 links: ["skill-aaa-authentication-authorization-and-accounting-7fe93cb775"]
 ---

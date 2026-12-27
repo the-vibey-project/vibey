@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-15f2fe0645
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-reference/SKILL.md
+source: plugins/electrical-engineering/skills/ee-reference/SKILL.md
 requires: ["skill-19-quick-reference-46c6c1fcfc"]
 links: []
 ---

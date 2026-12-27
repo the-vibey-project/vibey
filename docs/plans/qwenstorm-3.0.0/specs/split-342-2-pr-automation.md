@@ -4,7 +4,7 @@
 feat(gh): PR automation reads, readies, labels and records through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, with GitHub and GitLab declared-only, and `[platform] kind` defaults to `forgejo`
 (`vibey_gh/config.py:288`). `vibey_gh/pr_automation.py` still reads and mutates pull requests
 with raw `gh`: `fetch_pr` runs `pr view N --json <18 fields>` through the alias
@@ -20,7 +20,7 @@ moves the tests off the `monkeypatch.setattr` of `pa.fetch_pr`, `pa.upsert_state
 `pa._gh_json` and off the faked `subprocess.run`, onto the `forge=` seam.
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`).
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`).
 This lane starts after child lane `split-342-1-state-comment`, so `pr_automation.upsert_state`
 already takes `*, forge=None` and passes it to `github_state.upsert_comment`, and
 `pr_automation.py` already imports `ForgeAdapterInterface`.
@@ -116,14 +116,14 @@ already takes `*, forge=None` and passes it to `github_state.upsert_comment`, an
   pattern to copy for obtaining a forge is `vibey_gh/tidy.py:128-129` (the clean-repo survey),
   with `ForgeSelector().resolve(forge, cfg)` in place of its `if forge is None` test.
 - Tests: `test/test_pr_automation.py` only (`edit_file` per test).
-- Once the edits are in, format the touched files once from `src/vibey_tools/gh`:
+- Once the edits are in, format the touched files once from `src/vibey/infrastructure/gh`:
   `python -m black --line-length 100 vibey_gh/pr_automation.py test/test_pr_automation.py` then
   `isort vibey_gh/pr_automation.py test/test_pr_automation.py`; then run the check block. If `ruff format --check` still
   disagrees on a line, restructure that line (C8); never alternate formatters.
 - No new class, so no new interface.
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -nE '_gh_json|github_state\.(gh_json|repository)|cast\(' vibey_gh/pr_automation.py`
+- [ ] `cd src/vibey/infrastructure/gh && grep -nE '_gh_json|github_state\.(gh_json|repository)|cast\(' vibey_gh/pr_automation.py`
   prints nothing.
 - [ ] `grep -c '"gh"' vibey_gh/pr_automation.py` prints `4`: the four in `mirror_fork`, which
   child lane `split-342-3-fork-mirror` moves.
@@ -404,7 +404,7 @@ def test_ready_draft_on_github_is_todays_argv(tmp_path, fake_gh):
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_pr_automation.py test/test_github_state_forge.py test/test_gh_cli.py
 python -c "import vibey_gh.pr_automation, vibey_gh.github_state, vibey_gh.cli, vibey_gh.forge_selector"
 python -m pytest -q
@@ -412,13 +412,13 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole suite at 100% line and branch coverage of
 `vibey_gh` (`pyproject.toml:64-71`). `git diff --stat` must list only
-`src/vibey_tools/gh/vibey_gh/pr_automation.py` and `src/vibey_tools/gh/test/test_pr_automation.py`.
+`src/vibey/infrastructure/gh/pr_automation.py` and `tests/infrastructure/gh/test_pr_automation.py`.
 Nothing here is platform-specific: run the same block on macOS and on Arch Linux (8.h); CI's
 `tools` job reruns it on Linux.
 
@@ -515,7 +515,7 @@ problem (10.f).
   for an existing one, both on the bound adapter.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`).
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`).
   Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never `monkeypatch.setattr` a module or
   class attribute (`subprocess.run`, `github_state.gh_json`, `pa.fetch_pr`, `pa.upsert_state`,

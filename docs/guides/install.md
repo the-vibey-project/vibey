@@ -1,291 +1,380 @@
 ---
-description: Install vibey and every krypton interface (Desktop on macOS and Linux, VS Code extension, Web app, Android and iOS mobile app, browser launcher, and MCP chat driver) in one place, with step-by-step instructions for every skill level.
+description: Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, read what vibey doctor reports, and reinstall, copy or remove it, including an earlier krypton install.
 ---
-# Install, copy, reinstall, uninstall
 
+# Install vibey, reinstall it, copy it, or remove an earlier krypton install
+
+<!-- standard-block:install:start -->
 > [!IMPORTANT]
-> **Work in progress — not a final product:** `vibey` and every `krypton` interface are currently in active development and not yet a final product. Features, CLI commands, and installation packages are actively being refined. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
+> **Bottom Line Up Front (BLUF):** One command installs vibey and gets a new macOS or Linux
+> machine ready to run a first project, with a local model installed. About 15 minutes, plus the model
+> download of roughly 12 GB.
 >
-> **Bottom Line Up Front (BLUF) — Every krypton interface, on every platform, in one table:**
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --full
+> ```
 >
-> **Krypton and the vibey engine are the free, censorship-free Claude Code and Codex killer** meant to replace both. Open to everyone and 100% free of charge, vibey writes code the way a principal software engineer does — shipping high-quality, verified code rather than disposable slop. It operates as an autonomous AGI with superintelligence coming soon. **vibey** is the autonomous delivery engine; **krypton** is every app and interface you use to talk to it. You do not need any coding experience to install or use krypton.
+> It installs `uv` and Python if you lack them, then vibey with its hub, PostgreSQL, a local
+> database, the RabbitMQ broker (Arch Linux and macOS), Ollama, the default model, and the
+> connection to your editors, and ends by running `vibey doctor`. Each step is announced first
+> and can be skipped (`VIBEY_FULL_POSTGRES=0`, `VIBEY_FULL_DATABASE=0`,
+> `VIBEY_FULL_RABBITMQ=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
+> On Linux it asks for your sudo password, and on macOS it needs Homebrew. Run it again to repair
+> an install.
 >
-> - **How to open a Terminal if you have never used one:**
->   - **On a Mac (macOS):** Hold down the **Command (⌘)** key and press **Spacebar**, type `Terminal`, and press **Return (Enter)**.
->   - **On Linux (Ubuntu, Fedora, Arch):** Press the **Super (Windows)** key, type `Terminal`, and press **Enter**.
->   - To run any command box below: copy the line, paste it into the Terminal window, and press **Enter**.
->
-> | Interface | Platform | Fastest way to install & launch (copy & paste or click) |
-> |---|---|---|
-> | **1. Engine + Browser Launcher** (`vibey-engine` + `krypton-app`) | macOS & Linux | `curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh \| sh -s -- --with-krypton`<br>Then run `krypton` to start the local hub and open it in your browser. |
-> | **2. AI Chat & IDE Driver (`vibey connect` MCP)** | Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI | `vibey connect --yes`<br>Registers `vibey mcp` in every supported AI client on your computer so you can run projects from your normal chat window. |
-> | **3. krypton Desktop App** (native chat-first app) | **macOS 15+ (Apple silicon)** | Download `krypton-desktop-<version>-macos-arm64.dmg` from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases), open it, drag **krypton** to **Applications**, then run:<br>`xattr -dr com.apple.quarantine /Applications/krypton.app`<br>Open **krypton** from Applications or Spotlight (`Cmd + L` focuses Chat). |
-> | **3. krypton Desktop App** (native chat-first app) | **Linux (Flatpak — Ubuntu, Fedora, Arch, any distro)** | Download `krypton-desktop-<version>-linux-x86_64.flatpak` (or `aarch64`) from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) and run:<br>`flatpak install --user krypton-desktop-<version>-linux-x86_64.flatpak`<br>Launch with: `flatpak run io.github.the_vibey_project.krypton` |
-> | **3. krypton Desktop App** (native chat-first app) | **Linux (Ubuntu 24.04+ native tarball)** | Download `krypton-desktop-<version>-linux-x86_64.tar.gz` (or `aarch64`) from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) and run:<br>`sudo apt update && sudo apt install -y libgtk-4-1 libadwaita-1-0 libsoup-3.0-0 libjson-glib-1.0-0 libavahi-client3 libavahi-glib1 glib-networking`<br>`sudo tar -xzf krypton-desktop-<version>-linux-x86_64.tar.gz -C /`<br>Launch with: `krypton-desktop` |
-> | **4. krypton for VS Code / VSCodium / Cursor** | macOS & Linux | **Open VSX (VSCodium):** `codium --install-extension the-vibey-project.krypton`<br>**VS Code / Cursor:** Download `krypton-vscode-<version>.vsix` from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) and run `code --install-extension krypton-vscode-<version>.vsix` (or in VS Code click **Extensions → `…` → Install from VSIX…**). |
-> | **5. krypton Web App** (full chat-first browser UI) | Any browser (macOS, Linux, mobile) | Download `krypton-web-<version>.tar.gz` from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) and run:<br>`mkdir krypton-web && tar -xzf krypton-web-<version>.tar.gz -C krypton-web && python3 -m http.server -d krypton-web`<br>Open `http://localhost:8000` in your web browser. |
-> | **6. krypton Mobile App** | **Android** | Download `krypton-android-<version>.apk` from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) on your Android phone and tap it to install (allow "Install unknown apps" when prompted), or from a computer run `adb install krypton-android-<version>.apk`. |
-> | **6. krypton Mobile App** | **iOS (iPhone / iPad)** | Signed `.ipa` attached to releases (`krypton-ios-<version>.ipa`) for TestFlight / App Store distribution; or run directly from source in **Expo Go** (`cd clients/app && npm ci && npx expo start` and scan the QR code with your iPhone camera). |
-> | **Uninstall all krypton interfaces** | macOS & Linux | `curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh \| sh -s -- --yes`<br>Removes krypton apps cleanly while leaving `vibey-engine` intact. |
+> **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
+> `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
+> running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
+> The default engine is your Claude Code CLI; set `VIBEY_FEATURE_GPTOSSLOOP=1` to use the local
+> model. Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is
+> missing.
+<!-- standard-block:install:end -->
 
----
+This page is for anyone putting vibey on a Mac or a Linux computer, and for anyone connecting
+it to an editor or chat assistant (`vibey connect`).
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code or
+Codex session. Windows is not supported.
 
-## Step 1: Install (or reinstall, or upgrade) `vibey` and the `krypton` launcher
+**Checked on** macOS (2026-11-24). The engine-only install was run end to end in a throwaway home
+folder. The `--full` steps were read from the script and its tests; they were not run on a fresh
+machine here.
 
-Run this single command in your Terminal on macOS or Linux:
+## How it works
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --with-krypton
-```
+Without `--full`, the script installs vibey's programs and stops. With it, the script then runs
+vibey's own setup commands one at a time, naming each before it starts: PostgreSQL, the database,
+RabbitMQ, Ollama, the local model and the connection to your chat tools.
 
-What this one line does for you automatically:
+If a step fails, the run stops, says which one, and prints the command that does that step alone.
+Running the whole installer again leaves finished steps as they are.
 
-1. Installs [uv](https://docs.astral.sh/uv/) (the fast Python package manager) into `~/.local/bin` if you do not already have it.
-2. Installs `vibey-engine` (which puts `vibey`, all `*loop` runners, `vibey-gh`, `vibey-skills`, and `vibey-bootstrap` on your `PATH`).
-3. Installs `krypton-app` (because `--with-krypton` was passed), which gives you the `krypton` command.
-4. Finishes by running `vibey doctor`, which checks your machine and tells you in plain English what else needs your attention (PostgreSQL, Ollama, or an engine login).
+Some things stay yours. vibey prints the lines for your shell profile and you keep them. It never
+edits `pg_hba.conf`, PostgreSQL's access rules; `vibey doctor` keeps reporting it until you have
+locked it down.
 
-**Safe to run again at any time:** running the exact same command again reinstalls and upgrades everything in place. If you only want the engine without the `krypton` command, omit `--with-krypton`:
+## Do it
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
-```
+1. **Open a terminal.** On a Mac, hold **Command (⌘)**, press **Space**, type `Terminal` and
+   press **Return**. On Linux, press the **Super** key, type `Terminal` and press **Enter**.
 
-Prefer installing with `uv`, `pipx`, or `pip` directly?
+2. **Run the one command.**
 
-```sh
-uv tool install vibey-engine
-uv tool install krypton-app
-```
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --full
+   ```
 
----
+   You should see each step announced before it runs: installing `vibey-engine[hub]`, then
+   "Installing and starting PostgreSQL", "Making the database, its two roles and its
+   migrations", Ollama, "Pulling ... into Ollama, roughly 12 GB", and "Plugging vibey into your
+   chat and IDE clients". It ends with the `vibey doctor` report, the line `vibey is installed.`
+   and a list headed `Still yours to do:`.
 
-## Step 2: Install and open every krypton interface (platform by platform)
+3. **Keep the database line.** Copy the `export VIBEY_PG_URL=...` line from `Still yours to do:`
+   into `~/.zshrc` (macOS) or `~/.bashrc` (most Linux), then open a new terminal. It looks like
+   this, with no password in it (the passwords are in `~/.pgpass`, readable by you alone):
 
-Every ready-built installer file is attached to the latest release on [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) (and rebuilt nightly on the [`krypton-nightly`](https://github.com/the-vibey-project/vibey/releases/tag/krypton-nightly) prerelease). See the [Downloads](downloads.md) page for SHA-256 verification and signing details.
+   ```bash
+   export VIBEY_PG_URL=postgresql://vibey_app@localhost:5432/vibey
+   ```
 
-### Interface A: Connect your existing AI chat or IDE (`vibey connect` MCP driver)
+4. **Lock the database's front door.** Require `scram-sha-256` for every connection in
+   PostgreSQL's `pg_hba.conf`. The exact lines are in
+   [SECURITY.md, section 7](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md).
+   Restart PostgreSQL afterwards.
 
-If you already use **Claude Code**, **Claude Desktop**, **OpenAI Codex**, **Cursor**, **VS Code**, or **Gemini CLI**, you can drive all of vibey from inside your normal chat window without opening another app:
+5. **Check the result.**
 
-1. In your Terminal, run:
-   ```sh
+   ```bash
+   vibey doctor
+   ```
+
+   You should see one line per check. Read it with [the doctor table](#read-what-vibey-doctor-says)
+   below: a `FAIL` on a local check needs you; a `FAIL` on a paid engine's login does not, unless
+   you want that engine.
+
+6. **Use it.** Drive vibey from Claude Code or another chat tool with
+   [Use vibey from another tool](drive-from-an-llm.md), or from a terminal or an app with
+   [Drive a project from anywhere](drive-a-project.md).
+
+## The details
+
+### What `--full` runs, in order
+
+Each step is announced, run with no input from the pipe, and on failure stops the whole run with
+the command that repeats it alone. Every step is safe to run twice.
+
+| Step | What it runs | Skip it with | Notes |
+|---|---|---|---|
+| PostgreSQL | `vibey install --postgres` | `VIBEY_FULL_POSTGRES=0` | Homebrew installs and starts `postgresql@17`. `pacman`, `apt-get` and `dnf` install the distribution's own PostgreSQL through `sudo`, so it asks for your password. |
+| Database | `vibey install --database` | `VIBEY_FULL_DATABASE=0` | Makes the database `vibey`, its owner role `vibey` and its application role `vibey_app`, keeps their random passwords in `~/.pgpass` (never printed), applies the migrations and prints the `export VIBEY_PG_URL=` line. A role `~/.pgpass` holds no password for, or a database another role owns, is refused rather than taken over. |
+| Migrations | `vibey migrate` | `VIBEY_FULL_MIGRATE=0` | Runs only when you skipped the database step and set `VIBEY_PG_MIGRATE_URL` for a database of your own. Otherwise the database step already migrated. |
+| RabbitMQ | `vibey install --rabbitmq` | `VIBEY_FULL_RABBITMQ=0` | The broker the surface lanes run on, on Arch Linux and macOS. Skipped when `VIBEY_BUS_AMQP_URL` is already set or `VIBEY_SURFACES_TRANSPORT=direct`. Elsewhere the script says what is still yours to do. Surfaces are reached through their lanes by default, so vibey needs the URL to start, and `vibey surface serve --all` kept running. |
+| Ollama | macOS: `brew install ollama` and `brew services start ollama`. Linux: Ollama's own installer, downloaded first and then run | `VIBEY_FULL_OLLAMA=0` | Skipped when `ollama` is already on your `PATH`. On a Mac without Homebrew it stops and points you at https://ollama.com/download. |
+| Model | `vibey install --model` | `VIBEY_FULL_MODEL=0` | Pulls the tag `vibey models --default-tag` prints: the heretic v2 build of GPT-OSS 20B, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, 12.1 GB ([ADR-0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)). It pulls nothing when the model is there. |
+| Clients | `vibey connect --yes` | `VIBEY_FULL_CONNECT=0` | Writes vibey into every chat and editor client it knows. `VIBEY_FULL_CONNECT_CLIENTS="claude_code zed"` limits it to those. Claude Code and VS Code entries go into the folder you ran the installer from. |
+
+When the step needs `sudo` and there is no terminal to ask on, it stops and tells you what to run
+instead.
+
+### Every option and switch the installer reads
+
+| Option or variable | Default | What it does |
+|---|---|---|
+| `--full` | off | Runs the setup steps above after installing. |
+| `--from-source DIR` | none | Clones the whole repository into `DIR` (or updates it with `git pull --ff-only`), builds it with `uv sync --extra dev`, and installs the commands from that copy. |
+| `--help` | | Prints the usage, also when piped through `curl` (`... \| sh -s -- --help`). |
+| `VIBEY_ENGINE_EXTRAS` | `hub` | The engine's extras. `hub` carries what `vibey serve`, `vibey hub` and the hub `vibey mcp` starts need. Set it empty for the bare engine. |
+| `VIBEY_ENGINE_PACKAGE` | `vibey-engine` | The package to install. `VIBEY_ENGINE_PACKAGE='vibey-engine==1.0.1'` pins a version. |
+| `VIBEY_REPOSITORY` | `https://github.com/the-vibey-project/vibey.git` | What `--from-source` clones. |
+| `VIBEY_UV_INSTALLER` | `https://astral.sh/uv/install.sh` | Where `uv` comes from when it is missing. |
+| `VIBEY_OLLAMA_INSTALLER` | `https://ollama.com/install.sh` | Ollama's installer on Linux. |
+| `VIBEY_FULL_POSTGRES`, `_DATABASE`, `_MIGRATE`, `_RABBITMQ`, `_OLLAMA`, `_MODEL`, `_CONNECT` | `1` each | `0` skips that step. |
+| `VIBEY_FULL_CONNECT_CLIENTS` | every client | Client ids for `vibey connect --client`, separated by spaces or commas. |
+| `VIBEY_TTY` | `/dev/tty` | Where a password prompt is read from, since a piped script's input is the script itself. |
+
+The script needs no Python of its own: `uv` downloads Python 3.12 when none is on your `PATH`.
+It installs into `uv`'s tool folder (usually `~/.local/bin`). Every run is a reinstall
+(`uv tool install --reinstall`), so it replaces all of vibey's dependencies each time: slower
+than an upgrade, and exactly what repairs a broken install
+([ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
+
+The engine package installs these commands: `vibey`, `claudeloop`, `codexloop`, `gptossloop`,
+`qwenloop`, `vibey-gh`, `vibey-skills`, `vibe-skills`, `vibey-bootstrap` and `azbootstrap`. That
+is four `*loop` runners; `claudeloop-local` is a profile of `claudeloop`, not a command, and
+`cursorloop` and `agyloop` were retired by
+[ADR-0078](../architecture/decisions/0078-retire-cursorloop-and-agyloop.md).
+
+### Without `--full`: the manual path { #without-full-the-manual-path }
+
+The same command without `--full` installs only vibey. Then do the rest yourself, in this order.
+
+1. **Install vibey.**
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
+   ```
+
+2. **PostgreSQL 14 or newer.** Use your own, or let vibey install it:
+
+   ```bash
+   vibey install --postgres
+   ```
+
+   `vibey doctor --install-postgres` does the same when PostgreSQL is missing or stopped.
+
+3. **The database, its two roles and the migrations.**
+
+   ```bash
+   vibey install --database
+   ```
+
+   It prints the `export VIBEY_PG_URL=...` line to keep and the one-command form of
+   `vibey migrate` for later upgrades. Options: `--db-name` (default `vibey`), `--owner-role`
+   (`vibey`), `--app-role` (`vibey_app`), `--admin-user` (you with Homebrew, `postgres` through
+   `sudo` with `pacman`, `apt-get` or `dnf`).
+
+4. **Bring it up.** vibey reaches its surfaces through lanes, which need RabbitMQ:
+   `vibey install --rabbitmq` on Arch Linux and macOS, then export
+   `VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/` and keep `vibey surface serve --all`
+   running; or export `VIBEY_SURFACES_TRANSPORT=direct` to reach surfaces in-process. Once the
+   database is migrated and `VIBEY_PG_URL` is set,
+   [`vibey up`](../reference/cli.md#vibey-up) checks the database and starts the hub and one
+   worker for every project, skipping whatever already runs; `vibey doctor` then checks the whole
+   install.
+
+   ```bash
+   vibey up
+   ```
+
+5. **Keep `VIBEY_PG_URL`** in your shell profile, and require `scram-sha-256` in `pg_hba.conf`
+   ([SECURITY.md, section 7](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)).
+
+6. **Ollama.** On macOS, install the app from https://ollama.com/download and open it once, or
+   run `brew install ollama` and `brew services start ollama`. On Linux, run Ollama's installer:
+
+   ```bash
+   curl -fsSL https://ollama.com/install.sh | sh
+   ```
+
+7. **The model.**
+
+   ```bash
+   vibey install --model
+   ```
+
+   The stock `gpt-oss:20b` is the opt-in alternative (`VIBEY_SOVEREIGN_MODEL=stock`); see
+   [Local models on Ollama](local-models-ollama.md).
+
+8. **Connect your chat and editor clients** (optional), from the folder you will work in:
+
+   ```bash
    vibey connect --yes
    ```
-   *(Want to preview what files it will touch first? Run `vibey connect --dry-run`. Want to connect only one app, such as Claude Code? Run `vibey connect --client claude_code --yes`.)*
-2. Restart or open your AI chat client (Claude Code, Claude Desktop, Codex, Cursor, VS Code, or Gemini CLI).
-3. Ask your AI in plain English:
-   - *"What vibey projects are running right now?"*
-   - *"Show me any open vibey gates and help me answer them."*
-   - *"Start a new vibey project called my-site that builds a static portfolio page."*
 
-When your AI calls a `vibey_*` tool, `vibey mcp` starts the local hub (`vibey hub start`) automatically if it is not already running, and connects with a restricted `agent.token` that can view, answer non-spending questions, and start or pause work — **never** approve spending (`spend`).
+   [Use vibey from another tool](drive-from-an-llm.md) explains what this writes and where.
 
----
+9. **Optional extras.** `vibey searxng install` runs a local search engine so the local model's
+   research can search the web ([ADR-0102](../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md)).
+   `vibey supervisor install` writes service files that keep the worker running across reboots
+   and prints the command that loads them; it never loads them itself. Paid engines are
+   optional: `claudeloop` needs you signed in to Claude, and `codexloop` needs the `codex`
+   program installed and signed in.
 
-### Interface B: The `krypton` Browser Launcher (`krypton-app`)
+### Install with `uv` directly
 
-If you installed with `--with-krypton` (or ran `uv tool install krypton-app`), you already have the `krypton` command:
-
-1. In your Terminal, run:
-   ```sh
-   krypton
-   ```
-2. `krypton` starts your local vibey hub (`vibey serve` on `http://127.0.0.1:8765`), waits until it is ready, and opens its status page in your default web browser.
-3. Want to start the hub without opening a browser window? Run `krypton --no-browser` or `vibey hub start`.
-
----
-
-### Interface C: krypton Desktop App (Native Chat-First App for macOS & Linux)
-
-krypton desktop is a native, fast C17 / GTK 4 / libadwaita desktop app modeled after the Claude Code and Codex desktop apps. It opens directly into **Chat** (`Ctrl+L` / `Cmd+L`), starts your local hub automatically in the background, and lets you switch projects in the left sidebar, run `/` slash commands, inspect tool calls, and answer gates inline.
-
-#### On macOS (macOS 15 Sequoia and newer, Apple silicon M1/M2/M3/M4/M5)
-
-No Homebrew or developer tools are needed — the `.dmg` bundles its entire runtime inside `krypton.app`.
-
-1. Go to [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) and download **`krypton-desktop-<version>-macos-arm64.dmg`**.
-2. Double-click the downloaded `.dmg` file in your **Downloads** folder.
-3. Drag the **krypton** icon onto the **Applications** folder icon inside the window.
-4. Because the app is ad-hoc signed while Developer ID notarisation secrets are not set, macOS Gatekeeper asks you to confirm the first launch. Do **either** of these once:
-   - **Option 1 (one command in Terminal):**
-     ```sh
-     xattr -dr com.apple.quarantine /Applications/krypton.app
-     ```
-   - **Option 2 (using clicks only):** Double-click **krypton** in **Applications** (macOS will say it cannot verify the developer and show **Done**). Open **System Settings → Privacy & Security**, scroll to the **Security** section at the bottom, and click **Open Anyway** next to `krypton.app`.
-5. Launch **krypton** from **Applications** or Spotlight. When macOS asks if krypton may find devices on your local network, click **Allow**.
-
-#### On Linux — Any Distribution via Flatpak (Ubuntu, Fedora, Arch, Debian, Mint, openSUSE)
-
-1. Make sure Flatpak and Flathub are enabled (`flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo`).
-2. Go to [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) and download:
-   - **`krypton-desktop-<version>-linux-x86_64.flatpak`** (for standard Intel/AMD PCs), or
-   - **`krypton-desktop-<version>-linux-aarch64.flatpak`** (for ARM64 machines).
-3. In your Terminal, install the bundle from your Downloads folder:
-   ```sh
-   flatpak install --user ~/Downloads/krypton-desktop-*-linux-*.flatpak
-   ```
-4. Launch **krypton** from your desktop's application launcher, or from Terminal:
-   ```sh
-   flatpak run io.github.the_vibey_project.krypton
-   ```
-
-#### On Linux — Ubuntu 24.04 LTS and Newer (Native `.tar.gz` Install)
-
-1. Install the system GTK 4 / libadwaita runtime libraries once:
-   ```sh
-   sudo apt update && sudo apt install -y \
-     libgtk-4-1 libadwaita-1-0 libsoup-3.0-0 libjson-glib-1.0-0 \
-     libavahi-client3 libavahi-glib1 glib-networking
-   ```
-2. Download **`krypton-desktop-<version>-linux-x86_64.tar.gz`** (or `aarch64`) from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases).
-3. Unpack it into `/`:
-   ```sh
-   sudo tar -xzf ~/Downloads/krypton-desktop-*-linux-*.tar.gz -C /
-   ```
-4. Launch **krypton** from your application menu or by running `krypton-desktop` in Terminal.
-
-#### On Linux — Building from Source (Arch, Fedora, Ubuntu)
-
-- **Arch Linux:** `clients/desktop/packaging/arch/PKGBUILD` is in the repository, or install `meson ninja gcc pkgconf gtk4 libadwaita libsoup3 json-glib avahi glib-networking` and run `meson setup build clients/desktop && meson compile -C build && ./build/src/app/krypton-desktop`.
-- **Fedora:** `clients/desktop/packaging/fedora/krypton-desktop.spec` is in the repository, or install `meson ninja-build gcc pkgconf-pkg-config gtk4-devel libadwaita-devel libsoup3-devel json-glib-devel avahi-devel avahi-glib-devel glib-networking` and build with Meson.
-
----
-
-### Interface D: krypton for VS Code, VSCodium & Cursor
-
-krypton's editor extension (`the-vibey-project.krypton`) puts a chat-first krypton sidebar, `@krypton` chat participant (`/chat`, `/mcp`, `/new`, `/next`, `/reply`, `/status`, `/pause`, `/resume`, `/unwind`), and inline gate approval cards inside your editor. See the [VS Code extension guide](vscode-extension.md) for every detail.
-
-#### Method 1: Install without a Terminal (Graphical UI in VS Code, Cursor, or VSCodium)
-
-1. Download **`krypton-vscode-<version>.vsix`** from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases).
-2. Open **VS Code** (or **Cursor** / **VSCodium**).
-3. Click the **Extensions** icon on the left sidebar (or press **Cmd+Shift+X** on macOS / **Ctrl+Shift+X** on Linux).
-4. Click the **`…` (three dots)** menu in the top-right corner of the Extensions panel and choose **Install from VSIX…**.
-5. Select the downloaded `krypton-vscode-<version>.vsix` file.
-6. Click the **krypton atom** icon on the left activity bar to open the chat-first panel!
-
-#### Method 2: Install from the Terminal
-
-- **In VSCodium or any Open VSX editor:**
-  ```sh
-  codium --install-extension the-vibey-project.krypton
-  ```
-- **In VS Code (from the downloaded `.vsix` file):**
-  ```sh
-  code --install-extension ~/Downloads/krypton-vscode-*.vsix
-  ```
-  *(On macOS, if `code` is not on your `PATH`, run: `"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --install-extension ~/Downloads/krypton-vscode-*.vsix`)*
-- **In Cursor (from the downloaded `.vsix` file):**
-  ```sh
-  cursor --install-extension ~/Downloads/krypton-vscode-*.vsix
-  ```
-
----
-
-### Interface E: krypton Web App (Full Chat-First Browser App)
-
-The krypton web bundle is a complete static web app built from `clients/app` (`expo export --platform web`). It opens directly to the **Chat** tab in any modern desktop or mobile browser.
-
-1. Download **`krypton-web-<version>.tar.gz`** from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases).
-2. Unpack it and start Python's built-in web server in one command:
-   ```sh
-   mkdir -p ~/krypton-web
-   tar -xzf ~/Downloads/krypton-web-*.tar.gz -C ~/krypton-web
-   python3 -m http.server 8000 -d ~/krypton-web
-   ```
-3. Open **[http://localhost:8000](http://localhost:8000)** in Safari, Chrome, Firefox, or Edge.
-4. Make sure your local hub is running (`vibey hub start` or `krypton --no-browser`). In the web app's **Settings** tab, verify the Hub URL (`http://127.0.0.1:8765`) and paste your host token (from `~/Library/Application Support/vibey/hub/token` on macOS or `~/.local/state/vibey/hub/token` on Linux), then switch to the **Chat** tab.
-
----
-
-### Interface F: krypton Mobile App (Android & iOS)
-
-The mobile app (`clients/app`) gives you the same chat-first interface, project picker, slash commands, and inline gate approvals from your phone or tablet over your local Wi-Fi network.
-
-#### On Android (Phone or Tablet)
-
-**Option 1 — Direct install on your Android phone (no computer needed):**
-
-1. On your Android phone, open [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) in your browser and tap **`krypton-android-<version>.apk`** to download it.
-2. Tap the downloaded `.apk` notification (or open it in your **Files / Downloads** app).
-3. If Android asks for permission to **Install unknown apps** from your browser or Files app, tap **Settings**, toggle **Allow from this source** on, and tap **Install**.
-4. Open **krypton** from your home screen or app drawer.
-
-**Option 2 — Install from your computer over USB (`adb`):**
-
-```sh
-adb install ~/Downloads/krypton-android-*.apk
+```bash
+uv tool install 'vibey-engine[hub]'
 ```
 
-#### On iOS (iPhone or iPad)
+`pip` and `pipx` can install the same package but are not tested
+([system requirements](../reference/system-requirements.md)); those need Python 3.12 or newer.
 
-Apple requires every iOS app installed on a physical iPhone or iPad to be signed. You have two ways to run krypton on iOS:
+### Read what `vibey doctor` says { #read-what-vibey-doctor-says }
 
-- **Via TestFlight / App Store (`.ipa` release build):** While the repository's `EXPO_TOKEN` is set, every release builds and attaches the signed `krypton-ios-<version>.ipa` for TestFlight and App Store Connect (note: an `.ipa` file cannot be installed by double-clicking it on a phone; it is delivered through Apple's TestFlight app).
-- **Run live on your iPhone right now with Expo Go (free, no Apple Developer account required):**
-  1. Install **Expo Go** from the Apple App Store on your iPhone.
-  2. On your computer (connected to the same Wi-Fi network), copy the repository if you haven't already, and start the Expo server:
-     ```sh
-     cd clients/app
-     npm ci
-     npx expo start
-     ```
-  3. Open the **Camera** app on your iPhone, point it at the QR code printed in your Terminal, and tap **Open in Expo Go**.
+`vibey doctor` checks this machine and prints one line per check, marked `PASS`, `WARN`, `FAIL`
+or `UNKNOWN`. It exits 1 only when a local check fails (for example the database's
+authentication, or a hub listening where `vibey.toml` does not allow), or with `--conformance`
+when an engine fails it. A paid engine that is not signed in shows `FAIL` and does not change the
+exit code. `vibey doctor --json` prints the same as one JSON document.
 
-#### Connecting your Phone or Tablet to your Computer's Hub
+| What you see | What it means | What to do |
+|---|---|---|
+| `gptossloop ... auth FAIL ... model ... is not served ...; pull it first` | `gptossloop` is switched on and Ollama answers, but the default model is not in it. | `vibey install --model`, or the `ollama pull` line it names. |
+| `postgresql NOT INSTALLED` | No PostgreSQL client tools on your `PATH`. | `vibey install --postgres`. |
+| `UNKNOWN ledger-guard`, `db-passwordless`, `gate-notices` with `VIBEY_PG_URL is not set` | The database checks cannot run. | Export the `VIBEY_PG_URL` line, open a new terminal, run it again. |
+| `FAIL local-auth` | PostgreSQL still accepts connections without `scram-sha-256`. | Add the `pg_hba.conf` lines from SECURITY.md section 7 and restart PostgreSQL. |
+| `claudeloop ... auth FAIL ... no credentials found` | Claude's command line is bundled but not signed in. | Only if you want the paid engine: sign in to Claude. |
+| `codexloop ... codex-cli: codex not found` | The Codex program is not installed. | Only if you want the paid engine: install `codex` and run `codex login`. |
+| `WARN supervisor-worker` | No service keeps a worker running across reboots. | Optional: `vibey supervisor install`. |
+| `WARN claude_code:mcp-server missing ...` (the `llm-tooling` section) | That client has no vibey entry in this folder. | Run the `vibey connect --client ...` command it names. |
+| A Sabbath line | From sundown Friday to sundown Saturday, where your machine is, vibey starts no new work by default. | See [The Sabbath](sabbath.md). |
 
-To talk to your computer's hub from your phone over Wi-Fi:
+### The krypton apps are retired { #the-krypton-apps-platform-by-platform }
 
-1. On your computer, edit `vibey.toml` to allow LAN connections and set a folder for new projects:
-   ```toml
-   [hub]
-   lan = true
-   projects_root = "~/vibey-projects"
-   ```
-2. Start the hub on your computer:
-   ```sh
-   vibey hub start
-   ```
-3. On your phone, open **krypton → Settings**, enter your computer's local network address (`https://<your-computer-ip>:8765`), and connect.
+vibey is driven from the editor or chat assistant you already use, over ACP and MCP
+(ADR-0108); the krypton desktop
+app, the phone and web app and the `krypton` browser launcher no longer have sources in this
+repository and are not built or released any more. Versions already published stay where they
+are (PyPI keeps `krypton-app`, GitHub Releases keeps the files attached to earlier releases),
+but nothing new is built for them.
 
----
+- **To connect vibey to an assistant or editor:** run `vibey connect` (add `--dry-run` to see
+  what it would write). The [ACP guide](acp.md) covers Zed and the other ACP editors, and
+  [Use vibey from another tool](drive-from-an-llm.md) covers MCP hosts.
+- **To keep the hub running** without a launcher: `vibey hub start` starts it in the
+  background, does nothing if one already runs, and `vibey hub stop` stops it. `vibey acp`
+  installs user-level services that keep the hub and a worker running.
+- **To remove an earlier krypton install,** see [Remove the krypton interfaces](#remove-the-krypton-interfaces).
+- **The VS Code extension** is retired (ADR-0108); VS Code is a host for vibey over MCP, set
+  up with `vibey connect --client vscode`.
 
-## Copy the whole codebase
+`vibey hub pair`, `vibey hub devices` and `vibey hub revoke` still exist, with the hub's pairing
+routes ([ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md)); no client in this
+repository uses them now.
 
-```sh
+### Copy the whole codebase
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --from-source ~/vibey
 ```
 
-That clones every commit into `~/vibey`, builds it with `uv sync --extra dev`, and installs
-the commands from that copy, so what you run is what you can read and change. Add `--with-krypton` to also install `krypton-app` from that source checkout. Run it again
-and it updates the same copy instead of making a second one. If the repository's home is
-ever gone, the [Rebuild](../continuation/rebuild.md) prompt starts from any surviving copy.
+That clones every commit into `~/vibey`, builds it with `uv sync --extra dev`, and installs the
+commands from that copy, so what you run is what you can read and change. Run it again and it
+updates the same copy instead of making a second one. If the repository's home is ever gone, the
+[Rebuild](../continuation/rebuild.md) prompt starts from any surviving copy.
 
-## Remove the krypton interfaces
+### Reinstall or upgrade
 
-```sh
+Run the same install command again. It reinstalls the newest published vibey in place. With
+`--full`, every setup step is repeated, and each one leaves finished work as it is.
+
+A breaking change takes a minor version, never an automatic 2.0.0 (`[version] max_major = 1` in
+`.vibey-gh.toml`), so read the changelog even for a minor upgrade. Before an upgrade:
+
+1. **The numbers restarted.** On 2026-11-13 the version was reset from the old 4.x line (4.6.0
+   was the last) to 0.3.0; 0.4.0 and 1.0.1 followed. They are all newer than 4.6.0, so a tool
+   that compares version numbers may not offer them as an upgrade. Run the install command
+   again instead: it reinstalls from the newest release.
+2. **`vibey -v` changed meaning.** It now prints the version (`vibey-engine <version>`). Verbose output moved to `-d`
+   (`-dd`, `-ddd`) or `--verbose`, so anything that ran `vibey -v`, `-vv` or `-vvv` for logging
+   must change.
+3. **Migrate the database.** A two-role install does not migrate itself: run
+   `VIBEY_PG_MIGRATE_URL=<owner DSN> vibey migrate` after upgrading (`vibey install --database`
+   does the same on a local PostgreSQL). Only a single-DSN install migrates when it starts, and
+   that install fails `vibey doctor`'s `ledger-guard` check.
+4. **Re-run `vibey doctor --conformance --record`** afterwards: engine contracts and
+   conformance checks can gain new checks between releases.
+5. **Read the changes.** [CHANGELOG.md](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md)
+   and the `changelog.d/` notes not yet folded into it, for the versions between yours and the
+   target.
+
+Where releases come from: every push to `develop` publishes a uniquely versioned dev build
+(`X.Y.Z.devN`) to TestPyPI, and every push to `main` publishes to PyPI. One package publishes,
+`vibey-engine`, the engine family (`vibey-engine.yml`;
+[ADR-0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md), and the
+apps it once published beside were retired by ADR-0108). After a successful `main` release, `github-release.yml`
+tags that exact commit (`vibey-v<version>`) and creates the matching GitHub Release. The in-tree
+`vibey-gh` owns versioning and release
+([ADR-0028](../architecture/decisions/0028-vibey-gh-owns-release-and-provenance.md)).
+
+### Remove the krypton interfaces
+
+For machines that installed the retired apps.
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh | sh
 ```
 
 On its own it changes nothing: it lists what it found. Add `--yes` to remove it:
 
-```sh
+```bash
 curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh | sh -s -- --yes
 ```
 
-It removes the `krypton` command (whether uv, pipx or pip installed it), the editor extension
-from every VS Code-family editor that has it, and krypton desktop — the Flatpak, the four
-files the Ubuntu install put under `/usr`, and the macOS app, after checking the app really is
-krypton's. Settings and the desktop's pairing with a hub are kept unless you add `--purge`;
-before you do, it prints the `vibey hub revoke` command that makes the hub forget the device
-too. It never asks for administrator rights: a file only root may remove is printed as a
-`sudo` command for you to run. The phone app is removed on the phone.
+It removes the `krypton` command (whether uv, pipx or pip installed it), the editor extension from
+every VS Code-family editor that has it (`code`, `code-insiders`, `codium`, `cursor`,
+`windsurf`), and krypton desktop: the Flatpak, the four files the Ubuntu tarball put under
+`/usr`, and the macOS app, after checking the app really is krypton's. Settings and the desktop's
+pairing with a hub are kept unless you add `--purge`; before you do, it prints the
+`vibey hub revoke` command that makes the hub forget the device too. It never asks for
+administrator rights: a file only root may remove is printed as a `sudo` command for you to run.
+The phone app is removed on the phone. To remove only the launcher: `uv tool uninstall krypton-app`.
 
-## What is never uninstalled
+### What is never uninstalled
 
-vibey-engine's core — the engine, its runners, the `vibey` command and its TUI, its data, its
-database, and the models it runs on — has no uninstall script and never will (sub-doctrine
-10.m, [ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
-It is your machine: you can still remove anything with your own tools. The project simply
-never offers to destroy its core.
+vibey-engine's core (the engine, its runners, the `vibey` command and its TUI, its data, its
+database, and the models it runs on) has no uninstall script and never will (sub-doctrine 10.m,
+[ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
+It is your machine: you can still remove anything with your own tools, such as
+`uv tool uninstall vibey-engine`. The project simply never offers to destroy its core.
+
+## When it goes wrong
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `install: unknown option --full (try --help)` | You are running an old saved copy of the script. | Run the one command above, which fetches the current script. |
+| `vibey: command not found` after the installer | `uv`'s tool folder is not on your `PATH` (common when `uv` was already installed elsewhere, or the terminal predates it). | `uv tool update-shell`, then open a new terminal. Or add `export PATH="$(uv tool dir --bin):$PATH"` to your profile. |
+| `vibey doctor` reports an engine `NOT INSTALLED` | The `*loop` commands ship in `vibey-engine`, so this is a `PATH` problem, not a missing package: `vibey` runs from one environment while `PATH` points at another (a venv whose `bin/` is not exported, a shadowing `uv tool` shim, a system `python` install). | In the environment that runs `vibey`, `python -c 'import shutil; print(shutil.which("claudeloop"))'`. If it prints nothing, put that environment's `bin/` on `PATH`, or `uv tool install --reinstall 'vibey-engine[hub]'`, then run `vibey doctor` again. |
+| `vibey doctor` fails `ledger-guard` | One connection string for everything: the application role could rewrite the ledger. | Split the roles ([database roles](../reference/configuration.md#database-roles)). |
+| `install: the postgres step failed ...` (or any step) | That step's command failed; the message above it says why. | Fix that, then run the command it names, or the whole installer again. |
+| `install: the ... step needs sudo ..., and there is no terminal to ask on` | The script was run where it cannot ask for your password. | Run it from a terminal, or skip that step with its `VIBEY_FULL_*=0` switch and do it by hand. |
+| `install: the ollama step uses Homebrew on macOS, and brew is not here` | No Homebrew on this Mac. | Install the Ollama app from https://ollama.com/download, open it once, and run the installer again. |
+| `No module named 'fastapi'` from `vibey serve` or `vibey hub start` | The engine was installed without its `hub` extra (`uv tool install vibey-engine`, or `VIBEY_ENGINE_EXTRAS=""`). | `uv tool install --reinstall 'vibey-engine[hub]'` |
+| `DatabaseNotConfigured` | `VIBEY_PG_URL` is not set in this terminal. | Export the line from your profile, or open a new terminal. |
+| `SurfaceTransportNotConfigured` | Surfaces are reached through their lanes by default, and no AMQP URL is set. | `vibey install --rabbitmq`, then export `VIBEY_BUS_AMQP_URL`; or export `VIBEY_SURFACES_TRANSPORT=direct` to keep surfaces in-process. |
+| `vibey new` exits 75 | The Sabbath: sundown Friday to sundown Saturday, vibey starts no new work. | Wait, or add `--ignore-sabbath` to that one command ([The Sabbath](sabbath.md)). |
+| macOS says krypton "cannot be opened" | Gatekeeper's quarantine flag on an app that is not notarised. | `xattr -dr com.apple.quarantine /Applications/krypton.app` |
+
+## Where next
+
+- [Use vibey from another tool](drive-from-an-llm.md): connect Claude Code, Codex, Cursor or Zed
+  and run projects from chat.
+- [Drive a project from anywhere](drive-a-project.md): start, answer, pause and unwind a project
+  from a terminal, a chat assistant or Zed.
+- [Local models on Ollama](local-models-ollama.md): the model, its settings, and how to run
+  unattended.
+
+## Say it in one line
+
+One command, with `--full`, installs vibey and sets up PostgreSQL, the database, Ollama and the
+model; you keep the `VIBEY_PG_URL` line and lock PostgreSQL with scram-sha-256.

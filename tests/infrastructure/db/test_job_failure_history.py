@@ -9,19 +9,22 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import JobRecord
-from vibey.domain.defect import FAILURE_NORMALIZER
-from vibey.domain.phase import UnrecognizedPhase
-from vibey.infrastructure.db.interfaces import (
-    JobFailedDraftBuilderInterface,
-    PostgresJobFailureHistoryInterface,
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.defect import Defect
+from vibey.infrastructure.engine.repositories.job_failure_history_support import (
+    JobFailureHistorySupport,
 )
-from vibey.infrastructure.db.job_failure_history import (
-    DETAIL_LIMIT,
-    JOB_FAILED_DRAFTS,
+from vibey.infrastructure.engine.repositories.postgres_job_failure_history import (
     PostgresJobFailureHistory,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.services.interfaces.job_failed_draft_builder_interface import (
+    JobFailedDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_job_failure_history_interface import (
+    PostgresJobFailureHistoryInterface,
+)
 
 from .test_job_repository import LEASE, _request
 
@@ -38,7 +41,7 @@ def test_the_history_and_its_drafts_satisfy_their_declared_seams(
     migrated_pool: asyncpg.Pool,
 ) -> None:
     assert isinstance(PostgresJobFailureHistory(migrated_pool), PostgresJobFailureHistoryInterface)
-    assert isinstance(JOB_FAILED_DRAFTS, JobFailedDraftBuilderInterface)
+    assert isinstance(JobFailureHistorySupport.job_failed_drafts(), JobFailedDraftBuilderInterface)
 
 
 async def test_failures_are_read_back_newest_first(
@@ -48,7 +51,9 @@ async def test_failures_are_read_back_newest_first(
     job = await _claimed(migrated_pool, project_id)
     details = ["ImportError one", "ImportError two", "AssertionError three"]
     for detail in details:
-        await history.record(job, FAILURE_NORMALIZER.signature("work", detail), detail=detail)
+        await history.record(
+            job, Defect.failure_normalizer().signature("work", detail), detail=detail
+        )
 
     recent = await history.recent(job, limit=2)
 
@@ -66,8 +71,10 @@ async def test_a_failure_is_recorded_under_the_job_and_its_detail_is_bounded(
 ) -> None:
     history = PostgresJobFailureHistory(migrated_pool)
     job = await _claimed(migrated_pool, project_id)
-    detail = "x" * (DETAIL_LIMIT + 50)
-    await history.record(job, FAILURE_NORMALIZER.signature("engine", detail), detail=detail)
+    detail = "x" * (JobFailureHistorySupport.DETAIL_LIMIT + 50)
+    await history.record(
+        job, Defect.failure_normalizer().signature("engine", detail), detail=detail
+    )
 
     async with migrated_pool.acquire() as conn:
         row = await conn.fetchrow(
@@ -81,7 +88,7 @@ async def test_a_failure_is_recorded_under_the_job_and_its_detail_is_bounded(
     payload = json.loads(row["payload"])
     assert payload["attempt"] == job.attempts == 1
     assert payload["failure_class"] == "engine"
-    assert len(payload["detail"]) == DETAIL_LIMIT
+    assert len(payload["detail"]) == JobFailureHistorySupport.DETAIL_LIMIT
 
 
 async def test_a_record_no_vibey_wrote_as_a_failure_is_skipped(
@@ -109,5 +116,5 @@ async def test_a_job_in_an_unknown_phase_is_refused(
     newer = replace(job, phase=UnrecognizedPhase("orbit"))
     with pytest.raises(ValueError, match="unknown here"):
         await PostgresJobFailureHistory(migrated_pool).record(
-            newer, FAILURE_NORMALIZER.signature("work", "boom"), detail="boom"
+            newer, Defect.failure_normalizer().signature("work", "boom"), detail="boom"
         )

@@ -1,7 +1,7 @@
 ---
 id: skill-23-what-s-live-verified-august-2026-0e930df786
 purpose: 23 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
 requires: []
 links: ["skill-24-misconceptions-55ea9e899a"]
 ---

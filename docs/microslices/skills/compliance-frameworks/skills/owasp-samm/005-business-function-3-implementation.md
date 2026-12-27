@@ -1,7 +1,7 @@
 ---
 id: skill-business-function-3-implementation-29f089687d
 purpose: business function 3 implementation
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-business-function-2-design-cf53d1a630"]
 links: ["skill-business-function-4-verification-b5146729bb"]
 ---

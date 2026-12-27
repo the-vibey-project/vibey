@@ -1,7 +1,7 @@
 ---
 id: skill-team-health-checks-3c85ebd381
 purpose: team health checks
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-retrospective-formats-d1a539f2de"]
 links: ["skill-architecture-decision-records-adrs-e3a998da3f"]
 ---

@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.config import (
-    DEFAULT_PAID_DAILY_CAP,
-    ConfigError,
-    EngineDispatchConfig,
-    load_config_from_string,
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
+from vibey.domain.engine.services.interfaces.engine_dispatch_config_interface import (
+    EngineDispatchConfigInterface,
 )
-from vibey.domain.interfaces.config_interface import EngineDispatchConfigInterface
 
 
 def test_the_defaults_are_auto_with_a_bounded_overflow() -> None:
@@ -20,7 +19,7 @@ def test_the_defaults_are_auto_with_a_bounded_overflow() -> None:
     assert isinstance(config, EngineDispatchConfigInterface)
     assert config.mode == "auto"
     assert config.overflow_after_seconds == 600
-    assert config.paid_daily_cap == DEFAULT_PAID_DAILY_CAP == 10
+    assert config.paid_daily_cap == Config.DEFAULT_PAID_DAILY_CAP == 10
     assert config.slot_poll_seconds == 30
     assert dict(config.slots) == {}
     assert (config.auto_window_hours, config.auto_min_sessions) == (168, 20)
@@ -96,7 +95,7 @@ def test_engines_that_is_neither_a_table_nor_a_list_is_refused() -> None:
 
 
 def test_a_whole_vibey_toml_carries_the_dispatch_keys() -> None:
-    config = load_config_from_string(
+    config = Config.load_config_from_string(
         '[project]\nname = "p"\n\n[engines]\nmode = "singleton"\npaid_daily_cap = 3\n'
         "\n[engines.slots]\ngptossloop = 2\n"
     )

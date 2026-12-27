@@ -1,7 +1,7 @@
 ---
 id: skill-key-technical-requirements-9878ff16ea
 purpose: key technical requirements
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-scoping-cde-connected-systems-out-of-scope-d5a4044985"]
 links: ["skill-assessment-types-qsa-vs-isa-vs-self-assessment-522027cc2e"]
 ---

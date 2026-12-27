@@ -1,7 +1,7 @@
 ---
 id: skill-investment-decision-questions-for-engineering-partners-bf82c82b2b
 purpose: investment decision questions for engineering partners
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-handling-limited-data-what-to-do-when-you-cannot-build-a-comprehensive-knowledge-base-f8181e7122"]
 links: ["skill-the-roi-calculation-both-sides-7a1b4d60f4"]
 ---

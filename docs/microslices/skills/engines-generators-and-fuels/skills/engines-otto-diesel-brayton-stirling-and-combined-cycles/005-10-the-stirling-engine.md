@@ -1,7 +1,7 @@
 ---
 id: skill-10-the-stirling-engine-a56dc9dc14
 purpose: 10 the stirling engine
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
 requires: ["skill-9-the-brayton-cycle-gas-turbines-4bd0c47f5a"]
 links: ["skill-11-the-combined-cycle-the-most-efficient-heat-engine-6eae416797"]
 ---

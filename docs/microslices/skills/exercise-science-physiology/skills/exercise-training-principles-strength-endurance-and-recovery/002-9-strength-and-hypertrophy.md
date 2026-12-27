@@ -1,7 +1,7 @@
 ---
 id: skill-9-strength-and-hypertrophy-1d01017daa
 purpose: 9 strength and hypertrophy
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
 requires: ["skill-8-training-principles-c661ae478f"]
 links: ["skill-10-endurance-d3287c3286"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-82a10919e9
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
 requires: ["skill-27-what-s-live-verified-august-2026-1874b8aa6b"]
 links: ["skill-29-numbers-adba1ed7e0"]
 ---

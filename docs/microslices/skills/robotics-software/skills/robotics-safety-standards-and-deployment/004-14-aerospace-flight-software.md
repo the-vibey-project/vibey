@@ -1,7 +1,7 @@
 ---
 id: skill-14-aerospace-flight-software-adc519bb93
 purpose: 14 aerospace flight software
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
+source: plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
 requires: ["skill-13-functional-safety-and-standards-ca9acfbfe8"]
 links: []
 ---

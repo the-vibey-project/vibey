@@ -1,7 +1,7 @@
 ---
 id: skill-the-framing-for-part-iii-6cd24961ad
 purpose: the framing for part iii
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-soil-and-fertility/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-soil-and-fertility/SKILL.md
 requires: []
 links: ["skill-15-soil-science-09f211d521"]
 ---

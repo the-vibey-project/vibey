@@ -1,7 +1,7 @@
 ---
 id: skill-section-4-elena-kagan-and-paul-clement-2aa392d4e6
 purpose: section 4 elena kagan and paul clement
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-3-john-roberts-as-appellate-advocate-a2100d22cc"]
 links: ["skill-section-5-structural-architecture-of-elite-briefs-dfa26aac29"]
 ---

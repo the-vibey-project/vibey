@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-and-claims-c3ab103fb4
 purpose: 29 numbers and claims
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-reference/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-reference/SKILL.md
 requires: ["skill-28-misconceptions-9d137623fc"]
 links: ["skill-30-sources-3812fbf3de"]
 ---

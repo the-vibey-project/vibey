@@ -1,7 +1,7 @@
 ---
 id: skill-what-this-audit-is-not-338071cd8b
 purpose: what this audit is not
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-currency-audit-method/SKILL.md
+source: plugins/currency-research/skills/research-currency-audit-method/SKILL.md
 requires: ["skill-scoping-a-run-50588e8e57"]
 links: []
 ---

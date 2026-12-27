@@ -1,7 +1,7 @@
 ---
 id: skill-11-theories-of-art-2ba32ede01
 purpose: 11 theories of art
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
 requires: ["skill-10-taste-and-judgement-c20ee3b9ec"]
 links: ["skill-12-the-definition-problem-3980be65c8"]
 ---

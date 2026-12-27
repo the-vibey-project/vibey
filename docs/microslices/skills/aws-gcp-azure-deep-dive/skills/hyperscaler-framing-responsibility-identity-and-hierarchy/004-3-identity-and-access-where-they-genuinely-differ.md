@@ -1,7 +1,7 @@
 ---
 id: skill-3-identity-and-access-where-they-genuinely-differ-a654d76446
 purpose: 3 identity and access where they genuinely differ
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
 requires: ["skill-2-shared-responsibility-f384841a8e"]
 links: ["skill-4-resource-hierarchy-and-organization-c86da8c67a"]
 ---

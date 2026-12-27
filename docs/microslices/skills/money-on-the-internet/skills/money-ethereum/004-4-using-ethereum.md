@@ -1,7 +1,7 @@
 ---
 id: skill-4-using-ethereum-cec8448ef7
 purpose: 4 using ethereum
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
+source: plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
 requires: ["skill-3-upgrades-what-s-shipped-what-s-next-heavily-dated-ee59412b9e"]
 links: ["skill-5-developing-on-ethereum-8b99c151b8"]
 ---

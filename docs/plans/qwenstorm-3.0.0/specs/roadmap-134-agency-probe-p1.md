@@ -5,10 +5,10 @@ feat(gh): the forge adapter says what this identity may do to a branch — merge
 Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *agency*: "merge rights and token scopes
 through the forge adapter (#138), ruleset bypass"; "Proposed child issues" 1: "Through
 `ForgeAdapterInterface`: can this identity merge to `develop` / `main`, which scopes does the token
-hold, and is ruleset bypass present"). Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`):
+hold, and is ruleset bypass present"). Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`):
 Forgejo is the default forge and GitHub is declared-only, so the question is asked through the
 adapter, never through `gh` directly. vibey-gh ADR 0001, restated in the seam itself
-(`src/vibey_tools/gh/vibey_gh/interfaces/forge_adapter_interface.py:9-20`): every verb answers
+(`src/vibey/infrastructure/gh/interfaces/forge_adapter_interface.py:9-20`): every verb answers
 `(value, problem)`, never raises, and "a verb arrives with its first caller" — the caller here is
 the agency probe, `roadmap-134-agency-probe-p3`.
 
@@ -22,7 +22,7 @@ seam, to all three adapters (the Protocol obliges each), and one frozen record t
 
 It lands after the whole of Wave 1 (`forge-0g`), because every Wave-1 part edits these same adapter
 and protocol files; it follows convention C9 of `specs/forge-adapter.md` (append each method at the
-end of its adapter module). Every path below is relative to `src/vibey_tools/gh/`.
+end of its adapter module). Every path below is relative to `src/vibey/infrastructure/gh/`.
 
 ## Required behaviour
 1. **The record.** Appended at the end of `vibey_gh/forge.py` (after the last record, `NotSupported`,
@@ -219,10 +219,10 @@ New `test/test_forge_branch_access.py` (provenance line 1 from `test/test_forge_
   raises `FrozenInstanceError`) and `isinstance(BranchAccess("b", None, None, None, ""), BranchAccessInterface)`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_forge_branch_access.py test/test_forge_adapters.py test/test_forge_github.py test/test_platform.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_forge_branch_access.py test/test_forge_adapters.py test/test_forge_github.py test/test_platform.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

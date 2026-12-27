@@ -1,7 +1,7 @@
 ---
 id: skill-1-infrastructure-as-a-system-2ba0653bb1
 purpose: 1 infrastructure as a system
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
 requires: ["skill-0-routing-daff42d1d5"]
 links: ["skill-2-geometric-design-80a65dd43b"]
 ---

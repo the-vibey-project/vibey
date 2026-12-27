@@ -20,7 +20,7 @@ covers a requested seq the raw rows lack; rows are mapped with the one shared ro
 (`EventRowMapper`, `src/vibey/infrastructure/db/ledger_repository.py:32-46`). The merger takes
 that mapper in its constructor and this module does not import the repository, because the
 repository will import this module (`-p3`). Like the codec, it is a pure policy, not a seam
-needing a fake (fakes amendment A4). Sub-doctrines 7.a (`src/vibey_tools/gh/docs/doctrines.md:72-78`,
+needing a fake (fakes amendment A4). Sub-doctrines 7.a (`docs/governance/doctrines.md:72-78`,
 one coherent answer for every searcher) and 9.b (`doctrines.md:349`) bind it.
 
 ## Required behaviour

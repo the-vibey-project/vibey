@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-07c121212d
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-engines-loop-and-architecture/SKILL.md
+source: plugins/video-game-development/skills/game-engines-loop-and-architecture/SKILL.md
 requires: []
 links: ["skill-1-engines-2a88518910"]
 ---

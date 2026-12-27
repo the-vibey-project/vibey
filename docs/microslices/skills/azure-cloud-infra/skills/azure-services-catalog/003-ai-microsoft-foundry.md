@@ -1,7 +1,7 @@
 ---
 id: skill-ai-microsoft-foundry-145aa80e22
 purpose: ai microsoft foundry
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-storage-redundancy-decision-matrix-a79219fb84"]
 links: ["skill-cost-optimization-35c90c4630"]
 ---

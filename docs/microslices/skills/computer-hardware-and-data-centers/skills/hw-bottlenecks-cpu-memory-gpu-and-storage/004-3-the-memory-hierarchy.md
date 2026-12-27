@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-memory-hierarchy-acc9d0e180
 purpose: 3 the memory hierarchy
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
 requires: ["skill-2-cpu-architecture-ce51bc2c95"]
 links: ["skill-4-gpus-and-accelerators-74f38901dd"]
 ---

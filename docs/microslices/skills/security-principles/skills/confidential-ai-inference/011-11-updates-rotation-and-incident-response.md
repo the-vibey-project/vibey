@@ -1,7 +1,7 @@
 ---
 id: skill-11-updates-rotation-and-incident-response-9783d82355
 purpose: 11 updates rotation and incident response
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-10-engineering-the-system-ea23bd2dd7"]
 links: ["skill-12-reference-architecture-830f2bc1f0"]
 ---

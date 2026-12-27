@@ -1,7 +1,7 @@
 ---
 id: skill-3-priorities-8bdc48a37b
 purpose: 3 priorities
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-what-kills-psychology-and-priorities/SKILL.md
+source: plugins/survival-skills/skills/survival-what-kills-psychology-and-priorities/SKILL.md
 requires: ["skill-2-survival-psychology-b9c2d38ba5"]
 links: []
 ---

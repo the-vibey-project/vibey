@@ -1,7 +1,7 @@
 ---
 id: skill-3-crops-and-plant-production-4f5a72513a
 purpose: 3 crops and plant production
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-2-soil-land-and-fertility-8bdc0b15c9"]
 links: ["skill-4-livestock-and-aquaculture-8e41ebdede"]
 ---

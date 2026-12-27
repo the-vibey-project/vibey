@@ -1,7 +1,7 @@
 ---
 id: skill-10-functional-harmony-0d81fbea28
 purpose: 10 functional harmony
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
 requires: []
 links: ["skill-11-cadence-and-phrase-1dead49972"]
 ---

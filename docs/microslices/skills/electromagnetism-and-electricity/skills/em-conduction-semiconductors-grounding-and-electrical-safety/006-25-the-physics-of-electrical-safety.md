@@ -1,7 +1,7 @@
 ---
 id: skill-25-the-physics-of-electrical-safety-bb63a53614
 purpose: 25 the physics of electrical safety
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-conduction-semiconductors-grounding-and-electrical-safety/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-conduction-semiconductors-grounding-and-electrical-safety/SKILL.md
 requires: ["skill-24-grounding-shielding-and-emc-35fcd46460"]
 links: []
 ---

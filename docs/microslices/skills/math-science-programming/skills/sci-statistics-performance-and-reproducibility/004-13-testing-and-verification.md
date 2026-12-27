@@ -1,7 +1,7 @@
 ---
 id: skill-13-testing-and-verification-a58519bdbd
 purpose: 13 testing and verification
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
+source: plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
 requires: ["skill-12-data-i-o-and-units-4adaa9e87b"]
 links: ["skill-14-reproducibility-793922bcb7"]
 ---

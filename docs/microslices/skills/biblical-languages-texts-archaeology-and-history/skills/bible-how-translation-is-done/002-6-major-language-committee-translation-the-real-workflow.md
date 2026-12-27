@@ -1,7 +1,7 @@
 ---
 id: skill-6-major-language-committee-translation-the-real-workflow-3d03a190cc
 purpose: 6 major language committee translation the real workflow
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-how-translation-is-done/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-how-translation-is-done/SKILL.md
 requires: ["skill-part-ii-how-the-bible-is-actually-translated-0136b2c0ec"]
 links: ["skill-7-minority-language-field-translation-how-it-actually-works-in-2026-8d939c8bef"]
 ---

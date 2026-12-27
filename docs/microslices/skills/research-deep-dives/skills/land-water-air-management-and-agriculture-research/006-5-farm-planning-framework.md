@@ -1,7 +1,7 @@
 ---
 id: skill-5-farm-planning-framework-67cf16d75c
 purpose: 5 farm planning framework
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: ["skill-4-climate-resilience-and-adaptation-4e262c09fd"]
 links: ["skill-6-economics-and-decision-making-6270cf1dca"]
 ---

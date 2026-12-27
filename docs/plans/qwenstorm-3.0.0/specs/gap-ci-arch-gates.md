@@ -1,8 +1,15 @@
 ## Title
 ci: the seven-gate sweep runs on Arch Linux on every change
 
+**Decided 2026-12-26 (operator, in chat).** The sweep may have a PostgreSQL (a service
+container), in place of the "no service" rule below. The suite now runs in shards and `gates`
+only combines coverage, so "copied byte for byte from `gates`" reads: `tests-arch` runs the suite
+in the shards `tests` uses, and `gates-arch` runs every `Gate` step of `lint` and `gates` with the
+same `run` text, held by the meta-test. See ADR-0130's amendment of the same date. The text below
+is the plan as first written.
+
 ## Why
-Sub-doctrine 8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) makes Arch Linux the default
+Sub-doctrine 8.h (`docs/governance/doctrines.md:326-333`) makes Arch Linux the default
 sovereign operating system: "every feature works on Arch Linux … every change is proven on
 it". Every job in `.github/workflows/ci.yml` runs on `ubuntu-latest` (`:20`, `:32`, `:107`,
 `:144`, `:200`), apart from three codexloop rows on macOS (`:405-440`). No `archlinux`
@@ -11,7 +18,7 @@ appears in `.github/` (`issue-audit/gaps.md` F1, lines 342-347).
 GitHub has no Arch-hosted runner, so the job runs in the official `archlinux:base-devel`
 container. `fakes-ci-no-services` removes PostgreSQL from the default tier, so the sweep needs
 no service. The real-service integration tier stays on Ubuntu (`postgres-compatibility`).
-`ci.yml` is repository-local; vibey-gh does not render it (`src/vibey_tools/gh/README.md:974`).
+`ci.yml` is repository-local; vibey-gh does not render it (`docs/gh/README.md:974`).
 
 ## Required behaviour
 1. `.github/workflows/ci.yml` gains a job `gates-arch`, placed right after `gates` (`:30-102`):

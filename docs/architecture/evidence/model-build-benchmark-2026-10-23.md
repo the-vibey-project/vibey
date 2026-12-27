@@ -57,7 +57,7 @@ The harness, as run. It needs the `qwenloop` tenant on `PYTHONPATH` and the deri
 ```python
 import json, os, subprocess, sys, tempfile, time, pathlib, importlib.util
 
-TENANT = "/Users/adam/git/vibey-storm/text-protocol/src/vibey_runners/qwen"
+TENANT = "/Users/adam/git/vibey-storm/text-protocol/src/vibey/domain/qwenloop"
 PLAN = """Create two files in the current directory.
 
 1. slugify.py defining slugify(text: str) -> str. It lowercases the text, replaces every run of

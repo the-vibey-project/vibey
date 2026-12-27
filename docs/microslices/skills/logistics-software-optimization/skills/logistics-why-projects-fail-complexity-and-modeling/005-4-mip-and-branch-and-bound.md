@@ -1,7 +1,7 @@
 ---
 id: skill-4-mip-and-branch-and-bound-31adb61761
 purpose: 4 mip and branch and bound
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
 requires: ["skill-3-linear-programming-6ab356db91"]
 links: ["skill-5-modeling-well-6c1bfe7627"]
 ---

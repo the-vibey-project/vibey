@@ -4,7 +4,7 @@
 feat(gh): the forge adapter adds, removes and creates labels
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`)
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`)
 and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). The
 merge train, PR automation and issue automation label pull requests and create labels with raw
 `gh`: `vibey_gh/merge_train.py:93-105` (`pr edit N --add-label L`, then `label create L --color
@@ -16,7 +16,7 @@ D93F0B --description …` and a retry), `vibey_gh/pr_automation.py:734-739` (`pr
 with its first caller; this lane adds the three label verbs so parts 1, 4 and 5 can move off `gh`.
 
 ## Required behaviour
-Every path in this spec is relative to `src/vibey_tools/gh/` (package `vibey_gh`). Every verb
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`). Every verb
 returns `tuple[bool, str]`, answers `(False, problem)` on any transport or client problem, and
 never raises. Forgejo is the default adapter (8.b): implement and test it first. `{R}` =
 `self._repository()` (Forgejo), `{P}` = `self._project()` (GitLab). A label colour is given as six
@@ -225,7 +225,7 @@ attribute, never `mock.patch`, `MagicMock` or `AsyncMock`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_labels.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

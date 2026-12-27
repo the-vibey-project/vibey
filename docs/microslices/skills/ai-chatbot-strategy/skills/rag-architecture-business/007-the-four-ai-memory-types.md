@@ -1,7 +1,7 @@
 ---
 id: skill-the-four-ai-memory-types-dd049fa661
 purpose: the four ai memory types
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-embeddings-explained-for-business-7822da01d8"]
 links: ["skill-three-generations-of-rag-architecture-3e1541e503"]
 ---

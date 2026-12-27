@@ -7,7 +7,6 @@ fake queue; the harness leases it, delivers it, lets the lease lapse and deliver
 row (attempt 2) to a new handler instance."""
 
 import dataclasses
-from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,6 +16,7 @@ import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
 from tests.application.replay.harness import (
+    LEASE,
     CallBatches,
     ContentLedger,
     ReplayCase,
@@ -24,25 +24,46 @@ from tests.application.replay.harness import (
     assert_replay_is_idempotent,
     jobs_content,
 )
-from tests.application.test_build_decompose_handler import Decomposer, Specs, _item, spec
-from tests.application.test_build_implement_handler import FakeProvisioner, FakeWorktrees
-from tests.application.test_build_integrate_handler import FakeGateRunner as IntegrateGates
-from tests.application.test_build_integrate_handler import FakeIntegration, FakeTransitioner
-from tests.application.test_build_verify_handler import FakeGateRunner as VerifyGates
-from tests.application.test_build_verify_handler import FakeWorktrees as VerifyWorktrees
-from tests.application.test_design_handler import FakeDesignLedger, ScriptedQuestionProvider
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.build_integrate_handler import BuildIntegrateHandler, MergeOutcome
-from vibey.application.build_verify_handler import BuildVerifyHandler, VerifyRepairPolicy
-from vibey.application.design import DESIGN_STAGES
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.worker import Park
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from tests.application.test_build_decompose_handler import (
+    Decomposer,
+    Specs,
+    _item,
+    spec,
+)
+from tests.application.test_build_verify_handler import (
+    InMemoryWorktrees as VerifyWorktrees,
+)
+from tests.fakes.build import (
+    InMemoryIntegrationBranch,
+    InMemoryWorktrees,
+    RecordingProvisioner,
+    ScriptedGateRunner,
+)
+from tests.fakes.design import ScriptedQuestionProvider
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.gate_result import GateResult
+from vibey.application.engine.models.merge_outcome import MergeOutcome
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
+from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class _Clock:
@@ -74,12 +95,12 @@ def _decompose(scratch: Path) -> ReplayRig:
 def _design_handler_factory(
     jobs: FakeJobRepository,
     gates: FakeHumanGateRepository,
-    ledger: FakeDesignLedger,
+    ledger: InMemoryLedgerRepository,
     interviewer: EngineId,
 ):  # type: ignore[no-untyped-def]
     def handler() -> DesignInterviewHandler:
         return DesignInterviewHandler(
-            ledger=ledger,
+            ledger=LedgerViews.design(ledger),
             jobs=jobs,
             gates=gates,
             questions=ScriptedQuestionProvider(),
@@ -97,12 +118,12 @@ def _design_interview(scratch: Path) -> ReplayRig:
     job = replace(make_job(project_id), phase=Phase.DESIGN, kind="design.interview")
     jobs = FakeJobRepository([job])
     gates = FakeHumanGateRepository()
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = _design_handler_factory(jobs, gates, ledger, EngineId.CLAUDELOOP)
 
     async def answer_every_stage() -> None:
         scripted = handler()
-        for index, _stage in enumerate(DESIGN_STAGES):
+        for index, _stage in enumerate(Design.DESIGN_STAGES):
             parked = await scripted.handle(job)
             assert isinstance(parked, Park)
             raised = await gates.raise_gate(project_id, job.id, parked.request)
@@ -130,7 +151,7 @@ def _design_question_batch(scratch: Path) -> ReplayRig:
     """The first delivery asks stage one and parks; the redelivery must not ask it again."""
     job = replace(make_job(uuid4()), phase=Phase.DESIGN, kind="design.interview")
     jobs = FakeJobRepository([job])
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = _design_handler_factory(jobs, FakeHumanGateRepository(), ledger, EngineId.CODEXLOOP)
 
     return ReplayRig(
@@ -149,7 +170,7 @@ def _implement(scratch: Path) -> ReplayRig:
     """A redelivery arrives as attempt 2, which the handler's effort ladder and cost
     projection branch on (``job.attempts``)."""
     ledger = ContentLedger()
-    worktrees = FakeWorktrees(scratch)
+    worktrees = InMemoryWorktrees(scratch)
     job = replace(
         make_job(uuid4()),
         kind="build.implement",
@@ -161,8 +182,10 @@ def _implement(scratch: Path) -> ReplayRig:
     def handler() -> BuildImplementHandler:
         return BuildImplementHandler(
             worktrees=worktrees,
-            provisioner=FakeProvisioner(),
-            engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=scratch / "engine"),
+            provisioner=RecordingProvisioner(),
+            engine=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
+            ),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
@@ -182,8 +205,7 @@ def _integrate(scratch: Path) -> ReplayRig:
     """The last integrate of the cycle: it records gate evidence, moves the project to
     REVIEW and enqueues the review entry."""
     ledger = ContentLedger()
-    transitioner = FakeTransitioner()
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=scratch)
+    integration = InMemoryIntegrationBranch(scratch, default=MergeOutcome(ok=True, detail=""))
     job = replace(
         make_job(uuid4()),
         kind="build.integrate",
@@ -191,15 +213,20 @@ def _integrate(scratch: Path) -> ReplayRig:
         payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
     )
     jobs = FakeJobRepository([job])
+    now = _Clock().now()
+    projects = InMemoryProjectRepository(
+        stored=[ProjectRecord(job.project_id, "p", scratch, Phase.BUILD, 1, 3, {}, now, now)]
+    )
 
     def handler() -> BuildIntegrateHandler:
         return BuildIntegrateHandler(
             integration=integration,
-            gates=IntegrateGates(),
+            gates=ScriptedGateRunner(),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
-            projects=transitioner,
+            projects=projects,
+            ledger_reader=_ReaderOverLedger(ledger),
         )
 
     merges = CallBatches(lambda: integration.merged, expected_first=["item-1"])
@@ -239,8 +266,10 @@ def _verify(scratch: Path) -> ReplayRig:
     def handler() -> BuildVerifyHandler:
         return BuildVerifyHandler(
             worktrees=VerifyWorktrees(scratch),
-            gates=VerifyGates(),
-            reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=scratch / "engine"),
+            gates=ScriptedGateRunner(),
+            reviewer=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
+            ),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
@@ -282,56 +311,49 @@ class _ReaderOverLedger:
                 provenance=Provenance.AGENT,
                 produced_at=entry["at"],  # type: ignore[arg-type]
                 payload=entry["payload"],  # type: ignore[arg-type]
-                digest=digest_event(entry["payload"]),  # type: ignore[arg-type]
+                digest=Ledger.digest_event(entry["payload"]),  # type: ignore[arg-type]
             )
             for seq, entry in enumerate(self._ledger.entries, start=1)
         )
 
 
-def _integrate_failing(*, wired_like_production: bool) -> Callable[[Path], ReplayRig]:
-    """A merge that conflicts: the handler raises a finding and enqueues a repair session.
+def _integrate_failing(scratch: Path) -> ReplayRig:
+    """A merge that conflicts: the handler raises a finding and enqueues a repair session,
+    reading its own finding back through the ledger reader every ``BuildIntegrateHandler``
+    takes, so the redelivery enqueues nothing more and defers ("repair in flight")."""
+    ledger = ContentLedger()
+    job = replace(
+        make_job(uuid4()),
+        kind="build.integrate",
+        work_item_id="item-1",
+        payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
+    )
+    jobs = FakeJobRepository([job])
+    integration = InMemoryIntegrationBranch(
+        scratch, default=MergeOutcome(ok=False, detail="conflict in greet.py")
+    )
 
-    ``wired_like_production`` gives it the ledger reader bootstrap wires (``ledger_reader=
-    resources.ledger``): the redelivery reads its first delivery's open finding, enqueues
-    nothing more and defers ("repair in flight"). Without a reader (the constructor's default)
-    the handler has no memory of its own finding (finding F-8-4, #1890)."""
-
-    def build(scratch: Path) -> ReplayRig:
-        ledger = ContentLedger()
-        job = replace(
-            make_job(uuid4()),
-            kind="build.integrate",
-            work_item_id="item-1",
-            payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
-        )
-        jobs = FakeJobRepository([job])
-        integration = FakeIntegration(
-            merge_outcome=MergeOutcome(ok=False, detail="conflict in greet.py"), path=scratch
-        )
-
-        def handler() -> BuildIntegrateHandler:
-            return BuildIntegrateHandler(
-                integration=integration,
-                gates=IntegrateGates(),
-                ledger=ledger,
-                jobs=jobs,
-                clock=_Clock(),
-                ledger_reader=_ReaderOverLedger(ledger) if wired_like_production else None,
-            )
-
-        return ReplayRig(
-            handler=handler(),
-            job=job,
+    def handler() -> BuildIntegrateHandler:
+        return BuildIntegrateHandler(
+            integration=integration,
+            gates=ScriptedGateRunner(),
+            ledger=ledger,
             jobs=jobs,
-            redeliver=handler,
-            # see #1887; tighten to exact entries once the ledger dedupes on identity
-            snapshot=lambda: {
-                "ledger": ledger.after_delivery(),
-                "jobs": jobs_content(jobs, job.id),
-            },
+            clock=_Clock(),
+            ledger_reader=_ReaderOverLedger(ledger),
         )
 
-    return build
+    return ReplayRig(
+        handler=handler(),
+        job=job,
+        jobs=jobs,
+        redeliver=handler,
+        # see #1887; tighten to exact entries once the ledger dedupes on identity
+        snapshot=lambda: {
+            "ledger": ledger.after_delivery(),
+            "jobs": jobs_content(jobs, job.id),
+        },
+    )
 
 
 def _verify_failing(scratch: Path) -> ReplayRig:
@@ -352,8 +374,10 @@ def _verify_failing(scratch: Path) -> ReplayRig:
     def handler() -> BuildVerifyHandler:
         return BuildVerifyHandler(
             worktrees=VerifyWorktrees(scratch),
-            gates=VerifyGates(returncode=1, stderr="assert 1 == 2"),
-            reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=scratch / "engine"),
+            gates=ScriptedGateRunner(default=GateResult(1, "", "assert 1 == 2")),
+            reviewer=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
+            ),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
@@ -377,11 +401,13 @@ def _verify_failing(scratch: Path) -> ReplayRig:
 CASES = (
     ReplayCase(name="the fan-out of work items", kind="build_decompose", build=_decompose),
     ReplayCase(
-        name="an interview that has asked and parked", kind="design", build=_design_question_batch
+        name="an interview that has asked and parked",
+        kind="design_interview",
+        build=_design_question_batch,
     ),
     ReplayCase(
         name="a finished interview that fans out the follow-up jobs",
-        kind="design",
+        kind="design_interview",
         build=_design_interview,
     ),
     ReplayCase(name="a session that enqueues its verify", kind="build_implement", build=_implement),
@@ -399,7 +425,7 @@ CASES = (
     ReplayCase(
         name="a conflicting merge raises a finding and enqueues one repair",
         kind="build_integrate",
-        build=_integrate_failing(wired_like_production=True),
+        build=_integrate_failing,
     ),
 )
 
@@ -411,28 +437,19 @@ async def test_a_redelivered_job_leaves_what_one_delivery_left(
     await assert_replay_is_idempotent(case, tmp_path)
 
 
-# F-8-4 (#1890): a BuildIntegrateHandler built without a ledger reader (its constructor's
-# default; bootstrap always passes one) mints `f_integrate_<item>_<uuid4>` and keys the repair
-# `build.implement` on it, so a redelivery raises a second finding and enqueues a second
-# repair job. With the reader the redelivery finds the open finding and defers, which is the
-# production case above. build_verify has no such path: without its repair policy it fails
-# the job and raises nothing, and its policy carries the reader. A strict xfail: the day the id
-# is derived from the job, this passes, fails, and its mark has to go.
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="F-8-4 #1890: no ledger reader, so a redelivery raises a second finding and repair",
-)
-async def test_an_integrate_without_a_ledger_reader_repairs_twice(tmp_path: Path) -> None:
-    case = ReplayCase(
-        name="a conflicting merge, no ledger reader",
-        kind="finding",
-        build=_integrate_failing(wired_like_production=False),
-    )
-    await assert_replay_is_idempotent(case, tmp_path)
-
-
 def test_every_case_defined_here_is_run() -> None:
     defined = [value for value in globals().values() if isinstance(value, ReplayCase)]
     assert defined == []  # no stray module-level case outside CASES
     assert len(CASES) == len({(case.kind, case.name) for case in CASES})
+
+
+async def test_a_redelivered_integrate_records_its_gate_results_once(tmp_path: Path) -> None:
+    rig = _integrate(tmp_path)
+    await rig.handler.handle(rig.jobs.lease(rig.job.id, owner="worker-1", lease=LEASE))
+    rig.jobs.expire_lease(rig.job.id)
+    await rig.jobs.reap()  # the worker died before acking
+    rig.jobs.make_all_due()
+    await rig.redeliver().handle(rig.jobs.lease(rig.job.id, owner="worker-2", lease=LEASE))
+
+    entries = rig.handler._ledger.entries  # both deliveries share this ledger
+    assert [e["payload"]["artifact_id"] for e in entries] == ["integrate-gates-item-1"]

@@ -1,7 +1,7 @@
 ---
 id: skill-6-building-services-mep-and-fire-safety-8bf3a323cc
 purpose: 6 building services mep and fire safety
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-services-sequencing-and-codes/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-services-sequencing-and-codes/SKILL.md
 requires: []
 links: ["skill-7-construction-sequencing-codes-and-permitting-723e9e9178"]
 ---

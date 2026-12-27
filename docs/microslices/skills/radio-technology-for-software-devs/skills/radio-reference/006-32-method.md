@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-b77b9aacd4
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
 requires: ["skill-31-quick-reference-f09b0dbc77"]
 links: []
 ---

@@ -2,7 +2,7 @@
 feat(test-harness): the harness service consumes one machine's queue, one run at a time
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:271-286`): "a single instance per
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:271-286`): "a single instance per
 deployment … takes its work from a queue on the bus surface", and a run that dies is "moved to a
 dead-letter queue with its evidence … never silently dropped". Draft ADR-0045 §9 and §12 set out
 how the service handles each request:

@@ -1,7 +1,7 @@
 ---
 id: skill-1-choose-the-protocol-shape-before-touching-crypto-de285f9273
 purpose: 1 choose the protocol shape before touching crypto
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: []
 links: ["skill-2-the-cryptography-stack-as-checklists-ae51596a6c"]
 ---

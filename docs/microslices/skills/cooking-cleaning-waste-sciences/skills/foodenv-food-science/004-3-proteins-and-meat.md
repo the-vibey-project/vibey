@@ -1,7 +1,7 @@
 ---
 id: skill-3-proteins-and-meat-b99d60ff62
 purpose: 3 proteins and meat
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-2-heat-transfer-7e4213b2dd"]
 links: ["skill-4-browning-bfded1d496"]
 ---

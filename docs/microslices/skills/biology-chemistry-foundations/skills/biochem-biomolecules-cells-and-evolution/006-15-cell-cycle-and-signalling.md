@@ -1,7 +1,7 @@
 ---
 id: skill-15-cell-cycle-and-signalling-574678ff11
 purpose: 15 cell cycle and signalling
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
 requires: ["skill-14-cell-architecture-6a88ecb50e"]
 links: ["skill-16-evolution-026c0e917a"]
 ---

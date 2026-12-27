@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-dc70ff65d0
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
 requires: ["skill-29-sources-ea6514bdf3"]
 links: ["skill-31-method-4124361a26"]
 ---

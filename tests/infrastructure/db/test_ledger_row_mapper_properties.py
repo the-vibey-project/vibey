@@ -6,9 +6,8 @@ for the row, as the existing forward-compatibility property does. `to_drafts` ha
 persisted events back as drafts, and appending those drafts to the in-memory ledger (held
 to PostgreSQL's behaviour by tests/contracts) must write the events down again.
 
-Nothing here reaches PostgreSQL, so the payload floats are unrestricted. A property that
-did would have to keep floats of magnitude 1e16 and up, and -0.0, out of its payloads,
-because jsonb rewrites them on read-back (vibey#1883).
+Nothing here reaches PostgreSQL, so the payload floats are unrestricted. Appending
+rewrites them as jsonb would (vibey#1883), and compares equal all the same.
 """
 
 import asyncio
@@ -23,16 +22,15 @@ from hypothesis import strategies as st
 
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.ledger_strategies import ledger_events, plain_payloads
-from vibey.domain.engine import UnrecognizedEngineId
-from vibey.domain.ledger import (
-    LedgerEvent,
-    UnrecognizedEventKind,
-    UnrecognizedProvenance,
-    digest_event,
-)
-from vibey.domain.phase import UnrecognizedPhase
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, to_drafts
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.services.jsonb_payload import JsonbPayload
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000001883")
 
@@ -81,7 +79,7 @@ def _ledgers(draw: st.DrawFn, *, unknown_values: bool = False) -> tuple[LedgerEv
 def _append_all(events: tuple[LedgerEvent, ...]) -> tuple[LedgerEvent, ...]:
     async def run() -> tuple[LedgerEvent, ...]:
         ledger = InMemoryLedgerRepository(projects=[PROJECT])
-        for draft in to_drafts(events):
+        for draft in LedgerRepository.to_drafts(events):
             await ledger.append(draft)
         return await ledger.all_for_project(PROJECT)
 
@@ -90,7 +88,7 @@ def _append_all(events: tuple[LedgerEvent, ...]) -> tuple[LedgerEvent, ...]:
 
 @given(event=ledger_events(unknown_values=True))
 def test_a_row_maps_to_the_event_it_was_written_from(event: LedgerEvent) -> None:
-    mapped = EVENT_ROWS.to_event(_row(event))  # type: ignore[arg-type]
+    mapped = LedgerRepository.event_rows().to_event(_row(event))  # type: ignore[arg-type]
     assert mapped == event
     assert type(mapped.phase) is type(event.phase)
     assert type(mapped.kind) is type(event.kind)
@@ -104,18 +102,20 @@ def test_appending_the_drafts_of_a_ledger_writes_the_ledger_again(
     events: tuple[LedgerEvent, ...],
 ) -> None:
     """Everything but the event ids, which the ledger mints, and the instants, which come
-    back in UTC, is what was written; the digests are recomputed, and agree."""
+    back in UTC, is what was written; the digests are recomputed over what is stored, and
+    agree."""
     again = _append_all(events)
     assert [replace(e, event_id=UUID(int=0)) for e in again] == [
         replace(
             e,
             event_id=UUID(int=0),
             produced_at=e.produced_at.astimezone(UTC),
-            payload=json.loads(json.dumps(e.payload)),
+            payload=JsonbPayload.stored_form(e.payload),
+            digest=Ledger.digest_event(JsonbPayload.stored_form(e.payload)),
         )
         for e in events
     ]
-    assert all(e.digest == digest_event(e.payload) for e in again)
+    assert all(e.digest == Ledger.digest_event(e.payload) for e in again)
 
 
 @given(
@@ -130,7 +130,7 @@ def test_a_secret_key_is_redacted_on_append_and_the_digest_follows_the_stored_pa
     (stored,) = _append_all((event,))
     assert stored.payload != event.payload
     assert "hunter2" not in json.dumps(stored.payload)
-    assert stored.digest == digest_event(stored.payload)
+    assert stored.digest == Ledger.digest_event(stored.payload)
     assert stored.digest != event.digest
 
 
@@ -139,7 +139,7 @@ def test_a_secret_key_is_redacted_on_append_and_the_digest_follows_the_stored_pa
 def test_a_draft_of_an_event_carries_no_state_the_event_lacks(
     events: tuple[LedgerEvent, ...],
 ) -> None:
-    drafts = to_drafts(events)
+    drafts = LedgerRepository.to_drafts(events)
     assert drafts == tuple(
         LedgerEventDraft(
             project_id=e.project_id,
@@ -177,6 +177,6 @@ def test_a_value_this_vibey_does_not_know_is_read_but_never_written_back(
 ) -> None:
     if any(_is_unrecognized(event) for event in events):
         with pytest.raises(ValueError, match="does not know"):
-            to_drafts(events)
+            LedgerRepository.to_drafts(events)
     else:
-        assert len(to_drafts(events)) == len(events)
+        assert len(LedgerRepository.to_drafts(events)) == len(events)

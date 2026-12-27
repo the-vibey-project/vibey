@@ -1,18 +1,16 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from uuid import UUID
 
-from vibey.domain.errors import (
-    BudgetExceeded,
-    CheckoutHeld,
-    EscalationExhausted,
-    HandoffRejected,
-    IllegalTransitionError,
-    InvalidPhaseError,
-    InvalidSpecError,
-    NoEligibleEngine,
-    SovereignResearchUnavailable,
-    VibeyError,
-)
+from vibey.domain.engine.models.budget_exceeded import BudgetExceeded
+from vibey.domain.engine.models.checkout_held import CheckoutHeld
+from vibey.domain.engine.models.escalation_exhausted import EscalationExhausted
+from vibey.domain.engine.models.handoff_rejected import HandoffRejected
+from vibey.domain.engine.models.illegal_transition_error import IllegalTransitionError
+from vibey.domain.engine.models.invalid_phase_error import InvalidPhaseError
+from vibey.domain.engine.models.invalid_spec_error import InvalidSpecError
+from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
+from vibey.domain.engine.models.sovereign_research_unavailable import SovereignResearchUnavailable
+from vibey.domain.engine.models.vibey_error import VibeyError
 
 
 def test_vibey_error_is_an_exception() -> None:

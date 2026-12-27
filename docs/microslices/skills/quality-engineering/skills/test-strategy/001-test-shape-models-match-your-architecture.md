@@ -1,7 +1,7 @@
 ---
 id: skill-test-shape-models-match-your-architecture-642ec36b9c
 purpose: test shape models match your architecture
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: []
 links: ["skill-smurf-test-portfolio-health-evaluation-c360743786"]
 ---

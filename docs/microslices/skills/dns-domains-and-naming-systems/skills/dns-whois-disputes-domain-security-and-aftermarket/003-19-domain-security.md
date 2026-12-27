@@ -1,7 +1,7 @@
 ---
 id: skill-19-domain-security-c29727734e
 purpose: 19 domain security
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
 requires: ["skill-18-disputes-5a469f33dc"]
 links: ["skill-20-the-aftermarket-07a4850ce8"]
 ---

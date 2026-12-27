@@ -4,8 +4,8 @@ feat(install): the paid engines' vendor CLIs are opt-in, one per engine, from Ho
 ## Why
 The paid loop engines are `claudeloop`, `codexloop`, `cursorloop` and `agyloop`. They ship
 inside vibey (ADR-0037), but each drives a vendor CLI that vibey does not ship:
-- `claude` (`src/vibey_runners/claude`);
-- `codex` (`src/vibey_runners/codex/src/codexloop/infrastructure/agent/argv.py:71`);
+- `claude` (`src/vibey/domain/claudeloop`);
+- `codex` (`src/vibey/infrastructure/codexloop/agent/argv.py:71`);
 - Cursor's agent (`src/vibey_runners/cursor/src/cursorloop/infrastructure/agent/cli_fallback.py:34`);
 - `agy` (`src/vibey_runners/agy`).
 

@@ -1,7 +1,7 @@
 ---
 id: skill-13-printers-and-scanners-dc0ca49b59
 purpose: 13 printers and scanners
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-audio-printers-storage-controllers-and-haptics/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-audio-printers-storage-controllers-and-haptics/SKILL.md
 requires: ["skill-12-audio-interfaces-0a99455689"]
 links: ["skill-14-storage-capture-and-everything-else-4fb324bfba"]
 ---

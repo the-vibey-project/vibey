@@ -1,7 +1,7 @@
 ---
 id: skill-5-inner-products-and-orthogonality-c9d2893bd6
 purpose: 5 inner products and orthogonality
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-inner-products-svd-and-numerical-reality/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-inner-products-svd-and-numerical-reality/SKILL.md
 requires: []
 links: ["skill-6-spectral-theorem-and-svd-8d6d3237d0"]
 ---

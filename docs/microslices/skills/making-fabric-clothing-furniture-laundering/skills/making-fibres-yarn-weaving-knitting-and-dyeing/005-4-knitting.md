@@ -1,7 +1,7 @@
 ---
 id: skill-4-knitting-6312e3324b
 purpose: 4 knitting
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: ["skill-3-weaving-46ee81d77d"]
 links: ["skill-5-nonwovens-and-felt-1eced5c8eb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-heat-illness-480ebb0959
 purpose: 11 heat illness
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
+source: plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
 requires: ["skill-10-field-medical-priorities-092d2aa819"]
 links: ["skill-12-animals-in-proportion-28c3ac8b5c"]
 ---

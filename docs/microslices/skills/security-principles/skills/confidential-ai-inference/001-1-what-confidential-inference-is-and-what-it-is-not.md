@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-confidential-inference-is-and-what-it-is-not-eaa6c32a35
 purpose: 1 what confidential inference is and what it is not
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: []
 links: ["skill-2-threat-model-parties-assets-and-the-trust-you-cannot-remove-41c68db807"]
 ---

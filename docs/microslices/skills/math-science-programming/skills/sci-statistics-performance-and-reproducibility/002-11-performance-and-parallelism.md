@@ -1,7 +1,7 @@
 ---
 id: skill-11-performance-and-parallelism-36e18650e2
 purpose: 11 performance and parallelism
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
+source: plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
 requires: ["skill-10-statistics-and-uncertainty-b70b7cd8ad"]
 links: ["skill-12-data-i-o-and-units-4adaa9e87b"]
 ---

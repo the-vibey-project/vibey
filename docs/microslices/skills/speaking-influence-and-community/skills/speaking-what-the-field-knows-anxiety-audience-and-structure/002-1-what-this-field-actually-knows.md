@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-this-field-actually-knows-87c4c237cf
 purpose: 1 what this field actually knows
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
 requires: ["skill-0-routing-1d427b1870"]
 links: ["skill-2-speech-anxiety-c0115a7225"]
 ---

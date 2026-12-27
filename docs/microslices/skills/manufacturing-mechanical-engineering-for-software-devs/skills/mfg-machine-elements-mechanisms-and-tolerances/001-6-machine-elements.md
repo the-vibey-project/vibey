@@ -1,7 +1,7 @@
 ---
 id: skill-6-machine-elements-a3309a4363
 purpose: 6 machine elements
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-machine-elements-mechanisms-and-tolerances/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-machine-elements-mechanisms-and-tolerances/SKILL.md
 requires: []
 links: ["skill-7-mechanisms-and-kinematics-f0bafc02d5"]
 ---

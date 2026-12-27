@@ -1,7 +1,7 @@
 ---
 id: skill-16-water-and-maritime-c2cc932c7d
 purpose: 16 water and maritime
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
+source: plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
 requires: ["skill-15-tropical-b5c1521f0f"]
 links: ["skill-17-urban-and-disaster-742698cae9"]
 ---

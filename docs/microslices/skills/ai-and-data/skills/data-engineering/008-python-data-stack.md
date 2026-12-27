@@ -1,7 +1,7 @@
 ---
 id: skill-python-data-stack-328ad25db7
 purpose: python data stack
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-data-quality-layered-approach-625fecd953"]
 links: ["skill-data-quality-at-scale-pydantic-vs-pandera-b3273d4bd2"]
 ---

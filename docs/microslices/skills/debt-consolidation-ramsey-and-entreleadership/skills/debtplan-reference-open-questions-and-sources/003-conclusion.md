@@ -1,7 +1,7 @@
 ---
 id: skill-conclusion-e246659345
 purpose: conclusion
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
 requires: ["skill-glossary-9c31b0e353"]
 links: ["skill-sources-472c0ecbea"]
 ---

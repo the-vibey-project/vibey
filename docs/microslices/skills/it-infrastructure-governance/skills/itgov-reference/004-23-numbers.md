@@ -1,7 +1,7 @@
 ---
 id: skill-23-numbers-e20e92e702
 purpose: 23 numbers
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
 requires: ["skill-22-misconceptions-6ceb4cacbe"]
 links: ["skill-24-books-21e4cdfe78"]
 ---

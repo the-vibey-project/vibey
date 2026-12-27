@@ -1,7 +1,7 @@
 ---
 id: skill-release-graph-45a35465c1
 purpose: release graph
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-the-governing-rule-no-invisible-manual-state-a90d84f9d7"]
 links: ["skill-gate-0-source-and-manuscript-audit-e7687b5dfd"]
 ---

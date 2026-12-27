@@ -1,7 +1,7 @@
 ---
 id: skill-2-e-e-architecture-71d8441289
 purpose: 2 e e architecture
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
+source: plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
 requires: ["skill-1-what-makes-it-different-b38eb12c4f"]
 links: ["skill-3-buses-and-networking-a343fc18a6"]
 ---

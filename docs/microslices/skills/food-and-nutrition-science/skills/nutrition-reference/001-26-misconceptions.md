@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-2761e2fcfe
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
 requires: []
 links: ["skill-27-numbers-1a08afdf1b"]
 ---

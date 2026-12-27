@@ -1,7 +1,7 @@
 ---
 id: skill-12-security-sandboxing-and-privacy-fcb530a478
 purpose: 12 security sandboxing and privacy
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-packaging-security-and-testing/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-packaging-security-and-testing/SKILL.md
 requires: ["skill-11-auto-update-5e76479800"]
 links: ["skill-13-testing-debugging-and-ci-9f8b60962a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-digital-signatures-25c8913838
 purpose: 10 digital signatures
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-symmetric-aead-public-key-and-signatures/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-symmetric-aead-public-key-and-signatures/SKILL.md
 requires: ["skill-9-key-exchange-and-forward-secrecy-dc113217e0"]
 links: []
 ---

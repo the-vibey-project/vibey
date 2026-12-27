@@ -1,7 +1,7 @@
 ---
 id: skill-onboarding-and-open-source-contribution-8bad7cb779
 purpose: onboarding and open source contribution
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-interfaces-onboarding-and-agents/SKILL.md
+source: plugins/developer-experience/skills/devex-interfaces-onboarding-and-agents/SKILL.md
 requires: ["skill-interfaces-web-ui-tui-accessibility-1010febab1"]
 links: ["skill-ai-agent-ergonomics-0c1fe09f24"]
 ---

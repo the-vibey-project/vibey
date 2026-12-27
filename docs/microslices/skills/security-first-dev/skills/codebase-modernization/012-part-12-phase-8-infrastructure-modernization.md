@@ -1,7 +1,7 @@
 ---
 id: skill-part-12-phase-8-infrastructure-modernization-c2ad404feb
 purpose: part 12 phase 8 infrastructure modernization
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-11-phase-7-devsecops-pipeline-installation-270a561894"]
 links: ["skill-part-13-migration-execution-protocol-9-steps-83be15c33a"]
 ---

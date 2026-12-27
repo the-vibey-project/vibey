@@ -1,7 +1,7 @@
 ---
 id: skill-key-sources-and-authorities-8f45efab91
 purpose: key sources and authorities
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-expert-s-diagnostic-questions-8f19f04847"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-financing-a232d93f5d
 purpose: 19 financing
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
 requires: ["skill-18-value-offer-and-loi-658c714f8e"]
 links: ["skill-20-due-diligence-closing-and-transition-1ddbfa058a"]
 ---

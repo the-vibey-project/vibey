@@ -7,7 +7,7 @@ ADR-0046 lane L18f (slug `loops-cli-provider-name`).
 Draft ADR-0046's *Migration* table (`specs/ADR-two-loops.md`): `--provider qwenloop` becomes
 `--provider sovereignloop`, the old spelling "accepted with a warning", through all of 3.x.
 Sub-doctrine 8.b makes `sovereignloop` the default for every phase
-(`src/vibey_tools/gh/docs/doctrines.md:128-131`), and 12.c (`:455`) forbids dropping the old
+(`docs/governance/doctrines.md:128-131`), and 12.c (`:455`) forbids dropping the old
 spelling silently.
 
 At integration `d3b4a388`, in `src/vibey/cli/main.py`:

@@ -1,21 +1,21 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
 import json
+import os
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import RunSpec
-from vibey.application.worker import CapacityDeferred
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.infrastructure.engines.claudeloop_process import (
-    AsyncSubprocessExecutor,
-    ClaudeLoopProcess,
-    CommandResult,
-)
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.services.async_subprocess_executor import AsyncSubprocessExecutor
+from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
 
 
 class FakeExecutor:
@@ -28,21 +28,15 @@ class FakeExecutor:
         return self.result
 
 
-class CancellingSubprocess:
-    returncode = None
+_PRINT_ENV = "import json, os; print(json.dumps(dict(os.environ)))"
 
-    def __init__(self) -> None:
-        self.terminated = False
-        self.waited = False
 
-    async def communicate(self):  # type: ignore[no-untyped-def]
-        raise asyncio.CancelledError
-
-    def terminate(self) -> None:
-        self.terminated = True
-
-    async def wait(self) -> None:
-        self.waited = True
+def _program(tmp_path: Path, name: str, body: str) -> str:
+    """A real executable for a test to run: hermetic, and nothing is patched."""
+    path = tmp_path / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
 
 
 def spec(tmp_path: Path) -> RunSpec:
@@ -55,17 +49,19 @@ def spec(tmp_path: Path) -> RunSpec:
     )
 
 
-async def test_cancelling_executor_terminates_and_reaps_its_child(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    child = CancellingSubprocess()
+async def test_cancelling_executor_terminates_and_reaps_its_child(tmp_path: Path) -> None:
+    pid_file = tmp_path / "pid"
+    program = _program(tmp_path, "claudeloop", f"echo $$ > '{pid_file}'; exec sleep 30")
+    running = asyncio.create_task(AsyncSubprocessExecutor().execute((program, "run")))
+    while not (pid_file.exists() and pid_file.read_text().strip()):
+        await asyncio.sleep(0.01)
 
-    async def fake_create(*args, **kwargs):  # type: ignore[no-untyped-def]
-        return child
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
+    running.cancel()
     with pytest.raises(asyncio.CancelledError):
-        await AsyncSubprocessExecutor().execute(("claudeloop", "run"))
-    assert child.terminated
-    assert child.waited
+        await running
+
+    with pytest.raises(ProcessLookupError):  # terminated and reaped
+        os.kill(int(pid_file.read_text()), 0)
 
 
 async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
@@ -95,8 +91,6 @@ async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
             str(plan),
             "--run-id",
             "00000000-0000-0000-0000-000000000123",
-            "--web-search",
-            "--deep-research",
             "--preset",
             "medium",
             "--effort",
@@ -110,6 +104,7 @@ async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
             "--no-auto-model",
             "--max-wait",
             "1",
+            "--web-search",
         )
     ]
     assert result.run_id == run_id
@@ -281,18 +276,9 @@ def test_constructor_rejects_missing_or_excessive_safety_caps(turns: int, dollar
 # --- AsyncSubprocessExecutor normal path ------------------------------------
 
 
-async def test_async_subprocess_executor_normal_path(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    class FakeProc:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"output\n", b"err\n"
-
-    async def fake_create(*args, **kwargs):  # type: ignore[no-untyped-def]
-        return FakeProc()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    result = await AsyncSubprocessExecutor().execute(("echo", "hi"))
+async def test_async_subprocess_executor_normal_path() -> None:
+    script = "import sys; print('output'); print('err', file=sys.stderr)"
+    result = await AsyncSubprocessExecutor().execute((sys.executable, "-c", script))
     assert result.returncode == 0
     assert result.stdout == "output\n"
     assert result.stderr == "err\n"
@@ -369,23 +355,26 @@ async def test_capacity_deferred_skips_non_rejected_rate_limit(tmp_path: Path) -
 
 
 async def test_last_response_returns_empty_when_events_file_missing(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
+    from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
-    assert _last_response(tmp_path / "nonexistent.jsonl") == ""
+    assert ClaudeloopProcess._last_response(tmp_path / "nonexistent.jsonl", PlainFiles()) == ""
 
 
 async def test_last_response_skips_non_dict_payloads(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
+    from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
         json.dumps({"event_type": "chatter.assistant", "payload": "string-not-dict"}) + "\n"
     )
-    assert _last_response(events_file) == ""
+    assert ClaudeloopProcess._last_response(events_file, PlainFiles()) == ""
 
 
 async def test_last_response_returns_result_message(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
+    from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
@@ -396,7 +385,7 @@ async def test_last_response_returns_result_message(tmp_path: Path) -> None:
             }
         )
     )
-    assert _last_response(events_file) == "answer"
+    assert ClaudeloopProcess._last_response(events_file, PlainFiles()) == "answer"
 
 
 # --- _find_reusable_result edge cases ----------------------------------------
@@ -454,28 +443,28 @@ async def test_find_reusable_skips_missing_meta_json(tmp_path: Path) -> None:
 
 
 def test_looks_structured_rejects_unclosed_fence() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
-    assert _looks_structured('```json\n{"a":1}') is False
+    assert ClaudeloopProcess._looks_structured('```json\n{"a":1}') is False
 
 
 def test_looks_structured_rejects_non_dict() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
-    assert _looks_structured("[1, 2, 3]") is False
+    assert ClaudeloopProcess._looks_structured("[1, 2, 3]") is False
 
 
 def test_looks_structured_rejects_invalid_json() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
-    assert _looks_structured("not json at all") is False
+    assert ClaudeloopProcess._looks_structured("not json at all") is False
 
 
 def test_reported_run_id_skips_invalid_format() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _reported_run_id
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
     stderr = "Run id: !!!invalid\nRun id: valid-20260814T120000Z\n"
-    assert _reported_run_id(stderr) == "valid-20260814T120000Z"
+    assert ClaudeloopProcess._reported_run_id(stderr) == "valid-20260814T120000Z"
 
 
 async def test_find_reusable_skips_plan_outside_plans_root(tmp_path: Path) -> None:
@@ -622,61 +611,44 @@ async def test_the_design_session_is_spawned_with_claudeloops_environment_only(
 ) -> None:
     """DESIGN and DECOMPOSE run claudeloop too, and it runs shell commands the model
     chose. It gets claudeloop's allow-listed environment, not the worker's copy."""
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-    from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
+    from vibey.infrastructure.engine.services.engine_environment_policy import (
+        EngineEnvironmentPolicy,
+    )
 
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://vibey:secret@db/vibey")
     monkeypatch.setenv("GH_TOKEN", "ghp_secret")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "own-credential")
-    captured: dict[str, object] = {}
+    result = await AsyncSubprocessExecutor().execute((sys.executable, "-c", _PRINT_ENV))
 
-    class _Done:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"", b""
-
-    async def fake_create(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        return _Done()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    await AsyncSubprocessExecutor().execute(("claudeloop", "run"))
-
-    env = captured["env"]
-    assert isinstance(env, dict)
-    assert env == EngineEnvironmentPolicy().environment(CLAUDELOOP).build()
+    env = json.loads(result.stdout)
+    built = EngineEnvironmentPolicy().environment(ClaudeloopLocalDescriptors.CLAUDELOOP).build()
+    assert built.items() <= env.items()
     assert env["ANTHROPIC_API_KEY"] == "own-credential"
     assert "VIBEY_PG_URL" not in env
     assert "GH_TOKEN" not in env
 
 
-async def test_an_injected_environment_is_the_one_used(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _Done:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"", b""
-
+async def test_an_injected_environment_is_the_one_used() -> None:
     class _Fixed:
         def build(self) -> dict[str, str]:
             return {"ONLY": "this"}
 
-    async def fake_create(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        return _Done()
+    result = await AsyncSubprocessExecutor(environment=_Fixed()).execute(
+        (sys.executable, "-c", _PRINT_ENV)
+    )
 
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    await AsyncSubprocessExecutor(environment=_Fixed()).execute(("claudeloop", "run"))
+    env = json.loads(result.stdout)
+    assert env["ONLY"] == "this"
+    assert "HOME" not in env
 
-    assert captured["env"] == {"ONLY": "this"}
 
-
-async def test_a_run_not_asked_for_web_search_still_has_it(tmp_path: Path) -> None:
-    """Every lane is given web search (#1666), so a caller that did not ask for it gets it
-    from the engine's descriptor, once."""
+async def test_a_run_not_asked_for_web_search_is_not_given_it(tmp_path: Path) -> None:
+    """The descriptor no longer gives every claudeloop run `--web-search` and
+    `--deep-research` (SP-LOOPS Phase 4, R4), so only a caller that asks for web search, as
+    DESIGN's bounded research does, gets it."""
     run_id = "20260814T120000Z-abcd1234"
     events = tmp_path / ".claudeloop" / "runs" / run_id / "events.jsonl"
     events.parent.mkdir(parents=True)
@@ -688,4 +660,5 @@ async def test_a_run_not_asked_for_web_search_still_has_it(tmp_path: Path) -> No
 
     await process.run(spec(tmp_path))
 
-    assert executor.calls[0].count("--web-search") == 1
+    assert "--web-search" not in executor.calls[0]
+    assert "--deep-research" not in executor.calls[0]

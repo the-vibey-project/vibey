@@ -1,7 +1,7 @@
 ---
 id: skill-13-functional-safety-and-standards-ca9acfbfe8
 purpose: 13 functional safety and standards
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
+source: plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
 requires: ["skill-12-testing-debugging-and-deployment-070457cd15"]
 links: ["skill-14-aerospace-flight-software-adc519bb93"]
 ---

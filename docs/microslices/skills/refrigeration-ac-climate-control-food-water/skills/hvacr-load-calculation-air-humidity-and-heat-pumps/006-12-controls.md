@@ -1,7 +1,7 @@
 ---
 id: skill-12-controls-49003061bf
 purpose: 12 controls
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
 requires: ["skill-11-heat-pumps-c81b366dd9"]
 links: ["skill-13-building-envelope-c075bacae1"]
 ---

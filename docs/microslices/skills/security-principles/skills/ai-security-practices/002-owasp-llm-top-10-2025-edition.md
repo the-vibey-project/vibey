@@ -1,7 +1,7 @@
 ---
 id: skill-owasp-llm-top-10-2025-edition-6ec23902cb
 purpose: owasp llm top 10 2025 edition
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-the-three-core-truths-170fd88f9f"]
 links: ["skill-prompt-injection-llm01-2025-the-unfixable-risk-0bac2abfd2"]
 ---

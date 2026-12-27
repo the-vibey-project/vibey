@@ -1,7 +1,7 @@
 ---
 id: skill-10-computational-nanoscience-8b2f901a6e
 purpose: 10 computational nanoscience
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-computational-methods-and-safety/SKILL.md
+source: plugins/nanotechnology/skills/nano-computational-methods-and-safety/SKILL.md
 requires: []
 links: ["skill-11-safety-and-environmental-behaviour-6105b2e710"]
 ---

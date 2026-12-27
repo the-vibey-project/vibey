@@ -1,7 +1,7 @@
 ---
 id: skill-16-currency-snapshot-verified-august-2026-79175ff51c
 purpose: 16 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-reference/SKILL.md
+source: plugins/theory-of-computation/skills/toc-reference/SKILL.md
 requires: ["skill-15-contested-questions-1ef970f6be"]
 links: ["skill-17-the-canon-9b3cddd875"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-digestion-and-absorption-668a5899e1
 purpose: 11 digestion and absorption
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: []
 links: ["skill-12-energy-balance-69cd1cb5fa"]
 ---

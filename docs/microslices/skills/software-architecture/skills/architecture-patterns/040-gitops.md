@@ -1,7 +1,7 @@
 ---
 id: skill-gitops-a3842ff806
 purpose: gitops
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-containers-orchestration-539c50bde7"]
 links: ["skill-platform-engineering-0f4864a139"]
 ---

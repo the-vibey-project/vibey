@@ -1,7 +1,7 @@
 ---
 id: skill-staged-implementation-roadmap-e9b8287e07
 purpose: staged implementation roadmap
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
+source: plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
 requires: ["skill-part-4-cross-cutting-concerns-a623125fdd"]
 links: []
 ---

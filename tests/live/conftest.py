@@ -10,24 +10,27 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.descriptors import (
-    ALL_DESCRIPTORS,
-    BY_ENGINE_ID,
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
-@pytest.fixture(params=ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.fixture(
+    params=ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def scripted_engine(request: pytest.FixtureRequest, tmp_path: Path) -> ScriptedEngine:
     return ScriptedEngine(descriptor=request.param, base_dir=tmp_path)
 
 
-@pytest.fixture(params=ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.fixture(
+    params=ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def live_adapter(request: pytest.FixtureRequest) -> LoopProcessAdapter:
     return LoopProcessAdapter(descriptor=request.param)
 
 
 @pytest.fixture()
 def descriptors_by_id() -> dict:
-    return dict(BY_ENGINE_ID)
+    return dict(ClaudeloopLocalDescriptors.by_engine_id())

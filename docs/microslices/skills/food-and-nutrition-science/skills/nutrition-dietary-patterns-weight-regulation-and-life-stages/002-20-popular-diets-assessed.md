@@ -1,7 +1,7 @@
 ---
 id: skill-20-popular-diets-assessed-331befc8b8
 purpose: 20 popular diets assessed
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
 requires: ["skill-19-dietary-patterns-954752fd66"]
 links: ["skill-21-weight-regulation-9d2358c7e6"]
 ---

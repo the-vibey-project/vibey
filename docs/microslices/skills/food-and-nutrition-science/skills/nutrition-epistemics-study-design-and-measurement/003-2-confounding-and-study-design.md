@@ -1,7 +1,7 @@
 ---
 id: skill-2-confounding-and-study-design-60e06a4da9
 purpose: 2 confounding and study design
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-epistemics-study-design-and-measurement/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-epistemics-study-design-and-measurement/SKILL.md
 requires: ["skill-1-why-nutrition-science-is-hard-4816fb3a26"]
 links: ["skill-3-the-measurement-problem-2c281b5a17"]
 ---

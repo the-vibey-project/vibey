@@ -14,7 +14,7 @@ Sub-doctrine 8.e, as drafted for ratification:
 
 > The test harness is held to 8.c. It runs as a single instance per deployment — one test run at a time on one machine — and takes its work from a queue on the bus surface. Nothing starts a second test run beside a running one: a commit hook, a storm lane, a reviewer and the command line all put their run on the queue and wait for its result. Parallelism inside the one run is the instance's capacity; a second run beside it is contention. Idempotency: a run is identified by what it tests — the tree, the selection of tests and the environment — so the same run asked for twice is answered once, and a repeat request receives the recorded result instead of a second execution. Dead letters: a run that crashes the harness, exceeds its bound or cannot be executed is moved to a dead-letter queue with its evidence, where a human or a repair lane can see it — it is never retried forever and never silently dropped.
 
-8.c (`src/vibey_tools/gh/docs/doctrines.md:173-198`) is ratified: every loop runs as a single instance per deployment, fed by a queue on the bus surface, and "a restart, never a second copy, is how a loop survives a death" (`:196-198`). 8.b names RabbitMQ as the bus default (`:148-151`).
+8.c (`docs/governance/doctrines.md:173-198`) is ratified: every loop runs as a single instance per deployment, fed by a queue on the bus surface, and "a restart, never a second copy, is how a loop survives a death" (`:196-198`). 8.b names RabbitMQ as the bus default (`:148-151`).
 
 The operator's evidence:
 
@@ -31,8 +31,8 @@ The operator's evidence:
 | CI `gates` | one `uv run pytest … --cov` (`.github/workflows/ci.yml:72-73`), then four per-layer `coverage report` steps reading `.coverage` in the checkout (`:75-85`) | ADR-0023 |
 | CI `noloss` | `uv run pytest -m noloss --hypothesis-profile=noloss` (`:139`); a required check (`:98-103`) | |
 | CI `postgres-compatibility` | a 14–18 matrix running `uv run pytest` on three paths (`:188-193`), bound by `tests/meta/test_postgres_support_matrix.py:13-18` (which pins the matrix and image, not the command) | |
-| CI `tools` rows | each tenant's own `pytest`, in a fresh venv built with plain `pip install -e` (`:195-548`); qwenloop's floor rides in its addopts (`src/vibey_runners/qwen/pyproject.toml:68`) | ADR-0022 |
-| storm lanes | a local model runs `uv run pytest …` through qwenloop's `shell` tool: `SandboxTools.execute` spawns the argv in the lane's worktree with `os.environ` minus names containing `KEY` or `TOKEN` (`src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py:30-51`) and **kills it after a hard-coded 120 s** (`:55-59`). Lanes are full clones with their own `.venv` (`lane-setup.sh:22-29`). `storm-queue.sh:19` runs one lane at a time, which serializes lanes against each other, but not against the operator's own pushes on the same machine | the ADR-0044 lane specs' *Checks* sections all say `uv run pytest` |
+| CI `tools` rows | each tenant's own `pytest`, in a fresh venv built with plain `pip install -e` (`:195-548`); qwenloop's floor rides in its addopts (`pyproject.toml:68`) | ADR-0022 |
+| storm lanes | a local model runs `uv run pytest …` through qwenloop's `shell` tool: `SandboxTools.execute` spawns the argv in the lane's worktree with `os.environ` minus names containing `KEY` or `TOKEN` (`src/vibey/infrastructure/qwenloop/tools.py:30-51`) and **kills it after a hard-coded 120 s** (`:55-59`). Lanes are full clones with their own `.venv` (`lane-setup.sh:22-29`). `storm-queue.sh:19` runs one lane at a time, which serializes lanes against each other, but not against the operator's own pushes on the same machine | the ADR-0044 lane specs' *Checks* sections all say `uv run pytest` |
 | `build.verify` | `infrastructure/build/gate_runner.py` runs a project's gate commands in the item's worktree, bounded by `gates.timeout_seconds` (`:52`, 30 min) | "a project's whole test suite is one gate command" (`:53-54`) |
 | the command line, a reviewer | `uv run pytest …` by hand | |
 
@@ -48,9 +48,9 @@ Inside one run, pytest-xdist already parallelizes: `addopts = "-m 'not paid' -n 
 ### What does not fit
 
 - `human_gate.project_id` is `NOT NULL` (`migrations/0008_human_gate_artifact_budget.sql:3`). A test run belongs to a checkout, not to a vibey project, so a dead-lettered test run cannot be a gate row.
-- vibey-gh manages exactly two hooks, `commit-msg` and `pre-push` (`src/vibey_tools/gh/vibey_gh/install.py:34`), and `installed()` compares each byte for byte with its template (`:639`) in every adopting repository. The pre-push *template* is the wrong place for anything repository-specific. The framework config the chain reaches is the right one.
-- vibey-gh declares `dependencies = []` (`src/vibey_tools/gh/pyproject.toml:30`), and `domain/` may import it (CLAUDE.md). An AMQP client cannot live there.
-- `.hypothesis/` is not in the root `.gitignore` (`.gitignore:1-20`). The four runner tenants ignore it (for example `src/vibey_runners/claude/.gitignore:22`). A Hypothesis run writes its example database there, so a working-tree digest would see a test run change the tree it tested.
+- vibey-gh manages exactly two hooks, `commit-msg` and `pre-push` (`src/vibey/infrastructure/gh/install.py:34`), and `installed()` compares each byte for byte with its template (`:639`) in every adopting repository. The pre-push *template* is the wrong place for anything repository-specific. The framework config the chain reaches is the right one.
+- vibey-gh declares `dependencies = []` (`pyproject.toml:30`), and `domain/` may import it (CLAUDE.md). An AMQP client cannot live there.
+- `.hypothesis/` is not in the root `.gitignore` (`.gitignore:1-20`). The four runner tenants ignore it (for example `src/vibey/domain/claudeloop/.gitignore:22`). A Hypothesis run writes its example database there, so a working-tree digest would see a test run change the tree it tested.
 
 ## Decision
 

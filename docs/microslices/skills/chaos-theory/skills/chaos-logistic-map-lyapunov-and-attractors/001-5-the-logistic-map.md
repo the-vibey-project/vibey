@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-logistic-map-3e6cb4c1a5
 purpose: 5 the logistic map
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
+source: plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
 requires: []
 links: ["skill-6-lyapunov-exponents-adba4fd18f"]
 ---

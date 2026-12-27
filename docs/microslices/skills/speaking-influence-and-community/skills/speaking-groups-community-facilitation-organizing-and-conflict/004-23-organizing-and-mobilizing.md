@@ -1,7 +1,7 @@
 ---
 id: skill-23-organizing-and-mobilizing-72eb493acf
 purpose: 23 organizing and mobilizing
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
 requires: ["skill-22-facilitation-dddff58dd4"]
 links: ["skill-24-volunteers-and-burnout-e1886be082"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-bottom-line-ff42e13584
 purpose: bottom line
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-15-practical-farm-to-food-workflow-67c43ace9f"]
 links: []
 ---

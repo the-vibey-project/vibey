@@ -1,7 +1,7 @@
 ---
 id: skill-29-the-martian-environment-engineering-parameters-34a90f1f1b
 purpose: 29 the martian environment engineering parameters
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
 requires: ["skill-the-framing-for-part-vi-5fd3c02544"]
 links: ["skill-30-mars-resources-and-in-situ-resource-utilisation-861d2a4f7b"]
 ---

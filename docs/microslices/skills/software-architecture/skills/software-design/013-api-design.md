@@ -1,7 +1,7 @@
 ---
 id: skill-api-design-a88fb9e9ea
 purpose: api design
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-fitness-functions-and-automated-governance-e5fe64ec6f"]
 links: ["skill-non-functional-design-b8a23c6331"]
 ---

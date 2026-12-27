@@ -1,7 +1,7 @@
 ---
 id: skill-6-architectural-patterns-35cd40d019
 purpose: 6 architectural patterns
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-architectural/SKILL.md
+source: plugins/design-patterns/skills/patterns-architectural/SKILL.md
 requires: []
 links: ["skill-7-monoliths-modules-and-microservices-791440a67f"]
 ---

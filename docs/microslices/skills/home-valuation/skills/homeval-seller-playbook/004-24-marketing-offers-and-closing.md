@@ -1,7 +1,7 @@
 ---
 id: skill-24-marketing-offers-and-closing-33ded787d2
 purpose: 24 marketing offers and closing
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
 requires: ["skill-23-prep-and-renovation-roi-17df870c4a"]
 links: ["skill-25-special-seller-situations-4dc106a247"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-25a-seller-checklists-3ac4e362ae
 purpose: 25a seller checklists
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
 requires: ["skill-25-special-seller-situations-4dc106a247"]
 links: []
 ---

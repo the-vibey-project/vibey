@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-5e9ccbc7cc
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
 requires: ["skill-handbook-6-legal-ethical-abuse-handling-box-f4499e049b"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-it-is-and-the-honest-trade-421a7d6e77
 purpose: 1 what it is and the honest trade
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: []
 links: ["skill-2-the-privacy-stack-durable-356e0ce8a9"]
 ---

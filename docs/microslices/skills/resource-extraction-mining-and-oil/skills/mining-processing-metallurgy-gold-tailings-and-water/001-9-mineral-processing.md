@@ -1,7 +1,7 @@
 ---
 id: skill-9-mineral-processing-09c83f9b4d
 purpose: 9 mineral processing
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-processing-metallurgy-gold-tailings-and-water/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-processing-metallurgy-gold-tailings-and-water/SKILL.md
 requires: []
 links: ["skill-10-extractive-metallurgy-ca843666f2"]
 ---

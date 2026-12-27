@@ -1,7 +1,7 @@
 ---
 id: skill-14-numbers-a35f14ea7a
 purpose: 14 numbers
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-reference/SKILL.md
+source: plugins/rocket-science/skills/rocket-reference/SKILL.md
 requires: []
 links: ["skill-15-misconceptions-f1cb99daf1"]
 ---

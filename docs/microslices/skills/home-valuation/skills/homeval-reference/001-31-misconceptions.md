@@ -1,7 +1,7 @@
 ---
 id: skill-31-misconceptions-7ee6d1d7aa
 purpose: 31 misconceptions
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-reference/SKILL.md
+source: plugins/home-valuation/skills/homeval-reference/SKILL.md
 requires: []
 links: ["skill-32-what-moved-verified-october-6-2026-2478128f2a"]
 ---

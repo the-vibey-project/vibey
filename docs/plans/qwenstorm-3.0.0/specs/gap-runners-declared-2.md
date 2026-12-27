@@ -4,14 +4,14 @@ feat(gh): render the sovereign runner's launchd and systemd units from `[runners
 ## Why
 The runner's units exist only as hand-written launchd plists on the operator's Mac. There is no
 systemd unit for Arch Linux, which is 8.h's sovereign default OS
-(`src/vibey_tools/gh/docs/doctrines.md:326`), and nothing checks installed units against
+(`docs/governance/doctrines.md:326`), and nothing checks installed units against
 anything (`issue-audit/gaps.md` L3). 12.c (`:455`) asks for declared state "reconciled from the
 file". `gap-runners-declared-1` added `RunnersConfig`. This lane renders units from it and
 compares installed units with a fresh render.
 
 ## Required behaviour
 1. New templates, which ship inside the package; hatch includes package files:
-   - `src/vibey_tools/gh/vibey_gh/templates/runners/launchd-runner.plist`: the shape of the
+   - `src/vibey/infrastructure/gh/templates/runners/launchd-runner.plist`: the shape of the
      operator's `com.adammatthewsteinberger.vibey-runner-vibey.plist`.
      - `Label` is `__UNIT__`.
      - `ProgramArguments` is `[__INSTALL_DIR__/vibey-runner.sh]` and `WorkingDirectory` is `__INSTALL_DIR__`.
@@ -33,7 +33,7 @@ compares installed units with a fresh render.
      - `[Install] WantedBy=default.target`.
    - `systemd-authority.service`: likewise for the authority script.
    - Paths use the literal text `__INSTALL_DIR__`, which the renderer expands, turning `~` into the home it is given.
-2. New module `src/vibey_tools/gh/vibey_gh/runners.py` with the provenance header:
+2. New module `src/vibey/infrastructure/gh/runners.py` with the provenance header:
    - `@dataclass(frozen=True) class RenderedUnit`: `filename: str`, `text: str`.
    - `class RunnerUnits` with `__init__(self, *, home: Path, templates: Path | None = None)`
      (the default is the package's `templates/runners`). It has two methods:
@@ -48,14 +48,14 @@ compares installed units with a fresh render.
        for each rendered unit, `"missing: <path>"` when absent, or `"drift: <path>"` when the
        file's text differs. An empty list means in sync, and render problems are returned as-is.
    - `__all__`.
-3. New interface `src/vibey_tools/gh/vibey_gh/interfaces/runners_interface.py`:
+3. New interface `src/vibey/infrastructure/gh/interfaces/runners_interface.py`:
    `RunnerUnitsInterface(Protocol)` with `render` and `check`. Export it from the package's
    `interfaces/__init__.py` if that module re-exports.
 4. File-system access is limited to reading the templates and the directory given, so tests use `tmp_path` and no patching.
 
 ## Where to change
 - New: the four templates, `vibey_gh/runners.py` and `vibey_gh/interfaces/runners_interface.py`.
-- New test file `src/vibey_tools/gh/test/test_runners.py`.
+- New test file `tests/infrastructure/gh/test_runners.py`.
 
 ## Acceptance criteria
 - [ ] Rendering `launchd` with the root config (`-1`) gives
@@ -71,7 +71,7 @@ compares installed units with a fresh render.
 - [ ] vibey-gh's gates pass.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_runners.py`:
+`tests/infrastructure/gh/test_runners.py`:
 - `test_launchd_units_render_from_config`
 - `test_systemd_units_render_from_config`
 - `test_unknown_target_and_missing_url_are_refused`
@@ -80,8 +80,8 @@ compares installed units with a fresh render.
 - `test_runner_units_satisfy_their_interface`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

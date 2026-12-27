@@ -1,7 +1,7 @@
 ---
 id: skill-23-economics-13c744fdb6
 purpose: 23 economics
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
 requires: ["skill-22-coal-c92dc92a49"]
 links: ["skill-24-safety-1a95b52650"]
 ---

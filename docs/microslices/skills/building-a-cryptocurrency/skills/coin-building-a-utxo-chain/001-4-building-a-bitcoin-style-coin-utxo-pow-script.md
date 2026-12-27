@@ -1,7 +1,7 @@
 ---
 id: skill-4-building-a-bitcoin-style-coin-utxo-pow-script-768a75d047
 purpose: 4 building a bitcoin style coin utxo pow script
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-building-a-utxo-chain/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-building-a-utxo-chain/SKILL.md
 requires: []
 links: []
 ---

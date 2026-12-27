@@ -1,7 +1,7 @@
 ---
 id: skill-cross-references-1fd4597c94
 purpose: cross references
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
 requires: ["skill-15-sermon-preparation-the-weekly-rhythm-and-the-one-sentence-test-bab371f3bc"]
 links: []
 ---

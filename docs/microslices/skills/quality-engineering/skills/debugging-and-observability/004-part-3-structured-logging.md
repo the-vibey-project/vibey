@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-structured-logging-deb8d5dabc
 purpose: part 3 structured logging
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-2-correlation-trace-ids-the-distributed-debugging-primitive-3d8a572a13"]
 links: ["skill-part-4-opentelemetry-cncf-graduated-may-11-2026-4ef5a9c8ef"]
 ---

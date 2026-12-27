@@ -1,7 +1,7 @@
 ---
 id: skill-research-brief-28b40762d5
 purpose: research brief
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: []
 links: ["skill-1-the-core-distinction-forecast-manage-modify-adapt-3a8d818aa1"]
 ---

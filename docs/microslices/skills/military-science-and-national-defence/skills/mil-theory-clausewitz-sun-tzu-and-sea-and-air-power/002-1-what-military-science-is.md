@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-military-science-is-5a52308b8a
 purpose: 1 what military science is
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-theory-clausewitz-sun-tzu-and-sea-and-air-power/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-theory-clausewitz-sun-tzu-and-sea-and-air-power/SKILL.md
 requires: ["skill-0-routing-9643ee2f18"]
 links: ["skill-2-clausewitz-fdfc7d179d"]
 ---

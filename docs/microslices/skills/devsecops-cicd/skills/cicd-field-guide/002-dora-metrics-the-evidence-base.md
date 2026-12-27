@@ -1,7 +1,7 @@
 ---
 id: skill-dora-metrics-the-evidence-base-ee785c9856
 purpose: dora metrics the evidence base
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-the-four-defining-shifts-2015-2025-pipeline-ae02ac914a"]
 links: ["skill-platform-selection-1a8ec9df4f"]
 ---

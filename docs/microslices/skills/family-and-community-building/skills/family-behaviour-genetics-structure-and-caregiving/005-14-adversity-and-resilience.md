@@ -1,7 +1,7 @@
 ---
 id: skill-14-adversity-and-resilience-3ecf39487e
 purpose: 14 adversity and resilience
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
+source: plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
 requires: ["skill-13-family-structure-contested-territory-c01a28b202"]
 links: ["skill-15-caregiving-and-aging-b2ac4059b7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-27-sources-2cd2839ae9
 purpose: 27 sources
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
 requires: ["skill-26-numbers-and-dates-8b38593c95"]
 links: ["skill-28-quick-reference-6a27dffd1f"]
 ---

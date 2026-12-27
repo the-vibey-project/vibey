@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 .coverage
 .coverage.*
+.hypothesis/
 htmlcov/
 *.egg-info/
 /dist/
@@ -13,6 +14,16 @@ htmlcov/
 .claudeloop/
 .playwright-mcp/
 .vibey/plans/
+# vibey-gh appends what each delivery command took (`[measure] log`).
+.vibey/measurements.jsonl
+# The operator's billing totals: read by `vibey-gh forecast`, never committed (#1560).
+.vibey/billing-ledger.jsonl
+# The affected-tests map is a cache (vibey-gh test-impact build) and the two scratch directories
+# the commands work in; all three are rebuilt on demand.
+.vibey/test-impact.json
+.vibey/test-impact.json.tmp
+.vibey/test-impact-build/
+.vibey/cover-changed/
 .agyloop/
 .codexloop/
 .cursorloop/
@@ -41,6 +52,5 @@ packages/*/dist/
 packages/*/coverage/
 clients/*/coverage/
 
-# Compiled beside their TypeScript by tsc -p tsconfig.tools.json (sub-doctrine 9.f): never authored, never tracked.
-clients/vscode/scripts/*.js
-clients/vscode/test/smoke/*.js
+# The embedded test server of the pg-embedded extra (#467).
+.pytest_pg/

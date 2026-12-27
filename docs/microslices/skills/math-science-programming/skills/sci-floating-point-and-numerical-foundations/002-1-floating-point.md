@@ -1,7 +1,7 @@
 ---
 id: skill-1-floating-point-59b31b9f68
 purpose: 1 floating point
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
+source: plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
 requires: ["skill-0-routing-61d5b9f4a1"]
 links: ["skill-2-conditioning-and-stability-1e68a18599"]
 ---

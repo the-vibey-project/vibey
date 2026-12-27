@@ -1,7 +1,7 @@
 ---
 id: skill-8-plant-pathology-77ed5a9a2f
 purpose: 8 plant pathology
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-7-identification-and-a-hard-limit-aa7f203392"]
 links: ["skill-9-weeds-0d92d36457"]
 ---

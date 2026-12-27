@@ -1,7 +1,7 @@
 ---
 id: skill-handbook-6-legal-ethical-abuse-handling-box-f4499e049b
 purpose: handbook 6 legal ethical abuse handling box
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
 requires: ["skill-handbook-5-verification-monitoring-checklist-6c2221b818"]
 links: ["skill-where-to-go-next-5e9ccbc7cc"]
 ---

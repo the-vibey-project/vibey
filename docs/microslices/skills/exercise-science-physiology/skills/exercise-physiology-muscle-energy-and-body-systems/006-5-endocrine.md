@@ -1,7 +1,7 @@
 ---
 id: skill-5-endocrine-23f642672f
 purpose: 5 endocrine
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
 requires: ["skill-4-cardiovascular-and-respiratory-518c2c48d0"]
 links: ["skill-6-neural-adaptation-and-motor-control-5429bb88c6"]
 ---

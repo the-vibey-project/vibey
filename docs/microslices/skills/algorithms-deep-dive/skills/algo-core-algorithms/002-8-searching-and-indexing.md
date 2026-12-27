@@ -1,7 +1,7 @@
 ---
 id: skill-8-searching-and-indexing-aad33f628c
 purpose: 8 searching and indexing
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-core-algorithms/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-core-algorithms/SKILL.md
 requires: ["skill-7-sorting-596359c307"]
 links: ["skill-9-graphs-501de76684"]
 ---

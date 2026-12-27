@@ -1,7 +1,7 @@
 ---
 id: skill-9-social-energy-and-capacity-signals-287a075b5b
 purpose: 9 social energy and capacity signals
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-8-delivery-deadlines-status-change-and-handoffs-bc598a5000"]
 links: ["skill-10-the-how-i-work-one-pager-6ae0a46f3b"]
 ---

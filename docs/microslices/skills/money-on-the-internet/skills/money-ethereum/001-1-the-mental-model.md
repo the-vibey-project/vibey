@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-mental-model-c002de618f
 purpose: 1 the mental model
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
+source: plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
 requires: []
 links: ["skill-2-proof-of-stake-and-the-two-process-node-durable-5419876112"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-responding-to-common-objections-f8bd691a8e
 purpose: 10 responding to common objections
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-evil-objections-and-worldview/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-evil-objections-and-worldview/SKILL.md
 requires: ["skill-9-the-problem-of-evil-0890fd1cd4"]
 links: ["skill-11-worldview-engagement-the-three-methods-and-the-most-important-skill-326a891b12"]
 ---

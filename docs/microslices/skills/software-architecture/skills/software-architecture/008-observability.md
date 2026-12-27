@@ -1,7 +1,7 @@
 ---
 id: skill-observability-54fe73659e
 purpose: observability
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-cqrs-and-event-sourcing-34cdbf3349"]
 links: ["skill-zero-downtime-database-migrations-expand-contract-0fdb3b3664"]
 ---

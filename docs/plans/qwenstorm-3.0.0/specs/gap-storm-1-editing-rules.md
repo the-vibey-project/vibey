@@ -6,18 +6,18 @@ A small local model given only whole-file writes tends to "add a test" by writin
 deleting the rest of the file. The QwenStorm learned the countermeasure the hard way and keeps
 it outside the family: `STORM/EDITING-RULES.md` (seven rules) is appended to every lane's item
 body by a script (`STORM/qwenlane.py:79-80`). The in-tree storm, `qwenloop run --storm`, sends
-its plans without them (`src/vibey_runners/qwen/src/qwenloop/application/storm.py:97-139`,
+its plans without them (`src/vibey/application/qwenloop/storm.py:97-139`,
 `build_plan`), although qwenloop already has the tools the rules name: `edit_file` and the
 `write_file` shrink refusal (`src/qwenloop/infrastructure/tools.py:21-33`, `:104-117`).
 
-10.e (`src/vibey_tools/gh/docs/doctrines.md:417`) says the family runs the delivery tooling it
+10.e (`docs/governance/doctrines.md:417`) says the family runs the delivery tooling it
 ships; this lane moves the generic rules into the runner, as a prompt asset every storm plan
 carries. Rule 4 of the storm copy (vibey's provenance header) is repository-specific and stays
 out: the repository's own grounding already travels in the plan. This is a child of
 `gap-spike-storm-command` that is exact without the spike's decisions.
 
 ## Required behaviour
-1. `src/vibey_runners/qwen/src/qwenloop/application/storm.py` gains, after `_CDD_PROTOCOL`
+1. `src/vibey/application/qwenloop/storm.py` gains, after `_CDD_PROTOCOL`
    (`:14-67`), the public constant `LANE_EDITING_RULES: str`, exactly this text (a
    triple-quoted string, ending with a newline):
    ```
@@ -56,9 +56,9 @@ out: the repository's own grounding already travels in the plan. This is a child
    `build_item_plans` without the new keyword and so gets the rules.
 
 ## Where to change
-- `src/vibey_runners/qwen/src/qwenloop/application/storm.py` (edit_file; 197 lines).
-- `src/vibey_runners/qwen/tests/test_storm.py` (append the tests below; never rewrite it).
-- If `src/vibey_runners/qwen` does not exist because lane `loops-rename` has already renamed the
+- `src/vibey/application/qwenloop/storm.py` (edit_file; 197 lines).
+- `tests/qwenloop/test_storm.py` (append the tests below; never rewrite it).
+- If `src/vibey/domain/qwenloop` does not exist because lane `loops-rename` has already renamed the
   tenant, stop and report it instead of guessing the new paths.
 
 ## Acceptance criteria
@@ -68,7 +68,7 @@ out: the repository's own grounding already travels in the plan. This is a child
 - [ ] The tenant's floor holds: `python -m pytest -q` reports 100% branch coverage of `qwenloop`.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_runners/qwen/tests/test_storm.py`:
+Append to `tests/qwenloop/test_storm.py`:
 - `test_build_plan_carries_the_lane_editing_rules_once` -- `plan.count("## Lane editing rules") == 1`.
 - `test_the_rules_sit_between_cdd_and_grounding` -- the index of the rules heading is greater than that of `## Convergence-Driven Development (CDD)` and less than that of `### Repository grounding`.
 - `test_the_rules_name_the_runner_tools` -- `"edit_file" in LANE_EDITING_RULES` and `"write_file" in LANE_EDITING_RULES`.
@@ -77,9 +77,9 @@ Append to `src/vibey_runners/qwen/tests/test_storm.py`:
 - `test_every_item_plan_carries_the_rules` -- over `build_item_plans` with two issues and one PR.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && pip install -e ".[dev]"
-    cd src/vibey_runners/qwen && mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
-    cd src/vibey_runners/qwen && python -m pytest -q
+    cd src/vibey/domain/qwenloop && pip install -e ".[dev]"
+    cd src/vibey/domain/qwenloop && mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

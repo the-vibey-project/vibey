@@ -1,7 +1,7 @@
 ---
 id: skill-code-quality-and-tech-debt-54b22f1b74
 purpose: code quality and tech debt
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-ci-cd-and-devops-83df6db94b"]
 links: ["skill-release-and-operations-fe87400815"]
 ---

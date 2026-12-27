@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-framework-075795fe51
 purpose: 1 the framework
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
+source: plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
 requires: ["skill-0-routing-57b8a38227"]
 links: ["skill-2-representations-261d2c5048"]
 ---

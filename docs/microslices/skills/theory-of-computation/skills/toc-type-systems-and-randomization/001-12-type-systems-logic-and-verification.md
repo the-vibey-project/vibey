@@ -1,7 +1,7 @@
 ---
 id: skill-12-type-systems-logic-and-verification-4d5ccab59a
 purpose: 12 type systems logic and verification
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-type-systems-and-randomization/SKILL.md
+source: plugins/theory-of-computation/skills/toc-type-systems-and-randomization/SKILL.md
 requires: []
 links: ["skill-13-randomness-approximation-and-heuristics-139de28a6c"]
 ---

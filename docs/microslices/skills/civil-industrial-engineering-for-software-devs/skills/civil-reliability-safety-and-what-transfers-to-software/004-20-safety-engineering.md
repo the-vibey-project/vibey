@@ -1,7 +1,7 @@
 ---
 id: skill-20-safety-engineering-349ef869c4
 purpose: 20 safety engineering
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
 requires: ["skill-19-reliability-engineering-e11d53ceff"]
 links: ["skill-21-what-transfers-well-f20e862ea2"]
 ---

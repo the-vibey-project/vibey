@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-f4b6eaff7e
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-development-reference/SKILL.md
+source: plugins/video-game-development/skills/game-development-reference/SKILL.md
 requires: ["skill-18-the-canon-9dc5577ce1"]
 links: ["skill-20-sources-and-method-4ba051070b"]
 ---

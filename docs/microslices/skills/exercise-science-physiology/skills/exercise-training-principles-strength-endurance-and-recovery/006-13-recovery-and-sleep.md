@@ -1,7 +1,7 @@
 ---
 id: skill-13-recovery-and-sleep-10415ae0f0
 purpose: 13 recovery and sleep
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
 requires: ["skill-12-flexibility-and-mobility-f3bef859b6"]
 links: []
 ---

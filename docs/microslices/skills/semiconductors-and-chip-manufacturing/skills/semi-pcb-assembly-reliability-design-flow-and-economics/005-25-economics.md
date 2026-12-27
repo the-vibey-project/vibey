@@ -1,7 +1,7 @@
 ---
 id: skill-25-economics-7d519aa5d1
 purpose: 25 economics
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
 requires: ["skill-24-design-flow-f1f08e3935"]
 links: ["skill-26-supply-chain-and-concentration-f475ce4f12"]
 ---

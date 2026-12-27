@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-quantum-computers-can-and-cannot-do-9afa341e95
 purpose: 2 what quantum computers can and cannot do
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-foundations-and-algorithms/SKILL.md
+source: plugins/quantum-computing/skills/quantum-foundations-and-algorithms/SKILL.md
 requires: ["skill-1-foundations-83d68260c0"]
 links: ["skill-3-the-algorithm-canon-f38e6c9ddb"]
 ---

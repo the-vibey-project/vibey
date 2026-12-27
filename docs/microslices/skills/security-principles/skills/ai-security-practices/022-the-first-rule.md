@@ -1,7 +1,7 @@
 ---
 id: skill-the-first-rule-517515289e
 purpose: the first rule
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-staged-implementation-roadmap-19c96234f0"]
 links: []
 ---

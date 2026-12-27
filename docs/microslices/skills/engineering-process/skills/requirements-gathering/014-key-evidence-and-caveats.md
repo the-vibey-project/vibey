@@ -1,7 +1,7 @@
 ---
 id: skill-key-evidence-and-caveats-9e3bff7dfb
 purpose: key evidence and caveats
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-tooling-ecosystem-2026-dfd3f3400f"]
 links: []
 ---

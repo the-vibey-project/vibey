@@ -24,7 +24,7 @@ checks: `digest_event` and `digest_range` (`src/vibey/domain/ledger.py:209-224`)
 and the shard header's `chain.head` and `published.digest_range`
 (`src/vibey/infrastructure/ledger/static_export.py:73-81`). The Python floor is 3.12
 (`pyproject.toml:10`), so the standard library's zstd is out of reach without a dependency, and
-sub-doctrines 10.a (`src/vibey_tools/gh/docs/doctrines.md:385-388`: "Every dependency is a party
+sub-doctrines 10.a (`docs/governance/doctrines.md:385-388`: "Every dependency is a party
 who can be pressured") and 10.e (`doctrines.md:417`) weigh against one. 8.g (`doctrines.md:316-324`)
 and 10.f (`doctrines.md:419`) say every number must come from measurement with its scope. The
 deliverable is one draft ADR; no code.
@@ -42,7 +42,7 @@ deliverable is one draft ADR; no code.
    `src/vibey/domain/ledger_chain.py:13-26`, `:52` (`CHAIN_SCHEME`) and `:132-166` (`link`),
    `src/vibey/domain/noloss.py:149-172`, `src/vibey/domain/handoff.py:127-132`,
    `src/vibey/infrastructure/ledger/static_export.py:58-92`,
-   `src/vibey_tools/bootstrap/vibey_bootstrap/transports/sumologic.py:6` (the family ships no
+   `src/vibey/infrastructure/bootstrap/transports/sumologic.py:6` (the family ships no
    codec abstraction, only `gzip` inside two transports), and the storm specs
    `roadmap-114-postgres-tier-store-p1.md`, `roadmap-114-tier-aware-reads-p1.md`,
    `roadmap-114-tier-aware-reads-p2.md` and `roadmap-114-design-rotation.md` (cite by file).

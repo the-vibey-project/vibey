@@ -1,7 +1,7 @@
 ---
 id: skill-31-archaeology-and-politics-in-the-holy-land-cb702fb665
 purpose: 31 archaeology and politics in the holy land
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-forgeries-looting-and-provenance/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-forgeries-looting-and-provenance/SKILL.md
 requires: ["skill-30-case-files-every-student-should-know-1f7ad2cdc7"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-a15aa5589e"]
 ---

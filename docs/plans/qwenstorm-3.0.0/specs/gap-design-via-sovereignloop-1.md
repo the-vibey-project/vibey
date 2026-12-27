@@ -2,7 +2,7 @@
 feat(application): a consumer-side port for pinned sovereign chat runs, with in-memory fakes
 
 ## Why
-Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:204`) says nothing spawns a loop
+Sub-doctrine 8.c (`docs/governance/doctrines.md:204`) says nothing spawns a loop
 directly: vibey's workers put work on the loop's queue. The sovereign DESIGN, DECOMPOSE and
 VISUAL providers break that. All three ask their questions through one
 `OllamaChatClientInterface` (`src/vibey/infrastructure/engines/interfaces/ollama_chat_interface.py:23-39`),

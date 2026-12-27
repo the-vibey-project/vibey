@@ -1,7 +1,7 @@
 ---
 id: skill-31-quick-reference-3f47846ef2
 purpose: 31 quick reference
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-reference/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-reference/SKILL.md
 requires: ["skill-30-books-231bb37adf"]
 links: ["skill-32-method-3de6cea03b"]
 ---

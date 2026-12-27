@@ -1,7 +1,7 @@
 ---
 id: skill-advanced-prompt-engineering-b07ad86f03
 purpose: advanced prompt engineering
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-semantic-caching-16745e0396"]
 links: ["skill-tool-calling-cost-optimization-ac01b79fcd"]
 ---

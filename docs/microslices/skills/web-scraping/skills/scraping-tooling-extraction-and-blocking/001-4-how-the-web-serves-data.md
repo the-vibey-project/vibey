@@ -1,7 +1,7 @@
 ---
 id: skill-4-how-the-web-serves-data-84094e0020
 purpose: 4 how the web serves data
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
+source: plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
 requires: []
 links: ["skill-5-the-tool-ladder-4f25f53280"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-statistical-standards-post-2016-asa-reform-e27769d1df
 purpose: statistical standards post 2016 asa reform
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-data-collection-and-analysis-00eff202f2"]
 links: ["skill-open-science-movement-bc23b83d76"]
 ---

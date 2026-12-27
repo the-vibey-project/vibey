@@ -1,7 +1,7 @@
 ---
 id: skill-13-audience-and-theme-dfe1d20147
 purpose: 13 audience and theme
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-12-continuity-and-change-control-343482d075"]
 links: ["skill-14-common-failures-6464c416a4"]
 ---

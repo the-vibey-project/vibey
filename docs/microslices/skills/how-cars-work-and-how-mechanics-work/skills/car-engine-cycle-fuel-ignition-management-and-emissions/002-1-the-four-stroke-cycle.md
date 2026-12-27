@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-four-stroke-cycle-0ef09c6c8a
 purpose: 1 the four stroke cycle
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-0-routing-92913c02c4"]
 links: ["skill-2-engine-anatomy-07db1fa9d4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-architectural-design-patterns-and-styles-02c80a309c
 purpose: architectural design patterns and styles
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-principles-as-contextual-heuristics-5122902a99"]
 links: ["skill-monolith-first-doctrine-64ccf8665a"]
 ---

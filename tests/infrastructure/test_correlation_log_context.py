@@ -1,14 +1,26 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The delivery's correlation id reaches every log line inside its scope."""
 
+import ast
+import inspect
 from collections.abc import Iterator
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 import structlog
 
-from vibey.domain.correlation import DeliveryCorrelation
-from vibey.infrastructure.logging import CORRELATION_LOG_FIELD, CorrelationLogContext
+from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.log_correlation_scope_interface import (
+    LogCorrelationScopeInterface,
+)
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
+from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
+from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +39,7 @@ def test_binding_puts_the_id_in_the_merged_context() -> None:
 
     context.bind(correlation_id)
 
-    assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(
+    assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == str(
         correlation_id.value
     )
 
@@ -38,13 +50,13 @@ def test_clearing_removes_it() -> None:
 
     context.clear()
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_clearing_when_nothing_is_bound_is_not_an_error() -> None:
     CorrelationLogContext().clear()
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_the_field_is_configurable() -> None:
@@ -57,11 +69,11 @@ def test_the_field_is_configurable() -> None:
 
     bound = structlog.contextvars.get_contextvars()
     assert bound["delivery_correlation_id"] == str(correlation_id.value)
-    assert CORRELATION_LOG_FIELD not in bound
+    assert EngineLogging.CORRELATION_LOG_FIELD not in bound
 
 
 def test_the_default_field_is_the_ledger_column_name() -> None:
-    assert CorrelationLogContext().field == CORRELATION_LOG_FIELD == "correlation_id"
+    assert CorrelationLogContext().field == EngineLogging.CORRELATION_LOG_FIELD == "correlation_id"
 
 
 def test_the_scope_binds_and_unbinds() -> None:
@@ -70,9 +82,9 @@ def test_the_scope_binds_and_unbinds() -> None:
 
     with context.bound(correlation_id) as value:
         assert value == str(correlation_id.value)
-        assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == value
+        assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == value
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_the_scope_unbinds_when_the_block_raises() -> None:
@@ -81,7 +93,7 @@ def test_the_scope_unbinds_when_the_block_raises() -> None:
     with pytest.raises(RuntimeError), context.bound(DeliveryCorrelation().for_project(uuid4())):
         raise RuntimeError("the delivery failed")
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_leaving_an_inner_scope_restores_the_outer_binding() -> None:
@@ -94,12 +106,14 @@ def test_leaving_an_inner_scope_restores_the_outer_binding() -> None:
 
     with context.bound(outer):
         with context.bound(inner):
-            assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(
-                inner.value
-            )
-        assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(outer.value)
+            assert structlog.contextvars.get_contextvars()[
+                EngineLogging.CORRELATION_LOG_FIELD
+            ] == str(inner.value)
+        assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == str(
+            outer.value
+        )
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_a_scope_inside_a_plain_bind_restores_it_too() -> None:
@@ -112,4 +126,48 @@ def test_a_scope_inside_a_plain_bind_restores_it_too() -> None:
     with context.bound(inner):
         pass
 
-    assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(outer.value)
+    assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == str(
+        outer.value
+    )
+
+
+async def test_the_real_scope_binds_structlog_contextvars_for_a_worker_job() -> None:
+    project_id = uuid4()
+    captured: dict[str, object] = {}
+
+    class _Capturing:
+        async def handle(self, job: JobRecord) -> Success:
+            captured.update(structlog.contextvars.get_contextvars())
+            return Success()
+
+    loop = WorkerLoop(
+        jobs=FakeJobRepository([make_job(project_id)]),
+        gates=FakeHumanGateRepository(),
+        handler=_Capturing(),
+        owner="w1",
+        log_scope=CorrelationLogContext(),
+    )
+
+    assert await loop.run_once(project_id) is True
+
+    expected = str(DeliveryCorrelation().for_project(project_id).value)
+    assert captured[EngineLogging.CORRELATION_LOG_FIELD] == expected
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+
+
+def test_the_log_context_satisfies_the_application_port() -> None:
+    assert isinstance(CorrelationLogContext(), LogCorrelationScopeInterface)
+
+
+def test_every_composed_worker_loop_enters_the_scope() -> None:
+    tree = ast.parse(Path(inspect.getfile(BootstrapSupport)).read_text(encoding="utf-8"))
+    built = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "WorkerLoop"
+    ]
+
+    assert built
+    assert all("log_scope" in {keyword.arg for keyword in call.keywords} for call in built)

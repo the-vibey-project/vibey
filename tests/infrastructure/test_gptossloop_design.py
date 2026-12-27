@@ -8,20 +8,23 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.design import DesignEvent, DesignStage
-from vibey.domain import errors
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.spec import ConstraintKind
-from vibey.infrastructure.engines.gptossloop_design import (
-    GptossloopDesignProvider,
-    SovereignResearchUnavailable,
-)
-from vibey.infrastructure.engines.interfaces import (
+from tests.fakes.http import ScriptedOllamaTransport
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.design_stage import DesignStage
+from vibey.domain.engine.models.constraint_kind import ConstraintKind
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.sovereign_research_unavailable import SovereignResearchUnavailable
+from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.interfaces.gptossloop_design_provider_interface import (
     GptossloopDesignProviderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
     OllamaChatClientInterface,
 )
-from vibey.infrastructure.engines.ollama_chat import OllamaChatClient
-from vibey.infrastructure.engines.validated_ask import ValidatedAsk
+from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
+from vibey.infrastructure.engine.services.validated_ask import ValidatedAsk
 
 SPEC_PAYLOAD = {
     "objective": "publish a heartbeat ref",
@@ -60,28 +63,19 @@ def _event(payload: dict[str, object]) -> DesignEvent:
     )
 
 
-class FakeTransport:
-    """Stands in for Ollama at the transport seam, capturing what was sent."""
-
-    def __init__(self, content: object) -> None:
-        self.content = content
-        self.sent: list[dict[str, object]] = []
-
-    async def post_json(
-        self, url: str, payload: Mapping[str, object], *, timeout: int
-    ) -> dict[str, object]:
-        self.sent.append(dict(payload))
-        body = self.content if isinstance(self.content, str) else json.dumps(self.content)
-        return {"message": {"content": body}}
+def _ollama(content: object) -> ScriptedOllamaTransport:
+    """Ollama at the transport seam, answering with `content` as the model's message."""
+    body = content if isinstance(content, str) else json.dumps(content)
+    return ScriptedOllamaTransport({"message": {"content": body}})
 
 
 def _provider(
     content: object, evidence_dir: Path | None = None
 ) -> tuple[GptossloopDesignProvider, list[dict[str, object]]]:
     """A provider whose shared chat client talks to a fake Ollama."""
-    transport = FakeTransport(content)
+    transport = _ollama(content)
     chat = OllamaChatClient(transport=transport)
-    return GptossloopDesignProvider(chat=chat, evidence_dir=evidence_dir), transport.sent
+    return GptossloopDesignProvider(chat=chat, evidence_dir=evidence_dir), transport.payloads
 
 
 @pytest.mark.asyncio
@@ -120,11 +114,13 @@ async def test_a_stage_with_nothing_left_to_ask_may_return_no_questions() -> Non
 
 
 def test_the_prompt_lets_a_stage_ask_nothing_and_forbids_filler() -> None:
-    from vibey.infrastructure.engines.gptossloop_design import QUESTION_SYSTEM
+    from vibey.infrastructure.engine.services.gptossloop_design_provider import (
+        GptossloopDesignProvider,
+    )
 
-    assert "Ask 0 to 4" in QUESTION_SYSTEM
-    assert "Ask NONE (an empty list)" in QUESTION_SYSTEM
-    assert "Never ask a question to fill the stage" in QUESTION_SYSTEM
+    assert "Ask 0 to 4" in GptossloopDesignProvider.QUESTION_SYSTEM
+    assert "Ask NONE (an empty list)" in GptossloopDesignProvider.QUESTION_SYSTEM
+    assert "Never ask a question to fill the stage" in GptossloopDesignProvider.QUESTION_SYSTEM
 
 
 @pytest.mark.asyncio
@@ -134,7 +130,7 @@ async def test_questions_missing_their_keys_are_re_asked_then_rejected_by_name()
     prompt, the violation is named in one re-ask, and a second miss is a typed refusal."""
     provider, sent = _provider({"questions": [{"id": "q1", "question": "what?"}]})
 
-    with pytest.raises(errors.ModelAnswerRejected) as caught:
+    with pytest.raises(ModelAnswerRejected) as caught:
         await provider.batch(DesignStage.WALKING_SKELETON, [])
 
     assert caught.value.failure_class.value == "engine"
@@ -152,7 +148,7 @@ async def test_a_batch_whose_decoder_refuses_it_is_re_asked_with_the_reason() ->
     provider, sent = _provider(
         {"questions": [{"question_id": "q1", "text": "what?", "default": " ", "blocking": False}]}
     )
-    with pytest.raises(errors.ModelAnswerRejected, match="requires a proposed default"):
+    with pytest.raises(ModelAnswerRejected, match="requires a proposed default"):
         await provider.batch(DesignStage.CONTEXT_FREE, [])
     assert "requires a proposed default" in str(sent[1]["messages"][1]["content"])
 
@@ -173,7 +169,7 @@ async def test_research_refuses_rather_than_inventing_a_source() -> None:
     assert "VIBEY_EVIDENCE_DIR is unset" in message
     # The refusal is the domain's, so application/ can catch it without importing
     # infrastructure, and it names the file that would have satisfied it.
-    assert caught.value.__class__ is errors.SovereignResearchUnavailable
+    assert caught.value.__class__ is SovereignResearchUnavailable
     assert caught.value.topic == "OAuth device flow"
     assert caught.value.evidence_name == "oauthdeviceflow.md"
     # An absence, not a supplied file gone wrong: `record_gap` may record it as a gap.
@@ -254,7 +250,7 @@ async def test_research_refuses_an_empty_source_or_empty_body(tmp_path: Path) ->
 
 def test_the_evidence_directory_comes_from_the_environment(tmp_path: Path) -> None:
     """VIBEY_EVIDENCE_DIR is read in one place, and an empty value counts as unset."""
-    chat = OllamaChatClient(transport=FakeTransport({}))
+    chat = OllamaChatClient(transport=_ollama({}))
     configured = GptossloopDesignProvider.from_environment(
         {"VIBEY_EVIDENCE_DIR": str(tmp_path)}, chat=chat
     )
@@ -343,7 +339,7 @@ async def test_a_malformed_spec_is_refused_at_the_boundary(mutate, expected: str
     payload = json.loads(json.dumps(SPEC_PAYLOAD))
     mutate(payload)
     provider, _ = _provider(payload)
-    with pytest.raises(errors.ModelAnswerRejected, match="the DesignSpec was rejected") as caught:
+    with pytest.raises(ModelAnswerRejected, match="the DesignSpec was rejected") as caught:
         await provider.synthesize([])
     assert expected in str(caught.value)
 
@@ -357,7 +353,7 @@ class _AcceptsAnything:
 
 
 def _unchecked(content: object) -> GptossloopDesignProvider:
-    chat = OllamaChatClient(transport=FakeTransport(content))
+    chat = OllamaChatClient(transport=_ollama(content))
     return GptossloopDesignProvider(
         chat=chat, asker=ValidatedAsk(chat, checker=_AcceptsAnything(), reasks=0)
     )
@@ -378,7 +374,7 @@ async def test_the_spec_decoder_still_refuses_what_a_checker_let_through(
 ) -> None:
     payload = json.loads(json.dumps(SPEC_PAYLOAD))
     mutate(payload)
-    with pytest.raises(errors.ModelAnswerRejected, match=expected):
+    with pytest.raises(ModelAnswerRejected, match=expected):
         await _unchecked(payload).synthesize([])
 
 
@@ -401,10 +397,10 @@ async def test_a_gateway_that_is_not_ollama_cannot_pass_for_an_answer() -> None:
 def test_the_shared_decoders_refuse_the_wrong_shape() -> None:
     """Both providers cross the same boundary — model text becoming domain objects — so
     they refuse malformed input in one place rather than two."""
-    from vibey.infrastructure.engines.design_json import as_list, as_object_list
+    from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecoder
 
-    assert as_list([1, 2], "xs") == [1, 2]
+    assert WorkPlanDecoder.as_list([1, 2], "xs") == [1, 2]
     with pytest.raises(ValueError, match="xs must be a list"):
-        as_list("not a list", "xs")
+        WorkPlanDecoder.as_list("not a list", "xs")
     with pytest.raises(ValueError, match="every xs item must be an object"):
-        as_object_list([{"a": 1}, "not an object"], "xs")
+        WorkPlanDecoder.as_object_list([{"a": 1}, "not an object"], "xs")

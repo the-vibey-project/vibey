@@ -1,7 +1,7 @@
 ---
 id: skill-architecture-decision-records-adrs-049a181753
 purpose: architecture decision records adrs
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-domain-driven-design-ddd-ea51814190"]
 links: ["skill-the-c4-model-simon-brown-74f8e07a56"]
 ---

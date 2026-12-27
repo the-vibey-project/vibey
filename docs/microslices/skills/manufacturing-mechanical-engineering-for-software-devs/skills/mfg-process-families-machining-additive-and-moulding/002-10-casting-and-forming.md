@@ -1,7 +1,7 @@
 ---
 id: skill-10-casting-and-forming-47bbbcb21f
 purpose: 10 casting and forming
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
 requires: ["skill-9-the-process-families-aa0e580b19"]
 links: ["skill-11-machining-55ef8929f3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-inference-and-serving-9ddb9438ae
 purpose: 11 inference and serving
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
+source: plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
 requires: ["skill-10-debugging-training-ecd081429a"]
 links: ["skill-12-mlops-and-reproducibility-5c07757fa1"]
 ---

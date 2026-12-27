@@ -1,7 +1,7 @@
 ---
 id: skill-10-modern-extensions-43b4004523
 purpose: 10 modern extensions
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
 requires: ["skill-9-encrypted-dns-936017aa21"]
 links: ["skill-11-operations-53aac4f13c"]
 ---

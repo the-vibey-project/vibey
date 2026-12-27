@@ -1,7 +1,7 @@
 ---
 id: skill-8-audio-and-speech-94e0feb365
 purpose: 8 audio and speech
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-audio-rf-and-images/SKILL.md
+source: plugins/signal-processing/skills/dsp-audio-rf-and-images/SKILL.md
 requires: []
 links: ["skill-9-rf-and-communications-44d4f48b46"]
 ---

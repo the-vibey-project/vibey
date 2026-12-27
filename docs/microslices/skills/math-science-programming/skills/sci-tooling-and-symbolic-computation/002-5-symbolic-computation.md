@@ -1,7 +1,7 @@
 ---
 id: skill-5-symbolic-computation-53191c1342
 purpose: 5 symbolic computation
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-tooling-and-symbolic-computation/SKILL.md
+source: plugins/math-science-programming/skills/sci-tooling-and-symbolic-computation/SKILL.md
 requires: ["skill-4-choosing-a-tool-40792f3502"]
 links: []
 ---

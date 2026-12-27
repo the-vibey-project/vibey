@@ -1,7 +1,7 @@
 ---
 id: skill-12-the-dead-the-dormant-and-the-niche-8480a4c056
 purpose: 12 the dead the dormant and the niche
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-11-delta-chat-email-as-the-federated-mesh-aa27176352"]
 links: ["skill-13-policy-annex-the-rules-that-shape-everything-above-verified-a880f3d028"]
 ---

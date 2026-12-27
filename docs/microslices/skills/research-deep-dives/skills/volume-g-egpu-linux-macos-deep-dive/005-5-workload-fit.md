@@ -1,7 +1,7 @@
 ---
 id: skill-5-workload-fit-007396fc70
 purpose: 5 workload fit
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-4-macos-compatibility-22054ec87f"]
 links: ["skill-6-gpu-vendor-and-api-considerations-d6ebf28be3"]
 ---

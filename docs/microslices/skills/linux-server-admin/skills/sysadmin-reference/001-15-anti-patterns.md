@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-b9b816ab4e
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
 requires: []
 links: ["skill-16-numbers-and-limits-1898cb6bf7"]
 ---

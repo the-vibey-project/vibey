@@ -1,7 +1,7 @@
 ---
 id: skill-13-ship-types-and-what-drives-them-f0db5f629e
 purpose: 13 ship types and what drives them
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
 requires: ["skill-12-ship-systems-0417dd0875"]
 links: []
 ---

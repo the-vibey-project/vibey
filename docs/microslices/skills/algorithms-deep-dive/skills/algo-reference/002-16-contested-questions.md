@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-cd5eef5285
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-reference/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-reference/SKILL.md
 requires: ["skill-15-anti-patterns-7cb55564be"]
 links: ["skill-17-currency-snapshot-verified-august-2026-37e644c50e"]
 ---

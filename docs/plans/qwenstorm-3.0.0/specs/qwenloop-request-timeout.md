@@ -2,9 +2,9 @@
 fix(qwenloop): a model request waits idle_timeout_seconds, not a hard-coded 300 s
 
 ## Why
-`OpenAIServer.chat_stream` (src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:133)
+`OpenAIServer.chat_stream` (src/vibey/infrastructure/qwenloop/inference.py:133)
 calls `urllib.request.urlopen(request, timeout=300)`. The configured `idle_timeout_seconds`
-(src/vibey_runners/qwen/src/qwenloop/domain/config.py:23, default 900, validated at :81) is parsed
+(src/vibey/domain/qwenloop/config.py:23, default 900, validated at :81) is parsed
 but read nowhere else. On 2026-09-22 three storm lanes sharing one local llama-server all died with
 `TimeoutError: timed out` inside `chat_stream`, while the configured idle budget was 900 s. Sub-doctrine
 8.c now keeps one loop instance per deployment, but a long prompt on a laptop can still exceed 300 s.
@@ -14,7 +14,7 @@ but read nowhere else. On 2026-09-22 three storm lanes sharing one local llama-s
    `request_timeout_seconds: float | None = 900`. `chat_stream` passes it to `urlopen`.
    `OpenAICompatServer` keeps its separate short `timeout_seconds` for health/model probes.
 2. `idle_timeout_seconds = 0` means no timeout (`None` to urlopen); any positive value is used as-is.
-3. The CLI composition (src/vibey_runners/qwen/src/qwenloop/cli/app.py `_server_for`, `_attach`, and
+3. The CLI composition (src/vibey/cli/qwenloop/app.py `_server_for`, `_attach`, and
    wherever `LlamaCppServer`/`VllmServer` are constructed) passes `config.idle_timeout_seconds`.
 4. A timeout still raises as today (the storm treats it as "unavailable"); only the duration changes.
 
@@ -35,7 +35,7 @@ but read nowhere else. On 2026-09-22 three storm lanes sharing one local llama-s
 - tests/test_cli.py: `_server_for`/`_attach` build servers whose request timeout equals the config's.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen
+    cd src/vibey/domain/qwenloop
     python -m pytest -q -p no:cacheprovider
     python -m mypy --strict src/qwenloop
     (the tenant's addopts enforce --cov-fail-under=100)

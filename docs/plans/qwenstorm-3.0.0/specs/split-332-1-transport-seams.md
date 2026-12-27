@@ -5,7 +5,7 @@ feat(gh): forge transports read an empty 2xx answer, time out, and take an injec
 
 ## Why
 Sub-doctrine 8.b makes self-hosted Forgejo the default forge, with GitHub and GitLab declared-only
-(`src/vibey_tools/gh/docs/doctrines.md:138`), and every surface speaks one vibey-owned protocol,
+(`docs/governance/doctrines.md:138`), and every surface speaks one vibey-owned protocol,
 which for the forge is `ForgeAdapterInterface` (`docs/doctrines.md:168-176`); vibey-gh's own
 default is `[platform] kind = "forgejo"` (`vibey_gh/config.py:288`). The two HTTP transports
 under the Forgejo and GitLab adapters have three defects the rest of the wave depends on:
@@ -117,9 +117,9 @@ Later lanes also need a record for "this forge has no equivalent for this verb" 
 6. No other module changes. The adapters, the selector and every consumer are untouched.
 
 ## Where to change
-Every path in this spec is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package
 `vibey_gh`) unless it starts with `src/` or `.github/`; the check block starts with
-`cd src/vibey_tools/gh`. Every `file:line` anchor was checked against the storm integration branch
+`cd src/vibey/infrastructure/gh`. Every `file:line` anchor was checked against the storm integration branch
 at `4317cff6`.
 
 - `vibey_gh/forge.py`: append `NotSupported` after line 164; add `"NotSupported"` to `__all__`.
@@ -141,7 +141,7 @@ at `4317cff6`.
   baseline, so a removal must be written down. If the files do not exist, skip this.
 
 ## Acceptance criteria
-- [ ] `python -m pytest -q` (run in `src/vibey_tools/gh`) passes with 100% line and branch
+- [ ] `python -m pytest -q` (run in `src/vibey/infrastructure/gh`) passes with 100% line and branch
       coverage of `vibey_gh`.
 - [ ] `grep -rn '"urllib.request.urlopen"' test/` finds nothing (all seven patches are gone; the
       count only goes down).
@@ -270,7 +270,7 @@ def test_http_transports_cover_success_and_failures(transport_type, header):
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_foundation.py test/test_forge_adapters.py test/test_platform.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

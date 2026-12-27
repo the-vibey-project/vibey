@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-8676a99ab6
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
 requires: ["skill-26-what-s-live-checked-august-2026-3cee1e9388"]
 links: ["skill-28-numbers-96247ab6bf"]
 ---

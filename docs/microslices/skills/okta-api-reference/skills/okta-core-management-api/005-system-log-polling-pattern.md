@@ -1,7 +1,7 @@
 ---
 id: skill-system-log-polling-pattern-b38a44e25d
 purpose: system log polling pattern
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-core-management-api/SKILL.md
+source: plugins/okta-api-reference/skills/okta-core-management-api/SKILL.md
 requires: ["skill-resource-surface-representative-not-exhaustive-4fb4c4d7ab"]
 links: ["skill-the-official-python-sdk-okta-6479b7c855"]
 ---

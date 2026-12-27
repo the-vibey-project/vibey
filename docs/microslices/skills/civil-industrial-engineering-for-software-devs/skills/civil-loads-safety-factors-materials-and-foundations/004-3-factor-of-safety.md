@@ -1,7 +1,7 @@
 ---
 id: skill-3-factor-of-safety-40821c80fa
 purpose: 3 factor of safety
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
 requires: ["skill-2-loads-and-structure-67d50f0643"]
 links: ["skill-4-materials-7f5a409273"]
 ---

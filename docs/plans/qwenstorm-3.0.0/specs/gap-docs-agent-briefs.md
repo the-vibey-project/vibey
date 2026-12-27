@@ -8,7 +8,7 @@ The three agent briefs state repealed facts (`issue-audit/gaps.md` M2, lines 630
 `qwenloop`+`opencode`, Bitwarden, Forward Email and Fossify as defaults), `:154-156`;
 `GEMINI.md:3-6`, `:84`. None states 8.c's two loops, RabbitMQ dispatch, 8.e's harness queue,
 8.f's surface lanes, 8.d's model, 8.g, 8.h or 7.c. The canon is
-`src/vibey_tools/gh/docs/doctrines.md` (7.c `:82-91`; 8.a `:99`; 8.b `:120-194`; 8.c
+`docs/governance/doctrines.md` (7.c `:82-91`; 8.a `:99`; 8.b `:120-194`; 8.c
 `:196-234`; 8.d `:236-269`; 8.e `:271-292`; 8.f `:294-314`; 8.g `:316-324`; 8.h `:326-333`).
 The operator's rulings of 2026-09-22 (STORM-CONTEXT.md) are facts the briefs may state; open
 rulings (`STORM/specs/gap-ops-canon-rulings.md`) are not, and 8.c's heading (its item 1) is
@@ -51,7 +51,7 @@ GEMINI.md; this lane keeps that text byte-for-byte.
    ```
    ## The law 3.0.0 runs under
 
-   The canon is `src/vibey_tools/gh/docs/doctrines.md`; these are its operational facts.
+   The canon is `docs/governance/doctrines.md`; these are its operational facts.
 
    - **Sovereign first, paid declared-only (8.a, 8.b).** Every surface defaults to a
      self-hosted, free implementation, always on: engines `sovereignloop`; cloud

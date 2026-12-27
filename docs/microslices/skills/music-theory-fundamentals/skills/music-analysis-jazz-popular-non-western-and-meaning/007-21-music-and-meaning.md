@@ -1,7 +1,7 @@
 ---
 id: skill-21-music-and-meaning-ac5a738fd1
 purpose: 21 music and meaning
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: ["skill-20-twentieth-century-and-after-dbabe6b394"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-models-a7ef649f53
 purpose: 1 models
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-models-providers-and-primitives/SKILL.md
+source: plugins/cloud-computing/skills/cloud-models-providers-and-primitives/SKILL.md
 requires: ["skill-0-routing-021e214561"]
 links: ["skill-2-the-provider-landscape-aaf38a3bc3"]
 ---

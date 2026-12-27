@@ -2,7 +2,7 @@
 feat(test-harness): the instance runs a request once, answers repeats, and parks what dies
 
 ## Why
-This is the core of sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:271-286`)
+This is the core of sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:271-286`)
 and draft ADR-0045 §2–§9. Both backends feed requests to this one class, so a run means the same
 thing whichever backend carried it. It:
 - answers a request it has already answered (idempotent under redelivery, CLAUDE.md);

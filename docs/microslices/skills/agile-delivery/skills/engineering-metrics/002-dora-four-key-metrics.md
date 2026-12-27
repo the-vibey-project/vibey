@@ -1,7 +1,7 @@
 ---
 id: skill-dora-four-key-metrics-ec7ec99d23
 purpose: dora four key metrics
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-the-measurement-hierarchy-36362a6bb3"]
 links: ["skill-space-framework-a9c5d7b5a3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-9cc7389e7e
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
 requires: []
 links: ["skill-1-vector-spaces-and-linear-maps-9c564fcf1a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-character-comedy-and-status-ba3c859eb4
 purpose: 15 character comedy and status
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
 requires: ["skill-14-comedic-structure-9483ba2805"]
 links: ["skill-16-improv-582ab02a16"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-perception-0ad064825f
 purpose: 3 perception
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
+source: plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
 requires: ["skill-2-ros-2-and-middleware-22e45f3041"]
 links: ["skill-4-state-estimation-and-slam-f6210a3079"]
 ---

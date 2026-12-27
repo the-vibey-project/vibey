@@ -1,7 +1,7 @@
 ---
 id: skill-12-datacenter-power-5f6143729d
 purpose: 12 datacenter power
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
+source: plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
 requires: ["skill-11-writing-grid-software-9ca191716a"]
 links: []
 ---

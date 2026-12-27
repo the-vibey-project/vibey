@@ -9,7 +9,7 @@ verifies each copy before removing the source. The job is idempotent under repla
 each other on the current schema:
 - **Append-only is a non-negotiable** (CLAUDE.md: "The ledger is append-only. No updates, no
   deletes. Corrections are new events that supersede prior ones"; sub-doctrine 7.c,
-  `src/vibey_tools/gh/docs/doctrines.md:82-91`: "completeness grows by new events, never by
+  `docs/governance/doctrines.md:82-91`: "completeness grows by new events, never by
   rewriting old ones"). It is enforced by two rules that turn UPDATE and DELETE of `event` into
   nothing (`migrations/0013_ledger_partitioning.sql:63-66`), pinned as silent no-ops by
   `tests/infrastructure/db/test_ledger_repository.py:125-154`, and — once `orm-ledger-guard`

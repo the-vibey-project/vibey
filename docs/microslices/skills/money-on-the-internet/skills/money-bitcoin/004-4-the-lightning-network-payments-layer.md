@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-lightning-network-payments-layer-2d4ceb5891
 purpose: 4 the lightning network payments layer
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: ["skill-3-using-bitcoin-well-aae06dc179"]
 links: ["skill-5-mining-economics-in-2026-the-part-nobody-predicts-well-5ab1870986"]
 ---

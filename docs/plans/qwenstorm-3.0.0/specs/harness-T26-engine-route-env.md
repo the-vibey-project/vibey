@@ -2,7 +2,7 @@
 feat(engines): engine sessions carry the test-harness route, so a model's pytest is queued without it knowing
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:274-276`): "a storm lane … put[s]
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:274-276`): "a storm lane … put[s]
 [its] run on the queue". Draft ADR-0045 §10 does that transparently: the pytest plugin reads
 `VIBEY_HARNESS_ROUTE` from its environment, so every engine vibey launches carries it:
 - BUILD sessions, built as subprocess adapters (after rmq-r28, by `SubprocessAdapterFactory`, which

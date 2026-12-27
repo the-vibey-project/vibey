@@ -1,7 +1,7 @@
 ---
 id: skill-model-selection-strategy-staged-66b37a7e34
 purpose: model selection strategy staged
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-hosted-apis-vs-open-weights-decision-rule-1034e4ac4c"]
 links: ["skill-build-pattern-for-llm-applications-0189a87f68"]
 ---

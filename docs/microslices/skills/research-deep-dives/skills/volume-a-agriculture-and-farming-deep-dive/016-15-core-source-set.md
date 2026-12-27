@@ -1,7 +1,7 @@
 ---
 id: skill-15-core-source-set-62586c28bd
 purpose: 15 core source set
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-14-major-recurring-errors-9906ea784c"]
 links: ["skill-limits-and-next-research-fa94cec6c0"]
 ---

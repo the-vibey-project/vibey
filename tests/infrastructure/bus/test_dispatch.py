@@ -5,19 +5,24 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import QueueReapConfig
-from vibey.infrastructure.bus.dispatch import (
-    BusDispatchAdapter,
-    BusDispatchBenchmark,
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
+from vibey.infrastructure.engine.models.bus_dispatch_selection import (
     BusDispatchSelection,
-    WeeklyBusDispatchRecomputer,
 )
-from vibey.infrastructure.bus.in_memory import InMemoryBus
-from vibey.infrastructure.bus.interfaces.dispatch_interface import (
+from vibey.infrastructure.engine.services.bus_dispatch_adapter import BusDispatchAdapter
+from vibey.infrastructure.engine.services.bus_dispatch_benchmark import BusDispatchBenchmark
+from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
+from vibey.infrastructure.engine.services.interfaces.bus_dispatch_adapter_interface import (
     BusDispatchAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.bus_dispatch_benchmark_interface import (
     BusDispatchBenchmarkInterface,
-    BusDispatchSelectionInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.weekly_bus_dispatch_recomputer_interface import (
     WeeklyBusDispatchRecomputerInterface,
+)
+from vibey.infrastructure.engine.services.weekly_bus_dispatch_recomputer import (
+    WeeklyBusDispatchRecomputer,
 )
 
 
@@ -97,7 +102,7 @@ def test_dispatch_selection_loads_only_valid_winners(tmp_path: Path) -> None:
     invalid.write_text("bad", encoding="utf-8")
     unknown = tmp_path / "unknown.json"
     unknown.write_text(json.dumps({"winner": "other"}), encoding="utf-8")
-    assert isinstance(BusDispatchSelection(), BusDispatchSelectionInterface)
+    assert isinstance(BusDispatchSelection(), BusDispatchSelection)
     assert BusDispatchSelection.from_cache(valid) == "multiplexer"
     assert BusDispatchSelection.from_cache(invalid) is None
     assert BusDispatchSelection.from_cache(unknown) is None

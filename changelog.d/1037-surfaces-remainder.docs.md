@@ -1,0 +1,1 @@
+The architecture diagram, ADR-0094, ADR-0133 and the queued send adapters no longer describe the surface lanes, `vibey surface dead-letters` or `requeue` as unbuilt or unwired, or the `queue` default as unmerged (#1037).

@@ -1,7 +1,7 @@
 ---
 id: skill-5-modern-conflict-6924d12566
 purpose: 5 modern conflict
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
 requires: ["skill-4-force-structure-logistics-doctrine-intelligence-and-procurement-643383e258"]
 links: ["skill-6-the-law-of-armed-conflict-a0fc06efb2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-computability-what-you-cannot-do-c1d36c8bf6
 purpose: 4 computability what you cannot do
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
+source: plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
 requires: []
 links: ["skill-5-complexity-classes-a018974ce3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-rf-and-communications-44d4f48b46
 purpose: 9 rf and communications
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-audio-rf-and-images/SKILL.md
+source: plugins/signal-processing/skills/dsp-audio-rf-and-images/SKILL.md
 requires: ["skill-8-audio-and-speech-94e0feb365"]
 links: ["skill-10-images-and-video-ba9cf5a77e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-autosar-c351c3177b
 purpose: 4 autosar
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
+source: plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
 requires: ["skill-3-buses-and-networking-a343fc18a6"]
 links: []
 ---

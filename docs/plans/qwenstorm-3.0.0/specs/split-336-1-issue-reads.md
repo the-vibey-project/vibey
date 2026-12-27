@@ -3,9 +3,9 @@
 feat(gh): the forge adapter reads an issue, a conversation subject and the open issues
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Issue automation and conversation still read issues with raw `gh`: `vibey_gh/issue_automation.py:265-277` (`issue view N --repo R --json number,title,body,state,author,labels,comments,createdAt,url`), `vibey_gh/issue_automation.py:402-421` (`issue list --repo R --state open --limit N --json <the same fields>`) and `vibey_gh/conversation.py:369-386` (`issue view N --repo R --json number,title,body,state,author,labels,comments,url`). `issue_automation.evaluate` and `conversation` read these as dicts with `gh`'s key spellings, so this lane returns mappings with exactly those keys (the wave's transitional schema), plus the `isPullRequest` flag that `conversation.py:162-174` derives from the URL. vibey-gh ADR 0001: a verb arrives with its first caller and answers `(value, problem)`.
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Issue automation and conversation still read issues with raw `gh`: `vibey_gh/issue_automation.py:265-277` (`issue view N --repo R --json number,title,body,state,author,labels,comments,createdAt,url`), `vibey_gh/issue_automation.py:402-421` (`issue list --repo R --state open --limit N --json <the same fields>`) and `vibey_gh/conversation.py:369-386` (`issue view N --repo R --json number,title,body,state,author,labels,comments,url`). `issue_automation.evaluate` and `conversation` read these as dicts with `gh`'s key spellings, so this lane returns mappings with exactly those keys (the wave's transitional schema), plus the `isPullRequest` flag that `conversation.py:162-174` derives from the URL. vibey-gh ADR 0001: a verb arrives with its first caller and answers `(value, problem)`.
 
-This is child lane 1 of 4 of part 0e of the forge-adapter wave (issues, comments and review threads). Every path below is relative to `src/vibey_tools/gh/` (package `vibey_gh`) unless it starts with `src/`.
+This is child lane 1 of 4 of part 0e of the forge-adapter wave (issues, comments and review threads). Every path below is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`) unless it starts with `src/`.
 
 ## Required behaviour
 1. `vibey_gh/forge.py` gains two module constants, placed after the existing `*_FACT_KEYS` constants, each added to `__all__` in ASCII order (`"ISSUE_FACT_KEYS"` directly after `"ForgeUser"`; `"SUBJECT_FACT_KEYS"` directly before `"THREADED_CHANGE_REQUEST_FACT_KEYS"`):
@@ -88,7 +88,7 @@ Substitute only at declared seams. Never `monkeypatch.setattr` a module or class
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_issue_reads.py test/test_forge_facts.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh
@@ -123,7 +123,7 @@ Nothing here is platform-specific: the same commands prove the change on macOS (
 
 **Why Forgejo issue comments are one GET, not `_pages`.** Forgejo's `GET /repos/{owner}/{repo}/issues/{index}/comments` declares only `since` and `before` (Forgejo API 16.0.0-dev swagger at codeberg.org): it ignores `page`/`limit` and returns every comment in one answer. `ForgejoForge._pages` stops only at an empty page, so walking this endpoint would re-read the same comments until its 100-page cap and report the listing as incomplete. The paginated endpoints (`issues`, `pulls`, `pulls/{n}/reviews`) are walked with `_pages`.
 
-**C7 — tests.** The tenant's floor is 100% line and branch coverage of all of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`, `--cov-fail-under=100 --cov-branch`); focused runs need `--no-cov`, and the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
+**C7 — tests.** The tenant's floor is 100% line and branch coverage of all of `vibey_gh` (`pyproject.toml:64-71`, `--cov-fail-under=100 --cov-branch`); focused runs need `--no-cov`, and the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
 
 **C8 — the formatter trap.** The tenant is checked by both `black --line-length 100` + `isort` (profile black, `combine_as_imports`) and the root `ruff format`, which disagree on some wraps. Keep every line at or under 100 columns (95 with nested calls); bind a long expected value to a local before the `assert`; no implicit string concatenation that would fit on one line; multi-line calls take one argument per line with a trailing comma; no backslash continuations. If the two formatters fight over a line, restructure the line; never alternate between them. The formatters put `from forge_doubles import RoutedTransport` in the third-party block, after `import pytest`.
 

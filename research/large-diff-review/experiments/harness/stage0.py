@@ -15,7 +15,8 @@ import sys
 
 from client import Model
 from review import DEFECT_SCHEMA, Asker, render_harmony
-from vibey_gh import local_review as lr
+
+from vibey.infrastructure.gh.services.local_review import LocalReview
 
 TOY_DIFF = '''diff --git a/toy/limits.py b/toy/limits.py
 --- a/toy/limits.py
@@ -42,7 +43,7 @@ def payload() -> dict:
     return {
         "model": "gpt-oss:20b",
         "messages": [
-            {"role": "system", "content": lr.SYSTEM_PROMPT},
+            {"role": "system", "content": LocalReview.SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": f"Review this pull request diff.\n\n<diff>\n{TOY_DIFF}\n</diff>",

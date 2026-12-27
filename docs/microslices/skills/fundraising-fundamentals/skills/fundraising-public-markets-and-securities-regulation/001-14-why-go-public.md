@@ -1,7 +1,7 @@
 ---
 id: skill-14-why-go-public-e8961f5c72
 purpose: 14 why go public
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
 requires: []
 links: ["skill-15-ipo-mechanics-3abcfacd6d"]
 ---

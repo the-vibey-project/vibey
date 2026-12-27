@@ -1,7 +1,7 @@
 ---
 id: skill-6-volcanism-32f2ab7080
 purpose: 6 volcanism
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-earthquakes-seismology-and-volcanism/SKILL.md
+source: plugins/geoscience/skills/geo-earthquakes-seismology-and-volcanism/SKILL.md
 requires: ["skill-5-earthquakes-and-seismology-cb36c1659e"]
 links: []
 ---

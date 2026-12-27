@@ -1,7 +1,7 @@
 ---
 id: skill-7-fabric-properties-caa995502a
 purpose: 7 fabric properties
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: ["skill-6-dyeing-and-finishing-bfc3cd82d9"]
 links: []
 ---

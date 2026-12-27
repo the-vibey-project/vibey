@@ -1,7 +1,7 @@
 ---
 id: skill-sentence-mechanics-the-stress-position-e4a606674f
 purpose: sentence mechanics the stress position
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-word-level-mechanics-the-anglo-saxon-latinate-divide-33fe8dbb66"]
 links: ["skill-sentence-types-and-their-effects-1a9d204909"]
 ---

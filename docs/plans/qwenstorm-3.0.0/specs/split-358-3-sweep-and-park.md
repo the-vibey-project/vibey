@@ -13,7 +13,7 @@ while the row is still claimable at that generation (ADR-0024: every bounded lad
 Both run through `PostgresOrmInterface` as SQLAlchemy 2 async Core and reuse `JOB_SQL.deps_unmet`,
 `JOB_SQL.notify_gate_raised` (#356) and child 1's `DISPATCH_SQL.mark_dispatched`; every batch size and
 bound is a parameter the caller reads from `[queue.rabbitmq]` (#348), so no new hard-coded constant
-appears (12.c, `src/vibey_tools/gh/docs/doctrines.md:455`), and the in-memory fake learns both (9.b,
+appears (12.c, `docs/governance/doctrines.md:455`), and the in-memory fake learns both (9.b,
 `doctrines.md:349`). Verified at integration `4317cff6`; `dispatch_statements.py`,
 `dispatch_records.py`, their interfaces, `tests/fakes/queue.py` and the three test files do not exist
 there yet — the dependency lanes create them.

@@ -1,7 +1,7 @@
 ---
 id: skill-the-four-pillars-4289b75200
 purpose: the four pillars
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: []
 links: ["skill-control-plane-vs-data-plane-the-1-production-incident-source-858cc7ef54"]
 ---

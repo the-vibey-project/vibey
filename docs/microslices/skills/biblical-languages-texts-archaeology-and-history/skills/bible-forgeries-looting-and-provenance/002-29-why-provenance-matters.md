@@ -1,7 +1,7 @@
 ---
 id: skill-29-why-provenance-matters-0c1624164f
 purpose: 29 why provenance matters
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-forgeries-looting-and-provenance/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-forgeries-looting-and-provenance/SKILL.md
 requires: ["skill-part-vi-the-ethics-layer-forgeries-looting-and-provenance-60f8e5b4ed"]
 links: ["skill-30-case-files-every-student-should-know-1f7ad2cdc7"]
 ---

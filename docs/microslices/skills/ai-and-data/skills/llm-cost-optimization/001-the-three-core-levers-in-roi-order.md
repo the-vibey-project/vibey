@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-core-levers-in-roi-order-1637123157
 purpose: the three core levers in roi order
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: []
 links: ["skill-token-economics-fundamentals-84afd10b30"]
 ---

@@ -4,15 +4,15 @@
 feat(qwenloop): a model catalogue as data — each entry pins its GGUF, its Ollama tag, its licence and the evidence for choosing it
 
 ## Why
-Sub-doctrine 8.d (`src/vibey_tools/gh/docs/doctrines.md:236-269`) says vibey supports every
+Sub-doctrine 8.d (`docs/governance/doctrines.md:236-269`) says vibey supports every
 gold-standard free model that runs on a Linux or macOS laptop: its weights pinned in the model
 catalogue (source, revision and digest), runnable on both Ollama and llama.cpp, with the evidence
 and date of each choice recorded (10.f, `doctrines.md:419`). This era's designated default is
 **GPT-OSS 20B on Ollama** (`gpt-oss:20b`, `doctrines.md:259-269`), already qwenloop's
-`DEFAULT_ENDPOINT_MODEL` (`src/vibey_runners/qwen/src/qwenloop/domain/config.py:16`, integrated
+`DEFAULT_ENDPOINT_MODEL` (`src/vibey/domain/qwenloop/config.py:16`, integrated
 by #387 at `ddf2bf05`). Today there is no catalogue: one pinned llama.cpp profile
 (Qwen2.5-Coder-14B-Instruct Q5_K_M) and one vLLM profile live in
-`src/vibey_runners/qwen/src/qwenloop/infrastructure/profiles.py:6-31` (`PROFILES` at `:31`), in the
+`src/vibey/infrastructure/qwenloop/profiles.py:6-31` (`PROFILES` at `:31`), in the
 shape `ModelProfile` (`src/qwenloop/domain/model.py:36-46`), and nothing records an Ollama tag, a
 licence, a RAM floor or why a model was chosen. The operator measured on 2026-09-22 (M5 24 GB,
 llama-server build 10566) that Ollama's GPT-OSS 20B file does not load in llama.cpp
@@ -21,7 +21,7 @@ blobs with Ollama. This lane adds the catalogue as data (12.c) with its first tw
 changes no default and no selection.
 
 ## Required behaviour
-All paths are under `src/vibey_runners/qwen/`.
+All paths are under `src/vibey/domain/qwenloop/`.
 
 1. New `src/qwenloop/domain/catalogue.py` (pure: stdlib and `qwenloop.domain.model` only; no I/O,
    no clock, no network). In this order it declares:
@@ -96,7 +96,7 @@ All paths are under `src/vibey_runners/qwen/`.
 3. `src/qwenloop/infrastructure/profiles.py` keeps `QWEN_REVISION`, `QWEN_GGUF_REVISION`,
    `PORTABLE`, `NVIDIA_BF16` and `PROFILES` with exactly today's values, so every existing caller
    works unchanged. Because the domain may not import infrastructure (the "Onion layering" contract,
-   `src/vibey_runners/qwen/pyproject.toml:78-81`), the portable pin's single definition moves to
+   `pyproject.toml:78-81`), the portable pin's single definition moves to
    the domain and `profiles.py` points at it:
    - line 7 becomes `QWEN_GGUF_REVISION = QWEN25_CODER_14B_Q5_K_M.revision`;
    - lines 9-18 (`PORTABLE = ModelProfile(...)`) become `PORTABLE = QWEN25_CODER_14B_Q5_K_M`;
@@ -121,7 +121,7 @@ All paths are under `src/vibey_runners/qwen/`.
    (`domain/config.py:16`), so the default and the catalogue can never drift.
 
 ## Where to change
-All paths are under `src/vibey_runners/qwen/`:
+All paths are under `src/vibey/domain/qwenloop/`:
 - new `src/qwenloop/domain/catalogue.py`;
 - new `src/qwenloop/domain/interfaces/catalogue_interface.py`, plus its import and `__all__` entry
   in `src/qwenloop/domain/interfaces/__init__.py` (20 lines today; use `edit_file`);
@@ -179,7 +179,7 @@ and `ModelCatalogue(entries=...)` is its own in-memory double):
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_runners/qwen
+cd src/vibey/domain/qwenloop
 python -c "import qwenloop" || python -m pip install -e ".[dev]"
 python -m pytest -q -p no:cacheprovider --no-cov tests/test_catalogue.py tests/test_model_cache.py tests/test_inference.py
 python -m pytest -q -p no:cacheprovider          # whole suite, 100% branch floor from addopts

@@ -1,7 +1,7 @@
 ---
 id: skill-17-numbers-71efa8cf31
 purpose: 17 numbers
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-reference/SKILL.md
+source: plugins/geospatial-software/skills/gis-reference/SKILL.md
 requires: ["skill-16-what-moved-verified-august-2026-f534542668"]
 links: ["skill-18-books-and-tools-ed79645aac"]
 ---

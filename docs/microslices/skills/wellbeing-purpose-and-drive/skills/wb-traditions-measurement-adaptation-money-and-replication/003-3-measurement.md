@@ -1,7 +1,7 @@
 ---
 id: skill-3-measurement-afc33103c5
 purpose: 3 measurement
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
 requires: ["skill-2-two-traditions-9af6f0da25"]
 links: ["skill-4-adaptation-and-the-set-point-85ab7b9ace"]
 ---

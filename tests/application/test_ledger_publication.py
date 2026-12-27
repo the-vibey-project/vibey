@@ -13,39 +13,42 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.interfaces import (
-    LedgerReader,
-    LedgerShardInterface,
-    LedgerShardStore,
-    LedgerSitePlanInterface,
-    LedgerSiteWriter,
-    SearchTokenizerInterface,
-    ShardHeaderInterface,
-    ShardHoldingInterface,
+from vibey.application.engine.models.invalid_ledger_shard import InvalidLedgerShard
+from vibey.application.engine.models.ledger_shard import LedgerShard
+from vibey.application.engine.models.ledger_site_plan import (
+    LedgerSitePlan,
 )
-from vibey.application.ledger_publication import (
-    SEARCH_TOKENIZER,
-    SHARD_FORMAT,
-    SITE_FORMAT,
-    UNTIERED,
-    InvalidLedgerShard,
-    LedgerExporter,
-    LedgerShard,
-    LedgerSiteBuilder,
-    SearchTokenizer,
+from vibey.application.engine.models.shard_header import ShardHeader
+from vibey.application.engine.models.shard_holding import (
     ShardHolding,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import (
-    DEFAULT_POLICY,
-    DEFAULT_RULES,
-    TrimCounts,
-    WithheldReason,
+from vibey.application.engine.services.interfaces.ledger_reader_interface import (
+    LedgerReaderInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_shard_store_interface import (
+    LedgerShardStoreInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
+    LedgerSiteWriterInterface,
+)
+from vibey.application.engine.services.interfaces.search_tokenizer_interface import (
+    SearchTokenizerInterface,
+)
+from vibey.application.engine.services.ledger_exporter import LedgerExporter
+from vibey.application.engine.services.ledger_publication import LedgerPublication
+from vibey.application.engine.services.ledger_site_builder import LedgerSiteBuilder
+from vibey.application.engine.services.search_tokenizer import SearchTokenizer
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.withheld_reason import WithheldReason
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
+from vibey.domain.engine.services.trim_counts import TrimCounts
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000004")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
@@ -67,7 +70,7 @@ def _event(seq: int, **overrides: object) -> LedgerEvent:
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(seconds=seq),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEvent(**fields)  # type: ignore[arg-type]
@@ -101,15 +104,15 @@ class _Reader:
 
 
 class _Store:
-    def __init__(self, shard: LedgerShardInterface | None = None) -> None:
+    def __init__(self, shard: LedgerShard | None = None) -> None:
         self.shard = shard
-        self.written: list[tuple[LedgerShardInterface, Path]] = []
+        self.written: list[tuple[LedgerShard, Path]] = []
         self.read_from: list[Path] = []
 
-    def write(self, shard: LedgerShardInterface, path: Path) -> None:
+    def write(self, shard: LedgerShard, path: Path) -> None:
         self.written.append((shard, path))
 
-    def read(self, path: Path) -> LedgerShardInterface:
+    def read(self, path: Path) -> LedgerShard:
         self.read_from.append(path)
         assert self.shard is not None
         return self.shard
@@ -117,35 +120,37 @@ class _Store:
 
 class _Writer:
     def __init__(self) -> None:
-        self.written: list[tuple[LedgerSitePlanInterface, Path]] = []
+        self.written: list[tuple[LedgerSitePlan, Path]] = []
 
-    def write(self, plan: LedgerSitePlanInterface, directory: Path) -> None:
+    def write(self, plan: LedgerSitePlan, directory: Path) -> None:
         self.written.append((plan, directory))
 
 
 def _exporter(events: Sequence[LedgerEvent] = ()) -> LedgerExporter:
-    return LedgerExporter(ledger=_Reader(events), store=_Store(), policy=DEFAULT_POLICY)
+    return LedgerExporter(
+        ledger=_Reader(events), store=_Store(), policy=PublicationPolicy.default_policy()
+    )
 
 
 def _shard(events: Sequence[LedgerEvent] | None = None) -> LedgerShard:
     return _exporter().shard(PROJECT, "greeter", _ledger() if events is None else events)
 
 
-def _builder(shard: LedgerShardInterface | None = None) -> LedgerSiteBuilder:
+def _builder(shard: LedgerShard | None = None) -> LedgerSiteBuilder:
     return LedgerSiteBuilder(store=_Store(shard), writer=_Writer())
 
 
-def _with_header(shard: LedgerShardInterface, **changes: object) -> LedgerShard:
+def _with_header(shard: LedgerShard, **changes: object) -> LedgerShard:
     header = dataclasses.replace(shard.header, **changes)  # type: ignore[type-var]
     return LedgerShard(header=header, records=shard.records)
 
 
 def test_the_fakes_satisfy_the_ports() -> None:
-    assert isinstance(_Reader(()), LedgerReader)
-    assert isinstance(_Store(), LedgerShardStore)
-    assert isinstance(_Writer(), LedgerSiteWriter)
-    assert isinstance(SEARCH_TOKENIZER, SearchTokenizerInterface)
-    assert isinstance(ShardHolding.FULL, ShardHoldingInterface)
+    assert isinstance(_Reader(()), LedgerReaderInterface)
+    assert isinstance(_Store(), LedgerShardStoreInterface)
+    assert isinstance(_Writer(), LedgerSiteWriterInterface)
+    assert isinstance(LedgerPublication.search_tokenizer(), SearchTokenizerInterface)
+    assert isinstance(ShardHolding.FULL, ShardHolding)
 
 
 # -- export ------------------------------------------------------------------------
@@ -155,13 +160,13 @@ def test_the_shard_publishes_what_the_policy_allows_and_counts_the_rest() -> Non
     shard = _shard()
     header = shard.header
 
-    assert isinstance(header, ShardHeaderInterface)
+    assert isinstance(header, ShardHeader)
     assert [record.seq for record in shard.records] == [1, 3, 5]
     assert shard.records[1].payload == {"title": "keep [path]"}
-    assert header.format == SHARD_FORMAT
+    assert header.format == LedgerPublication.SHARD_FORMAT
     assert (header.project_id, header.project_name) == (PROJECT, "greeter")
     assert header.holds is ShardHolding.FULL
-    assert header.tier == UNTIERED
+    assert header.tier == LedgerPublication.UNTIERED
     assert (header.ledger_first_seq, header.ledger_last_seq, header.ledger_event_count) == (1, 6, 6)
     assert dict(header.withheld) == {
         WithheldReason.UNTRUSTED_PROVENANCE: 1,
@@ -172,23 +177,23 @@ def test_the_shard_publishes_what_the_policy_allows_and_counts_the_rest() -> Non
     assert header.published_count == 3
     assert header.trimmed == TrimCounts(fields=1, paths=1)
     assert dict(header.trims) == {UUID(int=3): TrimCounts(fields=1, paths=1)}
-    assert header.published_digest_range == digest_range(shard.records)
+    assert header.published_digest_range == Ledger.digest_range(shard.records)
     assert (header.policy_scheme, header.policy_fingerprint) == (
-        DEFAULT_RULES.scheme,
-        DEFAULT_RULES.fingerprint,
+        PublicationPolicy.default_rules().scheme,
+        PublicationPolicy.default_rules().fingerprint,
     )
 
 
 def test_the_chain_head_is_the_ledgers_own_over_every_event_withheld_included() -> None:
     ledger = _ledger()
     header = _shard(tuple(reversed(ledger))).header
-    verification = LEDGER_CHAIN.verify(PROJECT, ledger)
+    verification = LedgerChain.ledger_chain().verify(PROJECT, ledger)
 
     assert header.chain_head == verification.head
-    assert header.chain_scheme == LEDGER_CHAIN.scheme
+    assert header.chain_scheme == LedgerChain.ledger_chain().scheme
     assert header.chain_findings == 0
     # Not a chain over the published records alone.
-    assert header.chain_head != LEDGER_CHAIN.verify(PROJECT, _shard().records).head
+    assert header.chain_head != LedgerChain.ledger_chain().verify(PROJECT, _shard().records).head
 
 
 def test_a_ledger_that_does_not_start_at_seq_one_is_a_window_and_unverified() -> None:
@@ -206,14 +211,18 @@ def test_an_empty_ledger_is_a_full_shard_of_nothing_anchored_at_genesis() -> Non
         None,
         0,
     )
-    assert header.chain_head == LEDGER_CHAIN.genesis(PROJECT)
+    assert header.chain_head == LedgerChain.ledger_chain().genesis(PROJECT)
     assert header.published_count == 0
 
 
 def test_export_reads_the_whole_ledger_and_hands_the_shard_to_the_store(tmp_path: Path) -> None:
     reader, store = _Reader(_ledger()), _Store()
     exporter = LedgerExporter(
-        ledger=reader, store=store, policy=DEFAULT_POLICY, tier="archival", shard_format="x/v9"
+        ledger=reader,
+        store=store,
+        policy=PublicationPolicy.default_policy(),
+        tier="archival",
+        shard_format="x/v9",
     )
     out = tmp_path / "shard.jsonl"
 
@@ -244,9 +253,9 @@ def test_a_record_document_carries_the_record_what_was_withheld_and_its_neighbou
     documents = _builder().plan(shard).documents
     first, middle, last = (documents[f"records/{UUID(int=n)}.json"] for n in (1, 3, 5))
 
-    assert middle["format"] == SITE_FORMAT
+    assert middle["format"] == LedgerPublication.SITE_FORMAT
     assert middle["project_id"] == str(PROJECT)
-    assert middle["record"] == LEDGER_RECORDS.to_fields(shard.records[1])
+    assert middle["record"] == LedgerRecord.ledger_records().to_fields(shard.records[1])
     assert middle["withheld"] == {"fields": 1, "paths": 1, "emails": 0, "credentials": 0}
     assert middle["previous"] == {
         "event_id": str(UUID(int=1)),
@@ -267,7 +276,7 @@ def test_the_index_has_every_search_dimension_per_record() -> None:
     index = _builder().plan(_shard()).documents["index.json"]
     entries = index["records"]
 
-    assert index["format"] == SITE_FORMAT
+    assert index["format"] == LedgerPublication.SITE_FORMAT
     assert isinstance(entries, list)
     assert [entry["seq"] for entry in entries] == [1, 3, 5]
     finding = entries[2]
@@ -289,22 +298,25 @@ def test_the_manifest_says_what_the_shard_holds_and_everything_withheld() -> Non
     manifest = _builder().plan(shard).documents["manifest.json"]
 
     assert manifest == {
-        "format": SITE_FORMAT,
-        "shard_format": SHARD_FORMAT,
+        "format": LedgerPublication.SITE_FORMAT,
+        "shard_format": LedgerPublication.SHARD_FORMAT,
         "project": {"project_id": str(PROJECT), "name": "greeter"},
         "holds": "full",
-        "tier": UNTIERED,
+        "tier": LedgerPublication.UNTIERED,
         "seq_range": {"first": 1, "last": 6, "events": 6},
         "published": {"records": 3, "first_seq": 1, "last_seq": 5},
-        "digest_range": digest_range(shard.records),
+        "digest_range": Ledger.digest_range(shard.records),
         "chain": {
-            "scheme": LEDGER_CHAIN.scheme,
-            "head": LEDGER_CHAIN.verify(PROJECT, _ledger()).head,
+            "scheme": LedgerChain.ledger_chain().scheme,
+            "head": LedgerChain.ledger_chain().verify(PROJECT, _ledger()).head,
             "head_seq": 6,
             "verified": True,
             "findings": 0,
         },
-        "policy": {"scheme": DEFAULT_RULES.scheme, "fingerprint": DEFAULT_RULES.fingerprint},
+        "policy": {
+            "scheme": PublicationPolicy.default_rules().scheme,
+            "fingerprint": PublicationPolicy.default_rules().fingerprint,
+        },
         "withheld": {
             "events": 3,
             "by_reason": {
@@ -377,7 +389,7 @@ def test_build_reads_the_shard_plans_it_and_hands_the_plan_to_the_writer(tmp_pat
 # -- a shard is checked before it is published ----------------------------------------
 
 
-def _records(shard: LedgerShardInterface, *records: LedgerEvent) -> LedgerShard:
+def _records(shard: LedgerShard, *records: LedgerEvent) -> LedgerShard:
     return LedgerShard(header=shard.header, records=records)
 
 

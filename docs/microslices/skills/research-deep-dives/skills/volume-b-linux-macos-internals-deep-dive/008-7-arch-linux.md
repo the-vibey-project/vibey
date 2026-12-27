@@ -1,7 +1,7 @@
 ---
 id: skill-7-arch-linux-a2ca2ef159
 purpose: 7 arch linux
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-6-fedora-3c2d3cbb02"]
 links: ["skill-8-languages-and-toolchains-899c26e659"]
 ---

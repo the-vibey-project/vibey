@@ -1,7 +1,7 @@
 ---
 id: skill-21-adversity-and-growth-9c59b0cdb3
 purpose: 21 adversity and growth
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
 requires: ["skill-20-work-vocation-and-calling-c565486dc4"]
 links: ["skill-22-finitude-a35b5792b4"]
 ---

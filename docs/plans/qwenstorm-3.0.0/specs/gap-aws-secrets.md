@@ -4,7 +4,7 @@ feat(aws): AWS credentials come from SecretsPort, and a command executor hands e
 ## Why
 Gap C1 child 5 (`issue-audit/gaps.md:185`): an AWS adapter's credentials come from `SecretsPort`
 (`src/vibey/application/interfaces/secrets.py:7-17`), whose sovereign default is self-hosted
-OpenBao (`src/vibey/infrastructure/secrets/openbao.py`; 8.b, `src/vibey_tools/gh/docs/doctrines.md:147-150`
+OpenBao (`src/vibey/infrastructure/secrets/openbao.py`; 8.b, `docs/governance/doctrines.md:147-150`
 at `d3b4a388`) and whose in-memory implementation is `InMemorySecrets`
 (`src/vibey/infrastructure/secrets/in_memory.py:9-21`). 10.e (`doctrines.md:417`): the family's
 secrets surface is used, not a second store. SD-01 §2: the credentials in play must be the ones the

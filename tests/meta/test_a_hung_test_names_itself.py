@@ -36,7 +36,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SUITES = {
     "vibey": ROOT / "pyproject.toml",
-    "vibey-gh": ROOT / "src/vibey_tools/gh/pyproject.toml",
+    "vibey-gh": ROOT / "pyproject.toml",
 }
 
 

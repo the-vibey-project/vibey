@@ -1,7 +1,7 @@
 ---
 id: skill-choosing-in-practice-f3a90585a0
 purpose: choosing in practice
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-methods-and-presentations/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-methods-and-presentations/SKILL.md
 requires: ["skill-4-gospel-presentations-5792bb072c"]
 links: []
 ---

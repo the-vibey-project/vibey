@@ -1,7 +1,7 @@
 ---
 id: skill-28-common-misdiagnoses-c0af85612d
 purpose: 28 common misdiagnoses
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-diagnostic-method-obd-tools-and-shop-economics/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-diagnostic-method-obd-tools-and-shop-economics/SKILL.md
 requires: ["skill-27-tools-4ac2bfd0f3"]
 links: ["skill-29-maintenance-and-shop-economics-8c172438cc"]
 ---

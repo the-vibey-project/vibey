@@ -1,7 +1,7 @@
 ---
 id: skill-12-testing-verification-and-debugging-534af92c27
 purpose: 12 testing verification and debugging
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-security-safety-and-testing/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-security-safety-and-testing/SKILL.md
 requires: ["skill-11-functional-safety-37c9804c6f"]
 links: ["skill-13-board-bring-up-03ee099e9a"]
 ---

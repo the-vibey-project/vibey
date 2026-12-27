@@ -1,7 +1,7 @@
 ---
 id: skill-16-cooking-and-nutrients-8813cebe09
 purpose: 16 cooking and nutrients
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: ["skill-15-food-composition-and-processing-5efad90a77"]
 links: ["skill-17-public-health-nutrition-de8553ca84"]
 ---

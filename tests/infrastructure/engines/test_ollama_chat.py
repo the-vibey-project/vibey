@@ -2,87 +2,37 @@
 """The one Ollama client every sovereign provider talks to the local model through."""
 
 import json
-import urllib.request
-from collections.abc import Mapping
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.errors import OutputBudgetExhausted
-from vibey.domain.job import FailureClass
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.interfaces import (
+from tests.fakes.engines import RecordingModelTurns
+from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
+from tests.fakes.system import FakeClock
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.output_budget_exhausted import OutputBudgetExhausted
+from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
     OllamaChatClientInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
 )
-from vibey.infrastructure.engines.ollama_chat import (
-    DEFAULT_OLLAMA_CONTEXT,
-    DEFAULT_OLLAMA_MODEL,
-    DEFAULT_OLLAMA_TIMEOUT,
-    DEFAULT_OLLAMA_URL,
-    MODEL_VOICE_CONTRACT,
-    OLLAMA_CONTEXT_ENV,
-    OLLAMA_FIT_ENV,
-    OLLAMA_MODEL_ENV,
-    OLLAMA_OUTPUT_ENV,
-    OLLAMA_RETRY_THINK_ENV,
-    OLLAMA_TIMEOUT_ENV,
-    OLLAMA_URL_ENV,
-    VIBEY_REVISION_ENV,
-    OllamaChatClient,
-    UrllibOllamaTransport,
-    _load_fit,
-)
+from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
+from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
+from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
 
 
-class FakeTransport:
-    def __init__(self, body: dict[str, object]) -> None:
-        self.body = body
-        self.calls: list[tuple[str, dict[str, object], int]] = []
-
-    async def post_json(
-        self, url: str, payload: Mapping[str, object], *, timeout: int
-    ) -> dict[str, object]:
-        self.calls.append((url, dict(payload), timeout))
-        return self.body
-
-
-class SequenceTransport(FakeTransport):
-    def __init__(self, bodies: list[dict[str, object]]) -> None:
-        super().__init__(bodies[0])
-        self.bodies = iter(bodies)
-
-    async def post_json(
-        self, url: str, payload: Mapping[str, object], *, timeout: int
-    ) -> dict[str, object]:
-        self.calls.append((url, dict(payload), timeout))
-        return next(self.bodies)
-
-
-def _answering(content: str) -> FakeTransport:
-    return FakeTransport({"message": {"content": content}})
-
-
-class FakeResponse:
-    def __init__(self, raw: bytes) -> None:
-        self.raw = raw
-
-    def __enter__(self) -> "FakeResponse":
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return self.raw
+def _answering(content: str) -> ScriptedOllamaTransport:
+    return ScriptedOllamaTransport({"message": {"content": content}})
 
 
 def test_the_defaults_are_todays_endpoint_and_model() -> None:
     """Configurable, and nothing about an unconfigured install changes (ADR-0018)."""
     client = OllamaChatClient()
-    assert client.base_url == DEFAULT_OLLAMA_URL == "http://127.0.0.1:11434"
-    assert client.model == DEFAULT_OLLAMA_MODEL == DEFAULT_SOVEREIGN_TAG
-    assert DEFAULT_OLLAMA_TIMEOUT == 900
+    assert client.base_url == OllamaChat.DEFAULT_OLLAMA_URL == "http://127.0.0.1:11434"
+    assert client.model == OllamaChat.DEFAULT_OLLAMA_MODEL == SovereignModel.default_sovereign_tag()
+    assert OllamaChat.DEFAULT_OLLAMA_TIMEOUT == 900
     assert isinstance(client, OllamaChatClientInterface)
     assert isinstance(UrllibOllamaTransport(), OllamaTransportInterface)
 
@@ -90,16 +40,16 @@ def test_the_defaults_are_todays_endpoint_and_model() -> None:
 def test_the_environment_chooses_the_endpoint_model_and_timeout() -> None:
     """VIBEY_OLLAMA_URL is the name vibey-gh's local-review fallback already reads, so one
     setting points both at the same server."""
-    assert OLLAMA_URL_ENV == "VIBEY_OLLAMA_URL"
-    assert OLLAMA_MODEL_ENV == "VIBEY_OLLAMA_MODEL"
-    assert OLLAMA_TIMEOUT_ENV == "VIBEY_OLLAMA_TIMEOUT"
+    assert OllamaChat.OLLAMA_URL_ENV == "VIBEY_OLLAMA_URL"
+    assert OllamaChat.OLLAMA_MODEL_ENV == "VIBEY_OLLAMA_MODEL"
+    assert OllamaChat.OLLAMA_TIMEOUT_ENV == "VIBEY_OLLAMA_TIMEOUT"
     client = OllamaChatClient.from_environment(
         {
-            OLLAMA_URL_ENV: "https://gpu-box.internal:8443/",
-            OLLAMA_MODEL_ENV: "qwen2.5-coder:32b",
-            OLLAMA_TIMEOUT_ENV: "120",
-            OLLAMA_CONTEXT_ENV: "8192",
-            OLLAMA_OUTPUT_ENV: "1024",
+            OllamaChat.OLLAMA_URL_ENV: "https://gpu-box.internal:8443/",
+            OllamaChat.OLLAMA_MODEL_ENV: "qwen2.5-coder:32b",
+            OllamaChat.OLLAMA_TIMEOUT_ENV: "120",
+            OllamaChat.OLLAMA_CONTEXT_ENV: "8192",
+            OllamaChat.OLLAMA_OUTPUT_ENV: "1024",
         }
     )
     assert client.base_url == "https://gpu-box.internal:8443"
@@ -112,11 +62,11 @@ def test_invalid_context_configuration_is_rejected() -> None:
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_CONTEXT"):
         OllamaChatClient(context_ceiling=1024)
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_CONTEXT"):
-        OllamaChatClient.from_environment({OLLAMA_CONTEXT_ENV: "wide"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_CONTEXT_ENV: "wide"})
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_OUTPUT"):
         OllamaChatClient(output_ceiling=0)
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_OUTPUT"):
-        OllamaChatClient.from_environment({OLLAMA_OUTPUT_ENV: "many"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_OUTPUT_ENV: "many"})
 
 
 def test_valid_fit_overrides_defaults_and_stale_fit_is_ignored(tmp_path) -> None:
@@ -124,8 +74,8 @@ def test_valid_fit_overrides_defaults_and_stale_fit_is_ignored(tmp_path) -> None
     fit.write_text(
         json.dumps(
             {
-                "url": DEFAULT_OLLAMA_URL,
-                "model": DEFAULT_OLLAMA_MODEL,
+                "url": OllamaChat.DEFAULT_OLLAMA_URL,
+                "model": OllamaChat.DEFAULT_OLLAMA_MODEL,
                 "revision": "abc",
                 "prompt_shape": {"system_chars": 1, "user_chars": 1},
                 "selected_fit": {"valid": True, "context": 4096, "output": 1024},
@@ -134,12 +84,12 @@ def test_valid_fit_overrides_defaults_and_stale_fit_is_ignored(tmp_path) -> None
         encoding="utf-8",
     )
     client = OllamaChatClient.from_environment(
-        {OLLAMA_FIT_ENV: str(fit), VIBEY_REVISION_ENV: "abc"}
+        {OllamaChat.OLLAMA_FIT_ENV: str(fit), OllamaChat.VIBEY_REVISION_ENV: "abc"}
     )
     assert client.context_window(100) == 4096
     assert client._output_ceiling == 1024
     stale = OllamaChatClient.from_environment(
-        {OLLAMA_FIT_ENV: str(fit), VIBEY_REVISION_ENV: "different"}
+        {OllamaChat.OLLAMA_FIT_ENV: str(fit), OllamaChat.VIBEY_REVISION_ENV: "different"}
     )
     assert stale._output_ceiling == 2048
 
@@ -150,8 +100,8 @@ def test_the_probe_selected_fit_schema_is_consumed_without_translation(tmp_path)
     fit.write_text(
         json.dumps(
             {
-                "url": DEFAULT_OLLAMA_URL,
-                "model": DEFAULT_OLLAMA_MODEL,
+                "url": OllamaChat.DEFAULT_OLLAMA_URL,
+                "model": OllamaChat.DEFAULT_OLLAMA_MODEL,
                 "revision": "probe-head",
                 "prompt_shape": {"system_chars": 22, "user_chars": 20},
                 "selected_fit": {
@@ -166,7 +116,9 @@ def test_the_probe_selected_fit_schema_is_consumed_without_translation(tmp_path)
         encoding="utf-8",
     )
 
-    assert _load_fit(str(fit), DEFAULT_OLLAMA_URL, DEFAULT_OLLAMA_MODEL, "probe-head") == {
+    assert OllamaChat._load_fit(
+        str(fit), OllamaChat.DEFAULT_OLLAMA_URL, OllamaChat.DEFAULT_OLLAMA_MODEL, "probe-head"
+    ) == {
         "context": 8192,
         "output": 1024,
         "max_prompt_chars": 42,
@@ -176,11 +128,15 @@ def test_the_probe_selected_fit_schema_is_consumed_without_translation(tmp_path)
 @pytest.mark.parametrize(
     "record",
     [
-        {"url": "other", "model": DEFAULT_OLLAMA_MODEL},
-        {"url": DEFAULT_OLLAMA_URL, "model": DEFAULT_OLLAMA_MODEL, "selected_fit": {}},
+        {"url": "other", "model": OllamaChat.DEFAULT_OLLAMA_MODEL},
         {
-            "url": DEFAULT_OLLAMA_URL,
-            "model": DEFAULT_OLLAMA_MODEL,
+            "url": OllamaChat.DEFAULT_OLLAMA_URL,
+            "model": OllamaChat.DEFAULT_OLLAMA_MODEL,
+            "selected_fit": {},
+        },
+        {
+            "url": OllamaChat.DEFAULT_OLLAMA_URL,
+            "model": OllamaChat.DEFAULT_OLLAMA_MODEL,
             "selected_fit": {"valid": True, "context": 1024, "output": 0},
         },
     ],
@@ -188,9 +144,19 @@ def test_the_probe_selected_fit_schema_is_consumed_without_translation(tmp_path)
 def test_invalid_fit_records_are_ignored(tmp_path, record) -> None:
     fit = tmp_path / "fit.json"
     fit.write_text(json.dumps(record), encoding="utf-8")
-    assert _load_fit(str(fit), DEFAULT_OLLAMA_URL, DEFAULT_OLLAMA_MODEL, None) is None
     assert (
-        _load_fit(str(tmp_path / "missing.json"), DEFAULT_OLLAMA_URL, DEFAULT_OLLAMA_MODEL, None)
+        OllamaChat._load_fit(
+            str(fit), OllamaChat.DEFAULT_OLLAMA_URL, OllamaChat.DEFAULT_OLLAMA_MODEL, None
+        )
+        is None
+    )
+    assert (
+        OllamaChat._load_fit(
+            str(tmp_path / "missing.json"),
+            OllamaChat.DEFAULT_OLLAMA_URL,
+            OllamaChat.DEFAULT_OLLAMA_MODEL,
+            None,
+        )
         is None
     )
 
@@ -198,14 +164,20 @@ def test_invalid_fit_records_are_ignored(tmp_path, record) -> None:
 def test_an_explicit_model_beats_the_environment_and_empty_counts_as_unset() -> None:
     """--ollama-model wins over VIBEY_OLLAMA_MODEL; an empty variable is the shell's
     `${VAR:-default}` reading of it, which the workflows already use."""
-    chosen = OllamaChatClient.from_environment({OLLAMA_MODEL_ENV: "from-env"}, model="from-flag")
+    chosen = OllamaChatClient.from_environment(
+        {OllamaChat.OLLAMA_MODEL_ENV: "from-env"}, model="from-flag"
+    )
     assert chosen.model == "from-flag"
     empty = OllamaChatClient.from_environment(
-        {OLLAMA_URL_ENV: "", OLLAMA_MODEL_ENV: "", OLLAMA_TIMEOUT_ENV: ""}
+        {
+            OllamaChat.OLLAMA_URL_ENV: "",
+            OllamaChat.OLLAMA_MODEL_ENV: "",
+            OllamaChat.OLLAMA_TIMEOUT_ENV: "",
+        }
     )
-    assert empty.base_url == DEFAULT_OLLAMA_URL
-    assert empty.model == DEFAULT_OLLAMA_MODEL
-    assert empty._timeout == DEFAULT_OLLAMA_TIMEOUT
+    assert empty.base_url == OllamaChat.DEFAULT_OLLAMA_URL
+    assert empty.model == OllamaChat.DEFAULT_OLLAMA_MODEL
+    assert empty._timeout == OllamaChat.DEFAULT_OLLAMA_TIMEOUT
 
 
 @pytest.mark.parametrize(
@@ -238,7 +210,7 @@ def test_a_refused_endpoint_is_named_and_never_echoed() -> None:
 
 def test_the_environment_url_is_checked_too() -> None:
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_URL"):
-        OllamaChatClient.from_environment({OLLAMA_URL_ENV: "file:///tmp/ollama"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_URL_ENV: "file:///tmp/ollama"})
 
 
 def test_a_blank_model_or_a_bad_timeout_is_refused() -> None:
@@ -247,9 +219,9 @@ def test_a_blank_model_or_a_bad_timeout_is_refused() -> None:
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_TIMEOUT: must be a positive number"):
         OllamaChatClient(timeout=0)
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_TIMEOUT: must be a whole number"):
-        OllamaChatClient.from_environment({OLLAMA_TIMEOUT_ENV: "soon"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_TIMEOUT_ENV: "soon"})
     with pytest.raises(ConfigError, match="must be a positive number, got -5"):
-        OllamaChatClient.from_environment({OLLAMA_TIMEOUT_ENV: "-5"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_TIMEOUT_ENV: "-5"})
 
 
 @pytest.mark.asyncio
@@ -268,7 +240,7 @@ async def test_a_question_goes_out_constrained_and_deterministic() -> None:
     assert timeout == 30
     assert payload["model"] == "m:1"
     assert payload["messages"] == [
-        {"role": "system", "content": f"{MODEL_VOICE_CONTRACT}\n\nbe terse"},
+        {"role": "system", "content": f"{OllamaChat.MODEL_VOICE_CONTRACT}\n\nbe terse"},
         {"role": "user", "content": "what is it?"},
     ]
     # Constrained decoding is the whole reason the sovereign path is reliable: the schema
@@ -286,13 +258,13 @@ async def test_a_gateway_that_is_not_ollama_cannot_pass_for_an_answer() -> None:
         await OllamaChatClient(transport=_answering("[1, 2, 3]")).ask("s", "u", {})
     for body in ({"nothing": "useful"}, {"message": "flat"}, {"message": {"content": 7}}):
         with pytest.raises(ValueError, match="no message content"):
-            await OllamaChatClient(transport=FakeTransport(body)).ask("s", "u", {})
+            await OllamaChatClient(transport=ScriptedOllamaTransport(body)).ask("s", "u", {})
 
 
 @pytest.mark.asyncio
 async def test_empty_schema_reply_retries_once_in_json_mode() -> None:
-    transport = SequenceTransport(
-        [{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
     )
     assert await OllamaChatClient(transport=transport).ask("s", "u", {"type": "object"}) == {
         "ok": True
@@ -304,15 +276,17 @@ async def test_empty_schema_reply_retries_once_in_json_mode() -> None:
 
 @pytest.mark.asyncio
 async def test_empty_json_fallback_is_rejected() -> None:
-    transport = SequenceTransport([{"message": {"content": ""}}, {"message": {"content": ""}}])
+    transport = ScriptedOllamaTransport(
+        *[{"message": {"content": ""}}, {"message": {"content": ""}}]
+    )
     with pytest.raises(ValueError, match="empty message content"):
         await OllamaChatClient(transport=transport).ask("s", "u", {"type": "object"})
 
 
 @pytest.mark.asyncio
 async def test_empty_json_mode_is_retried_once() -> None:
-    transport = SequenceTransport(
-        [{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
     )
 
     result = await OllamaChatClient(transport=transport).ask("s", "u", "json")
@@ -326,8 +300,8 @@ def test_the_context_window_is_sized_to_the_prompt() -> None:
     degrades generation from seconds to never-finishes rather than erroring."""
     client = OllamaChatClient()
     assert client.context_window(0) == 4096
-    assert client.context_window(300_000) == DEFAULT_OLLAMA_CONTEXT == 8192
-    assert 4096 < client.context_window(10_000) < DEFAULT_OLLAMA_CONTEXT
+    assert client.context_window(300_000) == OllamaChat.DEFAULT_OLLAMA_CONTEXT == 8192
+    assert 4096 < client.context_window(10_000) < OllamaChat.DEFAULT_OLLAMA_CONTEXT
 
 
 def test_the_context_ceiling_is_configurable_and_user_context_is_bounded() -> None:
@@ -348,47 +322,36 @@ def test_the_context_ceiling_is_configurable_and_user_context_is_bounded() -> No
 
 @pytest.mark.asyncio
 async def test_the_transport_posts_json_and_returns_the_decoded_body() -> None:
-    seen: list[tuple[urllib.request.Request, int]] = []
+    url = "http://127.0.0.1:11434/api/chat"
+    server = InMemoryHttpServer()
+    server.route("POST", url, body=b'{"message": {"content": "{}"}}')
 
-    def opener(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
-        seen.append((request, timeout))
-        return FakeResponse(b'{"message": {"content": "{}"}}')
-
-    body = await UrllibOllamaTransport(opener=opener).post_json(
-        "http://127.0.0.1:11434/api/chat", {"a": 1}, timeout=7
-    )
+    body = await UrllibOllamaTransport(opener=server).post_json(url, {"a": 1}, timeout=7)
 
     assert body == {"message": {"content": "{}"}}
-    ((request, timeout),) = seen
-    assert timeout == 7
-    assert request.full_url == "http://127.0.0.1:11434/api/chat"
-    assert request.data is not None and json.loads(request.data) == {"a": 1}
-    assert request.get_header("Content-type") == "application/json"
+    assert server.requests[0].timeout == 7
+    assert server.json(0) == {"a": 1}
+    assert server.requests[0].headers["content-type"] == "application/json"
 
 
 @pytest.mark.asyncio
 async def test_the_transport_refuses_a_non_object_response() -> None:
-    def opener(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
-        return FakeResponse(b"[1, 2]")
+    url = "https://127.0.0.1:11434/api/chat"
+    server = InMemoryHttpServer()
+    server.route("POST", url, body=b"[1, 2]")
 
     with pytest.raises(ValueError, match="non-object response"):
-        await UrllibOllamaTransport(opener=opener).post_json(
-            "https://127.0.0.1:11434/api/chat", {}, timeout=1
-        )
+        await UrllibOllamaTransport(opener=server).post_json(url, {}, timeout=1)
 
 
 @pytest.mark.asyncio
 async def test_the_transport_refuses_a_non_http_url_before_opening_anything() -> None:
     """Safe on its own, not only behind the client's construction-time check."""
-    opened: list[object] = []
-
-    def opener(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
-        opened.append(request)
-        return FakeResponse(b"{}")
+    server = InMemoryHttpServer()
 
     with pytest.raises(ValueError, match="refusing a non-HTTP model endpoint"):
-        await UrllibOllamaTransport(opener=opener).post_json("file:///etc/passwd", {}, timeout=1)
-    assert opened == []
+        await UrllibOllamaTransport(opener=server).post_json("file:///etc/passwd", {}, timeout=1)
+    assert server.requests == []
 
 
 # A real reply from gpt-oss:20b, recorded from a local Ollama on 2026-09-22 (POST
@@ -419,14 +382,14 @@ GPT_OSS_20B_REPLY: dict[str, object] = {
 async def test_a_gpt_oss_reply_is_read_from_its_content_never_its_thinking() -> None:
     message = GPT_OSS_20B_REPLY["message"]
     assert isinstance(message, dict) and message["thinking"]  # a real reasoning channel
-    client = OllamaChatClient(transport=FakeTransport(GPT_OSS_20B_REPLY))
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(GPT_OSS_20B_REPLY))
     assert await client.ask("system", "user", {"type": "object"}) == {"ok": True}
 
 
 @pytest.mark.asyncio
 async def test_thinking_alone_is_no_answer() -> None:
     reply: dict[str, object] = {"message": {"role": "assistant", "thinking": '{"ok": true}'}}
-    client = OllamaChatClient(transport=FakeTransport(reply))
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(reply))
     with pytest.raises(ValueError, match="no message content"):
         await client.ask("system", "user", {"type": "object"})
 
@@ -446,8 +409,8 @@ def _cut_short(content: str = "", *, prompt_tokens: int | None = 1000) -> dict[s
 async def test_a_reply_cut_short_by_its_budget_is_retried_once_with_room_to_finish() -> None:
     """done_reason=length with empty content: the reasoning ate the budget. The retry
     doubles the budget within the context ceiling and asks for lighter reasoning."""
-    transport = SequenceTransport(
-        [_cut_short(), {"done_reason": "stop", "message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[_cut_short(), {"done_reason": "stop", "message": {"content": '{"ok": true}'}}]
     )
 
     result = await OllamaChatClient(transport=transport).ask("s", "u", "json")
@@ -464,7 +427,7 @@ async def test_a_reply_cut_short_by_its_budget_is_retried_once_with_room_to_fini
 
 @pytest.mark.asyncio
 async def test_a_second_cut_short_reply_is_a_typed_capacity_failure() -> None:
-    transport = SequenceTransport([_cut_short(), _cut_short()])
+    transport = ScriptedOllamaTransport(*[_cut_short(), _cut_short()])
 
     with pytest.raises(OutputBudgetExhausted) as caught:
         await OllamaChatClient(model="gpt-oss:20b", transport=transport).ask("s", "u", "json")
@@ -478,14 +441,14 @@ async def test_a_second_cut_short_reply_is_a_typed_capacity_failure() -> None:
 @pytest.mark.asyncio
 async def test_truncated_json_or_a_missing_message_at_the_limit_is_cut_short_too() -> None:
     for first in (_cut_short('{"questions": [{"te'), {"done_reason": "length"}):
-        transport = SequenceTransport([first, {"message": {"content": '{"ok": 1}'}}])
+        transport = ScriptedOllamaTransport(*[first, {"message": {"content": '{"ok": 1}'}}])
         assert await OllamaChatClient(transport=transport).ask("s", "u", "json") == {"ok": 1}
         assert len(transport.calls) == 2
 
 
 @pytest.mark.asyncio
 async def test_a_whole_answer_that_ends_at_the_limit_is_accepted_without_a_retry() -> None:
-    transport = SequenceTransport([_cut_short('{"ok": true}')])
+    transport = ScriptedOllamaTransport(*[_cut_short('{"ok": true}')])
     assert await OllamaChatClient(transport=transport).ask("s", "u", "json") == {"ok": True}
     assert len(transport.calls) == 1
 
@@ -494,8 +457,8 @@ async def test_a_whole_answer_that_ends_at_the_limit_is_accepted_without_a_retry
 async def test_the_widened_budget_never_outgrows_the_context_ceiling() -> None:
     """With the prompt estimated (no prompt_eval_count) and nearly filling the window,
     the retry grows the budget only as far as the window allows, not to double."""
-    transport = SequenceTransport(
-        [_cut_short(prompt_tokens=None), {"message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[_cut_short(prompt_tokens=None), {"message": {"content": '{"ok": true}'}}]
     )
     client = OllamaChatClient(
         context_ceiling=8192, retry_context=8192, retry_think=None, transport=transport
@@ -515,24 +478,24 @@ async def test_the_widened_budget_never_outgrows_the_context_ceiling() -> None:
 
 
 def test_the_retry_reasoning_level_is_configurable_and_checked() -> None:
-    assert OLLAMA_RETRY_THINK_ENV == "VIBEY_OLLAMA_RETRY_THINK"
+    assert OllamaChat.OLLAMA_RETRY_THINK_ENV == "VIBEY_OLLAMA_RETRY_THINK"
     assert OllamaChatClient.from_environment({})._retry_think == "low"
-    high = OllamaChatClient.from_environment({OLLAMA_RETRY_THINK_ENV: " HIGH "})
+    high = OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_THINK_ENV: " HIGH "})
     assert high._retry_think == "high"
-    unset = OllamaChatClient.from_environment({OLLAMA_RETRY_THINK_ENV: "none"})
+    unset = OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_THINK_ENV: "none"})
     assert unset._retry_think is None
-    off = OllamaChatClient.from_environment({OLLAMA_RETRY_THINK_ENV: "false"})
+    off = OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_THINK_ENV: "false"})
     assert off._retry_think is False
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_RETRY_THINK: must be one of"):
-        OllamaChatClient.from_environment({OLLAMA_RETRY_THINK_ENV: "loud"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_THINK_ENV: "loud"})
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_RETRY_THINK: must be one of"):
         OllamaChatClient(retry_think="loud")
 
 
 @pytest.mark.asyncio
 async def test_the_temperature_defaults_to_zero_and_follows_the_environment() -> None:
-    plain = SequenceTransport([{"message": {"content": '{"ok": 1}'}}])
-    warm = SequenceTransport([{"message": {"content": '{"ok": 1}'}}])
+    plain = ScriptedOllamaTransport(*[{"message": {"content": '{"ok": 1}'}}])
+    warm = ScriptedOllamaTransport(*[{"message": {"content": '{"ok": 1}'}}])
 
     await OllamaChatClient.from_environment({}, transport=plain).ask("s", "u", "json")
     await OllamaChatClient.from_environment(
@@ -547,3 +510,177 @@ async def test_the_temperature_defaults_to_zero_and_follows_the_environment() ->
 def test_a_temperature_that_is_not_a_number_in_range_is_refused(bad: str) -> None:
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_TEMPERATURE"):
         OllamaChatClient.from_environment({"VIBEY_OLLAMA_TEMPERATURE": bad})
+
+
+# -- the turn seam (7.c, 8.g) -----------------------------------------------------------
+
+_USAGE: dict[str, object] = {
+    "prompt_eval_count": 77,
+    "eval_count": 41,
+    "total_duration": 1_850_002_459,
+    "load_duration": 39_364_084,
+    "prompt_eval_duration": 116_239_000,
+    "eval_duration": 1_616_024_000,
+}
+_TIMINGS = {"total_ms": 1850, "load_ms": 39, "prompt_eval_ms": 116, "eval_ms": 1616}
+
+
+def _reply(content: str = '{"ok": true}', **usage: object) -> dict[str, object]:
+    return {"message": {"content": content}, **(usage or _USAGE)}
+
+
+class _Unreachable:
+    async def post_json(self, *args: object, **kwargs: object) -> dict[str, object]:
+        raise OSError("connection refused")
+
+
+async def test_an_exchange_is_reported_before_and_after_the_request() -> None:
+    turns = RecordingModelTurns()
+    seen_at_send: list[int] = []
+
+    class Watching:
+        async def post_json(
+            self, url: str, payload: dict[str, object], *, timeout: int
+        ) -> dict[str, object]:
+            seen_at_send.extend((len(turns.starts), len(turns.ends)))
+            self.payload = payload
+            return _reply()
+
+    transport = Watching()
+    clock = FakeClock()
+    client = OllamaChatClient(transport=transport, turns=turns, clock=clock)
+    schema = {"type": "object", "required": ["questions", "a", 3]}
+    await client.ask("system", "user", schema)
+
+    assert seen_at_send == [1, 0]
+    (start,), (end,) = turns.starts, turns.ends
+    assert start.model == client.model and start.endpoint == client.base_url
+    messages = transport.payload["messages"]
+    assert start.prompt_chars == sum(len(m["content"]) for m in messages)  # type: ignore[index, attr-defined]
+    assert start.num_ctx == transport.payload["options"]["num_ctx"]  # type: ignore[index]
+    assert start.answer_keys == ("a", "questions")
+    assert start.started_at == clock.now() == end.ended_at
+    assert end.start is start and end.error is None and end.attempts == 1
+
+
+async def test_tokens_and_server_timings_come_from_the_response() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply()), turns=turns)
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert (end.input_tokens, end.output_tokens) == (77, 41)
+    assert dict(end.server_timings) == _TIMINGS
+    assert end.ended_at.tzinfo is not None
+
+
+async def test_an_unparseable_answer_is_reported_with_its_error_then_raised() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply("not json")), turns=turns)
+    with pytest.raises(ValueError):
+        await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.error is not None and end.error.startswith("JSONDecodeError")
+    assert (end.input_tokens, end.output_tokens) == (77, 41)
+
+
+async def test_a_transport_failure_is_reported_then_raised() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=_Unreachable(), turns=turns)
+    with pytest.raises(OSError, match="refused"):
+        await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.error == "OSError: connection refused"
+    assert end.input_tokens is None and end.output_tokens is None
+    assert dict(end.server_timings) == {} and end.attempts == 1
+
+
+async def test_a_failing_turn_recorder_stops_the_call_before_the_model() -> None:
+    turns = RecordingModelTurns()
+    turns.fail_next_request(RuntimeError("ledger down"))
+    transport = ScriptedOllamaTransport(_reply())
+    client = OllamaChatClient(transport=transport, turns=turns)
+    with pytest.raises(RuntimeError, match="ledger down"):
+        await client.ask("s", "u", "json")
+
+    assert transport.calls == [] and turns.starts == [] and turns.ends == []
+
+
+async def test_a_boolean_count_is_not_a_token_count() -> None:
+    turns = RecordingModelTurns()
+    reply = _reply(prompt_eval_count=True, eval_count="4", total_duration=False)
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(reply), turns=turns)
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.input_tokens is None and end.output_tokens is None
+    assert dict(end.server_timings) == {}
+
+
+async def test_without_a_recorder_nothing_changes() -> None:
+    transport = ScriptedOllamaTransport(_reply())
+    assert await OllamaChatClient(transport=transport).ask("s", "u", "json") == {"ok": True}
+    assert len(transport.calls) == 1
+
+
+@pytest.mark.parametrize("schema", ["json", {"type": "object"}, {"required": "questions"}])
+async def test_a_schema_without_a_required_list_reports_no_answer_keys(
+    schema: str | dict[str, object],
+) -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply()), turns=turns)
+    await client.ask("s", "u", schema)
+    assert turns.starts[0].answer_keys == ()
+
+
+async def test_from_environment_passes_the_recorder_through() -> None:
+    turns = RecordingModelTurns()
+    clock = FakeClock()
+    client = OllamaChatClient.from_environment(
+        {}, transport=ScriptedOllamaTransport(_reply()), turns=turns, clock=clock
+    )
+    await client.ask("s", "u", "json")
+    assert turns.starts[0].started_at == clock.now()
+
+
+async def test_a_cut_short_reply_and_its_retry_are_one_turn_with_summed_usage() -> None:
+    turns = RecordingModelTurns()
+    first = {**_cut_short(), **_USAGE, "prompt_eval_count": 1000}
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(first, _reply()), turns=turns)
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert len(turns.starts) == 1 and end.attempts == 2
+    assert (end.input_tokens, end.output_tokens) == (1077, 82)
+    assert dict(end.server_timings) == {key: value * 2 for key, value in _TIMINGS.items()}
+
+
+async def test_an_exhausted_budget_is_reported_with_both_attempts_then_raised() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_cut_short()), turns=turns)
+    with pytest.raises(OutputBudgetExhausted):
+        await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.attempts == 2 and end.input_tokens == 2000
+    assert end.error is not None and end.error.startswith("OutputBudgetExhausted")
+
+
+async def test_a_recorder_that_fails_while_reporting_an_error_does_not_mask_it() -> None:
+    turns = RecordingModelTurns()
+    turns.fail_next_completion(RuntimeError("ledger down"))
+    client = OllamaChatClient(transport=_Unreachable(), turns=turns)
+    with pytest.raises(OSError, match="refused") as caught:
+        await client.ask("s", "u", "json")
+
+    assert any("ledger down" in note for note in caught.value.__notes__)
+
+
+async def test_a_recorder_that_fails_after_an_answer_is_raised() -> None:
+    turns = RecordingModelTurns()
+    turns.fail_next_completion(RuntimeError("ledger down"))
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply()), turns=turns)
+    with pytest.raises(RuntimeError, match="ledger down"):
+        await client.ask("s", "u", "json")

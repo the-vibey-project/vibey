@@ -1,7 +1,7 @@
 ---
 id: skill-25-what-s-live-checked-august-2026-37be666d65
 purpose: 25 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
 requires: []
 links: ["skill-26-misconceptions-899ab93eb3"]
 ---

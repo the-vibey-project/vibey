@@ -1,7 +1,7 @@
 ---
 id: skill-part-10-organizational-readiness-0e3b24512c
 purpose: part 10 organizational readiness
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-9-the-five-category-accuracy-evaluation-framework-1374ec35bb"]
 links: ["skill-part-11-the-five-phase-build-process-discovery-to-production-6398ff12b8"]
 ---

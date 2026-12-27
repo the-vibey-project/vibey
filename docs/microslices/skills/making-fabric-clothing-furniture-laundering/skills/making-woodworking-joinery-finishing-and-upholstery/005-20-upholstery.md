@@ -1,7 +1,7 @@
 ---
 id: skill-20-upholstery-18a9ef4776
 purpose: 20 upholstery
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
 requires: ["skill-19-wood-finishing-6ab6825c2b"]
 links: ["skill-21-seating-and-frames-80a37989fd"]
 ---

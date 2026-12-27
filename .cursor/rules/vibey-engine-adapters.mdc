@@ -1,5 +1,5 @@
 ---
-description: How vibey drives claudeloop, codexloop, and the local engines — gptossloop (the sovereign default), and the opt-in qwenloop and claudeloop-local — the engine adapter pattern, tiers, argv building, and the conformance suite.
+description: How vibey drives claudeloop, codexloop, and the local engines — gptossloop (the sovereign failover) and qwenloop, both opt-in, plus the declared-only paid adapter claudeloop-local — the engine adapter pattern, tiers, argv building, and the conformance suite.
 alwaysApply: false
 ---
 
@@ -10,26 +10,30 @@ alwaysApply: false
 Vibey drives three autonomous session runners through five engine ids:
 `claudeloop` and `codexloop` (tier PAID) make up the default pool,
 `DEFAULT_DESCRIPTORS` (cursorloop and agyloop were retired by ADR-0078);
-three local engines (tier LOCAL,
-`LOCAL_DESCRIPTORS`) join them, each behind its own switch (ADR-0064):
-`gptossloop` — the local runner on GPT-OSS 20B, the sovereign default, **on**
-unless `VIBEY_FEATURE_GPTOSSLOOP=0` / `[features] gptossloop = false`; `qwenloop`
+two local engines (tier LOCAL,
+`local_descriptors()`) can join them, each behind its own switch (ADR-0064):
+`gptossloop` — the local runner on GPT-OSS 20B, the sovereign failover, opt-in by
+`VIBEY_FEATURE_GPTOSSLOOP=1` / `[features] gptossloop = true` (ADR-0064, ADR-0107); `qwenloop`
 — the same runner on a Qwen model (`qwen3:14b`), opt-in by
-`VIBEY_FEATURE_QWENLOOP=1` / `[features] qwenloop = true` (ADR-0015); and
-`claudeloop-local` — the claudeloop binary run with a local backend profile
-(`--profile NAME`), opt-in by
-`VIBEY_FEATURE_CLAUDELOOP_LOCAL` / `[features] claudeloop_local` (ADR-0038).
-Under sub-doctrine 8.a local engines are **preferred first**: selection runs
+`VIBEY_FEATURE_QWENLOOP=1` / `[features] qwenloop = true` (ADR-0015).
+The fifth id, `claudeloop-local` — the claudeloop binary run with a local backend profile
+(`--profile NAME`) — is a `paidloop` adapter, tier PAID even with a local model, and
+declared-only (ADR-0137, sub-doctrine 8.b): it has no switch and joins only when
+`[engines].enabled` or a VibeyProject's `engines` list names it. `--engines` alone declares
+nothing. `VIBEY_FEATURE_CLAUDELOOP_LOCAL` / `[features] claudeloop_local` are ignored, with one
+warning.
+The default engine is `claudeloop`, the Claude Code CLI (ADR-0107), and no local engine is on
+by default. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: selection runs
 SWRR within the LOCAL tier and falls back to PAID only when no local engine is
 eligible. gptossloop's model is also the sovereign DESIGN/DECOMPOSE provider
-(`gptossloop_design.py`, `gptossloop_decompose.py`, ADR-0027), the default
-`--provider` (`--provider qwenloop` is read as gptossloop). The runners' source lives in this
-repository under `src/vibey_runners/{claude,codex,qwen,common}`
-(ADR-0021); vibey drives the installed binaries, not those packages' Python
+(`gptossloop_design.py`, `gptossloop_decompose.py`, ADR-0027), selected by
+`--provider gptossloop` (`--provider qwenloop` is read as gptossloop); with no
+`--provider`, DESIGN and DECOMPOSE run on `claudeloop`. The runners' source lives in this
+repository as the `claudeloop`, `codexloop`, `qwenloop` and `runners` contexts of `src/vibey/`
+(ADR-0115); vibey drives the installed binaries, not those packages' Python
 APIs. Each has its own CLI surface, effort vocabulary,
 state directory, and done marker. Vibey abstracts these differences via
-`EngineAdapter`, a `Protocol` defined in `application/interfaces/engines.py`
-and re-exported from `application/ports.py`.
+`EngineAdapter`, a `Protocol` declared in the `interfaces/` folder of the engine context's application layer.
 
 ## The adapter pattern
 
@@ -105,7 +109,7 @@ by descriptors, not one class per engine.
 
 Engine choice for engine-driven BUILD jobs goes through
 `SelectingEngineProvider → application/engine_selector.py::EngineSelector`
-(SWRR over `domain/rotation.py`), wired in `bootstrap.py`. The selector builds a
+(SWRR over `domain/rotation.py`), wired in the `bootstrap/` layer. The selector builds a
 candidate per eligible engine and `domain/rotation.py::preferred_tier` offers SWRR
 only the first tier in `TIER_PREFERENCE` (LOCAL, PAID) holding a candidate that
 can win. The provider passes its pool (adapters ∩ `--engines`) as the allow-list,
@@ -142,11 +146,12 @@ ADR-0031). The packet is recorded as a `vibey_skills_context_packet` artifact.
 `GPTOSSLOOP` is `QWENLOOP` with its own id, binary and `GPTOSSLOOP_*`
 passthrough: one runner, whose run layout (`.qwenloop/runs/`), done marker and
 events both engines share.
-`DEFAULT_DESCRIPTORS` is the default pool of two, `LOCAL_DESCRIPTORS` the three
-local ones, `ALL_DESCRIPTORS` all five, and `BY_ENGINE_ID` maps every
+`DEFAULT_DESCRIPTORS` is the default pool of two, `local_descriptors()` the two
+local ones, `all_descriptors()` all five, and `by_engine_id()` maps every
 `EngineId`. The worker
-adds adapters for the local engines that are switched on through
-`local_engines.py::LocalEngineSettings` — the one resolver bootstrap, `worker`,
+adds adapters for the local engines that are switched on, and for a declared
+`claudeloop-local`, through
+`local_engine_settings.py::LocalEngineSettings` — the one resolver bootstrap, `worker`,
 `work` and `doctor` share.
 
 Each descriptor (`domain/engine.py::EngineDescriptor`) declares:
@@ -166,15 +171,23 @@ Each descriptor (`domain/engine.py::EngineDescriptor`) declares:
   unless the project declares it
 - `session_verb`, `isolation_flags` (per `IsolationLevel`)
 - `cost_per_mtok_in`/`cost_per_mtok_out`, `context_window`, `base_weight` (rotation weight)
-- `tier` (`EngineTier.PAID` default, `LOCAL` for gptossloop, qwenloop and claudeloop-local) and
+- `tier` (`EngineTier.PAID` default, `LOCAL` for gptossloop and qwenloop; claudeloop-local is PAID) and
   `doctor_args` (extra `doctor` arguments; claudeloop-local: `--profile NAME`)
 - `supports_cwd_flag` (default `True`; codexloop: `False`) and `plan_flag`
   (default `None` = positional plan path; no current engine sets one)
 - `affordances` — `EngineAffordances`: `images`, `files`, `paste_text`,
-  `paste_images`, `plugins` (`PluginSystem`) and `mcp`, each `True`, `False` or
-  `None` (unknown, the default). `evidence` names, for every value that is set,
-  where the runner's own code shows it; a set value without evidence fails a
-  test. Never set one from memory or a vendor's marketing
+  `paste_images`, `plugins` (`PluginSystem`), `mcp`, `skills` and `web_search`,
+  each `True`, `False` or `None` (unknown, the default); `vibey loops --json`
+  reports every one. `evidence` names, for every value that is set, where the
+  runner's own code shows it; a set value without evidence fails a test. An
+  unknown value may carry evidence too, and then it must start `unknown: ` and
+  say why (a withdrawn claim keeps its reason); only an unknown value may. Every
+  `True` value and every `plugins` value also needs a `RunnerFact` in
+  `tests/meta/loop_runner_facts.py`: the file that implements it and a literal
+  string that file contains. `tests/meta/test_loop_capability_evidence.py` fails
+  a claim with no fact, a needle that left its file, and a fact no claim uses.
+  No code, no claim: leave it `None`. Never set one from memory or a vendor's
+  marketing
 - `controls` — `EngineControls`: `stop`, `wind_down` and `prompt` as argv
   templates after the binary (`{run_id}`, `{cwd}`, `{text}`), `None` where the
   runner has no such verb or does not act on it. Tests read every template against
@@ -235,7 +248,7 @@ shape.
 its per-run values as placeholders: `{binary}`, `run`, `{plan_flag?}` (only with a
 `plan_flag`), `{plan}`, `--run-id`, `{run_id}`, `{effort_argv...}`, and `--cwd
 {cwd}` when `supports_cwd_flag`. It is what `vibey loops` publishes for a caller
-that starts a runner itself, such as the VS Code extension. Tests compare it with
+that starts a runner itself. Tests compare it with
 `build_argv` for every engine and effort, and read it, filled in at every effort
 and isolation level, against the runner's own `run` definition.
 

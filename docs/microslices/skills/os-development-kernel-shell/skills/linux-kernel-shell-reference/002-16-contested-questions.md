@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-0ab2d6f525
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
 requires: ["skill-15-anti-patterns-3b715e7079"]
 links: ["skill-17-currency-snapshot-verified-august-2026-2d5bd2992a"]
 ---

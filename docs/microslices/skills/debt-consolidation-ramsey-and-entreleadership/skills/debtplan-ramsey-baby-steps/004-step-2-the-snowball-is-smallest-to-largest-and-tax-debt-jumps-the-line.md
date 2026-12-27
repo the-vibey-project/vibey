@@ -1,7 +1,7 @@
 ---
 id: skill-step-2-the-snowball-is-smallest-to-largest-and-tax-debt-jumps-the-line-0b115979cb
 purpose: step 2 the snowball is smallest to largest and tax debt jumps the line
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-step-1-is-still-1-000-and-the-page-defends-that-figure-openly-40a9675844"]
 links: ["skill-when-income-stops-ramsey-s-pages-say-to-protect-the-four-walls-and-slow-the-plan-e03d4c7674"]
 ---

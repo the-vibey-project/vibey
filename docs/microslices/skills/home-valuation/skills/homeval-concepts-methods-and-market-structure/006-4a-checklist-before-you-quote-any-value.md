@@ -1,7 +1,7 @@
 ---
 id: skill-4a-checklist-before-you-quote-any-value-d1d256b32c
 purpose: 4a checklist before you quote any value
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-4-market-structure-and-the-rules-of-the-game-us-oct-2026-c47043821f"]
 links: []
 ---

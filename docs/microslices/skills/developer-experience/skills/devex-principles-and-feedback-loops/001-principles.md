@@ -1,7 +1,7 @@
 ---
 id: skill-principles-639aa30050
 purpose: principles
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-principles-and-feedback-loops/SKILL.md
+source: plugins/developer-experience/skills/devex-principles-and-feedback-loops/SKILL.md
 requires: []
 links: ["skill-evidence-base-339b8b7252"]
 ---

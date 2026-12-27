@@ -1,7 +1,7 @@
 ---
 id: skill-16-money-abroad-bdfc6dd440
 purpose: 16 money abroad
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
 requires: ["skill-15-safety-in-proportion-af6503fe80"]
 links: []
 ---

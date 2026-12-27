@@ -1,7 +1,7 @@
 ---
 id: skill-2-newton-s-laws-ea158a6436
 purpose: 2 newton s laws
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-kinematics-newtons-laws-and-forces/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-kinematics-newtons-laws-and-forces/SKILL.md
 requires: ["skill-1-kinematics-5c770f960e"]
 links: ["skill-3-the-forces-d1f682ca43"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-0491e0cc90
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
 requires: ["skill-29-quick-reference-e04fe858c1"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-llm-training-post-training-9c06115b4d
 purpose: llm training post training
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-the-transformer-attention-395a2de8eb"]
 links: ["skill-llm-inference-optimization-467ffd72e7"]
 ---

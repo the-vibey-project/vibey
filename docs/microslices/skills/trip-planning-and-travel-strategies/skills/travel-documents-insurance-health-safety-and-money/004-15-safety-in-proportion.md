@@ -1,7 +1,7 @@
 ---
 id: skill-15-safety-in-proportion-af6503fe80
 purpose: 15 safety in proportion
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
 requires: ["skill-14-health-3a1b73745a"]
 links: ["skill-16-money-abroad-bdfc6dd440"]
 ---

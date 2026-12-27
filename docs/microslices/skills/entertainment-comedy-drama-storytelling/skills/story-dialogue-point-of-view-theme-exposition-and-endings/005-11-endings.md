@@ -1,7 +1,7 @@
 ---
 id: skill-11-endings-4ec86a065d
 purpose: 11 endings
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
 requires: ["skill-10-exposition-be6e26b823"]
 links: []
 ---

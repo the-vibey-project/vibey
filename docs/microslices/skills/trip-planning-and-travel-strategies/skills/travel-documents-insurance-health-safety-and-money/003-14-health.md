@@ -1,7 +1,7 @@
 ---
 id: skill-14-health-3a1b73745a
 purpose: 14 health
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
 requires: ["skill-13-travel-insurance-7c32995157"]
 links: ["skill-15-safety-in-proportion-af6503fe80"]
 ---

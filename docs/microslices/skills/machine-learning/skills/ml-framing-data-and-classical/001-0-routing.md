@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-0e84aa9eda
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-framing-data-and-classical/SKILL.md
+source: plugins/machine-learning/skills/ml-framing-data-and-classical/SKILL.md
 requires: []
 links: ["skill-1-framing-a6f7c9452e"]
 ---

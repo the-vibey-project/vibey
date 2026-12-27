@@ -1,7 +1,7 @@
 ---
 id: skill-16-infrastructure-as-code-4224de5a41
 purpose: 16 infrastructure as code
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
 requires: ["skill-15-reliability-regions-and-slas-c10ecd7848"]
 links: ["skill-17-lock-in-and-multi-cloud-honestly-c1fde39884"]
 ---

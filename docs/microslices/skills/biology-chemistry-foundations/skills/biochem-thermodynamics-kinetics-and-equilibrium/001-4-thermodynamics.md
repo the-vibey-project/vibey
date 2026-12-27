@@ -1,7 +1,7 @@
 ---
 id: skill-4-thermodynamics-683f09e075
 purpose: 4 thermodynamics
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-thermodynamics-kinetics-and-equilibrium/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-thermodynamics-kinetics-and-equilibrium/SKILL.md
 requires: []
 links: ["skill-5-kinetics-b5ed0c30d7"]
 ---

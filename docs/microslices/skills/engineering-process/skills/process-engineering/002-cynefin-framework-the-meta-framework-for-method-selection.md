@@ -1,7 +1,7 @@
 ---
 id: skill-cynefin-framework-the-meta-framework-for-method-selection-a013cc0b4b
 purpose: cynefin framework the meta framework for method selection
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-core-principle-context-fit-over-framework-loyalty-2a8773d571"]
 links: ["skill-the-empirical-reality-what-the-evidence-actually-supports-f4e1511c18"]
 ---

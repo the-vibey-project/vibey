@@ -1,7 +1,7 @@
 ---
 id: skill-11-the-measurement-problem-41645c64e7
 purpose: 11 the measurement problem
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-measurement-problem-and-quantum-gravity/SKILL.md
+source: plugins/fundamental-physics/skills/physics-measurement-problem-and-quantum-gravity/SKILL.md
 requires: []
 links: ["skill-12-why-qm-and-gr-don-t-fit-8752fd5ff8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20a-buyer-checklists-c8e07c54ab
 purpose: 20a buyer checklists
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
 requires: ["skill-20-decision-rules-for-common-buyer-situations-1b9930c7db"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-security-scanning-integration-3b88587eb7
 purpose: security scanning integration
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-known-limitations-and-gotchas-eea0d53e7f"]
 links: ["skill-recommendations-by-team-profile-36d40bd4e5"]
 ---

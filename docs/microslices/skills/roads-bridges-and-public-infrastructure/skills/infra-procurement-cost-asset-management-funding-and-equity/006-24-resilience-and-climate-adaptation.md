@@ -1,7 +1,7 @@
 ---
 id: skill-24-resilience-and-climate-adaptation-2989133899
 purpose: 24 resilience and climate adaptation
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
 requires: ["skill-23-environmental-review-and-permitting-8c90c3297d"]
 links: ["skill-25-induced-demand-b5ba4aea28"]
 ---

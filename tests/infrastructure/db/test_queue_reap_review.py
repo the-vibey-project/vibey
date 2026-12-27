@@ -15,14 +15,16 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.application.dto import EnqueueRequest
-from vibey.application.queue_reaper import QueueReaper
-from vibey.domain.config import QueueReapConfig
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.bus.in_memory import InMemoryBus
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.queue_reap_store import PostgresQueueReapStore
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.queue_reaper import QueueReaper
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_queue_reap_store import (
+    PostgresQueueReapStore,
+)
+from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
 
 EXPIRED = timedelta(seconds=-1)
 

@@ -1,7 +1,7 @@
 ---
 id: skill-21-decide-to-sell-equity-timing-and-housekeeping-ae6d9e12b7
 purpose: 21 decide to sell equity timing and housekeeping
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
 requires: []
 links: ["skill-22-choosing-the-channel-and-setting-the-price-0cbed304af"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-dialogue-e926dd1b24
 purpose: 7 dialogue
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
 requires: []
 links: ["skill-8-point-of-view-and-narration-ce06830531"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-15-observability-2-0-23a0133a38
 purpose: part 15 observability 2 0
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-14-customer-issue-triage-e857987992"]
 links: ["skill-quick-reference-decision-thresholds-1b12b8a372"]
 ---

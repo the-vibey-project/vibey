@@ -1,7 +1,7 @@
 ---
 id: skill-15-contested-questions-9ccfe96fc7
 purpose: 15 contested questions
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
 requires: ["skill-14-anti-patterns-d03ebea940"]
 links: ["skill-16-currency-snapshot-verified-august-2026-155d46963e"]
 ---

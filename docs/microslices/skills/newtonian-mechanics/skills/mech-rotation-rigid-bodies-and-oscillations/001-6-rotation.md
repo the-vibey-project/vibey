@@ -1,7 +1,7 @@
 ---
 id: skill-6-rotation-47790d8830
 purpose: 6 rotation
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-rotation-rigid-bodies-and-oscillations/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-rotation-rigid-bodies-and-oscillations/SKILL.md
 requires: []
 links: ["skill-7-rigid-bodies-and-gyroscopes-b99c2bd943"]
 ---

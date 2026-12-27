@@ -1,7 +1,7 @@
 ---
 id: skill-3-failure-theories-and-safety-factors-28590d72c6
 purpose: 3 failure theories and safety factors
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
 requires: ["skill-2-stress-strain-and-deflection-461c8cf06e"]
 links: ["skill-4-fatigue-0774e72a3e"]
 ---

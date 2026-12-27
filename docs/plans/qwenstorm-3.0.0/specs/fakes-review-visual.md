@@ -112,5 +112,12 @@ Do not push. Commit locally with the Title as the subject.
   - Change existing files with `edit_file` or a checked replacement, and never rewrite an
     existing test file (`EDITING-RULES.md`).
 
+## Where it landed
+
+Issue #411. The fakes are in `tests/fakes/review.py` and `tests/fakes/visual.py`.
+`InMemoryReviewArtifactWriter` takes the projects, as the real writer does, and writes through
+`FileReviewArtifactWriter`, so paths and executable bits cannot drift; it records each call.
+The review ledger is `LedgerViews.review(InMemoryLedgerRepository(None))`.
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

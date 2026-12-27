@@ -1,7 +1,7 @@
 ---
 id: skill-28-concepts-and-figures-aa17384069
 purpose: 28 concepts and figures
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
 requires: ["skill-27-misconceptions-56711de1df"]
 links: ["skill-29-sources-bb16879755"]
 ---

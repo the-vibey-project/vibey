@@ -11,7 +11,7 @@ service that decides, before anything is queued, whether the request applies —
 spec to plan, a verified state to roll back from — and enqueues exactly one job per request, so a
 repeated command is idempotent under replay. The pattern is `enqueue_design_interview`
 (`src/vibey/application/project_kickoff.py:21-56`), shared by the CLI and the operator so the two
-cannot drift (10.e, `src/vibey_tools/gh/docs/doctrines.md:417` at `d3b4a388`); new code takes the
+cannot drift (10.e, `docs/governance/doctrines.md:417` at `d3b4a388`); new code takes the
 class-and-interface form (9.b, `doctrines.md:349`). The CLI verbs are `gap-deploy-cli-2`.
 
 ## Required behaviour

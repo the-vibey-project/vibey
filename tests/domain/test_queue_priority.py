@@ -11,55 +11,45 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, rule
 
-from vibey.domain.errors import (
-    DependencyCannotFinish,
-    DependencyCycle,
-    DependentsStillBumped,
-    NotReorderable,
-    PriorityRefused,
-    ReorderConflict,
-    ReorderRefused,
-    UnknownJob,
-    VibeyError,
-)
-from vibey.domain.interfaces import (
-    BumpPlanInterface,
-    BumpPlannerInterface,
-    CallerInterface,
-    ClaimOrderInterface,
-    MovedJobInterface,
-    PriorityChangeInterface,
-    PriorityContextInterface,
-    PriorityDecisionInterface,
-    PriorityGrantInterface,
-    PriorityRefusalInterface,
-    QueueConfigInterface,
-    QueuedJobInterface,
-    UnbumpPlanInterface,
-    UnbumpPlannerInterface,
-)
-from vibey.domain.job import JobState, UnrecognizedJobState
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import (
-    BUMP_PLANNER,
-    CLAIM_ORDER,
-    FINISHED_STATES,
-    MOVABLE_STATES,
-    UNBUMP_PLANNER,
-    BumpPlan,
-    BumpPlanner,
-    Caller,
-    ClaimOrder,
-    MovedJob,
-    PriorityAction,
+from vibey.domain.engine.models.bump_plan import BumpPlan
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.dependency_cannot_finish import DependencyCannotFinish
+from vibey.domain.engine.models.dependency_cycle import DependencyCycle
+from vibey.domain.engine.models.dependents_still_bumped import DependentsStillBumped
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.moved_job import MovedJob
+from vibey.domain.engine.models.not_reorderable import NotReorderable
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.priority_action import PriorityAction
+from vibey.domain.engine.models.priority_change import (
     PriorityChange,
-    PriorityContext,
-    PriorityGrant,
-    PriorityRefusal,
-    QueuedJob,
-    UnbumpPlan,
-    UnbumpPlanner,
 )
+from vibey.domain.engine.models.priority_context import (
+    PriorityContext,
+)
+from vibey.domain.engine.models.priority_decision import (
+    PriorityDecision,
+)
+from vibey.domain.engine.models.priority_refusal import (
+    PriorityRefusal,
+)
+from vibey.domain.engine.models.priority_refused import PriorityRefused
+from vibey.domain.engine.models.queued_job import QueuedJob
+from vibey.domain.engine.models.reorder_conflict import ReorderConflict
+from vibey.domain.engine.models.reorder_refused import ReorderRefused
+from vibey.domain.engine.models.unbump_plan import UnbumpPlan
+from vibey.domain.engine.models.unknown_job import UnknownJob
+from vibey.domain.engine.models.unrecognized_job_state import UnrecognizedJobState
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.bump_planner import BumpPlanner
+from vibey.domain.engine.services.claim_order import ClaimOrder
+from vibey.domain.engine.services.interfaces.bump_planner_interface import BumpPlannerInterface
+from vibey.domain.engine.services.interfaces.claim_order_interface import ClaimOrderInterface
+from vibey.domain.engine.services.interfaces.priority_grant_interface import PriorityGrantInterface
+from vibey.domain.engine.services.interfaces.unbump_planner_interface import UnbumpPlannerInterface
+from vibey.domain.engine.services.priority_grant import PriorityGrant
+from vibey.domain.engine.services.queue_priority import QueuePriority
+from vibey.domain.engine.services.unbump_planner import UnbumpPlanner
 
 T0 = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 OWNER = Caller(uid=501, name="adam")
@@ -106,33 +96,33 @@ def _grant(*declared: str, owner: int | None = OWNER.uid) -> PriorityGrant:
 
 
 def test_every_shared_instance_and_value_satisfies_its_interface() -> None:
-    from vibey.domain.config import QueueConfig
+    from vibey.domain.engine.models.queue_config import QueueConfig
 
-    assert isinstance(CLAIM_ORDER, ClaimOrderInterface)
-    assert isinstance(BUMP_PLANNER, BumpPlannerInterface)
-    assert isinstance(UNBUMP_PLANNER, UnbumpPlannerInterface)
+    assert isinstance(QueuePriority.claim_order(), ClaimOrderInterface)
+    assert isinstance(QueuePriority.bump_planner(), BumpPlannerInterface)
+    assert isinstance(QueuePriority.unbump_planner(), UnbumpPlannerInterface)
     assert isinstance(_grant(), PriorityGrantInterface)
-    assert isinstance(OWNER, CallerInterface)
-    assert isinstance(_grant().decide(None, OWNER), PriorityDecisionInterface)
-    assert isinstance(_job(1), QueuedJobInterface)
-    assert isinstance(BumpPlan(target=_id(1), moved=()), BumpPlanInterface)
-    assert isinstance(UnbumpPlan(target=_id(1), moved=()), UnbumpPlanInterface)
+    assert isinstance(OWNER, Caller)
+    assert isinstance(_grant().decide(None, OWNER), PriorityDecision)
+    assert isinstance(_job(1), QueuedJob)
+    assert isinstance(BumpPlan(target=_id(1), moved=()), BumpPlan)
+    assert isinstance(UnbumpPlan(target=_id(1), moved=()), UnbumpPlan)
     moved = MovedJob(job_id=_id(1), bump_seq=1, previous=None)
-    assert isinstance(moved, MovedJobInterface)
+    assert isinstance(moved, MovedJob)
     change = PriorityChange(
         action=PriorityAction.BUMP, requested_by="operator:adam", target=_id(1), moved=(moved,)
     )
-    assert isinstance(change, PriorityChangeInterface)
+    assert isinstance(change, PriorityChange)
     context = PriorityContext(
         project_id=_id(9), cycle=1, phase=Phase.BUILD, requested_by="account:mallory"
     )
-    assert isinstance(context, PriorityContextInterface)
+    assert isinstance(context, PriorityContext)
     refusal = PriorityRefusal(
         context=context, job_id=None, action=PriorityAction.ENQUEUE, reason="no"
     )
-    assert isinstance(refusal, PriorityRefusalInterface)
-    assert isinstance(QueueConfig(), QueueConfigInterface)
-    assert frozenset(JobState) == FINISHED_STATES | MOVABLE_STATES
+    assert isinstance(refusal, PriorityRefusal)
+    assert isinstance(QueueConfig(), QueueConfig)
+    assert frozenset(JobState) == QueuePriority.FINISHED_STATES | QueuePriority.MOVABLE_STATES
 
 
 # -- who may reorder the queue (contract item 4) ----------------------------------------
@@ -186,7 +176,7 @@ def test_claim_order_puts_every_bumped_job_first_in_bump_order() -> None:
     early = _job(2, after=-60)
     bumped_second = _job(3, bump_seq=9, priority=-5)
     bumped_first = _job(4, bump_seq=2, after=60)
-    ordered = CLAIM_ORDER.sort([plain_high, early, bumped_second, bumped_first])
+    ordered = QueuePriority.claim_order().sort([plain_high, early, bumped_second, bumped_first])
     assert [job.id for job in ordered] == [_id(4), _id(3), _id(1), _id(2)]
 
 
@@ -203,7 +193,7 @@ def test_claim_order_among_unbumped_jobs_is_priority_then_run_after_then_id() ->
 
 
 def test_bumping_a_lone_job_moves_just_that_job() -> None:
-    plan = BUMP_PLANNER.plan(_id(1), _index(_job(1)))
+    plan = QueuePriority.bump_planner().plan(_id(1), _index(_job(1)))
     assert plan == BumpPlan(target=_id(1), moved=(_id(1),))
 
 
@@ -214,7 +204,7 @@ def test_bumping_pulls_unfinished_dependencies_forward_first_and_transitively() 
         _job(4, state=JobState.SUCCEEDED),
         _job(3, deps=(2, 4)),
     )
-    assert BUMP_PLANNER.plan(_id(3), jobs).moved == (_id(1), _id(2), _id(3))
+    assert QueuePriority.bump_planner().plan(_id(3), jobs).moved == (_id(1), _id(2), _id(3))
 
 
 def test_pulled_dependencies_keep_their_relative_claim_order() -> None:
@@ -224,12 +214,12 @@ def test_pulled_dependencies_keep_their_relative_claim_order() -> None:
         _job(3, priority=5),
         _job(9, deps=(1, 2, 3)),
     )
-    assert BUMP_PLANNER.plan(_id(9), jobs).moved == (_id(3), _id(1), _id(2), _id(9))
+    assert QueuePriority.bump_planner().plan(_id(9), jobs).moved == (_id(3), _id(1), _id(2), _id(9))
 
 
 def test_a_diamond_moves_each_shared_dependency_once() -> None:
     jobs = _index(_job(1), _job(2, deps=(1,)), _job(3, deps=(1,)), _job(4, deps=(2, 3)))
-    assert BUMP_PLANNER.plan(_id(4), jobs).moved == (_id(1), _id(2), _id(3), _id(4))
+    assert QueuePriority.bump_planner().plan(_id(4), jobs).moved == (_id(1), _id(2), _id(3), _id(4))
 
 
 def test_running_and_parked_dependencies_are_pulled_forward_too() -> None:
@@ -239,24 +229,29 @@ def test_running_and_parked_dependencies_are_pulled_forward_too() -> None:
         _job(3, state=JobState.AWAITING_CAPACITY),
         _job(4, deps=(1, 2, 3)),
     )
-    assert set(BUMP_PLANNER.plan(_id(4), jobs).moved) == {_id(1), _id(2), _id(3), _id(4)}
+    assert set(QueuePriority.bump_planner().plan(_id(4), jobs).moved) == {
+        _id(1),
+        _id(2),
+        _id(3),
+        _id(4),
+    }
 
 
 def test_already_bumped_dependencies_keep_their_place() -> None:
     jobs = _index(_job(1, bump_seq=4), _job(2, deps=(1,)))
-    plan = BUMP_PLANNER.plan(_id(2), jobs)
+    plan = QueuePriority.bump_planner().plan(_id(2), jobs)
     assert plan.moved == (_id(2),)
     assert plan.kept == (_id(1),)
     assert not plan.named
 
 
 def test_bumping_a_job_already_bumped_by_name_moves_nothing() -> None:
-    plan = BUMP_PLANNER.plan(_id(1), _index(_job(1, bump_seq=3)))
+    plan = QueuePriority.bump_planner().plan(_id(1), _index(_job(1, bump_seq=3)))
     assert plan == BumpPlan(target=_id(1), moved=())
 
 
 def test_bumping_a_pulled_job_by_name_keeps_its_place_and_marks_it_named() -> None:
-    plan = BUMP_PLANNER.plan(_id(1), _index(_job(1, bump_seq=3, named=False)))
+    plan = QueuePriority.bump_planner().plan(_id(1), _index(_job(1, bump_seq=3, named=False)))
     assert plan.moved == ()
     assert plan.named
 
@@ -270,7 +265,7 @@ def test_a_dependency_that_can_never_finish_refuses_the_bump_naming_it(
 ) -> None:
     jobs = _index(_job(1, state=state), _job(2, deps=(1,)), _job(3, deps=(2,)))
     with pytest.raises(DependencyCannotFinish) as caught:
-        BUMP_PLANNER.plan(_id(3), jobs)
+        QueuePriority.bump_planner().plan(_id(3), jobs)
     assert caught.value.blockers == ((_id(1), state.value),)
     assert str(_id(1)) in str(caught.value) and state.value in str(caught.value)
 
@@ -283,33 +278,37 @@ def test_a_finished_or_unknown_target_cannot_be_bumped(
     state: JobState | UnrecognizedJobState,
 ) -> None:
     with pytest.raises(NotReorderable) as caught:
-        BUMP_PLANNER.plan(_id(1), _index(_job(1, state=state)))
+        QueuePriority.bump_planner().plan(_id(1), _index(_job(1, state=state)))
     assert caught.value.job_id == _id(1)
     assert state.value in str(caught.value)
 
 
 def test_re_enqueueing_a_finished_job_is_a_no_op_when_asked_for() -> None:
     jobs = _index(_job(1, state=JobState.SUCCEEDED))
-    assert BUMP_PLANNER.plan(_id(1), jobs, finished_ok=True) == BumpPlan(target=_id(1), moved=())
+    assert QueuePriority.bump_planner().plan(_id(1), jobs, finished_ok=True) == BumpPlan(
+        target=_id(1), moved=()
+    )
     with pytest.raises(NotReorderable):
-        BUMP_PLANNER.plan(
+        QueuePriority.bump_planner().plan(
             _id(1), _index(_job(1, state=UnrecognizedJobState("q"))), finished_ok=True
         )
 
 
 def test_a_job_in_an_unknown_phase_is_never_written() -> None:
     with pytest.raises(NotReorderable, match="phase"):
-        BUMP_PLANNER.plan(_id(1), _index(_job(1, phase_known=False)))
+        QueuePriority.bump_planner().plan(_id(1), _index(_job(1, phase_known=False)))
     with pytest.raises(NotReorderable, match="phase") as caught:
-        BUMP_PLANNER.plan(_id(2), _index(_job(1, phase_known=False), _job(2, deps=(1,))))
+        QueuePriority.bump_planner().plan(
+            _id(2), _index(_job(1, phase_known=False), _job(2, deps=(1,)))
+        )
     assert caught.value.job_id == _id(1)
 
 
 def test_a_job_missing_from_the_snapshot_is_a_caller_bug() -> None:
     with pytest.raises(LookupError, match="not in the snapshot"):
-        BUMP_PLANNER.plan(_id(1), _index(_job(2)))
+        QueuePriority.bump_planner().plan(_id(1), _index(_job(2)))
     with pytest.raises(LookupError, match="not in the snapshot"):
-        BUMP_PLANNER.plan(_id(2), _index(_job(2, deps=(1,))))
+        QueuePriority.bump_planner().plan(_id(2), _index(_job(2, deps=(1,))))
 
 
 def test_a_dependency_cycle_is_refused_naming_only_the_ring() -> None:
@@ -323,11 +322,15 @@ def test_a_dependency_cycle_is_refused_naming_only_the_ring() -> None:
 
 
 def test_unbumping_returns_a_lone_job_to_normal_order() -> None:
-    assert UNBUMP_PLANNER.plan(_id(1), _index(_job(1, bump_seq=3))).moved == (_id(1),)
+    assert QueuePriority.unbump_planner().plan(_id(1), _index(_job(1, bump_seq=3))).moved == (
+        _id(1),
+    )
 
 
 def test_unbumping_a_job_that_is_not_bumped_moves_nothing() -> None:
-    assert UNBUMP_PLANNER.plan(_id(1), _index(_job(1))) == UnbumpPlan(target=_id(1), moved=())
+    assert QueuePriority.unbump_planner().plan(_id(1), _index(_job(1))) == UnbumpPlan(
+        target=_id(1), moved=()
+    )
 
 
 def test_unbumping_undoes_exactly_what_the_bump_pulled_forward() -> None:
@@ -350,7 +353,7 @@ def test_a_pulled_dependency_another_named_job_needs_stays_bumped() -> None:
         _job(3, bump_seq=2, deps=(1,)),
         _job(4, bump_seq=3, deps=(1,)),
     )
-    assert UNBUMP_PLANNER.plan(_id(3), jobs).moved == (_id(3),)
+    assert QueuePriority.unbump_planner().plan(_id(3), jobs).moved == (_id(3),)
 
 
 def test_the_reviewers_sequence_leaves_no_orphan() -> None:
@@ -395,7 +398,7 @@ def test_an_unbump_clears_every_pulled_job_nothing_named_still_needs() -> None:
         _job(3, bump_seq=2, deps=(1,)),
         _job(5, bump_seq=3, named=False),
     )
-    plan = UNBUMP_PLANNER.plan(_id(3), jobs)
+    plan = QueuePriority.unbump_planner().plan(_id(3), jobs)
     assert plan.moved == (_id(3), _id(1))
     assert plan.swept == (_id(5),)
 
@@ -409,16 +412,18 @@ def test_unbumping_a_job_a_bumped_job_needs_is_refused_naming_the_dependents() -
         _job(6, bump_seq=5, deps=(1,), state=JobState.SUCCEEDED),
     )
     with pytest.raises(DependentsStillBumped) as caught:
-        UNBUMP_PLANNER.plan(_id(1), jobs)
+        QueuePriority.unbump_planner().plan(_id(1), jobs)
     assert caught.value.dependents == (_id(3), _id(4))
     assert "un-bump them first" in str(caught.value)
 
 
 def test_a_finished_or_missing_target_cannot_be_unbumped() -> None:
     with pytest.raises(NotReorderable):
-        UNBUMP_PLANNER.plan(_id(1), _index(_job(1, bump_seq=2, state=JobState.SUCCEEDED)))
+        QueuePriority.unbump_planner().plan(
+            _id(1), _index(_job(1, bump_seq=2, state=JobState.SUCCEEDED))
+        )
     with pytest.raises(LookupError):
-        UNBUMP_PLANNER.plan(_id(1), _index())
+        QueuePriority.unbump_planner().plan(_id(1), _index())
 
 
 def test_an_unbump_leaves_a_job_in_an_unknown_phase_and_says_so() -> None:
@@ -429,11 +434,11 @@ def test_an_unbump_leaves_a_job_in_an_unknown_phase_and_says_so() -> None:
         _job(2, bump_seq=2, deps=(1,)),
         _job(3, bump_seq=3),
     )
-    plan = UNBUMP_PLANNER.plan(_id(2), jobs)
+    plan = QueuePriority.unbump_planner().plan(_id(2), jobs)
     assert plan.moved == (_id(2),)
     assert plan.skipped == (_id(1),)
     # An unknown-phase orphan outside the target's closure does not block either.
-    other = UNBUMP_PLANNER.plan(_id(3), jobs)
+    other = QueuePriority.unbump_planner().plan(_id(3), jobs)
     assert other.moved == (_id(3),) and other.skipped == ()
 
 
@@ -450,15 +455,15 @@ def _orphaned() -> Mapping[UUID, QueuedJob]:
 
 
 def test_any_bump_sweeps_what_a_cancelled_named_job_left_behind() -> None:
-    plan = BUMP_PLANNER.plan(_id(3), _orphaned())
+    plan = QueuePriority.bump_planner().plan(_id(3), _orphaned())
     assert plan.moved == (_id(3),)
     assert plan.swept == (_id(1),)
-    finished = BUMP_PLANNER.plan(_id(2), _orphaned(), finished_ok=True)
+    finished = QueuePriority.bump_planner().plan(_id(2), _orphaned(), finished_ok=True)
     assert finished.moved == () and finished.swept == (_id(1),)
 
 
 def test_an_unbump_of_a_job_that_is_not_bumped_still_sweeps() -> None:
-    plan = UNBUMP_PLANNER.plan(_id(3), _orphaned())
+    plan = QueuePriority.unbump_planner().plan(_id(3), _orphaned())
     assert plan.moved == ()
     assert plan.swept == (_id(1),)
 
@@ -466,14 +471,14 @@ def test_an_unbump_of_a_job_that_is_not_bumped_still_sweeps() -> None:
 def test_a_bump_keeps_an_orphan_it_needs_rather_than_sweeping_it() -> None:
     jobs = dict(_orphaned())
     jobs[_id(4)] = _job(4, deps=(1,))
-    plan = BUMP_PLANNER.plan(_id(4), jobs)
+    plan = QueuePriority.bump_planner().plan(_id(4), jobs)
     assert plan.moved == (_id(4),) and plan.kept == (_id(1),) and plan.swept == ()
 
 
 def test_a_sweep_skips_a_job_in_an_unknown_phase() -> None:
     jobs = dict(_orphaned())
     jobs[_id(1)] = _job(1, bump_seq=1, named=False, phase_known=False)
-    plan = BUMP_PLANNER.plan(_id(3), jobs)
+    plan = QueuePriority.bump_planner().plan(_id(3), jobs)
     assert plan.swept == () and plan.skipped == (_id(1),)
 
 
@@ -489,13 +494,13 @@ def _through_an_unknown_state() -> Mapping[UUID, QueuedJob]:
 
 
 def test_the_lane_runs_through_a_dependency_in_an_unknown_state() -> None:
-    plan = BUMP_PLANNER.plan(_id(4), _through_an_unknown_state())
+    plan = QueuePriority.bump_planner().plan(_id(4), _through_an_unknown_state())
     assert plan.moved == (_id(4),) and plan.swept == () and plan.skipped == ()
 
 
 def test_an_unbump_is_refused_while_a_named_job_needs_it_through_an_unknown_state() -> None:
     with pytest.raises(DependentsStillBumped) as refused:
-        UNBUMP_PLANNER.plan(_id(1), _through_an_unknown_state())
+        QueuePriority.unbump_planner().plan(_id(1), _through_an_unknown_state())
     # a, named; and c itself, which this vibey cannot write and which still needs d.
     assert refused.value.dependents == (_id(2), _id(3))
 
@@ -503,7 +508,7 @@ def test_an_unbump_is_refused_while_a_named_job_needs_it_through_an_unknown_stat
 def test_an_orphan_in_an_unknown_state_is_left_in_the_lane_and_named() -> None:
     jobs = dict(_orphaned())
     jobs[_id(1)] = _job(1, bump_seq=1, named=False, state=UnrecognizedJobState("future"))
-    plan = BUMP_PLANNER.plan(_id(3), jobs)
+    plan = QueuePriority.bump_planner().plan(_id(3), jobs)
     assert plan.swept == () and plan.skipped == (_id(1),)
 
 
@@ -519,9 +524,9 @@ def _skipped_needing_a_known_job() -> Mapping[UUID, QueuedJob]:
 
 
 def test_a_sweep_leaves_what_a_skipped_job_still_needs() -> None:
-    plan = BUMP_PLANNER.plan(_id(4), _skipped_needing_a_known_job())
+    plan = QueuePriority.bump_planner().plan(_id(4), _skipped_needing_a_known_job())
     assert plan.swept == () and plan.skipped == (_id(1), _id(2))
-    unbump = UNBUMP_PLANNER.plan(_id(4), _skipped_needing_a_known_job())
+    unbump = QueuePriority.unbump_planner().plan(_id(4), _skipped_needing_a_known_job())
     assert unbump.swept == () and unbump.skipped == (_id(1), _id(2))
 
 
@@ -529,7 +534,7 @@ def test_an_unbump_is_refused_while_a_job_it_cannot_write_needs_it() -> None:
     jobs = dict(_skipped_needing_a_known_job())
     jobs[_id(1)] = _job(1, bump_seq=1)  # d itself named: un-bumping it would strand u
     with pytest.raises(DependentsStillBumped) as refused:
-        UNBUMP_PLANNER.plan(_id(1), jobs)
+        QueuePriority.unbump_planner().plan(_id(1), jobs)
     assert refused.value.dependents == (_id(2),)
 
 
@@ -610,7 +615,7 @@ def test_every_planned_dependency_is_bumped_before_whatever_needs_it(
     case: tuple[Mapping[UUID, QueuedJob], UUID],
 ) -> None:
     jobs, target = case
-    plan = BUMP_PLANNER.plan(target, jobs)
+    plan = QueuePriority.bump_planner().plan(target, jobs)
     order = [*plan.kept, *plan.moved]
     assert len(order) == len(set(order))
     position = {job_id: index for index, job_id in enumerate(plan.moved)}
@@ -619,7 +624,7 @@ def test_every_planned_dependency_is_bumped_before_whatever_needs_it(
             if dep in position:
                 assert position[dep] < position[job_id]
     for job_id in order:
-        assert jobs[job_id].state in MOVABLE_STATES
+        assert jobs[job_id].state in QueuePriority.MOVABLE_STATES
 
 
 @given(_dag())
@@ -639,7 +644,7 @@ _FUTURE: Final = UnrecognizedJobState("future")
 
 
 def _live(job: QueuedJob) -> bool:
-    return job.state not in FINISHED_STATES
+    return job.state not in QueuePriority.FINISHED_STATES
 
 
 def _writable(job: QueuedJob) -> bool:
@@ -688,7 +693,7 @@ class _Lane:
         """As the store bumps: a finished target is a recorded no-op (which still sweeps),
         and a refusal changes nothing."""
         try:
-            plan = BUMP_PLANNER.plan(target, self.jobs, finished_ok=True)
+            plan = QueuePriority.bump_planner().plan(target, self.jobs, finished_ok=True)
         except (NotReorderable, DependencyCannotFinish):
             return ()
         for moving in plan.moved:
@@ -702,7 +707,7 @@ class _Lane:
 
     def unbump(self, target: UUID) -> tuple[UUID, ...] | None:
         try:
-            plan = UNBUMP_PLANNER.plan(target, self.jobs)
+            plan = QueuePriority.unbump_planner().plan(target, self.jobs)
         except (DependentsStillBumped, NotReorderable):
             return None
         for moving in (*plan.moved, *plan.swept):
@@ -872,3 +877,11 @@ class QueueMachine(RuleBasedStateMachine):
 
 TestQueueMachine = QueueMachine.TestCase
 TestQueueMachine.settings = settings(max_examples=150, stateful_step_count=30, deadline=None)
+
+
+def test_a_planner_uses_the_claim_order_it_is_given() -> None:
+    from vibey.domain.engine.services.queue_priority import QueuePriority
+
+    order = QueuePriority.claim_order()
+    assert BumpPlanner(order)._order is order
+    assert UnbumpPlanner(order)._order is order

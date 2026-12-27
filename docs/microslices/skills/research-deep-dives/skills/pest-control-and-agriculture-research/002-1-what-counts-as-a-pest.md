@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-counts-as-a-pest-e3846be1db
 purpose: 1 what counts as a pest
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-executive-summary-6221dfcf01"]
 links: ["skill-2-the-ipm-decision-cycle-1c8c66de65"]
 ---

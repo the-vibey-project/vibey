@@ -1,7 +1,7 @@
 ---
 id: skill-12-llm-and-agentic-patterns-ff50762ffc
 purpose: 12 llm and agentic patterns
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-llm-agentic-and-legacy-migration/SKILL.md
+source: plugins/design-patterns/skills/patterns-llm-agentic-and-legacy-migration/SKILL.md
 requires: []
 links: ["skill-13-migration-and-legacy-patterns-3cdd3c8ddc"]
 ---

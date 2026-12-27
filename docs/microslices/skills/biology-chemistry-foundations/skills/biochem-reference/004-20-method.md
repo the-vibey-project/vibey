@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-355a5c5597
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
 requires: ["skill-19-books-and-quick-reference-fd908333d5"]
 links: []
 ---

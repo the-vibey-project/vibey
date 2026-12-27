@@ -1,22 +1,31 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord
-from vibey.domain.circuit import CircuitState
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedEventKind
-from vibey.domain.phase import Phase
-from vibey.tui.dashboard import (
-    DashboardState,
-    VibeyDashboardApp,
-    format_circuit_summary,
-    format_event_row,
-    format_queue_summary,
-)
+from tests.fakes.app import InMemoryApp
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.evidence_source import EvidenceSource
+from vibey.domain.engine.models.evidence_status import EvidenceStatus
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.status_claim import StatusClaim
+from vibey.tui.engine.controllers.dashboard import Dashboard
+from vibey.tui.engine.models.dashboard_state import DashboardState
+from vibey.tui.engine.services.vibey_dashboard_app import VibeyDashboardApp
+from vibey.tui.engine.services.vibey_replay_app import VibeyReplayApp
 
 
 def test_format_helpers() -> None:
@@ -24,7 +33,7 @@ def test_format_helpers() -> None:
         "claudeloop": "closed",
         "codexloop": "open",
     }
-    summary = format_circuit_summary(circuits)
+    summary = Dashboard.format_circuit_summary(circuits)
     assert "claudeloop: closed" in summary
     assert "codexloop: open" in summary
 
@@ -36,7 +45,7 @@ def test_format_helpers() -> None:
         JobState.SUCCEEDED: 5,
         JobState.FAILED: 0,
     }
-    q_summary = format_queue_summary(queue)
+    q_summary = Dashboard.format_queue_summary(queue)
     assert "READY: 2" in q_summary
     assert "LEASED: 1" in q_summary
     assert "SUCCEEDED: 5" in q_summary
@@ -57,7 +66,7 @@ def test_format_helpers() -> None:
         payload={"commit": "abc1234"},
         digest="sha256:test",
     )
-    row = format_event_row(event)
+    row = Dashboard.format_event_row(event)
     assert "#42" in row
     assert "BUILD" in row
     assert "SavePointCreated" in row
@@ -148,44 +157,24 @@ async def test_dashboard_app_renders_state() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fetch_dashboard_state_from_db(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import os
+async def test_fetch_dashboard_state_from_db(tmp_path: Path) -> None:
+    from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+    from vibey.domain.engine.services.job import Job
+    from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+    from vibey.tui.engine.controllers.dashboard import Dashboard
 
-    import asyncpg
-
-    from vibey.application.dto import EnqueueRequest
-    from vibey.bootstrap import build_app, database_url
-    from vibey.domain.job import idempotency_key
-    from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
-    from vibey.infrastructure.engines.tailer import LedgerEventDraft
-    from vibey.tui.dashboard import fetch_dashboard_state
-
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
-    )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-
-    conn = await asyncpg.connect(database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-
-    await conn.close()
-
-    async with build_app() as resources:
+    async with InMemoryApp().open_app() as resources:
         project = await resources.projects.create(
             "tui-test-proj",
             tmp_path,
             max_cycles=5,
             config={"project": {"name": "tui-test-proj"}},
         )
-        health_repo = PostgresEngineHealthRepository(resources.ledger._pool)
+        health_repo = resources.engine_health_repo
         await health_repo.upsert(
             EngineHealthRecord(
                 project_id=project.project_id,
-                engine_id="claudeloop",
+                engine_id=EngineId.CLAUDELOOP,
                 installed=True,
                 version="1.0.0",
                 conformance_ok=True,
@@ -208,7 +197,9 @@ async def test_fetch_dashboard_state_from_db(
                 cycle=project.cycle,
                 phase=Phase.INTAKE,
                 kind="test.job",
-                idempotency_key=idempotency_key(project.project_id, project.cycle, "test.job", "1"),
+                idempotency_key=Job.idempotency_key(
+                    project.project_id, project.cycle, "test.job", "1"
+                ),
                 requirement={},
             )
         )
@@ -229,7 +220,7 @@ async def test_fetch_dashboard_state_from_db(
             )
         )
 
-        state = await fetch_dashboard_state(
+        state = await Dashboard.fetch_dashboard_state(
             projects=resources.projects,
             jobs=resources.jobs,
             health=health_repo,
@@ -240,7 +231,10 @@ async def test_fetch_dashboard_state_from_db(
         assert state.visual_decision == "OPTED_IN"
         assert state.queue_depth[JobState.READY] == 1
         assert len(state.circuits) == 1
-        assert len(state.ledger_tail) == 1
+        assert [e.kind for e in state.ledger_tail] == [
+            EventKind.JOB_ENQUEUED,
+            EventKind.VISUAL_DESIGN_OPTED_IN,
+        ]
 
 
 @pytest.mark.asyncio
@@ -293,8 +287,9 @@ async def test_dashboard_refresh_action() -> None:
 
 @pytest.mark.asyncio
 async def test_build_replay_states_and_replay_app() -> None:
-    from vibey.application.dto import ProjectRecord
-    from vibey.tui.dashboard import VibeyReplayApp, build_replay_states
+    from vibey.application.engine.contracts.project_record import ProjectRecord
+    from vibey.tui.engine.controllers.dashboard import Dashboard
+    from vibey.tui.engine.services.vibey_replay_app import VibeyReplayApp
 
     project_id = uuid4()
     project = ProjectRecord(
@@ -341,8 +336,14 @@ async def test_build_replay_states_and_replay_app() -> None:
         payload={"phase": "design"},
         digest="d2",
     )
+    # A late queue record names its job's phase, which is not the project's.
+    late = replace(
+        ev1, seq=3, event_id=uuid4(), cycle=0, phase=Phase.INTAKE, kind=EventKind.JOB_SUCCEEDED
+    )
+    replayed = Dashboard.build_replay_states(project, [ev1, ev2, late])
+    assert (replayed[3].phase, replayed[3].cycle) == (Phase.DESIGN, 1)
 
-    states = build_replay_states(project, [ev1, ev2])
+    states = Dashboard.build_replay_states(project, [ev1, ev2])
     assert len(states) == 3
     assert states[0].phase == Phase.INTAKE
     assert states[1].phase == Phase.INTAKE
@@ -375,8 +376,8 @@ async def test_build_replay_states_and_replay_app() -> None:
 def test_the_dashboard_shows_and_steps_past_a_kind_this_vibey_does_not_know() -> None:
     """vibey#275: a newer vibey's event appears in the tail under its own kind
     and moves none of the decisions the dashboard derives from known kinds."""
-    from vibey.application.dto import ProjectRecord
-    from vibey.tui.dashboard import build_replay_states
+    from vibey.application.engine.contracts.project_record import ProjectRecord
+    from vibey.tui.engine.controllers.dashboard import Dashboard
 
     project_id = uuid4()
     project = ProjectRecord(
@@ -423,7 +424,165 @@ def test_the_dashboard_shows_and_steps_past_a_kind_this_vibey_does_not_know() ->
         digest="d2",
     )
 
-    assert "VisualDesignRevoked" in format_event_row(newer)
-    states = build_replay_states(project, [opted_in, newer])
+    assert "VisualDesignRevoked" in Dashboard.format_event_row(newer)
+    states = Dashboard.build_replay_states(project, [opted_in, newer])
     assert states[-1].visual_decision == "OPTED_IN"
     assert states[-1].ledger_tail[-1] is newer
+
+
+CUTOFF = datetime(2026, 9, 22, 15, 10, tzinfo=UTC)
+
+
+def _claim(subject: str = "project p") -> StatusClaim:
+    return StatusClaim(
+        subject=subject,
+        status=EvidenceStatus.ACTIVE,
+        source=EvidenceSource.STORE_SNAPSHOT,
+        locator="project, job and engine_health rows; ledger empty",
+        scope="cycle 1",
+        cutoff=CUTOFF,
+        detail="ready 1, leased 0",
+    )
+
+
+def _bare_state(*, evidence: tuple[StatusClaim, ...] = ()) -> DashboardState:
+    return DashboardState(
+        project_id=uuid4(),
+        project_name="evidence",
+        repo_path=Path("."),
+        phase=Phase.BUILD,
+        cycle=1,
+        max_cycles=1,
+        visual_decision=None,
+        deployment_decision=None,
+        queue_depth={},
+        circuits=(),
+        active_worktrees=(),
+        ledger_tail=(),
+        evidence=evidence,
+    )
+
+
+def test_a_state_without_evidence_says_unknown() -> None:
+    assert _bare_state().evidence == ()
+    assert _bare_state().status_line == "unknown (no evidence read yet)"
+
+
+def test_the_status_line_is_the_first_claims_rendering() -> None:
+    first, second = _claim(), _claim("project q")
+
+    assert _bare_state(evidence=(first, second)).status_line == first.render()
+
+
+@pytest.mark.asyncio
+async def test_fetch_records_a_store_snapshot_claim_at_the_given_cutoff(tmp_path: Path) -> None:
+    app = InMemoryApp()
+    async with app.open_app() as resources:
+        project = await resources.projects.create("evidence", tmp_path, max_cycles=1, config={})
+        await resources.jobs.enqueue(
+            EnqueueRequest(
+                project_id=project.project_id,
+                cycle=project.cycle,
+                phase=Phase.DESIGN,
+                kind="design.interview",
+                idempotency_key=Job.idempotency_key(
+                    project.project_id, project.cycle, "design.interview", "1"
+                ),
+            )
+        )
+
+        state = await Dashboard.fetch_dashboard_state(
+            projects=resources.projects,
+            jobs=resources.jobs,
+            health=resources.engine_health_repo,
+            ledger=resources.ledger,
+            project_id=project.project_id,
+            observed_at=CUTOFF,
+        )
+        unclocked = await Dashboard.fetch_dashboard_state(
+            projects=resources.projects,
+            jobs=resources.jobs,
+            health=resources.engine_health_repo,
+            ledger=resources.ledger,
+            project_id=project.project_id,
+        )
+
+    (claim,) = state.evidence
+    assert claim.subject == f"project {project.project_id}"
+    assert claim.status is EvidenceStatus.ACTIVE
+    assert claim.detail == "ready 1, leased 0"
+    assert claim.source is EvidenceSource.STORE_SNAPSHOT
+    assert claim.scope == "cycle 1"
+    assert claim.cutoff == CUTOFF
+    assert claim.locator.startswith("project, job and engine_health rows; ledger")
+    assert unclocked.evidence[0].cutoff > CUTOFF
+
+
+def _replay_event(seq: int, produced_at: datetime, project_id: UUID) -> LedgerEvent:
+    return LedgerEvent(
+        seq=seq,
+        event_id=uuid4(),
+        project_id=project_id,
+        cycle=3,
+        phase=Phase.DESIGN,
+        kind=EventKind.QUESTION_ASKED,
+        engine_id=None,
+        job_id=None,
+        causation_id=None,
+        correlation_id=project_id,
+        provenance=Provenance.TRUSTED,
+        produced_at=produced_at,
+        payload={},
+        digest=f"d{seq}",
+    )
+
+
+def _replay_project() -> ProjectRecord:
+    return ProjectRecord(
+        project_id=uuid4(),
+        name="replay",
+        repo_path=Path("."),
+        phase=Phase.BUILD,
+        cycle=3,
+        max_cycles=5,
+        created_at=CUTOFF,
+        updated_at=CUTOFF,
+        config={},
+    )
+
+
+def test_replay_states_carry_event_stream_evidence() -> None:
+    project = _replay_project()
+
+    states = Dashboard.build_replay_states(project, [_replay_event(7, CUTOFF, project.project_id)])
+
+    assert states[0].evidence == ()
+    (claim,) = states[1].evidence
+    assert claim.subject == f"project {project.project_id}"
+    assert claim.source is EvidenceSource.EVENT_STREAM
+    assert claim.locator == "ledger through seq 7"
+    assert claim.scope == "cycle 3"
+    assert claim.cutoff == CUTOFF
+
+
+def test_a_naive_event_time_gives_a_replay_state_no_evidence() -> None:
+    project = _replay_project()
+    naive = CUTOFF.replace(tzinfo=None)
+
+    states = Dashboard.build_replay_states(project, [_replay_event(1, naive, project.project_id)])
+
+    assert states[1].evidence == ()
+
+
+@pytest.mark.asyncio
+async def test_the_status_panel_and_the_replay_show_the_status_line() -> None:
+    state = _bare_state(evidence=(_claim(),))
+    for app in (
+        VibeyDashboardApp(initial_state=state),
+        VibeyReplayApp(states=[state]),
+    ):
+        async with app.run_test(size=(240, 60)) as pilot:
+            await pilot.pause()
+            rendered = " ".join(str(app.query_one("#status-panel").render()).split())
+            assert "Status:" in rendered
+            assert "source: store-snapshot" in rendered

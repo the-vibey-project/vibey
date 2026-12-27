@@ -23,9 +23,14 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.interfaces import GateRunner
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.build.interfaces import ConfigurableGateRunnerInterface
+from tests.fakes.process import FakeInterpreterPrefix
+from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
+from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
+from vibey.infrastructure.engine.services.interfaces.configurable_gate_runner_interface import (
+    ConfigurableGateRunnerInterface,
+)
+from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
 # Prints only the variables under test, one per line -- never the whole
 # environment, which would put the worker's credentials into a failure diff.
@@ -149,8 +154,6 @@ def vibey_python(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path,
         "PATH",
         os.pathsep.join([str(venv / "bin"), str(interpreter / "bin"), "/usr/bin", "/bin"]),
     )
-    monkeypatch.setattr(sys, "prefix", str(interpreter))
-    monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "base-python"))
     return venv, interpreter
 
 
@@ -160,7 +163,11 @@ async def test_the_gate_does_not_see_vibeys_python_environment(
     """The greeter-campaign leak: with VIRTUAL_ENV set and vibey's venv first on
     PATH, a gate's bare `pip install -e .` landed inside vibey's own venv and
     its bare `python` or `pytest` ran vibey's interpreter."""
-    result = await SubprocessGateRunner().run(_ENV_PROBE, cwd=tmp_path)
+    venv, interpreter = vibey_python
+    running = FakeInterpreterPrefix(str(interpreter), str(tmp_path / "base-python"))
+    runner = SubprocessGateRunner(python_env=OrchestratorPythonEnv(interpreter=running))
+
+    result = await runner.run(_ENV_PROBE, cwd=tmp_path)
 
     virtual_env, prompt, home, path, git_dir, search_path = result.stdout.splitlines()
     assert (virtual_env, prompt, home, path, git_dir) == ("unset",) * 5
@@ -191,11 +198,12 @@ async def test_a_system_interpreter_prefix_does_not_strip_the_system_path(
     /usr/bin and /usr/local/bin, and with them git, sh and most gate tools."""
     system_path = os.pathsep.join(["/usr/local/bin", "/usr/bin", "/bin"])
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
-    monkeypatch.setattr(sys, "prefix", "/usr")
-    monkeypatch.setattr(sys, "base_prefix", "/usr")
     monkeypatch.setenv("PATH", system_path)
 
-    result = await SubprocessGateRunner().run(_ENV_PROBE, cwd=tmp_path)
+    runner = SubprocessGateRunner(
+        python_env=OrchestratorPythonEnv(interpreter=FakeInterpreterPrefix("/usr", "/usr"))
+    )
+    result = await runner.run(_ENV_PROBE, cwd=tmp_path)
 
     assert result.stdout.splitlines()[-1] == system_path
 
@@ -274,6 +282,7 @@ async def test_cancelling_after_the_gate_exited_does_not_wait_on_its_escaped_chi
         await _release(escaped)
 
 
+@pytest.mark.skipif(not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes from 3.13")
 async def test_the_reap_is_bounded_when_an_escaped_child_holds_the_pipes(tmp_path: Path) -> None:
     """Measured on CPython 3.12: after the kill, `process.wait()` does not
     return while a child that escaped the group holds stdout, though the gate
@@ -306,7 +315,7 @@ def test_the_runner_satisfies_its_declared_interfaces() -> None:
     runner = SubprocessGateRunner.from_config({})
 
     assert isinstance(runner, ConfigurableGateRunnerInterface)
-    assert isinstance(runner, GateRunner)
+    assert isinstance(runner, GateRunnerInterface)
 
 
 @pytest.mark.parametrize("config", [{}, {"review": {}}, {"gates": {}}])

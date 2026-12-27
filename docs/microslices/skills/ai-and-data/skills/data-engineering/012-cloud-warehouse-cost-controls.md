@@ -1,7 +1,7 @@
 ---
 id: skill-cloud-warehouse-cost-controls-033fdd1fa2
 purpose: cloud warehouse cost controls
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-sql-cte-best-practices-f41e989296"]
 links: ["skill-lakehouse-table-formats-f30ad0fde3"]
 ---

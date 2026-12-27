@@ -2,7 +2,7 @@
   {
     "id": "skill-0-routing-affc1d9018",
     "purpose": "0 routing",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/001-0-routing.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-1-the-federated-proprietary-divide-55c5339e82",
     "purpose": "1 the federated proprietary divide",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/002-1-the-federated-proprietary-divide.md",
     "requires": [
       "skill-0-routing-affc1d9018"
@@ -24,7 +24,7 @@
   {
     "id": "skill-2-smtp-and-email-architecture-2dfbd07720",
     "purpose": "2 smtp and email architecture",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/003-2-smtp-and-email-architecture.md",
     "requires": [
       "skill-1-the-federated-proprietary-divide-55c5339e82"
@@ -36,7 +36,7 @@
   {
     "id": "skill-3-retrieval-protocols-6a55ccaa33",
     "purpose": "3 retrieval protocols",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/004-3-retrieval-protocols.md",
     "requires": [
       "skill-2-smtp-and-email-architecture-2dfbd07720"
@@ -48,7 +48,7 @@
   {
     "id": "skill-4-message-format-978595998d",
     "purpose": "4 message format",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/005-4-message-format.md",
     "requires": [
       "skill-3-retrieval-protocols-6a55ccaa33"
@@ -60,7 +60,7 @@
   {
     "id": "skill-5-spf-dkim-dmarc-d6bab0af3e",
     "purpose": "5 spf dkim dmarc",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/006-5-spf-dkim-dmarc.md",
     "requires": [
       "skill-4-message-format-978595998d"
@@ -72,7 +72,7 @@
   {
     "id": "skill-6-deliverability-9647d54f44",
     "purpose": "6 deliverability",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/007-6-deliverability.md",
     "requires": [
       "skill-5-spf-dkim-dmarc-d6bab0af3e"
@@ -84,7 +84,7 @@
   {
     "id": "skill-7-email-encryption-3fd1dda0aa",
     "purpose": "7 email encryption",
-    "source": "src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
+    "source": "plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md",
     "output": "docs/microslices/skills/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/008-7-email-encryption.md",
     "requires": [
       "skill-6-deliverability-9647d54f44"

@@ -1,7 +1,7 @@
 ---
 id: skill-13-planetary-protection-09eb27d8a3
 purpose: 13 planetary protection
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
+source: plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
 requires: ["skill-12-instrumentation-806bb6e354"]
 links: ["skill-14-reliability-and-margins-5545668b6a"]
 ---

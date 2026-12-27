@@ -1,7 +1,7 @@
 ---
 id: skill-17-classroom-practice-f11048c287
 purpose: 17 classroom practice
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
 requires: ["skill-16-curriculum-and-sequencing-a599910374"]
 links: ["skill-18-differentiation-e8a11d79b8"]
 ---

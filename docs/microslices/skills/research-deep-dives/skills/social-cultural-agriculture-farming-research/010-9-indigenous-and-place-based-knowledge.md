@@ -1,7 +1,7 @@
 ---
 id: skill-9-indigenous-and-place-based-knowledge-51e8a749fc
 purpose: 9 indigenous and place based knowledge
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-8-land-tenure-race-class-and-power-8f61dc9dce"]
 links: ["skill-10-rural-community-systems-7e2cab2ff6"]
 ---

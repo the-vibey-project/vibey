@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-49a09fe19f
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
 requires: ["skill-19-quick-reference-18fbc49110"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-what-s-live-verified-august-2026-628df8ca92
 purpose: 22 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-reference/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-reference/SKILL.md
 requires: []
 links: ["skill-23-misconceptions-e3de5f1b25"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-ai-assisted-development-2024-2026-2680760d69
 purpose: ai assisted development 2024 2026
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-observability-c2dfad5042"]
 links: ["skill-team-structures-82e9accd17"]
 ---

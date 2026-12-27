@@ -1,7 +1,7 @@
 ---
 id: skill-interfaces-web-ui-tui-accessibility-1010febab1
 purpose: interfaces web ui tui accessibility
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-interfaces-onboarding-and-agents/SKILL.md
+source: plugins/developer-experience/skills/devex-interfaces-onboarding-and-agents/SKILL.md
 requires: []
 links: ["skill-onboarding-and-open-source-contribution-8bad7cb779"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-30-numbers-and-dates-41ba844fff
 purpose: 30 numbers and dates
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-reference/SKILL.md
+source: plugins/communication-technologies/skills/comms-reference/SKILL.md
 requires: ["skill-29-misconceptions-e9870ff0e0"]
 links: ["skill-31-sources-bd1492832c"]
 ---

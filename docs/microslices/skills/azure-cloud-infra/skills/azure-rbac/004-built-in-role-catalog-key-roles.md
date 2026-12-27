@@ -1,7 +1,7 @@
 ---
 id: skill-built-in-role-catalog-key-roles-1b7de826d2
 purpose: built in role catalog key roles
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-scope-hierarchy-and-inheritance-fbbd4ac8ec"]
 links: ["skill-role-definition-structure-c18b99e499"]
 ---

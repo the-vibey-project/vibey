@@ -1,7 +1,7 @@
 ---
 id: skill-standing-rules-are-gates-8680a34756
 purpose: standing rules are gates
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-canon-is-searched-before-it-is-written-40f81ac2cd"]
 links: ["skill-found-document-forms-823f666858"]
 ---

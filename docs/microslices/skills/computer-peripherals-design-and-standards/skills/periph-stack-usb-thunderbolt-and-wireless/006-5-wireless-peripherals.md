@@ -1,7 +1,7 @@
 ---
 id: skill-5-wireless-peripherals-fe83353333
 purpose: 5 wireless peripherals
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
 requires: ["skill-4-thunderbolt-and-alternate-modes-cd7a050602"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-macos-development-and-testing-8d752fb87a
 purpose: 13 macos development and testing
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-12-drivers-and-system-extensions-650eeda3a2"]
 links: ["skill-14-cross-platform-programming-849b572021"]
 ---

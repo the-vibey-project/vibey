@@ -1,7 +1,7 @@
 ---
 id: skill-16-cutting-metal-f20523f879
 purpose: 16 cutting metal
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
 requires: ["skill-15-marking-out-24c22356c3"]
 links: ["skill-17-drilling-and-tapping-7743c78143"]
 ---

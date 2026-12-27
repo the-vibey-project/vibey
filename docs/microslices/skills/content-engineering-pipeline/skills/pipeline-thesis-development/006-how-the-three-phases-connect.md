@@ -1,7 +1,7 @@
 ---
 id: skill-how-the-three-phases-connect-09e0d409ce
 purpose: how the three phases connect
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
 requires: ["skill-phase-3-argument-investigation-522c8ddb59"]
 links: ["skill-operating-principles-for-this-skill-711a22faa9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-b094b340c4
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-reference/SKILL.md
+source: plugins/design-patterns/skills/patterns-reference/SKILL.md
 requires: ["skill-18-the-canon-301417ec6b"]
 links: ["skill-20-sources-and-method-d728c97724"]
 ---

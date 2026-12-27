@@ -1,7 +1,7 @@
 ---
 id: skill-14-water-supply-836e690de8
 purpose: 14 water supply
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
 requires: []
 links: ["skill-15-wastewater-and-stormwater-f92d3e5f6a"]
 ---

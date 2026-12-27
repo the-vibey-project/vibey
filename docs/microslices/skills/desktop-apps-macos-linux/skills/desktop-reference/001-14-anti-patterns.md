@@ -1,7 +1,7 @@
 ---
 id: skill-14-anti-patterns-e70fb26bc4
 purpose: 14 anti patterns
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
 requires: []
 links: ["skill-15-contested-questions-ffb1870ba0"]
 ---

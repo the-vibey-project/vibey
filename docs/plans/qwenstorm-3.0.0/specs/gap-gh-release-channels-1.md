@@ -2,13 +2,13 @@
 feat(gh): vibey-gh reads a declared release-channel registry and renders each channel's packaging templates
 
 ## Why
-Sub-doctrine 2.b (`src/vibey_tools/gh/docs/doctrines.md:30`) says: "Every packaging
+Sub-doctrine 2.b (`docs/governance/doctrines.md:30`) says: "Every packaging
 definition lives in the repository as code. Every channel is a support surface: nothing is
 added that is not published by the same automation as everything else, because a stale
 package installs an old version silently." ADR-0019 (`docs/architecture/decisions/0019-installable-wherever-its-users-are.md:97-100`)
 puts the conductor in vibey-gh: "Releasing to N channels is release automation ... The
 capability belongs there — beside `report-superseded`". vibey-gh has no channel logic
-(`issue-audit/gaps.md` G4, lines 416-423; `ls src/vibey_tools/gh/vibey_gh/` has no channel module).
+(`issue-audit/gaps.md` G4, lines 416-423; `ls src/vibey/infrastructure/gh/` has no channel module).
 
 This lane is the conductor's data layer: one generic registry format (the file itself is
 declared by `gap-pkg-channels`) and one renderer that turns a template such as a PKGBUILD
@@ -17,7 +17,7 @@ here names vibey, AUR or Homebrew. Publishing (`-2` to `-4`), the CLI (`-5`) and
 workflow (`-6`) come after.
 
 ## Required behaviour
-1. New module `src/vibey_tools/gh/vibey_gh/channels.py` (provenance line 1, copied from
+1. New module `src/vibey/infrastructure/gh/channels.py` (provenance line 1, copied from
    `vibey_gh/yank.py:1`), with these module constants:
    - `SCHEMA: Final = 1`
    - `PUBLISHERS: Final = ("workflow", "in-tree", "release-asset", "git-push", "pull-request", "command")`
@@ -103,7 +103,7 @@ workflow (`-6`) come after.
      - render it with `source=template` and the digests of `artifacts`;
      - write it to `out / destination` (with `{version}` replaced), creating parents;
      - return the written paths in `files` order.
-8. New `src/vibey_tools/gh/vibey_gh/interfaces/channels_interface.py` (provenance line 1),
+8. New `src/vibey/infrastructure/gh/interfaces/channels_interface.py` (provenance line 1),
    `@runtime_checkable` Protocols with properties and methods matching the classes above:
    - `ProbeInterface`;
    - `ChannelInterface` (every field as a read-only property, plus `option`);
@@ -117,10 +117,10 @@ workflow (`-6`) come after.
     `CHANNEL_RENDERER: Final = ChannelRenderer()`.
 
 ## Where to change
-- New `src/vibey_tools/gh/vibey_gh/channels.py`.
-- New `src/vibey_tools/gh/vibey_gh/interfaces/channels_interface.py`.
+- New `src/vibey/infrastructure/gh/channels.py`.
+- New `src/vibey/infrastructure/gh/interfaces/channels_interface.py`.
 - `.importlinter`: one line (edit_file).
-- New `src/vibey_tools/gh/test/test_channels.py`. Write registries into `tmp_path` with a
+- New `tests/infrastructure/gh/test_channels.py`. Write registries into `tmp_path` with a
   helper `_registry(tmp_path, channels: str) -> Path` that writes the valid top level below,
   then the given `[[channel]]` text:
   ```toml
@@ -142,10 +142,10 @@ workflow (`-6`) come after.
 - [ ] `render_channel` writes `out/Formula/tool.rb` from a template, and `{version}` in a
       destination such as `manifests/{version}/x.yaml` is expanded.
 - [ ] `isinstance` holds for each default instance and record against its interface.
-- [ ] `(cd src/vibey_tools/gh && python -m pytest -q)` passes at the 100% floor.
+- [ ] `(cd src/vibey/infrastructure/gh && python -m pytest -q)` passes at the 100% floor.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_channels.py`:
+`tests/infrastructure/gh/test_channels.py`:
 - `test_a_registry_with_every_publisher_loads`
 - `test_a_git_push_channel_round_trips_every_field`
 - `test_enabled_for_keeps_declaration_order_and_skips_disabled_and_other_branches`
@@ -160,8 +160,8 @@ workflow (`-6`) come after.
 - `test_the_defaults_satisfy_their_interfaces`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
 

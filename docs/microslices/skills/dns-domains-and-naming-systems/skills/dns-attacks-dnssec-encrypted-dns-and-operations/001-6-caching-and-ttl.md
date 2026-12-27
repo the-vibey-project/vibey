@@ -1,7 +1,7 @@
 ---
 id: skill-6-caching-and-ttl-60cc068ac9
 purpose: 6 caching and ttl
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
 requires: []
 links: ["skill-7-attacks-on-dns-fbd7b8c62a"]
 ---

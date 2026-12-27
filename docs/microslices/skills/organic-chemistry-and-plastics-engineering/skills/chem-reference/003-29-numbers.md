@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-9b4d8fead1
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-reference/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-reference/SKILL.md
 requires: ["skill-28-misconceptions-e331f6994d"]
 links: ["skill-30-books-231bb37adf"]
 ---

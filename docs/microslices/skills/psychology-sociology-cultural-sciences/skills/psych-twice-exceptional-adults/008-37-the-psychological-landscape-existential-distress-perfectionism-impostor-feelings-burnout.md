@@ -1,7 +1,7 @@
 ---
 id: skill-37-the-psychological-landscape-existential-distress-perfectionism-impostor-feelings-burnout-f1cc434a24
 purpose: 37 the psychological landscape existential distress perfectionism impostor feelings burnout
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-36-dabrowski-s-overexcitabilities-and-the-overlap-problem-a5e47c9377"]
 links: ["skill-38-the-interpersonal-cost-of-cognitive-outliers-341d20e123"]
 ---

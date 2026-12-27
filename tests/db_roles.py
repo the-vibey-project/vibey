@@ -8,7 +8,6 @@ suite as one role, the way a single-DSN install does.
 
 import asyncio
 import fcntl
-import hashlib
 import os
 import tempfile
 from collections.abc import AsyncIterator, Mapping
@@ -19,7 +18,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import asyncpg
 
-from vibey.infrastructure.db.ledger_guard import DatabaseRoleReconciler
+from vibey.infrastructure.engine.repositories.database_role_reconciler import DatabaseRoleReconciler
 
 
 class ClusterParameterAclLock:
@@ -31,8 +30,10 @@ class ClusterParameterAclLock:
     session_replication_role FROM PUBLIC, <app role>`) strips a grant another worker's test
     made a moment earlier -- `test_finding_8` failed four ways on 2026-10-01 (three server
     errors on PostgreSQL 16/18 and, on 17, an inspector that found the grant already gone).
-    Workers are processes on one host, so an exclusive `flock` on a file named for the server
-    covers them all. Reentrant within a process: the holder may reconcile while holding it.
+    Workers are processes on one host, so an exclusive `flock` on one file covers them all.
+    The file's name takes nothing from the database URL: each worker's URL names its own clone
+    database, and a name built from it gave every worker a lock of its own. Reentrant within a
+    process: the holder may reconcile while holding it.
     """
 
     _depth = 0
@@ -40,9 +41,7 @@ class ClusterParameterAclLock:
 
     @staticmethod
     def _path() -> Path:
-        server = os.environ.get("VIBEY_TEST_DATABASE_URL", "")
-        digest = hashlib.sha256(server.encode()).hexdigest()[:16]
-        return Path(tempfile.gettempdir()) / f"vibey-test-parameter-acl-{digest}.lock"
+        return Path(tempfile.gettempdir()) / "vibey-test-parameter-acl.lock"
 
     @classmethod
     @asynccontextmanager
@@ -117,11 +116,13 @@ class TestDatabaseRoles:
         role after one of those puts them back first."""
         from pathlib import Path
 
-        from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
+        from vibey.infrastructure.engine.repositories.migrator import Migrator
 
+        await Migrator.apply_migrations(
+            owner_dsn, Migrator.discover_migrations(Path(str(migrations_dir)))
+        )
         owner = await asyncpg.connect(owner_dsn)
         try:
-            await apply_migrations(owner, discover_migrations(Path(str(migrations_dir))))
             await self.grant(owner)
         finally:
             await owner.close()

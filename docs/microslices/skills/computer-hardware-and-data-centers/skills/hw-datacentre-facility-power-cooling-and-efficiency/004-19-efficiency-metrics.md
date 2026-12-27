@@ -1,7 +1,7 @@
 ---
 id: skill-19-efficiency-metrics-763a202e00
 purpose: 19 efficiency metrics
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
 requires: ["skill-18-cooling-at-scale-6755de6260"]
 links: ["skill-20-racks-and-physical-infrastructure-770ecf8670"]
 ---

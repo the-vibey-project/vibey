@@ -1,7 +1,7 @@
 ---
 id: skill-16-practical-design-principles-for-equitable-agriculture-730536c568
 purpose: 16 practical design principles for equitable agriculture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-15-how-to-research-agriculture-s-social-world-b1882c4f8f"]
 links: ["skill-17-common-myths-37f03606e9"]
 ---

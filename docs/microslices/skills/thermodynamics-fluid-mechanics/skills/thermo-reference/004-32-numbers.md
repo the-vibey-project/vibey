@@ -1,7 +1,7 @@
 ---
 id: skill-32-numbers-39feabc59d
 purpose: 32 numbers
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
 requires: ["skill-31-misconceptions-27ee3c0006"]
 links: ["skill-33-books-9e7d10f824"]
 ---

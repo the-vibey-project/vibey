@@ -1,7 +1,7 @@
 ---
 id: skill-10-ac-and-impedance-220fbadecd
 purpose: 10 ac and impedance
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
 requires: ["skill-9-circuit-theory-and-its-validity-550f5a05b9"]
 links: ["skill-11-power-rms-and-power-factor-30fda20587"]
 ---

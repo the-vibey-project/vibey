@@ -1,7 +1,7 @@
 ---
 id: skill-4-precision-agriculture-76418eaf47
 purpose: 4 precision agriculture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-3-sensing-and-perception-cd8f287921"]
 links: ["skill-5-automation-and-robotics-013410ef18"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-message-queues-d9471f62fa
 purpose: message queues
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-websockets-real-time-f0b2ac45bc"]
 links: ["skill-event-streaming-kafka-pattern-e7ec7e8967"]
 ---

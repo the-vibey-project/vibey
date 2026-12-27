@@ -1,7 +1,7 @@
 ---
 id: skill-feature-stores-012d8cc2ed
 purpose: feature stores
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-schema-evolution-data-contracts-3628ce5b27"]
 links: ["skill-mlflow-production-patterns-be157f33f1"]
 ---

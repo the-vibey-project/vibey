@@ -1,7 +1,7 @@
 ---
 id: skill-6-how-airfare-pricing-actually-works-ec69fe3154
 purpose: 6 how airfare pricing actually works
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-airfare-flights-points-accommodation-and-booking-order/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-airfare-flights-points-accommodation-and-booking-order/SKILL.md
 requires: []
 links: ["skill-7-flight-strategy-2d604fd8ec"]
 ---

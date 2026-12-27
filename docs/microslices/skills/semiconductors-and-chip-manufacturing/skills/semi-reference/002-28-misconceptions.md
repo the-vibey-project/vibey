@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-480f24f425
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
 requires: ["skill-27-what-s-live-checked-august-2026-5b2be1741c"]
 links: ["skill-29-numbers-0e3ac01db9"]
 ---

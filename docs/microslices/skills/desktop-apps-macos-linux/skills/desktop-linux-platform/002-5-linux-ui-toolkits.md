@@ -1,7 +1,7 @@
 ---
 id: skill-5-linux-ui-toolkits-28f8c97fc2
 purpose: 5 linux ui toolkits
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-linux-platform/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-linux-platform/SKILL.md
 requires: ["skill-4-linux-desktop-architecture-ece1614b4a"]
 links: ["skill-6-wayland-and-x11-9c7ace5e9b"]
 ---

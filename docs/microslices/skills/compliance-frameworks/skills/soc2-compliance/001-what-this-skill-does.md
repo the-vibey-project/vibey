@@ -1,7 +1,7 @@
 ---
 id: skill-what-this-skill-does-5e9bbaab0a
 purpose: what this skill does
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: []
 links: ["skill-framework-overview-779e8826ea"]
 ---

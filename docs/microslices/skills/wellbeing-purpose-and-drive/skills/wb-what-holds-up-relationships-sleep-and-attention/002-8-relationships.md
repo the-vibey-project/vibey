@@ -1,7 +1,7 @@
 ---
 id: skill-8-relationships-7889908e87
 purpose: 8 relationships
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-what-holds-up-relationships-sleep-and-attention/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-what-holds-up-relationships-sleep-and-attention/SKILL.md
 requires: ["skill-7-what-actually-holds-up-18b6f840f3"]
 links: ["skill-9-sleep-movement-and-the-physical-substrate-53326d1551"]
 ---

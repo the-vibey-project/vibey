@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-when-to-use-which-methodology-cc081e5a01
 purpose: quick reference when to use which methodology
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-common-threat-modeling-mistakes-293309546c"]
 links: []
 ---

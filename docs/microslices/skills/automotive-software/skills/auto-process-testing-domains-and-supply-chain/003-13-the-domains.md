@@ -1,7 +1,7 @@
 ---
 id: skill-13-the-domains-2952fddafb
 purpose: 13 the domains
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
+source: plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
 requires: ["skill-12-testing-cde13d451c"]
 links: ["skill-14-supply-chain-reality-66ae9408db"]
 ---

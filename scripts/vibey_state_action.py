@@ -165,9 +165,13 @@ class StateGate(StateGateInterface):
         repository = self._environ.get("GITHUB_REPOSITORY", "").strip()
         if given or self._runner is None or not repository:
             return given == "true"
-        from vibey.infrastructure.process import SYSTEM_ENVIRONMENT
+        from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 
-        env = {k: v for k, v in self._environ.items() if SYSTEM_ENVIRONMENT.admits(k)}
+        env = {
+            k: v
+            for k, v in self._environ.items()
+            if ChildEnvironment.system_environment().admits(k)
+        }
         if self._environ.get("GH_TOKEN"):
             env["GH_TOKEN"] = self._environ["GH_TOKEN"]
         code, out, _ = self._runner.run(
@@ -202,9 +206,13 @@ class StateCommands(StateCommandsInterface):
         self._prefix = prefix
 
     def _basics(self) -> dict[str, str]:
-        from vibey.infrastructure.process import SYSTEM_ENVIRONMENT
+        from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 
-        return {k: v for k, v in self._environ.items() if SYSTEM_ENVIRONMENT.admits(k)}
+        return {
+            k: v
+            for k, v in self._environ.items()
+            if ChildEnvironment.system_environment().admits(k)
+        }
 
     def environment(self, app_url: str, owner_url: str, *, migrate: bool) -> dict[str, str]:
         env = self._basics()
@@ -278,9 +286,13 @@ class RunnerPostgres(PostgresProvisionerInterface):
         return "'" + value.replace("'", "''") + "'"
 
     def _run(self, argv: Sequence[str]) -> tuple[int, str, str]:
-        from vibey.infrastructure.process import SYSTEM_ENVIRONMENT
+        from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 
-        env = {k: v for k, v in self._environ.items() if SYSTEM_ENVIRONMENT.admits(k)}
+        env = {
+            k: v
+            for k, v in self._environ.items()
+            if ChildEnvironment.system_environment().admits(k)
+        }
         return self._runner.run(argv, env, POSTGRES_TIMEOUT_S)
 
     def start(self) -> str:

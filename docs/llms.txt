@@ -1,49 +1,53 @@
 # vibey
 
-> vibey is a free, open-source orchestrator for AI coding agents: it interviews you until the spec is sharp, builds unattended on local or paid agents, stops only for the decisions that are yours, and records every step in an append-only PostgreSQL ledger, so a crashed or out-of-credit agent's work is picked up again rather than lost.
+> vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that questions you until the specification is testable, builds it, runs the checks, repairs what fails, and brings it back for your review.
 
 This index is generated from the documentation's navigation by `scripts/llms_txt.py`; every link is the production copy of a page. The source is https://github.com/the-vibey-project/vibey, and the pages there are the same Markdown.
 
 ## Start here
 
-- [Home](https://the-vibey-project.github.io/vibey/main/): The documentation home — what vibey is, who it is for, what makes it different, how to try it, and how to contribute in your first hour.
+- [Home](https://the-vibey-project.github.io/vibey/main/): The documentation home: what vibey is, who it is for, the one-command install, how to use it from your coding session, and where to go next.
 - [Ledger explorer](https://the-vibey-project.github.io/vibey/main/explorer/): Look inside a vibey project's ledger in your browser, block-explorer style. Search every public decision, question, finding and phase change, read it in plain words, check its digest yourself, and see exactly what was…
-- [Current estimate](https://the-vibey-project.github.io/vibey/main/estimate/): This page is a generated, append-only-ledger-backed forecast.
+- [Roadmap](https://the-vibey-project.github.io/vibey/main/roadmap/): Where vibey is going and what is already built: a short pointer to the architecture and roadmap document, the architecture decision records and the autonomy measurement.
+- [Current estimate](https://the-vibey-project.github.io/vibey/main/estimate/): The last published delivery forecast for this repository: a generated snapshot recorded 2026-10-30, with no billing and no graded track record.
 - [Research paper](https://the-vibey-project.github.io/vibey/main/paper/): A single autonomous coding session is not autonomous software delivery: it loses its state when it crashes, it dies when one vendor's quota is exhausted mid-task, and it has no place where a person is required to decide.
 
 ## Guides
 
-- [Install, copy, reinstall, uninstall](https://the-vibey-project.github.io/vibey/main/guides/install/): Install vibey and every krypton interface (Desktop on macOS and Linux, VS Code extension, Web app, Android and iOS mobile app, browser launcher, and MCP chat driver) in one place, with step-by-step instructions for…
-- [Downloads](https://the-vibey-project.github.io/vibey/main/guides/downloads/): The ready-built files attached to every vibey release, for each user interface and platform, with what is signed and how to install each.
-- [Visual tour & screenshots](https://the-vibey-project.github.io/vibey/main/guides/gallery/): Comprehensive visual tour and screenshots of all krypton user interfaces — Desktop, Mobile, Web, and VS Code.
-- [VS Code extension](https://the-vibey-project.github.io/vibey/main/guides/vscode-extension/): The extension is called krypton, the name every app carries (sub-doctrine 9.e), and its id is the-vibey-project.krypton; its commands and settings keep their vibey.* names.
-- [Drive a project from anywhere](https://the-vibey-project.github.io/vibey/main/guides/drive-a-project/): Start a vibey project, talk to it while it designs and builds, pause it, and unwind it, from a terminal, VS Code, the desktop app or your phone.
-- [Kubernetes](https://the-vibey-project.github.io/vibey/main/guides/kubernetes/): This guide takes vibey from a laptop process to a long-lived deployment: a containerized worker, a Helm chart, an in-cluster PostgreSQL, and queue-depth autoscaling via KEDA.
-- [Greeter live demo](https://the-vibey-project.github.io/vibey/main/guides/greeter-live-demo/): This runbook drives one small project ("a CLI greeter") end to end on real *loop binaries: DESIGN through the interactive interview, BUILD on engine-selected sessions, REVIEW with real automated gates, and DONE(local).
-- [Local models on Ollama](https://the-vibey-project.github.io/vibey/main/guides/local-models-ollama/): Sub-doctrine 8.a makes the sovereign path the preferred way to run vibey, not the fallback.
-- [Convergence-Driven Development](https://the-vibey-project.github.io/vibey/main/guides/convergence-driven-development/): Convergence-Driven Development (CDD) is the delivery loop above Specification-Driven Development (SDD) and Test-Driven Development (TDD).
-- [The biological philosophy](https://the-vibey-project.github.io/vibey/main/guides/biological-philosophy/): Vibey's development loop, Convergence-Driven Development (CDD), measures delivery as a scoreboard: work converges, stays neutral or diverges, and divergence needs a bounded path back.
-- [What gets published](https://the-vibey-project.github.io/vibey/main/guides/ledger-publication/): vibey ledger export never publishes your ledger.
-- [Publishing a finished project](https://the-vibey-project.github.io/vibey/main/guides/publishing/): A run that ends at REVIEW leaves its work on a local branch.
-- [Continuous delivery estimate](https://the-vibey-project.github.io/vibey/main/guides/delivery-estimate/): vibey-gh forecast maintains the current delivery estimate from real repository history.
-- [Self-hosted sovereign surfaces](https://the-vibey-project.github.io/vibey/main/guides/self-hosted-surfaces/): vibey orchestrates software delivery end-to-end on sovereign defaults: every operational dependency — issue tracking, documentation, secrets, files, email, SMS, messaging, configuration store, caching, message bus…
-- [The Sabbath](https://the-vibey-project.github.io/vibey/main/guides/sabbath/): From sundown on Friday to sundown on Saturday, vibey rests.
+- [Install, copy, reinstall, uninstall](https://the-vibey-project.github.io/vibey/main/guides/install/): Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, read what vibey doctor reports, and reinstall, copy or remove it, including an earlier krypton install.
+- [Downloads](https://the-vibey-project.github.io/vibey/main/guides/downloads/): The ready-built files attached to every vibey release (the Python wheel and source distribution), how to check a download, what is signed, and how to install it.
+- [Say it in one sentence](https://the-vibey-project.github.io/vibey/main/guides/say-it-in-one-sentence/): Install vibey, connect it to the chat or editor agent you already use, say one sentence such as "use vibey to build me a mobile app for ordering pizza online", and follow what happens until the work is reviewed.
+- [Drive vibey from your editor or chat (ACP and MCP)](https://the-vibey-project.github.io/vibey/main/guides/acp/): Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed to vibey with one command each, say what you want built in one sentence, and fix it when vibey does not appear.
+- [Drive a project from anywhere](https://the-vibey-project.github.io/vibey/main/guides/drive-a-project/): Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM or Zed.
+- [Use vibey from another tool](https://the-vibey-project.github.io/vibey/main/guides/drive-from-an-llm/): Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI or Zed the main driver of vibey, see exactly what it may and may not do, and fix it when the tools do not appear.
+- [Kubernetes](https://the-vibey-project.github.io/vibey/main/guides/kubernetes/): Install vibey's worker on Kubernetes with the Helm chart, decide whether to bring the eighteen sovereign surfaces along, create a project, and autoscale on claimable work with KEDA.
+- [Greeter live demo](https://the-vibey-project.github.io/vibey/main/guides/greeter-live-demo/): Drive one small project, a command-line greeter, through DESIGN, BUILD, REVIEW and a local finish on real engines, and force one engine to hand its work to another without losing anything.
+- [Local models on Ollama](https://the-vibey-project.github.io/vibey/main/guides/local-models-ollama/): Run vibey on a model on your own computer with Ollama, from the server settings and the two GPT-OSS builds to the local engines, unattended runs, web research and the honest limits.
+- [Convergence-Driven Development](https://the-vibey-project.github.io/vibey/main/guides/convergence-driven-development/): Convergence-Driven Development, vibey's delivery loop above specification and tests, and how to run it by hand or let vibey run it unattended.
+- [The biological philosophy](https://the-vibey-project.github.io/vibey/main/guides/biological-philosophy/): The biological lens vibey's development loop is built on, reading software as atoms, molecules, organisms and ecologies, and what it does and does not claim.
+- [What gets published](https://the-vibey-project.github.io/vibey/main/guides/ledger-publication/): What `vibey ledger export` publishes from a project's ledger, what it always withholds, and how to check the counts before you commit the shard.
+- [Publishing a finished project](https://the-vibey-project.github.io/vibey/main/guides/publishing/): Turn on publishing so a finished vibey project pushes its branch and opens a draft pull request, or creates a private GitHub repository, only when you say so.
+- [Continuous delivery estimate](https://the-vibey-project.github.io/vibey/main/guides/delivery-estimate/): How `vibey-gh forecast` estimates the remaining delivery time and cost from real repository history, how to run it, and how to publish it from the machine that holds the billing ledger.
+- [Self-hosted sovereign surfaces](https://the-vibey-project.github.io/vibey/main/guides/self-hosted-surfaces/): What the vibey Helm chart deploys for its 18 self-hosted operational surfaces, which ones need a token pasted after install, and what the chart does not set up for you.
+- [The fully local reference deployment](https://the-vibey-project.github.io/vibey/main/guides/local-reference-deployment/): The fully local reference deployment of vibey, with Forgejo, Ollama and the self-hosted surfaces on Arch Linux, and what of it has not yet been proven.
+- [The Sabbath](https://the-vibey-project.github.io/vibey/main/guides/sabbath/): See when vibey rests from sundown Friday to sundown Saturday, where it thinks your machine is, and how to run one command through the rest when you must.
 - [Sovereign review runner](https://the-vibey-project.github.io/vibey/main/runbooks/sovereign-review-runner/): How to stand up, verify and remove the self-hosted runner that runs pr-review.yml's review-sovereign job on [self-hosted, vibey-local-vibey] (sub-doctrine 8.a).
 - [Host optimization](https://the-vibey-project.github.io/vibey/main/runbooks/host-optimization/): How the machine vibey runs on is kept healthy and fitted to its workload, with every change declared in the repository, applied under a gate, measured week after week, and reversible.
 - [Triaged delivery bridge](https://the-vibey-project.github.io/vibey/main/runbooks/triaged-delivery/): scripts/triaged_delivery.py takes triaged GitHub issues (vibey-gh:triaged) into Vibey one at a time: it dispatches a project for the issue, drives the normal worker, and publishes the finished project as a pull request.…
 
 ## Demos, by audience
 
+- [For a government and its military](https://the-vibey-project.github.io/vibey/main/guides/demos/government/): A walk-through for a small software team in a government's armed forces or civil agency that builds an equipment-readiness log on a model it hosts itself, with the network shut, scopes it can read, and a record an…
 - [For a non-profit](https://the-vibey-project.github.io/vibey/main/guides/demos/non-profit/): A walk-through for a small non-profit team that builds a volunteer shift sign-up tool on a local model with a spending brake, answers the questions only people can, and ends with a record a board can read.
 
 ## What do you want to do?
 
 - [Overview](https://the-vibey-project.github.io/vibey/main/guides/outcomes/): Six short guides, each answering one question people bring to AI coding agents, with the commands, the evidence behind every claim, and the limits.
-- [Run agents on your own hardware](https://the-vibey-project.github.io/vibey/main/guides/outcomes/run-agents-on-your-own-hardware/): Run vibey on its default engine, GPT-OSS 20B on Ollama, and allow only that engine; the queue, the ledger and the model then stay on one machine, and the measured sovereign path needs no internet at runtime.
+- [Run agents on your own hardware](https://the-vibey-project.github.io/vibey/main/guides/outcomes/run-agents-on-your-own-hardware/): Switch on vibey's local gptossloop engine, on GPT-OSS 20B Heretic v2 in Ollama, and allow no other; queue, ledger and model stay on your machine, and web search and page reads can be shut off too.
 - [Cap and trace agent spending](https://the-vibey-project.github.io/vibey/main/guides/outcomes/cap-agent-spending/): Set a per-cycle dollar or turn cap with vibey budget set; the brake reads it before every BUILD session and parks a gate when it trips, and vibey cost shows each engine's spend from the ledger.
 - [Keep a tamper-evident record](https://the-vibey-project.github.io/vibey/main/guides/outcomes/keep-a-tamper-evident-record/): vibey appends every decision, question, answer, handoff and cost to a PostgreSQL ledger that its application role cannot rewrite, and each export walks a SHA-256 chain over every event to show an edit.
 - [Review AI changes before merge](https://the-vibey-project.github.io/vibey/main/guides/outcomes/review-ai-changes-before-merge/): vibey stops at a REVIEW gate that waits for your verdict, and vibey-gh binds every check and review on a GitHub pull request to its exact head commit, so the merge train merges only what passed on that commit.
-- [Deploy without holding cloud secrets](https://the-vibey-project.github.io/vibey/main/guides/outcomes/deploy-without-storing-secrets/): Partly, and not yet for production; vibey's opt-in Azure stages keep no cloud credential, act as the az CLI identity you signed in with, and change nothing until you consent, but no real-Azure run is proven yet.
+- [Deploy without holding cloud secrets](https://the-vibey-project.github.io/vibey/main/guides/outcomes/deploy-without-storing-secrets/): Partly, and not yet for production; vibey's opt-in OpenStack or Azure stages keep no cloud credential, act as your own CLI identity, and change nothing until you consent, but no real-cloud run is proven yet.
 - [Use vibey in a regulated environment](https://the-vibey-project.github.io/vibey/main/guides/outcomes/take-vibey-into-a-regulated-environment/): vibey holds no certification, but it gives an assessor concrete mechanisms to examine, each linked to its evidence, and it says plainly which controls stay with you.
 
 ## Case studies
@@ -56,7 +60,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [Keep develop green](https://the-vibey-project.github.io/vibey/main/continuation/keep-green/): The continuation prompt that finds every failing workflow on vibey's integration branch, fixes its cause, and lands the fix as a pull request.
 - [Release](https://the-vibey-project.github.io/vibey/main/continuation/release/): The continuation prompt that derives vibey's next version, promotes develop to main, and verifies every published channel and asset.
 - [Triage](https://the-vibey-project.github.io/vibey/main/continuation/triage/): The continuation prompt that keeps vibey's backlog, issue tracker and living roadmap truthful.
-- [Work the backlog](https://the-vibey-project.github.io/vibey/main/continuation/backlog/): The continuation prompt the backlog killer runs every 20 minutes: take this run's backlog item and land its smallest shippable, tested slice as one draft pull request.
+- [Work the backlog](https://the-vibey-project.github.io/vibey/main/continuation/backlog/): The continuation prompt the backlog killer runs once per 60-minute slot, on the operator's own machine and paused since 2026-10-29: land the smallest shippable, tested slice of one opted-in issue as a draft pull request.
 - [Keep the documentation true](https://the-vibey-project.github.io/vibey/main/continuation/docs/): The continuation prompt the daily documentation updater runs: find one statement in the documentation, the research paper or the book that the repository now contradicts, and correct it.
 - [Research and measurement](https://the-vibey-project.github.io/vibey/main/continuation/research/): The continuation prompt that keeps vibey's weekly measurements and registered studies running without breaking their protocols.
 - [Succession](https://the-vibey-project.github.io/vibey/main/continuation/succession/): The continuation prompt that hands vibey to a new steward — what they must hold, where each thing is declared, and how to verify it, with no secret ever written down.
@@ -65,14 +69,14 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 
 ## Reference
 
-- [CLI](https://the-vibey-project.github.io/vibey/main/reference/cli/): Every vibey command and subcommand, written by hand against src/vibey/cli/main.py and checked against it as of 2026-09-29.
-- [Error codes](https://the-vibey-project.github.io/vibey/main/reference/errors/): Every error vibey reports for a known problem prints a permanent code on its last line:
-- [Configuration](https://the-vibey-project.github.io/vibey/main/reference/configuration/): The schema below is fully implemented and unit-tested in src/vibey/domain/config.py (VibeyConfig, parse_config, parse_toml_string) and src/vibey/infrastructure/config_loader.py (load_config_from_path). vibey new reads…
-- [Hub API](https://the-vibey-project.github.io/vibey/main/reference/hub-api/): The hub is vibey serve (ADR-0068): one HTTP API that every krypton client -- desktop, mobile, web, the VS Code extension -- reaches.
-- [System requirements](https://the-vibey-project.github.io/vibey/main/reference/system-requirements/): What a machine needs to run vibey and its krypton clients, and how each figure is known.
-- [Distance from full autonomy](https://the-vibey-project.github.io/vibey/main/reference/autonomy/): How far vibey is from running its whole delivery loop without a person, stage by stage, measured weekly from the forge, the review canary, the code and the local queue.
-- [Host health](https://the-vibey-project.github.io/vibey/main/reference/host-health/): How healthy is the machine vibey and krypton run on, and how long until it needs replacing?
-- [Context microslices](https://the-vibey-project.github.io/vibey/main/context-microslices/): This is the implementation contract for proposed doctrine 10.k and ADR-0075.
+- [CLI](https://the-vibey-project.github.io/vibey/main/reference/cli/): Every vibey command, subcommand, flag, default and exit code, and every environment variable vibey reads, checked against the code.
+- [Error codes](https://the-vibey-project.github.io/vibey/main/reference/errors/): Every error code vibey prints, what it means and the command that fixes it, generated from the error catalog that vibey explain also reads.
+- [Configuration](https://the-vibey-project.github.io/vibey/main/reference/configuration/): Every vibey.toml table and key: its type and default, which file it is read from, who may set it, the code that reads it, and the environment variables that override it.
+- [Hub API](https://the-vibey-project.github.io/vibey/main/reference/hub-api/): Every route of the vibey hub's HTTP API, the scope each one needs, what it returns and how it refuses; the OpenAPI document hub-api.json is the contract.
+- [System requirements](https://the-vibey-project.github.io/vibey/main/reference/system-requirements/): What a machine needs to run vibey, and how each figure is known.
+- [Host health](https://the-vibey-project.github.io/vibey/main/reference/host-health/): How healthy is the machine vibey runs on, and how long until it needs replacing?
+- [Ledger benchmarks](https://the-vibey-project.github.io/vibey/main/reference/ledger-benchmarks/): How much smaller does the ledger get when it is sealed into segments, and what does it cost to read one back?
+- [Context microslices](https://the-vibey-project.github.io/vibey/main/context-microslices/): The proposed microslice contract for anything loaded into a model's context, the converter that slices Markdown, the generated tree under docs/microslices, and the context engine that compiles bounded packets.
 
 ## Design
 
@@ -182,6 +186,47 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0098 — The VS Code verification is done by a large model and reviewed by the operator](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0098-the-vs-code-verification-is-done-by-a-large-model-and-reviewed-by-the-operator/)
 - [0099 — Heretic v2 of GPT-OSS 20B is the sovereign default model](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model/)
 - [0100 — Host-driven MCP interface and chat-first krypton surfaces](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces/)
+- [0101 — The ACP agent, and the user-level services it installs and keeps running](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0101-the-acp-agent-and-self-installing-services/)
+- [0102 — Local-first search, and the SearXNG vibey installs and runs itself](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0102-local-first-search-and-a-provisioned-searxng/)
+- [0103 — The loop capability bundle: declared by the person, locked by content, fetched only on their word](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0103-the-loop-capability-bundle/)
+- [0104 — Run inputs: hash-addressed in the person's state, given to every BUILD run the same way](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0104-run-inputs-hash-addressed/)
+- [0105 — Where run inputs are stored: your state folder by default, or a SeaweedFS bucket you name](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0105-run-input-store-backends/)
+- [0106 — Engine sessions search through the hub, each as a principal that holds only web](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0106-engine-sessions-search-through-the-hub-as-a-web-only-principal/)
+- [0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0107-claude-code-cli-is-the-default-engine/)
+- [0108 — ACP is the primary interface; the three krypton clients are retired](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0108-acp-is-the-primary-interface/)
+- [0109 — AWS deployments run OpenTofu through the command executor, behind CloudClientPort](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0109-aws-deployments-run-opentofu-through-the-command-executor-behind-cloudclientport/)
+- [0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0110-cloud-grade-clearance-is-a-separate-axis-over-the-feasibility-stage-path/)
+- [0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0111-a-declared-paid-platform-relays-through-its-sovereign-host-by-one-vocabulary-and-one-lane/)
+- [0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0112-the-forge-state-ledger-sealed-forge-records-in-their-own-append-only-table/)
+- [0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0113-vibeys-own-operations-consume-each-sovereign-surface-through-its-port-behind-one-shared-consumer-shape/)
+- [0114 — One paper and one book, each from one tracked source](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0114-one-paper-and-one-book-each-from-one-tracked-source/)
+- [0115 — One package, layers first: src/vibey/<layer>/<context>](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0115-one-package-layers-first-src-vibey-layer-context/)
+- [0116 — One gate set for one tree](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0116-one-gate-set-for-one-tree/)
+- [0117 — Shells and seams: one class per file, every behaving class behind its interface](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0117-shells-and-seams-one-class-per-file/)
+- [0118 — The folder vocabulary](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0118-the-folder-vocabulary/)
+- [0119 — Nothing but code under src/](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0119-nothing-but-code-under-src/)
+- [0120 — The gates are a declared ladder, run in parallel](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0120-the-gates-are-a-declared-ladder/)
+- [0121 — pr-af is removed; vibey's own lanes review](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0121-pr-af-is-removed/)
+- [0122 — The ledger segment codec, chunk rule, content address and hash walk](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk/)
+- [0123 — The ledger rotates through its tiers: copy first, retire only after a ruling](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0123-the-ledger-rotates-through-its-tiers-by-copy-first-and-a-guarded-retire-after-a-ruling/)
+- [0124 — Starvation, aging and fairness of the claim order](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order/)
+- [0125 — Anchoring the ledger chain's head](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0125-anchoring-the-ledger-chains-head/)
+- [0126 — Proposals that park before any project exists](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0126-proposals-that-park-before-any-project-exists/)
+- [0127 — The thorough ledger](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0127-the-thorough-ledger/)
+- [0128 — Always measured](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0128-always-measured/)
+- [0129 — The default local model is chosen by measurement](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0129-the-default-model-is-chosen-by-measurement/)
+- [0130 — Arch Linux and macOS are the default operating systems](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0130-arch-linux-and-macos-are-the-default-operating-systems/)
+- [0131 — The ledger is searchable by anyone](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0131-the-ledger-is-searchable-by-anyone/)
+- [0132 — Stored vocabularies are read forward-compatibly](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly/)
+- [0133 — Every sovereign surface runs in one lane](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0133-every-sovereign-surface-runs-in-one-lane/)
+- [0134 — Lane storms become a family command](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0134-lane-storms-are-a-family-command/)
+- [0135 — The archival node: what it stores, serves and costs](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0135-the-archival-node-claims-only-what-it-holds/)
+- [0136 — Every persistence access goes through the ORM seam](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam/)
+- [0137 — claudeloop-local is a declared-only paidloop adapter](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0137-claudeloop-local-is-a-declared-only-paidloop-adapter/)
+- [0138 — A raw ledger row is removed only behind a proven copy](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0138-a-raw-ledger-row-is-retired-only-behind-a-proven-copy/)
+- [0139 — A run request names a profile the loop service declares](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0139-a-run-request-names-a-profile-the-loop-service-declares/)
+- [0140 — The test harness runs once per machine](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0140-the-test-harness-runs-once-per-machine-and-answers-a-repeat-from-its-record/)
+- [0141 — DESIGN reads a local encyclopaedia, in shadow first](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0141-design-reads-a-local-encyclopaedia-in-shadow/)
 
 ## Governance
 

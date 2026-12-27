@@ -1,7 +1,7 @@
 ---
 id: skill-2-using-it-3a38ccd9b5
 purpose: 2 using it
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-paypal/SKILL.md
+source: plugins/money-on-the-internet/skills/money-paypal/SKILL.md
 requires: ["skill-1-what-it-actually-is-2c978e9cfb"]
 links: ["skill-3-us-merchant-fees-official-schedule-effective-1-sep-2026-d95fc8d254"]
 ---

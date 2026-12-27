@@ -1,7 +1,7 @@
 ---
 id: skill-5-antennas-0773353362
 purpose: 5 antennas
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-antennas-propagation-noise-and-modulation/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-antennas-propagation-noise-and-modulation/SKILL.md
 requires: []
 links: ["skill-6-propagation-and-fading-5018edd42f"]
 ---

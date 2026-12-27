@@ -1,7 +1,7 @@
 ---
 id: skill-26-obd-ii-and-scan-data-c8ca5df69f
 purpose: 26 obd ii and scan data
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-diagnostic-method-obd-tools-and-shop-economics/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-diagnostic-method-obd-tools-and-shop-economics/SKILL.md
 requires: ["skill-25-diagnostic-method-0008b12339"]
 links: ["skill-27-tools-4ac2bfd0f3"]
 ---

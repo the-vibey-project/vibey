@@ -17,8 +17,8 @@
 #   job in any of them ran longer than in the passing sample (longest 10.8 minutes).
 #   The `gates` figure is the OLD gates job (the static gates have since moved to `lint`), so
 #   it is conservative. Minutes are rounded to one decimal.
-#   No limit is within 50% of its observed max; the closest are gates (8.2 of 20, in a failed
-#   run) and tools (6.4 of 15).
+#   No limit is within 50% of its observed max; the closest is gates (8.2 of 20, in a failed
+#   run). The `tools` and `tools-lint` jobs were removed with the tenants (ADR-0115).
 #
 # Each entry: timeout_minutes (what ci.yml must say), basis (measured | unmeasured | kept),
 # and, when measured, the evidence beside it.
@@ -46,61 +46,77 @@ timeout_minutes = 20
 basis = "unmeasured"
 
 [jobs.gates]
-# n=12 p90=7.8 max=7.8 (8.2 in a failed run), slowest cell: "gates". 2 x 7.8 = 15.6 -> 20.
-timeout_minutes = 20
-basis = "measured"
+# unmeasured since the one-tree restructure (#2151) put every context's tests in this job. The
+# old measurement (p90=7.8, so 20) cancelled every run after it: 2026-12-21, run 50910209058,
+# the suite stood at 74% after 19 minutes, so a full run is about 30. 45 leaves runner-day
+# room; measure again once runs finish.
+timeout_minutes = 45
+basis = "unmeasured"
+
+[jobs.tests]
+# One shard of the suite (`[gates] test_shards`, ADR-0120). Unmeasured until its first run: the
+# unsharded test step ran past `gates`' 20 minutes on 2026-12-21 (run 50896897690), and a
+# quarter of it plus setup leaves a wide margin in 30. Revisit with the first runs.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.tests-arch]
+# One shard of the suite on Arch Linux (#500). Unmeasured until its first runs: a pacman upgrade
+# and an uncached toolchain on top of the Ubuntu shard's work, so more room than its 30.
+timeout_minutes = 45
+basis = "unmeasured"
+
+[jobs.gates-arch]
+# The static gates, the combined coverage and the floors on Arch Linux (#500). Unmeasured.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.tests-macos]
+# One shard of the suite on macOS (#502). Unmeasured until its first runs; Homebrew installs
+# PostgreSQL first, and hosted macOS runners are slower.
+timeout_minutes = 45
+basis = "unmeasured"
+
+[jobs.gates-macos]
+# The static gates, the combined coverage and the floors on macOS (#502). Unmeasured.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.image-arm64]
+# The arm64 build moved out of `image` onto its own arm64 runner (ADR-0120). Unmeasured: under
+# emulation the step took 401 s on 2026-12-21; a native runner is expected to be faster.
+timeout_minutes = 30
+basis = "unmeasured"
 
 [jobs.noloss]
 # n=12 p90=2.8 max=2.8, slowest cell: "No-loss property suite (10,000 examples)". Test-suite floor 15.
 timeout_minutes = 15
 basis = "measured"
 
+[jobs.python-compatibility]
+# The whole suite on Python 3.13 and 3.14 (sub-doctrine 9.g keeps every interpreter a package declared).
+# No measurement yet: the first runs set it; 30 is the floor for a full-suite job.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.linux-platform]
+# The suite on a pinned Ubuntu 26.04 runner, and the runner image build (#1116). No measurement
+# yet: 30 is the floor for a full-suite job.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs.postgres-compatibility]
 # n=12 p90=1.5 max=1.6, slowest cell: "PostgreSQL 18 compatibility" (5 cells). Test-suite floor 15.
 timeout_minutes = 15
 basis = "measured"
 
-[jobs.tools]
-# n=12 p90=6.1 max=6.4, slowest cell: "vibey-gh on 3.12" (24 cells). 2 x 6.1 = 12.2 -> 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.tools-lint]
-# n=12 p90=0.6 max=0.6, slowest cell: "Absorbed tools - their own linters". 2 x p90 < 10.
-timeout_minutes = 10
-basis = "measured"
-
-[jobs.krypton-app]
-# n=12 p90=0.3 max=0.3, slowest cell: "krypton-app". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.vibey-core]
-# n=12 p90=0.4 max=0.5, slowest cell: "@vibey/core". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.app]
-# n=12 p90=1.3 max=1.4, slowest cell: "krypton app (mobile and web)". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.vscode-extension-ubuntu]
-# Split out of the old two-cell `vscode-extension` matrix (SP1-B) so the required check names
-# survive a skip; the steps and the limit are unchanged. Measured as that matrix's cells:
-# n=12 p90=1.5 max=1.5, slowest cell "VS Code extension (macos-latest)". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.vscode-extension-macos]
-# The macOS cell of the old `vscode-extension` matrix, the slowest of the two (see above).
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.desktop]
-# n=12 p90=3.0 max=3.7, slowest cell: "krypton desktop (ubuntu)" (4 cells; macos p90 2.8). Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
+[jobs.docs]
+# unmeasured in CI: no run of it exists yet. One local `properdocs build --strict` of this tree
+# took 9, 9 and 10 s (Python 3.14, warm network cache); the rule gives roundup5(max(2 x 0.2, 10))
+# = 10, and the 15 floor for a real build applies, so the job (checkout, pip install, build) has
+# 20 for a first-run margin. Revisit with the first CI runs.
+timeout_minutes = 20
+basis = "unmeasured"
 
 [jobs.image]
 # n=12 p90=9.6 max=10.0, slowest cell: "Container image (amd64 + arm64)". p90 is below 22: the
@@ -112,6 +128,23 @@ basis = "kept"
 # n=12 p90=0.2 max=0.2, slowest cell: "Helm chart lint and golden render". 2 x p90 < 10.
 timeout_minutes = 10
 basis = "measured"
+
+[jobs.installer-smoke-arch]
+# unmeasured until its first run (#501): a pacman upgrade, a checkout, `uv sync` and two
+# read-only commands. Revisit with the first runs.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.installer-smoke-macos]
+# unmeasured until its first run (#501): the same without the pacman upgrade.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.arch-install]
+# unmeasured until its first run (#1603): a systemd Arch container, a pacman upgrade, `uv sync`,
+# the PostgreSQL install and `vibey doctor`.
+timeout_minutes = 20
+basis = "unmeasured"
 
 [jobs.cluster-smoke]
 # n=12 p90=11.3 max=11.4, slowest cell: "Helm install on minikube". p90 is below 22: the
@@ -125,10 +158,19 @@ basis = "kept"
 timeout_minutes = 5
 basis = "unmeasured"
 
+[jobs.nightly-report]
+# unmeasured until the first scheduled run (SP1-B Task 4). One Linux job: a checkout, `pip
+# install -e` of the dependency-free vibey-gh and three or four REST calls; 10 is the rule's
+# floor and generous.
+timeout_minutes = 10
+basis = "unmeasured"
+
 # Jobs that need more than the read-only default token, each with its reason. A job listed here
-# must carry its own `permissions:` block in ci.yml. None does: the audit of ci.yml found no
-# job that writes, comments, publishes, pushes an image, or uses OIDC. The three `GH_TOKEN:
-# ${{ github.token }}` steps (advisory-check) only GET the public advisory database, which
-# needs no permission; the docker builds use `push: false`; cache and upload-artifact use the
-# runner's own token, not GITHUB_TOKEN scopes.
+# must carry its own `permissions:` block in ci.yml. The audit of ci.yml found no job that
+# publishes, pushes an image, or uses OIDC. The three `GH_TOKEN: ${{ github.token }}` steps
+# (advisory-check) only GET the public advisory database, which needs no permission; the docker
+# builds use `push: false`; cache and upload-artifact use the runner's own token, not
+# GITHUB_TOKEN scopes. The two below are the nightly's (SP1-B Task 4); neither publishes.
 [permission_exceptions]
+plan = "actions: read, for the nightly's watermark: on `schedule` only, the `watermark` step lists this workflow's successful scheduled runs (`vibey-gh ci-nightly last-green`); no other step is given the token"
+nightly-report = "actions: read to list this run's jobs and issues: write to open, update or close the ONE tracking issue a red nightly keeps (`vibey-gh ci-nightly report`); it runs on `schedule` only"

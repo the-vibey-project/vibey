@@ -1,7 +1,7 @@
 ---
 id: skill-12-practical-whole-farm-food-energy-plan-b064e25d6e
 purpose: 12 practical whole farm food energy plan
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-11-common-myths-1b22f0f17b"]
 links: ["skill-bottom-line-cfeb80393b"]
 ---

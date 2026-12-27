@@ -1,7 +1,7 @@
 ---
 id: skill-24-metrics-088aa36fcd
 purpose: 24 metrics
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-integration-metrics-and-anti-patterns/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-integration-metrics-and-anti-patterns/SKILL.md
 requires: ["skill-23-integrating-github-and-jira-1474eb96e8"]
 links: ["skill-25-anti-patterns-7f07f88840"]
 ---

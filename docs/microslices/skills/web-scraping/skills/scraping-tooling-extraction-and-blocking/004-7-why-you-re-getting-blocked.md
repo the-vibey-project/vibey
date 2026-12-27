@@ -1,7 +1,7 @@
 ---
 id: skill-7-why-you-re-getting-blocked-6d0991cc97
 purpose: 7 why you re getting blocked
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
+source: plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
 requires: ["skill-6-parsing-and-extraction-2d66e58407"]
 links: []
 ---

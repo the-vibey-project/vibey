@@ -1,7 +1,7 @@
 ---
 id: skill-19-welding-processes-daf9e327dd
 purpose: 19 welding processes
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: []
 links: ["skill-20-brazing-and-soldering-698479f19e"]
 ---

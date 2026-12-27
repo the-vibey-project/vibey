@@ -1,7 +1,7 @@
 ---
 id: skill-1-fundamentals-ae976f3025
 purpose: 1 fundamentals
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-fundamentals-containers-and-codecs/SKILL.md
+source: plugins/media-engineering/skills/media-fundamentals-containers-and-codecs/SKILL.md
 requires: ["skill-0-routing-18a337d382"]
 links: ["skill-2-containers-and-muxing-aaa8195aa2"]
 ---

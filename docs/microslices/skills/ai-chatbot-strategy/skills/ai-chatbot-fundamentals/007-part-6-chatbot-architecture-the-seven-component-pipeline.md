@@ -1,7 +1,7 @@
 ---
 id: skill-part-6-chatbot-architecture-the-seven-component-pipeline-13b72f1284
 purpose: part 6 chatbot architecture the seven component pipeline
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-5-prompt-engineering-4ae62b4295"]
 links: ["skill-part-7-how-chatbots-process-language-nlp-mechanics-90e584bd61"]
 ---

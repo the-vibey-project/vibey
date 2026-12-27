@@ -28,21 +28,34 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import DBAPIError
 
+from tests.contracts.conftest import backends
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.ledger_repository import InMemoryLedgerRepository, LedgerRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, open_items
-from vibey.domain.ledger_chain import LedgerChain
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.interfaces.class_contracts import PostgresLedgerRepositoryInterface
-from vibey.infrastructure.ledger.redact import REDACTED
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger as LedgerHost
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
+)
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
 
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 AT = datetime(2026, 11, 11, 9, 30, 15, 123456, tzinfo=UTC)
-LEDGER_METHODS = frozenset({"append", "range", "all_for_project", "latest_seq"})
+# The SQLSTATEs jsonb refuses a payload with: \u0000, and a token JSON does not have.
+UNTRANSLATABLE, NOT_JSON = "22P05", "22P02"
+LEDGER_METHODS = frozenset(
+    {"append", "range", "all_for_project", "artifacts_of_type", "latest_seq"}
+)
 
 
 class Level(IntEnum):
@@ -78,9 +91,9 @@ class NewProject:
         return UUID(str(pid))
 
 
-@pytest.fixture(params=["fake", "postgres"])
+@pytest.fixture(params=backends())
 def ledger(request: pytest.FixtureRequest) -> Ledger:
-    if request.param == "fake":
+    if request.param == "memory":
         fake = InMemoryLedgerRepository()
         return Ledger(fake, NewProject(fake))
     pool: asyncpg.Pool = request.getfixturevalue("migrated_pool")
@@ -109,7 +122,7 @@ def draft(
         "provenance": Provenance.AGENT,
         "produced_at": produced_at,
         "payload": body,
-        "digest": digest_event(body),
+        "digest": LedgerHost.digest_event(body),
     }
     values.update(overrides)
     return LedgerEventDraft(**values)  # type: ignore[arg-type]
@@ -124,14 +137,14 @@ async def append_n(ledger: Ledger, project_id: UUID, n: int) -> list[LedgerEvent
 
 def test_the_repository_is_the_declared_interface_and_only_appends(ledger: Ledger) -> None:
     # class_contracts.py PostgresLedgerRepositoryInterface: append, range, all_for_project,
-    # latest_seq -- and nothing that could rewrite or remove an event (CLAUDE.md: "The
+    # artifacts_of_type (a narrow read, SP-LOOPS Phase 3c), latest_seq -- and nothing that could rewrite or remove an event (CLAUDE.md: "The
     # ledger is append-only. No updates, no deletes.").
     assert isinstance(ledger.repo, PostgresLedgerRepositoryInterface)
     public = {
         name
         for name in dir(ledger.repo)
         if not name.startswith("_") and callable(getattr(ledger.repo, name))
-    }
+    } - {"fail_next_append", "fail_next_read"}  # the fake's fault injection, which writes nothing
     assert public == LEDGER_METHODS
 
 
@@ -218,8 +231,9 @@ async def test_an_append_to_a_project_that_does_not_exist_is_refused(ledger: Led
     # (into event_seq) is refused, and the transaction claims no seq. Probed 2026-11-11:
     # ForeignKeyViolationError, `violates foreign key constraint "event_seq_project_id_fkey"`.
     stranger = uuid4()
-    with pytest.raises(asyncpg.ForeignKeyViolationError, match="event_seq_project_id_fkey"):
+    with pytest.raises(DBAPIError, match="event_seq_project_id_fkey") as refused:
         await ledger.repo.append(draft(stranger))
+    assert refused.value.orig.sqlstate == "23503"
     assert await ledger.repo.latest_seq(stranger) == 0
     assert await ledger.repo.all_for_project(stranger) == ()
 
@@ -236,8 +250,9 @@ async def test_a_nul_character_is_refused_and_claims_no_seq(
     # the append itself (probed 2026-11-11) fail with "unsupported Unicode escape
     # sequence", SQLSTATE 22P05, asyncpg.UntranslatableCharacterError.
     project = await ledger.new_project()
-    with pytest.raises(asyncpg.UntranslatableCharacterError, match="unsupported Unicode escape"):
+    with pytest.raises(DBAPIError, match="unsupported Unicode escape") as refused:
         await ledger.repo.append(draft(project, payload))
+    assert refused.value.orig.sqlstate == UNTRANSLATABLE
     assert await ledger.repo.latest_seq(project) == 0
     assert (await ledger.repo.append(draft(project))).seq == 1
 
@@ -248,10 +263,12 @@ async def test_a_non_finite_number_is_refused_and_claims_no_seq(
 ) -> None:
     # json.dumps writes NaN / Infinity / -Infinity, which JSON (and so jsonb) has no token
     # for: "invalid input syntax for type json", SQLSTATE 22P02,
-    # asyncpg.InvalidTextRepresentationError (probed 2026-11-11).
+    # asyncpg.InvalidTextRepresentationError (probed 2026-11-11). Through the ORM seam it is
+    # a `DBAPIError` carrying the driver's SQLSTATE on `.orig` (#590).
     project = await ledger.new_project()
-    with pytest.raises(asyncpg.InvalidTextRepresentationError, match="type json"):
+    with pytest.raises(DBAPIError, match="type json") as refused:
         await ledger.repo.append(draft(project, {"x": value}))
+    assert refused.value.orig.sqlstate == NOT_JSON
     assert await ledger.repo.latest_seq(project) == 0
     assert (await ledger.repo.append(draft(project))).seq == 1
 
@@ -259,46 +276,38 @@ async def test_a_non_finite_number_is_refused_and_claims_no_seq(
 @pytest.mark.parametrize(
     ("payload", "refused"),
     [
-        ({"a": "\x00", "b": float("nan")}, asyncpg.UntranslatableCharacterError),
-        ({"b": float("nan"), "a": "\x00"}, asyncpg.InvalidTextRepresentationError),
-        ({"a\x00": float("inf")}, asyncpg.UntranslatableCharacterError),
-        ({"l": [[float("-inf")], "\x00"]}, asyncpg.InvalidTextRepresentationError),
+        ({"a": "\x00", "b": float("nan")}, UNTRANSLATABLE),
+        ({"b": float("nan"), "a": "\x00"}, NOT_JSON),
+        ({"a\x00": float("inf")}, UNTRANSLATABLE),
+        ({"l": [[float("-inf")], "\x00"]}, NOT_JSON),
     ],
     ids=["nul-first", "nan-first", "nul-key-first", "nested-nan-first"],
 )
 async def test_a_payload_jsonb_refuses_twice_is_refused_for_what_comes_first(
-    ledger: Ledger, payload: dict[str, object], refused: type[Exception]
+    ledger: Ledger, payload: dict[str, object], refused: str
 ) -> None:
     # The jsonb lexer reports the first bad token in document order (psql 2026-11-11:
     # `{"a":"\u0000","b":NaN}` -> "unsupported Unicode escape sequence";
     # `{"b":NaN,"a":"\u0000"}` -> "invalid input syntax for type json").
     project = await ledger.new_project()
-    with pytest.raises(refused):
+    with pytest.raises(DBAPIError) as caught:
         await ledger.repo.append(draft(project, payload))
+    assert caught.value.orig.sqlstate == refused
     assert await ledger.repo.latest_seq(project) == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="jsonb rewrites 1e+16 / -0.0 after the repository digested Python's rendering, "
-    "so the stored digest no longer matches the stored payload (ledger digest vs jsonb "
-    "float rewrite, see #1883)",
-)
 @pytest.mark.parametrize("value", [1e16, 1e20, -0.0], ids=["1e16", "1e20", "minus-zero"])
-async def test_a_float_jsonb_rewrites_still_verifies_in_postgres(
-    migrated_pool: asyncpg.Pool, project_id: UUID, value: float
-) -> None:
-    # ConnectionEventAppender.append digests `redacted_payload` as Python renders it
-    # (`json.dumps(1e16)` is `1e+16`, of -0.0 is `-0.0`), but jsonb stores and returns
-    # 10000000000000000 (an int, once json.loads reads it) and 0.0. The stored digest is then
-    # not the digest of the stored payload, and LedgerChain.verify reports
-    # DIGEST_MISMATCH on the real ledger. PostgreSQL only: the fake keeps the float, which
-    # is what the ledger promises. Flips loudly (strict) the day the repository is fixed.
-    repo = PostgresLedgerRepository(migrated_pool)
-    await repo.append(draft(project_id, {"x": value}))
-    events = await repo.all_for_project(project_id)
-    verified = LedgerChain().verify(project_id, events)
+async def test_a_float_jsonb_rewrites_still_verifies(ledger: Ledger, value: float) -> None:
+    # jsonb stores 1e+16 as 10000000000000000 and -0.0 as 0.0, so the repository digests
+    # the value jsonb will hand back, not Python's first rendering of it (vibey#1883).
+    project = await ledger.new_project()
+    appended = await ledger.repo.append(draft(project, {"x": value}))
+    events = await ledger.repo.all_for_project(project)
+
+    assert events == (appended,)
+    assert appended.payload == {"x": int(value)}
+    assert type(appended.payload["x"]) is (int if value else float)
+    verified = LedgerChain().verify(project, events)
     assert verified.ok, verified.findings
 
 
@@ -356,8 +365,16 @@ async def test_the_stored_digest_is_the_redacted_payloads_never_the_drafts(
     secret = "sk-" + "A" * 24
     sent = draft(project, {"api_key": "hunter2", "note": f"key {secret}", "n": 1})
     event = await ledger.repo.append(sent)
-    assert event.payload == {"api_key": REDACTED, "note": f"key {REDACTED}", "n": 1}
-    assert event.digest == digest_event(event.payload)
+    assert event.payload == {
+        "api_key": CredentialShapes.REDACTED,
+        "note": f"key {CredentialShapes.REDACTED}",
+        "n": 1,
+        "_redactions": [
+            {"path": "/api_key", "class": "credential-key"},
+            {"path": "/note", "class": "credential-value"},
+        ],
+    }
+    assert event.digest == LedgerHost.digest_event(event.payload)
     assert event.digest != sent.digest
 
 
@@ -416,6 +433,24 @@ async def test_range_is_the_inclusive_slice_of_all_for_project(ledger: Ledger) -
         for high in range(-1, 8):
             got = await ledger.repo.range(project, from_seq=low, to_seq=high)
             assert got == tuple(e for e in everything if low <= e.seq <= high), (low, high)
+
+
+async def test_artifacts_of_type_is_the_matching_artifacts_of_all_for_project(
+    ledger: Ledger,
+) -> None:
+    # artifacts_of_type: `kind = 'ArtifactProduced' AND payload->>'artifact_type' = ANY($3)
+    # ORDER BY seq` -- the same events all_for_project returns, filtered, in the same order.
+    project = await ledger.new_project()
+    for artifact_type in ("vibey_run_input", "other", "vibey_run_input_repaired"):
+        await ledger.repo.append(
+            draft(project, {"artifact_type": artifact_type}, kind=EventKind.ARTIFACT_PRODUCED)
+        )
+    await ledger.repo.append(draft(project, {"artifact_type": "vibey_run_input"}))
+    everything = await ledger.repo.all_for_project(project)
+    got = await ledger.repo.artifacts_of_type(
+        project, ("vibey_run_input", "vibey_run_input_repaired")
+    )
+    assert got == (everything[0], everything[2])
 
 
 async def test_latest_seq_is_the_number_of_events(ledger: Ledger) -> None:
@@ -479,5 +514,80 @@ async def test_a_correction_supersedes_without_mutating_the_original(ledger: Led
     )
     events = await ledger.repo.all_for_project(project)
     assert events == (original, correction)
-    assert open_items(events, EventKind.DECISION_RECORDED) == ("d2",)
+    assert LedgerHost.open_items(events, EventKind.DECISION_RECORDED) == ("d2",)
     assert LedgerChain().verify(project, events).ok
+
+
+async def test_a_job_restating_its_own_latest_entry_appends_nothing(ledger: Ledger) -> None:
+    # ``PostgresLedgerRepository._restated`` / ``LedgerRestatement`` (vibey#1887): a redelivered
+    # job is handed the stored event back.
+    project_id = await ledger.new_project()
+    one = draft(
+        project_id,
+        {"artifact_id": "a-1", "passed": True},
+        kind=EventKind.ARTIFACT_PRODUCED,
+        job_id=UUID(int=1),
+    )
+
+    first = await ledger.repo.append(one)
+    again = await ledger.repo.append(one)
+
+    assert again == first
+    assert await ledger.repo.latest_seq(project_id) == 1
+
+
+async def test_only_an_unchanged_claim_by_the_same_job_is_left_out(ledger: Ledger) -> None:
+    # The same identity with a new payload, by another job, from an engine run, after the
+    # finding's state moved on, or in another cycle is new information: it is appended. So is
+    # anything with no job and any entry that names nothing.
+    project_id = await ledger.new_project()
+    finding: dict[str, object] = {"finding_id": "f-1"}
+    job = UUID(int=1)
+    drafts = [
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=job),
+        draft(project_id, finding, kind=EventKind.FINDING_RESOLVED, job_id=job),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=job),
+        draft(project_id, {**finding, "n": 2}, kind=EventKind.FINDING_RAISED, job_id=job),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=UUID(int=2)),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=UUID(int=2), cycle=2),
+        draft(
+            project_id,
+            finding,
+            kind=EventKind.FINDING_RAISED,
+            job_id=UUID(int=2),
+            cycle=2,
+            causation_id=UUID(int=3),
+        ),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED),
+        draft(project_id, {"n": 1}, job_id=job),
+        draft(project_id, {"n": 1}, job_id=job),
+    ]
+
+    for one in drafts:
+        await ledger.repo.append(one)
+
+    assert await ledger.repo.latest_seq(project_id) == len(drafts)
+
+
+async def test_a_claim_without_an_id_is_recorded_once_per_job(ledger: Ledger) -> None:
+    # vibey#2712: named by its subject field, or by its kind alone. A changed word on the
+    # same subject is appended, and so is going back to what was said before it.
+    project_id = await ledger.new_project()
+    job = UUID(int=1)
+
+    def decision(payload: dict[str, object], kind: EventKind) -> LedgerEventDraft:
+        return draft(project_id, payload, kind=kind, job_id=job)
+
+    declined = decision({"choice": "local_only"}, EventKind.DEPLOYMENT_DECLINED)
+    opted = decision({"choice": "deploy"}, EventKind.DEPLOYMENT_OPTED_IN)
+    approve = decision({"decision": "approve"}, EventKind.DECISION_RECORDED)
+    abort = decision({"decision": "abort"}, EventKind.DECISION_RECORDED)
+
+    for one in (declined, approve, abort, declined, approve, abort):
+        await ledger.repo.append(one)
+    assert await ledger.repo.latest_seq(project_id) == 3
+
+    for one in (opted, declined):
+        await ledger.repo.append(one)
+    assert await ledger.repo.latest_seq(project_id) == 5

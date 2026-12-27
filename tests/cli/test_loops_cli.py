@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""`vibey loops`: the document the VS Code extension reads, and the table a person reads.
+"""`vibey loops`: the document a client reads, and the table a person reads.
 
 Everything here runs with no database: `VIBEY_PG_URL` is removed for every call, and the
 command must not notice.
@@ -15,28 +15,26 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import EngineContext
-from vibey.application.loops import LoopCatalog
-from vibey.cli.interfaces.loops_interface import LoopsCommandInterface, LoopsPresenterInterface
-from vibey.cli.loops import (
-    LOOPS,
-    LOOPS_PRESENTER,
-    MALFORMED_SETTING,
-    LoopsCommand,
-    LoopsPresenter,
+from vibey.application.engine.contracts.engine_context import EngineContext
+from vibey.application.engine.services.loop_catalog import LoopCatalog
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.loops_command_interface import LoopsCommandInterface
+from vibey.cli.engine.services.interfaces.loops_presenter_interface import LoopsPresenterInterface
+from vibey.cli.engine.services.loops import Loops
+from vibey.cli.engine.services.loops_command import LoopsCommand
+from vibey.cli.engine.services.loops_presenter import LoopsPresenter
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_invocation import EngineInvocation
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.services.engine import Engine
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.cli.main import app
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
-    RENAMED_ENGINES,
-    EngineDescriptor,
-    EngineId,
-    EngineInvocation,
-    EngineTier,
-)
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.local_engines import LocalEndpointEnvironment, LocalEngineSettings
+from vibey.infrastructure.engine.services.local_endpoint_environment import LocalEndpointEnvironment
+from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -86,7 +84,7 @@ ENDPOINT = {"VIBEY_OLLAMA_URL": "http://127.0.0.1:11434"}
 
 # The golden: the document in one fixed environment -- every variable above cleared, then
 # pointed at a local endpoint, so gptossloop (on by default) runs vibey's model and
-# qwenloop (off) its own -- committed so the VS Code extension's parser is tested against
+# qwenloop (off) its own -- committed so a client's parser is tested against
 # exactly what this command prints (amendment 7).
 GOLDEN = Path(__file__).parent / "golden" / "vibey-loops.json"
 GOLDEN_ENVIRONMENT = {**ENDPOINT}
@@ -99,7 +97,7 @@ def _in_a_directory_without_vibey_toml(tmp_path: Path, monkeypatch: pytest.Monke
 
 
 def _document(**env: str) -> dict[str, Any]:
-    result = runner.invoke(app, ["loops", "--json"], env={**CLEAN, **env})
+    result = runner.invoke(Main.app, ["loops", "--json"], env={**CLEAN, **env})
     assert result.exit_code == 0, result.output
     document: dict[str, Any] = json.loads(result.stdout)
     return document
@@ -112,8 +110,8 @@ def _engine(document: dict[str, Any], engine_id: str) -> dict[str, Any]:
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(LOOPS, LoopsCommandInterface)
-    assert isinstance(LOOPS_PRESENTER, LoopsPresenterInterface)
+    assert isinstance(Loops.loops(), LoopsCommandInterface)
+    assert isinstance(Loops.loops_presenter(), LoopsPresenterInterface)
 
 
 def test_the_document_has_the_contracts_shape_without_a_database() -> None:
@@ -129,7 +127,7 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
     ]
     assert document["efforts"] == EFFORTS
     assert (document["default_loop"], document["paid_default_engine"]) == (
-        "sovereignloop",
+        "paidloop",
         "claudeloop",
     )
     assert document["paid_default"] == "claudeloop"
@@ -148,28 +146,28 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
         "exhausted_after": 6,
         "rotates_when_effort_rises": True,
     }
-    sovereign, paid = document["loops"]
+    paid, sovereign = document["loops"]
     assert list(sovereign) == ["loop", "tier", "default", "declared_only", "engines", "by_effort"]
     assert (sovereign["loop"], sovereign["tier"], sovereign["default"]) == (
         "sovereignloop",
         "local",
-        True,
+        False,
     )
     assert sovereign["declared_only"] is False
     assert (paid["loop"], paid["tier"], paid["default"], paid["declared_only"]) == (
         "paidloop",
         "paid",
-        False,
         True,
+        False,
     )
     assert [e["engine_id"] for e in sovereign["engines"]] == [
         "gptossloop",
         "qwenloop",
-        "claudeloop-local",
     ]
     assert [e["engine_id"] for e in paid["engines"]] == [
         "claudeloop",
         "codexloop",
+        "claudeloop-local",
     ]
     for loop in document["loops"]:
         assert list(loop["by_effort"]) == EFFORTS
@@ -184,6 +182,8 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
                 "paste_images",
                 "plugins",
                 "mcp",
+                "skills",
+                "web_search",
                 "evidence",
             ]
             assert list(engine["controls"]) == ["stop", "wind_down", "prompt"]
@@ -191,20 +191,20 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
             assert list(engine["env"]) == ["auth", "passthrough"]
 
 
-def test_gptossloop_is_on_by_default_and_switched_off_only_by_saying_so() -> None:
-    """ADR-0064: the sovereign default engine ships on."""
+def test_gptossloop_is_off_by_default_and_switched_on_only_by_saying_so() -> None:
+    """ADR-0064: every local engine is opt-in; the default engine is claudeloop."""
     gptossloop = _engine(_document(), "gptossloop")
 
     assert (gptossloop["binary"], gptossloop["state_dir"]) == ("gptossloop", ".qwenloop")
     assert (gptossloop["enabled"], gptossloop["switch"], gptossloop["on_by_default"]) == (
-        True,
+        False,
         "VIBEY_FEATURE_GPTOSSLOOP",
-        True,
+        False,
     )
     assert gptossloop["env"] == {"auth": [], "passthrough": ["GPTOSSLOOP_*"]}
     assert gptossloop["done_marker"] == "QWENLOOP_TASK_FULLY_COMPLETE"
     assert gptossloop["notes"] == []
-    assert _engine(_document(VIBEY_FEATURE_GPTOSSLOOP="0"), "gptossloop")["enabled"] is False
+    assert _engine(_document(VIBEY_FEATURE_GPTOSSLOOP="1"), "gptossloop")["enabled"] is True
 
 
 def test_qwenloop_reads_as_the_contract_shows_it() -> None:
@@ -223,12 +223,12 @@ def test_qwenloop_reads_as_the_contract_shows_it() -> None:
         "VIBEY_FEATURE_QWENLOOP",
         False,
     )
-    assert qwenloop["notes"] == [RENAMED_ENGINES[EngineId.QWENLOOP]]
+    assert qwenloop["notes"] == [Engine.renamed_engines()[EngineId.QWENLOOP]]
     assert qwenloop["repealed"] is False
     assert (qwenloop["cost_per_mtok_in"], qwenloop["cost_per_mtok_out"]) == (0.0, 0.0)
     assert qwenloop["default_model"] is None
     assert qwenloop["capabilities"]["images"] is False
-    assert qwenloop["capabilities"]["plugins"] == "skills-context"
+    assert qwenloop["capabilities"]["plugins"] == "vibey-bundle"
     assert "read_file" in qwenloop["capabilities"]["evidence"]["images"]
     assert qwenloop["controls"] == {
         "stop": ["stop", "{run_id}", "--cwd", "{cwd}"],
@@ -274,6 +274,48 @@ def test_a_paid_engine_is_listed_as_on_with_no_switch_and_its_model_chooser_note
     assert _engine(document, "codexloop")["supports_cwd_flag"] is False
 
 
+def test_every_capability_a_descriptor_holds_is_in_the_document() -> None:
+    """`skills` and `web_search` are reported beside the rest, and an unknown stays `null`:
+    codexloop's MCP is unknown since no codexloop code mounts a server (SP-LOOPS Task 1)."""
+    document = _document()
+    claudeloop = _engine(document, "claudeloop")["capabilities"]
+    codexloop = _engine(document, "codexloop")["capabilities"]
+
+    assert claudeloop["skills"] is True
+    # Through the hub, by the `vibey-web` connector in the run's snapshot (SP-LOOPS Phase 6,
+    # Task 6); Claude Code's own web tools stay off unless `[loops] builtin_web` says (R4).
+    assert claudeloop["web_search"] is True
+    assert "`vibey-web`" in claudeloop["evidence"]["web_search"]
+    assert "builtin_web" in claudeloop["evidence"]["web_search"]
+    assert "--capabilities" in claudeloop["evidence"]["files"]
+    local = _engine(document, "claudeloop-local")["capabilities"]
+    assert local["web_search"] is True
+    assert "`vibey-web`" in local["evidence"]["web_search"]
+    assert _engine(document, "gptossloop")["capabilities"]["skills"] is True
+    assert (codexloop["mcp"], codexloop["skills"], codexloop["web_search"]) == (None, None, None)
+    assert codexloop["evidence"]["mcp"].startswith("unknown: ")
+    assert "skills" not in codexloop["evidence"]
+
+
+@pytest.mark.parametrize("engine_id", ["gptossloop", "qwenloop"])
+def test_vibey_loops_reports_vibey_bundle_for_the_local_runner(engine_id: str) -> None:
+    """SP-LOOPS Phase 5: the local runner takes the person's snapshot as the vibey bundle, so
+    `vibey loops` reports its plugins, skills and MCP as granted, each with evidence that says
+    the real-run probe is still pending."""
+    capabilities = _engine(_document(), engine_id)["capabilities"]
+
+    assert capabilities["plugins"] == "vibey-bundle"
+    assert (capabilities["skills"], capabilities["mcp"], capabilities["web_search"]) == (
+        True,
+        True,
+        True,
+    )
+    for affordance in ("plugins", "skills", "mcp"):
+        evidence = capabilities["evidence"][affordance]
+        assert "--capabilities" in evidence, affordance
+        assert evidence.endswith("unit-proven; real-run probe pending"), affordance
+
+
 def test_only_a_runner_that_acts_on_a_mid_run_prompt_offers_a_prompt_control() -> None:
     """A runner offers a `prompt` control only where its runner acts on what the verb writes
     (amendment 3). qwenloop's runner reads one at each turn boundary, since #1133."""
@@ -313,7 +355,7 @@ def test_a_repealed_engine_is_reported_with_its_note_and_never_offered_by_effort
     note = "sub-doctrine 8.b repeals qwenloop from both loops; reported here as its "
     note += "descriptor says, tier local"
 
-    sovereign = json.loads(LoopsPresenter().json(report))["loops"][0]
+    sovereign = json.loads(LoopsPresenter().json(report))["loops"][1]
     (engine,) = sovereign["engines"]
 
     assert engine["repealed"] is True
@@ -323,23 +365,21 @@ def test_a_repealed_engine_is_reported_with_its_note_and_never_offered_by_effort
 
 
 def test_by_effort_lists_exact_matches_first() -> None:
-    sovereign = _document()["loops"][0]
+    paid, sovereign = _document()["loops"]
 
     assert sovereign["by_effort"]["STANDARD"] == [
-        {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"},
         {"engine_id": "gptossloop", "model": None, "achieved": "STANDARD"},
         {"engine_id": "qwenloop", "model": None, "achieved": "STANDARD"},
     ]
-    assert sovereign["by_effort"]["MAX"] == [
-        {"engine_id": "gptossloop", "model": None, "achieved": "MAX"},
-        {"engine_id": "qwenloop", "model": None, "achieved": "MAX"},
-        {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"},
-    ]
+    assert paid["by_effort"]["MAX"][0]["engine_id"] == "claudeloop"
+    assert {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"} in paid[
+        "by_effort"
+    ]["MAX"][1:]
 
 
 def test_a_local_engine_is_on_as_the_environment_or_vibey_toml_says(tmp_path: Path) -> None:
     assert _engine(_document(VIBEY_FEATURE_QWENLOOP="1"), "qwenloop")["enabled"] is True
-    (tmp_path / "vibey.toml").write_text("[features]\nclaudeloop_local = true\n")
+    (tmp_path / "vibey.toml").write_text('[engines]\nenabled = ["claudeloop-local"]\n')
     assert _engine(_document(), "claudeloop-local")["enabled"] is True
 
 
@@ -348,7 +388,8 @@ def test_claudeloop_local_is_listed_on_the_profile_it_would_run() -> None:
 
     assert local["efforts"][0]["argv"] == ["--profile", "gpu", "--preset", "low"]
     assert local["efforts"][0]["notes"] == "claudeloop profile gpu, preset low"
-    assert local["switch"] == "VIBEY_FEATURE_CLAUDELOOP_LOCAL"
+    assert local["switch"] is None
+    assert local["enabled"] is False
 
 
 def _models(
@@ -371,7 +412,11 @@ def test_gptossloops_model_mirrors_how_the_model_reaches_it() -> None:
     nothing = (None, {None}, {OWN_CHOICE})
     assert _models() == nothing
     assert _models(VIBEY_OLLAMA_MODEL="qwen3-coder") == nothing
-    assert _models(**ENDPOINT) == (DEFAULT_SOVEREIGN_TAG, {DEFAULT_SOVEREIGN_TAG}, {""})
+    assert _models(**ENDPOINT) == (
+        SovereignModel.default_sovereign_tag(),
+        {SovereignModel.default_sovereign_tag()},
+        {""},
+    )
     assert _models(**ENDPOINT, VIBEY_OLLAMA_MODEL="qwen3-coder") == (
         "qwen3-coder",
         {"qwen3-coder"},
@@ -393,7 +438,7 @@ def test_qwenloops_model_is_its_own_unless_qwenloop_model_names_one() -> None:
 
 def test_environment_names_are_copied_and_never_their_values() -> None:
     result = runner.invoke(
-        app, ["loops", "--json"], env={**CLEAN, "ANTHROPIC_API_KEY": "sk-never-printed"}
+        Main.app, ["loops", "--json"], env={**CLEAN, "ANTHROPIC_API_KEY": "sk-never-printed"}
     )
 
     assert "sk-never-printed" not in result.stdout
@@ -405,16 +450,16 @@ def test_environment_names_are_copied_and_never_their_values() -> None:
 
 
 def test_the_table_says_what_each_effort_passes_and_how_to_switch_a_local_engine_on() -> None:
-    result = runner.invoke(app, ["loops"], env=CLEAN)
+    result = runner.invoke(Main.app, ["loops"], env=CLEAN)
 
     assert result.exit_code == 0, result.output
     lines = result.stdout.splitlines()
     assert lines[0] == (
-        "sovereignloop (tier local): the default loop by canon 8.b; a local engine runs only "
+        "paidloop (tier paid): the default loop: the Claude Code CLI; a local engine runs only "
         "while its switch is on"
     )
     assert (
-        "paidloop (tier paid): declared only by canon 8.b; the selector does not read a paid "
+        "sovereignloop (tier local): declared only by canon 8.b; the selector does not read a paid "
         "declaration yet, and picks a paid engine whenever no local engine is eligible"
     ) in lines
     assert any(line.split()[:1] == ["TRIVIAL"] and "max-turns 8" in line for line in lines)
@@ -424,11 +469,23 @@ def test_the_table_says_what_each_effort_passes_and_how_to_switch_a_local_engine
         "in vibey.toml"
     ) in lines
     assert (
-        "  gptossloop is on unless switched off by VIBEY_FEATURE_GPTOSSLOOP=0, or by its key "
-        "under [features] in vibey.toml"
+        "  gptossloop is switched on by VIBEY_FEATURE_GPTOSSLOOP=1, or by its key under "
+        "[features] in vibey.toml"
+    ) in lines
+    assert (
+        "  claudeloop capabilities: yes files, paste_text, plugins (claude-plugins), mcp, "
+        "skills, web_search; unknown images, paste_images"
+    ) in lines
+    assert (
+        "  codexloop capabilities: yes files, paste_text, plugins (skills-context); unknown "
+        "images, paste_images, mcp, skills, web_search"
+    ) in lines
+    assert (
+        "  gptossloop capabilities: yes files, paste_text, plugins (vibey-bundle), mcp, skills, "
+        "web_search; no images, paste_images"
     ) in lines
     assert [line for line in lines if line.startswith("  note on ")] == [
-        f"  note on qwenloop: {RENAMED_ENGINES[EngineId.QWENLOOP]}"
+        f"  note on qwenloop: {Engine.renamed_engines()[EngineId.QWENLOOP]}"
     ]
     assert lines[-1] == (
         "Canon 8.b names claudeloop the paid default; the selector does not apply it yet, and "
@@ -462,7 +519,7 @@ def _unchecked() -> EngineDescriptor:
 def test_an_engine_that_declares_nothing_reports_every_fact_as_null() -> None:
     report = LoopCatalog().report([EngineContext(descriptor=_unchecked(), enabled=True, run=())])
 
-    (engine,) = json.loads(LoopsPresenter().json(report))["loops"][0]["engines"]
+    (engine,) = json.loads(LoopsPresenter().json(report))["loops"][1]["engines"]
 
     assert engine["capabilities"] == {
         "images": None,
@@ -471,6 +528,8 @@ def test_an_engine_that_declares_nothing_reports_every_fact_as_null() -> None:
         "paste_images": None,
         "plugins": None,
         "mcp": None,
+        "skills": None,
+        "web_search": None,
         "evidence": {},
     }
     assert engine["controls"] == {"stop": None, "wind_down": None, "prompt": None}
@@ -478,12 +537,33 @@ def test_an_engine_that_declares_nothing_reports_every_fact_as_null() -> None:
 
 
 def test_a_loop_without_engines_says_so() -> None:
-    report = LoopCatalog().report([EngineContext(descriptor=CLAUDELOOP, enabled=True, run=())])
+    report = LoopCatalog().report(
+        [EngineContext(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, enabled=True, run=())]
+    )
 
     lines = LoopsPresenter().lines(report)
 
-    assert lines[1] == "  no engines"
-    assert lines[0].startswith("sovereignloop (tier local): the default loop by canon 8.b")
+    assert lines[0].startswith("paidloop (tier paid): the default loop: the Claude Code CLI")
+    assert "  no engines" in lines
+
+
+def test_an_engine_that_ships_on_says_it_is_off_unless_its_switch_is_set() -> None:
+    """The wording for a local engine that is on by default (LOCAL_ENGINES_ON_BY_DEFAULT).
+    None ships on today, so the presenter's branch for it is only reached here."""
+    context = EngineContext(
+        descriptor=_unchecked(),
+        enabled=True,
+        run=(),
+        switch="VIBEY_FEATURE_QWENLOOP",
+        on_by_default=True,
+    )
+
+    lines = LoopsPresenter().lines(LoopCatalog().report([context]))
+
+    assert (
+        "  qwenloop is off unless switched on by VIBEY_FEATURE_QWENLOOP=1, or by its key under "
+        "[features] in vibey.toml"
+    ) in lines
 
 
 def test_the_command_asks_the_resolvers_it_is_given(capsys: pytest.CaptureFixture[str]) -> None:
@@ -519,10 +599,10 @@ def test_a_malformed_setting_is_named_and_its_value_never_shown(
     if toml:
         (tmp_path / "vibey.toml").write_text(toml)
 
-    result = runner.invoke(app, ["loops", "--json"], env={**CLEAN, **env})
+    result = runner.invoke(Main.app, ["loops", "--json"], env={**CLEAN, **env})
 
     assert result.exit_code == 3
-    assert result.stderr.startswith(f"Error: {setting}: {MALFORMED_SETTING}")
+    assert result.stderr.startswith(f"Error: {setting}: {Loops.MALFORMED_SETTING}")
     for value in (SECRET, "424242"):
         assert value not in result.stdout and value not in result.stderr
 
@@ -531,13 +611,13 @@ def test_a_malformed_setting_is_named_and_its_value_never_shown(
 
 
 def test_the_committed_golden_is_what_the_command_prints_in_its_fixed_environment() -> None:
-    """The VS Code extension's parser is tested against this file, so the producer and the
+    """A client's parser is tested against this file, so the producer and the
     consumer cannot drift apart (amendment 7, sub-doctrine 12.e). After an intended change,
     regenerate it and commit the diff with the change:
 
         VIBEY_UPDATE_GOLDENS=1 uv run pytest tests/cli/test_loops_cli.py -k golden
     """
-    result = runner.invoke(app, ["loops", "--json"], env={**CLEAN, **GOLDEN_ENVIRONMENT})
+    result = runner.invoke(Main.app, ["loops", "--json"], env={**CLEAN, **GOLDEN_ENVIRONMENT})
     assert result.exit_code == 0, result.output
 
     if os.environ.get(UPDATE_GOLDENS) == "1":

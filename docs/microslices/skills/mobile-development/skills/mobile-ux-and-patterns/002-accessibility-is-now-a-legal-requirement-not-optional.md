@@ -1,7 +1,7 @@
 ---
 id: skill-accessibility-is-now-a-legal-requirement-not-optional-171f33df18
 purpose: accessibility is now a legal requirement not optional
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
+source: plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
 requires: ["skill-ui-ux-standards-a9854f381a"]
 links: ["skill-mobile-design-patterns-81b7e03e06"]
 ---

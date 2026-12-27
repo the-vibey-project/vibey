@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-theology-of-grace-the-tradition-s-case-917a720dc5
 purpose: 1 the theology of grace the tradition s case
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-0-what-this-is-and-how-to-read-it-13a8fe1ad6"]
 links: ["skill-2-gospel-self-grace-and-secular-self-compassion-618c116524"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-test-strategy-document-one-page-template-2416aa5af8
 purpose: test strategy document one page template
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-assessing-test-suite-health-diagnostic-questions-2047556988"]
 links: []
 ---

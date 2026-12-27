@@ -7,10 +7,11 @@ from typing import Any
 from uuid import uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.interfaces import Outcome, Success
-from vibey.application.worker import WorkerLoop
-from vibey.domain.job import JobState
-from vibey.domain.sabbath import RestWindow
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.gh.services.rest_window import RestWindow
 
 PROJECT_ID = uuid4()
 REST = RestWindow(
@@ -47,7 +48,7 @@ class _Log:
 
 
 class _Handler:
-    async def handle(self, job: Any) -> Outcome:
+    async def handle(self, job: Any) -> Queue.Outcome:
         return Success()
 
 

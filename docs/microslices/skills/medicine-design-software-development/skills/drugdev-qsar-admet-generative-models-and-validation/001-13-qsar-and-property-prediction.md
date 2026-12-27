@@ -1,7 +1,7 @@
 ---
 id: skill-13-qsar-and-property-prediction-bb75f51752
 purpose: 13 qsar and property prediction
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
 requires: []
 links: ["skill-14-admet-prediction-ac76d820b0"]
 ---

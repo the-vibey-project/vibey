@@ -5,7 +5,7 @@ feat(gh): the forge adapter names its repository and deletes a branch
 
 ## Why
 Sub-doctrine 8.b makes self-hosted Forgejo the default forge
-(`src/vibey_tools/gh/docs/doctrines.md:138`), and every forge call must go through the one
+(`docs/governance/doctrines.md:138`), and every forge call must go through the one
 vibey-owned protocol, `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Two things every
 later lane needs are missing from that protocol:
 
@@ -142,9 +142,9 @@ ADR 0001: verbs answer `(value, problem)` and never raise).
 8. `test/test_forge_github.py` passes unmodified.
 
 ## Where to change
-Every path in this spec is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package
 `vibey_gh`) unless it starts with `src/` or `.github/`; the check block starts with
-`cd src/vibey_tools/gh`. Line anchors in `vibey_gh/forge_github.py` and
+`cd src/vibey/infrastructure/gh`. Line anchors in `vibey_gh/forge_github.py` and
 `vibey_gh/interfaces/forge_adapter_interface.py` are those of the storm integration branch at
 `4317cff6` (no earlier lane touches them). `vibey_gh/forge_forgejo.py` and
 `vibey_gh/forge_gitlab.py` were edited by child lane 2, so read their tails before appending.
@@ -167,7 +167,7 @@ adapters in the same change:
   raise a count. If the ratchet does not exist, skip this.
 
 ## Acceptance criteria
-- [ ] `python -m pytest -q` (run in `src/vibey_tools/gh`) passes with 100% line and branch
+- [ ] `python -m pytest -q` (run in `src/vibey/infrastructure/gh`) passes with 100% line and branch
       coverage of `vibey_gh`.
 - [ ] `grep -n "_repository()" vibey_gh/forge_github.py` finds nothing.
 - [ ] `test/test_forge_github.py` passes and `git diff --stat` does not show it.
@@ -323,7 +323,7 @@ in that file stays as it is and must still pass.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_foundation.py test/test_forge_adapters.py test/test_forge_github.py test/test_platform.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

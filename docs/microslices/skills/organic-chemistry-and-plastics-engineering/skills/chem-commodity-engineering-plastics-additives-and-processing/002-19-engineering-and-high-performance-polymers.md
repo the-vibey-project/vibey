@@ -1,7 +1,7 @@
 ---
 id: skill-19-engineering-and-high-performance-polymers-14722d874f
 purpose: 19 engineering and high performance polymers
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-commodity-engineering-plastics-additives-and-processing/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-commodity-engineering-plastics-additives-and-processing/SKILL.md
 requires: ["skill-18-the-commodity-plastics-035b2aca5b"]
 links: ["skill-20-additives-4f0eb62bac"]
 ---

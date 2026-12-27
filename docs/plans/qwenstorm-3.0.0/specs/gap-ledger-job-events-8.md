@@ -2,7 +2,7 @@
 feat(ledger): the RabbitMQ nack, defer and reap that start a new dispatch episode are ledger events
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`). `gap-ledger-job-events-3` and
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`). `gap-ledger-job-events-3` and
 `-4` ledger nack, defer and reap inside `PostgresJobRepository`. The RabbitMQ records override all
 three with their own statements, which also bump the dispatch generation and write an outbox row
 (`split-358-2-redispatching-settles`): `nack` runs `DISPATCH_SQL.nack_redispatch`, `defer` runs

@@ -1,7 +1,7 @@
 ---
 id: skill-5-spf-dkim-dmarc-d6bab0af3e
 purpose: 5 spf dkim dmarc
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: ["skill-4-message-format-978595998d"]
 links: ["skill-6-deliverability-9647d54f44"]
 ---

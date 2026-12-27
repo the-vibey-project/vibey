@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-core-distinction-forecast-manage-modify-adapt-3a8d818aa1
 purpose: 1 the core distinction forecast manage modify adapt
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-research-brief-28b40762d5"]
 links: ["skill-2-what-cloud-seeding-actually-is-df765b9e9f"]
 ---

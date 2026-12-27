@@ -1,7 +1,7 @@
 ---
 id: skill-21-building-a-community-04633c3c81
 purpose: 21 building a community
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
 requires: ["skill-20-how-groups-actually-work-dc25fac0ff"]
 links: ["skill-22-facilitation-dddff58dd4"]
 ---

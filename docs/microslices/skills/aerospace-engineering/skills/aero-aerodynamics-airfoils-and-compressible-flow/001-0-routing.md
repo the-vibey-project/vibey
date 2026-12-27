@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-7c61a555c4
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
 requires: []
 links: ["skill-1-aerodynamics-fundamentals-b5af570daf"]
 ---

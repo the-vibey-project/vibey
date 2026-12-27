@@ -1,7 +1,7 @@
 ---
 id: skill-8-creating-value-fd84575ee2
 purpose: 8 creating value
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-anchoring-concessions-value-creation-and-closing/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-anchoring-concessions-value-creation-and-closing/SKILL.md
 requires: ["skill-7-concessions-95b205824c"]
 links: ["skill-9-the-negotiator-s-dilemma-280e6fe72e"]
 ---

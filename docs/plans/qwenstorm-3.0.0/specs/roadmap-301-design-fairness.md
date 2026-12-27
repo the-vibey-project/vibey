@@ -6,7 +6,7 @@ Issue #301 (rewrite: `issue-audit/updates/301.md`, workstream 4 "starvation and 
 child issues" 6, marked "Design needed first — Analyse strict priority under the post-ADR-0044 claim
 order, with a simulation test"). The paper's *Queue semantics* section (`docs/paper.md:163-184`)
 states the claim order; its claims must agree with the implementation (the issue's acceptance bar;
-10.f, `src/vibey_tools/gh/docs/doctrines.md:419`). Today the claim is strict priority:
+10.f, `docs/governance/doctrines.md:419`). Today the claim is strict priority:
 `ORDER BY j.priority DESC, j.run_after ASC, j.id ASC … FOR UPDATE SKIP LOCKED`
 (`src/vibey/infrastructure/db/job_repository.py:198-199`), indexed by
 `job_claim ON job (project_id, priority DESC, run_after ASC, id ASC)` (`migrations/0003_job.sql:32`).

@@ -1,7 +1,7 @@
 ---
 id: skill-11-housing-and-fencing-bf0064e7e5
 purpose: 11 housing and fencing
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-livestock-housing-health-and-grazing/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-livestock-housing-health-and-grazing/SKILL.md
 requires: []
 links: ["skill-12-herd-health-and-biosecurity-760166d8b2"]
 ---

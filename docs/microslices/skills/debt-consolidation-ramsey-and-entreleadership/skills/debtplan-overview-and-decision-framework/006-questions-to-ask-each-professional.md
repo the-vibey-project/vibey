@@ -1,7 +1,7 @@
 ---
 id: skill-questions-to-ask-each-professional-4c47a6cbbe
 purpose: questions to ask each professional
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
 requires: ["skill-a-decision-framework-built-from-the-evidence-d5fbc8cc61"]
 links: ["skill-how-the-business-side-part-3-ties-back-to-the-debt-decision-cf918a7036"]
 ---

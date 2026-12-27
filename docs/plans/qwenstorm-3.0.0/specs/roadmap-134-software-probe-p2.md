@@ -5,7 +5,7 @@ feat(gh): the software probe — declared pins against installed versions, and m
 Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *software*: "pins against installed
 versions, runner health, config drift against `vibey-gh check`"; "Proposed child issues" 2: "Pins
 against installed versions (reusing `installed_distributions_interface`), plus `vibey-gh check`
-drift as reliability"). 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) requires the software
+drift as reliability"). 8.g (`docs/governance/doctrines.md:316-324`) requires the software
 material to be measured; 10.f (`doctrines.md:419`) requires an unmeasurable coordinate to stay
 unknown with its reason; 10.e (`doctrines.md:417`) requires the family's own readers; 12.c
 (`doctrines.md:455`) requires which distributions are pinned to be declared, never hard-coded.
@@ -22,7 +22,7 @@ only subprocess, `install.py:688-699`). Both are local reads, so the estimate's 
 withholds them. These are drift readings against a declared baseline, not a variance series; the
 network and hardware lanes carry the series (#134 Scope 2).
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **Configuration (12.c).** `EstimateConfig` (`vibey_gh/config.py:1317-1466`):
@@ -198,10 +198,10 @@ Append to `test/test_fakes.py`:
   `test_distributions_fake_states_exact_versions_only`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_software_probe.py test/test_fakes.py test/test_port_parity.py test/test_delivery_config.py test/test_feasibility.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_software_probe.py test/test_fakes.py test/test_port_parity.py test/test_delivery_config.py test/test_feasibility.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

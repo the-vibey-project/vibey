@@ -1,7 +1,7 @@
 ---
 id: skill-9-economics-and-adoption-67fb57f0ae
 purpose: 9 economics and adoption
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-8-safety-and-human-factors-53e4d62d83"]
 links: ["skill-10-a-technology-evaluation-protocol-7e7d06f623"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-readiness-assessment-checklist-360365b260
 purpose: readiness assessment checklist
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: ["skill-common-soc-2-gaps-in-saas-cloud-environments-2bf47ffc73"]
 links: []
 ---

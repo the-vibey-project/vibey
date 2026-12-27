@@ -1,7 +1,7 @@
 ---
 id: skill-2-gospel-self-grace-and-secular-self-compassion-618c116524
 purpose: 2 gospel self grace and secular self compassion
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-1-the-theology-of-grace-the-tradition-s-case-917a720dc5"]
 links: ["skill-3-shame-guilt-conviction-and-condemnation-99e09eae42"]
 ---

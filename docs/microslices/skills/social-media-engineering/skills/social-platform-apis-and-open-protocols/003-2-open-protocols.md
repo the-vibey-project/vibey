@@ -1,7 +1,7 @@
 ---
 id: skill-2-open-protocols-02e21e1f8c
 purpose: 2 open protocols
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-platform-apis-and-open-protocols/SKILL.md
+source: plugins/social-media-engineering/skills/social-platform-apis-and-open-protocols/SKILL.md
 requires: ["skill-1-platform-apis-eb32247b43"]
 links: []
 ---

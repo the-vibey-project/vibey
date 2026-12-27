@@ -1,7 +1,7 @@
 ---
 id: skill-7-protocols-e1cb2f0eac
 purpose: 7 protocols
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-scada-ems-and-protocols/SKILL.md
+source: plugins/power-engineering/skills/power-scada-ems-and-protocols/SKILL.md
 requires: ["skill-6-scada-ems-and-dms-4f5de13ad1"]
 links: []
 ---

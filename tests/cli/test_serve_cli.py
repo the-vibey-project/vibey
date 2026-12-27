@@ -12,7 +12,10 @@ readers (doctrine 7). `docs/reference/hub-api.json` is held equal to `--openapi`
 import asyncio
 import json
 import os
+import socket
+import time
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,23 +27,50 @@ from fastapi import FastAPI
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest, HumanGateRequest, ProjectRecord
-from vibey.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.interfaces.serve_interface import ServeCommandInterface
-from vibey.cli.main import app
-from vibey.cli.serve import SERVE, CliHubProbes, ServeCommand
-from vibey.domain.phase import Phase
-from vibey.infrastructure.hub.lanes import LaneScanner
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.mdns import MdnsAdvertiser
-from vibey.infrastructure.hub.serve_lock import ServeLock
-from vibey.infrastructure.hub.settings import HubSettings
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.session_token_lookup import SessionTokenLookup
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_hub_probes import CliHubProbes
+from vibey.cli.engine.services.interfaces.serve_command_interface import ServeCommandInterface
+from vibey.cli.engine.services.serve import Serve
+from vibey.cli.engine.services.serve_command import ServeCommand
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.controllers.lane_scanner import LaneScanner
+from vibey.infrastructure.engine.controllers.mdns_advertiser import MdnsAdvertiser
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
+from vibey.infrastructure.engine.controllers.uvicorn_server import UvicornServer
+from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMITTED = REPO_ROOT / "docs" / "reference" / "hub-api.json"
 
 type Drive = Callable[[httpx.AsyncClient, str], Awaitable[None]]
+
+
+class Bound:
+    """What `Driven.bind` hands back: the address as it was asked for; nothing listens."""
+
+    def __init__(self, host: str, port: int) -> None:
+        self.address = (host, port)
+        self.closed = False
+
+    def getsockname(self) -> tuple[str, int]:
+        return self.address
+
+    def close(self) -> None:
+        self.closed = True
+
+    def dup(self) -> "Bound":
+        return Bound(*self.address)
 
 
 class Driven:
@@ -51,8 +81,14 @@ class Driven:
         self.state: Path | None = None
         self.bound: tuple[str, int] | None = None
         self.app: FastAPI | None = None
+        self.sockets: list[Any] = []
 
-    async def serve(self, app: FastAPI, *, host: str, port: int, tls: Any = None) -> None:
+    def bind(self, host: str, port: int) -> list[Any]:
+        self.sockets.append(Bound(host, port))
+        return [self.sockets[-1]]
+
+    async def serve(self, app: FastAPI, *, sockets: Any, tls: Any = None) -> None:
+        host, port = sockets[0].getsockname()[:2]
         self.bound, self.app, self.tls = (host, port), app, tls
         shown = f"[{host}]" if ":" in host else host
         transport = httpx.ASGITransport(app=app)
@@ -110,7 +146,7 @@ def _command(
 
 
 def test_the_command_meets_its_declared_seam() -> None:
-    assert isinstance(SERVE, ServeCommandInterface)
+    assert isinstance(Serve.serve_instance(), ServeCommandInterface)
 
 
 def test_the_cli_imports_without_the_hub_extra() -> None:
@@ -123,8 +159,8 @@ def test_the_cli_imports_without_the_hub_extra() -> None:
         "import sys\n"
         "sys.modules['fastapi'] = None\n"
         "sys.modules['uvicorn'] = None\n"
-        "import vibey.cli.main\n"
-        "assert 'vibey.infrastructure.hub.app' not in sys.modules\n"
+        "import vibey.cli.engine.controllers.main\n"
+        "assert 'vibey.infrastructure.engine.controllers.hub_app_factory' not in sys.modules\n"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, this interpreter
         [sys.executable, "-c", probe], capture_output=True, text=True, check=False
@@ -133,7 +169,7 @@ def test_the_cli_imports_without_the_hub_extra() -> None:
 
 
 def test_the_committed_openapi_document_is_what_serve_prints() -> None:
-    printed = runner.invoke(app, ["serve", "--openapi"])
+    printed = runner.invoke(Main.app, ["serve", "--openapi"])
     assert printed.exit_code == 0, printed.output
     assert printed.stdout == COMMITTED.read_text(), (
         "docs/reference/hub-api.json is stale: regenerate it with "
@@ -163,8 +199,8 @@ def test_serve_prints_the_openapi_document_through_typer(monkeypatch: pytest.Mon
     async def run(*, host: str | None, port: int | None) -> None:
         ran.append((host, port))
 
-    monkeypatch.setattr(SERVE, "run", run)
-    result = runner.invoke(app, ["serve", "--host", "127.0.0.1", "--port", "9001"])
+    monkeypatch.setattr(Serve.serve_instance(), "run", run)
+    result = runner.invoke(Main.app, ["serve", "--host", "127.0.0.1", "--port", "9001"])
     assert result.exit_code == 0, result.output
     assert ran == [("127.0.0.1", 9001)]
 
@@ -172,7 +208,7 @@ def test_serve_prints_the_openapi_document_through_typer(monkeypatch: pytest.Mon
 def test_doctors_hub_exposure_line(tmp_path: Path) -> None:
     state = tmp_path / "state"
     toml = tmp_path / "vibey.toml"
-    command = ServeCommand(config_path=lambda: toml)
+    command = ServeCommand(config_path=lambda: tmp_path / "absent.toml", user_config=lambda: toml)
     toml.write_text(f"[hub]\nstate_dir = '{state}'\n")
     LocalTokenStore(state).record_serving(
         ServingRecord(host="0.0.0.0", port=8765, pid=os.getpid())  # nosec B104 - a record
@@ -196,13 +232,15 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
         await conn.execute("CREATE SCHEMA public")
     finally:
         await conn.close()
-    await TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
 
 
 async def _seed(repo: Path) -> tuple[ProjectRecord, UUID, UUID, UUID]:
     """A project with an approval gate, a spending gate and one queued job."""
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("greeter", repo, max_cycles=3, config={})
         approval = await resources.gates.raise_gate(
             project.project_id, None, HumanGateRequest(kind="approval", prompt="ship it?")
@@ -224,7 +262,7 @@ async def _seed(repo: Path) -> tuple[ProjectRecord, UUID, UUID, UUID]:
 
 
 def _cli_json(*args: str) -> Any:
-    result = runner.invoke(app, list(args))
+    result = runner.invoke(Main.app, list(args))
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
 
@@ -298,7 +336,14 @@ def test_the_hub_speaks_the_clis_contract_end_to_end(tmp_path: Path) -> None:
     assert {g["gate_id"] for g in got["gates"].json()["gates"]} == {str(approval), str(spend)}
     assert got["project_gates"].json() == got["gates"].json()
     assert got["loops"].json() == _cli_json("loops", "--json")
-    assert got["status"].json() == _cli_json("status", str(pid), "--json")
+    # Two reads, two claims: each states its own cutoff and ledger position (the answers
+    # below were recorded between them). Everything else is identical.
+    from_hub, from_cli = got["status"].json(), _cli_json("status", str(pid), "--json")
+    for document in (from_hub, from_cli):
+        (claim,) = document["evidence"]
+        assert datetime.fromisoformat(claim.pop("cutoff")).utcoffset() is not None
+        assert claim.pop("locator").startswith("project, job and engine_health rows; ledger")
+    assert from_hub == from_cli
     assert got["budget"].json() == _cli_json("budget", "show", str(pid), "--json")
     assert got["lanes"].json() == {"lanes": []}
     assert [c["name"] for c in got["doctor"].json()["checks"]] == ["database", "hub-exposure"]
@@ -321,6 +366,121 @@ def test_the_hub_speaks_the_clis_contract_end_to_end(tmp_path: Path) -> None:
     assert [e["seq"] for e in after["events"]] == list(range(1, after["last_seq"] + 1))
     assert got["tail"].status_code == 404
     assert not (tmp_path / "state" / "serving.json").exists()
+    assert [sock.closed for sock in server.sockets] == [True]
+
+
+class Ordered(Driven):
+    """A server that checks the hub's record at each step: none while the port is being
+    bound, and one naming the bound socket's own port while serving."""
+
+    def __init__(self, drive: Drive, *, real: bool = False) -> None:
+        super().__init__(drive)
+        self._real = real
+        self.recorded: list[ServingRecord | None] = []
+
+    def bind(self, host: str, port: int) -> list[Any]:
+        assert self.state is not None
+        self.recorded.append(LocalTokenStore(self.state).serving())
+        if not self._real:
+            return super().bind(host, port)
+        bound = UvicornServer().bind(host, port)
+        self.sockets.extend(bound)
+        return bound
+
+    async def serve(self, app: FastAPI, *, sockets: Any, tls: Any = None) -> None:
+        assert self.state is not None
+        record = LocalTokenStore(self.state).serving()
+        self.recorded.append(record)
+        if self._real:
+            assert record is not None
+            # The port the record names is the one this hub's socket listens on, now.
+            assert record.port == sockets[0].getsockname()[1] != 0
+            with socket.create_connection((record.host, record.port), timeout=5):
+                pass
+        await super().serve(app, sockets=sockets, tls=tls)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_the_record_is_written_only_once_the_port_is_bound(tmp_path: Path) -> None:
+    """SP-ACP Task 11b, review S-1: the port is bound before `serving.json` names it."""
+    server = Ordered(lambda *_: asyncio.sleep(0))
+    asyncio.run(_command(tmp_path, server).run(host=None, port=None))
+    first, during = server.recorded
+    assert first is None
+    assert during is not None and (during.host, during.port) == ("127.0.0.1", 8765)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_a_real_loopback_bind_on_port_0_is_the_port_the_record_names(tmp_path: Path) -> None:
+    server = Ordered(lambda *_: asyncio.sleep(0), real=True)
+    asyncio.run(_command(tmp_path, server).run(host=None, port=0))
+    first, during = server.recorded
+    assert first is None and during is not None and during.port > 0
+    assert server.sockets[0].fileno() == -1  # closed once the hub stopped
+    assert not (tmp_path / "state" / "serving.json").exists()
+
+
+def _held(port: int) -> bool:
+    """Whether something on this computer still holds `port` on loopback."""
+    try:
+        with socket.create_server(("127.0.0.1", port)):
+            return False
+    except OSError:
+        return True
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_the_record_is_cleared_before_the_hubs_port_is_let_go(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review 1 M-2: uvicorn's shutdown closes the sockets it was handed first, then waits for
+    open connections. The hub keeps its own until `serving.json` is cleared, so the record never
+    names a port nobody holds: the port is held at the clear, and free only after it."""
+    held_at_clear: list[bool] = []
+    real_clear = LocalTokenStore.clear_serving
+
+    def clear(self: LocalTokenStore, pid: int) -> None:
+        held_at_clear.append(_held(port[0]))
+        real_clear(self, pid)
+
+    monkeypatch.setattr(LocalTokenStore, "clear_serving", clear)
+    port: list[int] = []
+
+    class Closing(Ordered):
+        async def serve(self, app: FastAPI, *, sockets: Any, tls: Any = None) -> None:
+            port.append(sockets[0].getsockname()[1])
+            for sock in sockets:
+                sock.close()  # as uvicorn's shutdown does, first
+            assert _held(port[0])  # the hub's own socket still holds it
+
+    asyncio.run(
+        _command(tmp_path, Closing(lambda *_: asyncio.sleep(0), real=True)).run(host=None, port=0)
+    )
+    assert held_at_clear == [True]
+    assert not _held(port[0])  # let go once the record was gone
+
+
+def test_a_port_that_cannot_be_bound_writes_no_record_and_opens_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse() -> Any:
+        raise AssertionError("nothing may open")
+
+    class Taken(Driven):
+        def bind(self, host: str, port: int) -> list[Any]:
+            raise OSError(48, "Address already in use")
+
+    server = Taken(lambda *_: asyncio.sleep(0))
+    command = _command(tmp_path, server)
+    command._open_app = refuse  # type: ignore[assignment]
+    with pytest.raises(Exception) as caught:
+        asyncio.run(command.run(host=None, port=None))
+    assert getattr(caught.value, "exit_code", None) == 1
+    assert not (tmp_path / "state" / "serving.json").exists()
+    assert "could not listen on 127.0.0.1:8765: Address already in use" in capsys.readouterr().err
 
 
 @pytest.mark.integration
@@ -339,6 +499,24 @@ def test_a_repository_that_does_not_admit_the_hub_refuses_its_bump(tmp_path: Pat
 
     asyncio.run(_command(tmp_path, Driven(drive)).run(host=None, port=None))
     assert got["bump"].status_code == 403
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_an_advertisement_that_fails_leaves_no_record(tmp_path: Path) -> None:
+    """Review 2: the mDNS registration runs after the record is written; when it fails (a name
+    taken on the network, no multicast) the record is cleared all the same."""
+
+    class Refusing(Advertiser):
+        async def advertise(self, **fields: Any) -> "Advertiser":
+            raise RuntimeError("NonUniqueNameException")
+
+    server = Driven(lambda *_: asyncio.sleep(0))
+    command = _command(tmp_path, server, "lan = true\nport = 9100\n", Refusing())
+    with pytest.raises(RuntimeError, match="NonUniqueName"):
+        asyncio.run(command.run(host="192.168.1.20", port=None))
+    assert not (tmp_path / "state" / "serving.json").exists()
+    assert server.app is None  # never served
 
 
 @pytest.mark.integration
@@ -512,3 +690,181 @@ def test_a_second_hub_is_refused_even_when_the_holder_wrote_no_pid(
         asyncio.run(command.run(host=None, port=None))
     assert getattr(caught.value, "exit_code", None) == 1
     assert "already running on this computer:" in capsys.readouterr().err
+
+
+def test_an_acp_table_the_hub_cannot_read_stops_it_before_anything_opens(
+    tmp_path: Path,
+) -> None:
+    """`[acp] sessions_max` bounds what the hub keeps, so a bad value is refused by name."""
+
+    def refuse() -> Any:
+        raise AssertionError("nothing may open")
+
+    toml = tmp_path / "vibey.toml"
+    toml.write_text("[acp]\nsessions_max = 0\n")
+    command = ServeCommand(
+        open_app=refuse,
+        server=Driven(lambda *_: asyncio.sleep(0)),
+        config_path=lambda: toml,
+    )
+    with pytest.raises(Exception) as caught:
+        asyncio.run(command.run(host=None, port=None))
+    assert getattr(caught.value, "exit_code", None) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_the_hub_keeps_acp_sessions_within_the_declared_caps(tmp_path: Path) -> None:
+    got: dict[str, httpx.Response] = {}
+    first = "00000000-0000-4000-8000-000000000001"
+    second = "00000000-0000-4000-8000-000000000002"
+
+    async def drive(client: httpx.AsyncClient, token: str) -> None:
+        auth = {"authorization": f"Bearer {token}"}
+        got["first"] = await client.post(
+            "/api/v1/acp/sessions", headers=auth, json={"session_id": first, "cwd": "/work"}
+        )
+        got["second"] = await client.post(
+            "/api/v1/acp/sessions", headers=auth, json={"session_id": second, "cwd": "/work"}
+        )
+        got["listed"] = await client.get("/api/v1/acp/sessions", headers=auth)
+
+    asyncio.run(
+        _command(tmp_path, Driven(drive), "\n[acp]\nsessions_max = 1\n").run(host=None, port=None)
+    )
+    assert got["first"].status_code == 201, got["first"].text
+    assert got["second"].status_code == 507 and "sessions_max" in got["second"].json()["detail"]
+    assert [s["session_id"] for s in got["listed"].json()["sessions"]] == [first]
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_an_editor_only_acp_key_never_stops_the_hub(tmp_path: Path) -> None:
+    """The hub reads only `[acp] sessions_max` and `session_events_max`; a mistake in any key
+    the editor reads stays the editor's to report."""
+    got: dict[str, httpx.Response] = {}
+
+    async def drive(client: httpx.AsyncClient, token: str) -> None:
+        got["ready"] = await client.get("/health/ready")
+
+    asyncio.run(
+        _command(tmp_path, Driven(drive), "\n[acp]\nreject_words = 3\nmodes = ['nope']\n").run(
+            host=None, port=None
+        )
+    )
+    assert got["ready"].json() == {"status": "ready"}
+
+
+def test_a_wrong_web_setting_stops_the_hub_before_anything_opens(tmp_path: Path) -> None:
+    """`[web]` bounds what the hub may fetch, so a bad value is refused by name (ADR-0102)."""
+
+    def refuse() -> Any:
+        raise AssertionError("nothing may open")
+
+    toml = tmp_path / "vibey.toml"
+    toml.write_text("[web]\nallow_hosts = ['*.example.com']\n")
+    command = ServeCommand(
+        open_app=refuse,
+        server=Driven(lambda *_: asyncio.sleep(0)),
+        config_path=lambda: toml,
+    )
+    with pytest.raises(Exception) as caught:
+        asyncio.run(command.run(host=None, port=None))
+    assert getattr(caught.value, "exit_code", None) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_the_hub_serves_web_tools_under_the_persons_web_settings_narrowed_by_the_folders(
+    tmp_path: Path,
+) -> None:
+    """The person's own file sets `[web]`; the folder the hub started in may only tighten it. With
+    no project there is no ledger to record a use in, so nothing is fetched."""
+    got: dict[str, httpx.Response] = {}
+    mine = tmp_path / "me" / "vibey.toml"
+    mine.parent.mkdir()
+    mine.write_text("[web]\nfetches_per_hour = 2\nsearches_per_hour = 5\n")
+
+    async def drive(client: httpx.AsyncClient, token: str) -> None:
+        auth = {"authorization": f"Bearer {token}"}
+        body = {"url": "https://docs.example/"}
+        got["first"] = await client.post("/api/v1/web/fetch", headers=auth, json=body)
+        got["second"] = await client.post("/api/v1/web/fetch", headers=auth, json=body)
+        got["search"] = await client.post("/api/v1/web/search", headers=auth, json={"query": "q"})
+
+    state = tmp_path / "state"
+    (tmp_path / "vibey.toml").write_text(
+        f"[hub]\nstate_dir = '{state}'\n[web]\nfetches_per_hour = 1\nsearches_per_hour = 500\n"
+    )
+    server = Driven(drive)
+    server.state = state
+    command = ServeCommand(
+        server=server,
+        names=Names(),
+        config_path=lambda: tmp_path / "vibey.toml",
+        advertiser=Advertiser(),
+        user_config=lambda: mine,
+    )
+    asyncio.run(command.run(host=None, port=None))
+    assert got["first"].status_code == 503
+    assert "no project ledger" in got["first"].json()["detail"]
+    # The folder lowered the person's fetch budget of two to one.
+    assert got["second"].status_code == 429
+    assert "fetches_per_hour = 1" in got["second"].json()["detail"]
+    assert got["search"].status_code == 503
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+def test_the_hub_admits_an_engine_sessions_token_to_web_search_and_nothing_else(
+    tmp_path: Path,
+) -> None:
+    """`vibey serve` asks the session registry in its own `[hub] state_dir` last, after the
+    host, the devices and the agent (SP-LOOPS Phase 6, Task 3). A session's token reaches web
+    search (503 here only because there is no project ledger to record the use in), is refused
+    403 by every other route, and a token no session holds proves nothing."""
+    got: dict[str, httpx.Response] = {}
+    token = "sess-serve-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    run = uuid4()
+
+    async def drive(client: httpx.AsyncClient, host_token: str) -> None:
+        assert server.state is not None
+        SessionRegistry(server.state).record(
+            SessionTokenLookup.digest(token),
+            SessionPrincipal(name=f"session:{run}", run_id=run, expires_at=time.time() + 3600),
+        )
+        auth = {"authorization": f"Bearer {token}"}
+        got["search"] = await client.post("/api/v1/web/search", headers=auth, json={"query": "q"})
+        got["projects"] = await client.get("/api/v1/projects", headers=auth)
+        got["unknown"] = await client.get(
+            "/api/v1/projects", headers={"authorization": "Bearer sess-nobody"}
+        )
+
+    server = Driven(drive)
+    asyncio.run(_command(tmp_path, server).run(host=None, port=None))
+    assert got["search"].status_code == 503
+    assert "no project ledger" in got["search"].json()["detail"]
+    assert got["projects"].status_code == 403
+    assert got["unknown"].status_code == 401
+
+
+def test_the_hub_composes_the_persons_run_inputs_over_its_open_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hub's run-input routes (ADR-0108) read the person's own `[inputs]` limits, each time
+    an input is added, and the store the same table names: `run_inputs_limits` is handed over as
+    the limits callable, not called when the hub starts."""
+    from vibey.application.engine.services.hub_inputs_service import HubInputsService
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+
+    seen: dict[str, object] = {}
+    resources = AppResources.__new__(AppResources)
+
+    def fake_service(given: object, limits: object) -> object:
+        seen["resources"], seen["limits"] = given, limits
+        return object()
+
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_service", fake_service)
+    service = ServeCommand._person_inputs(resources)  # type: ignore[arg-type]
+    assert isinstance(service, HubInputsService)
+    assert seen == {"resources": resources, "limits": BootstrapSupport.run_inputs_limits}

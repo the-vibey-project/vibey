@@ -1,7 +1,7 @@
 ---
 id: skill-4-choosing-a-tool-40792f3502
 purpose: 4 choosing a tool
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-tooling-and-symbolic-computation/SKILL.md
+source: plugins/math-science-programming/skills/sci-tooling-and-symbolic-computation/SKILL.md
 requires: []
 links: ["skill-5-symbolic-computation-53191c1342"]
 ---

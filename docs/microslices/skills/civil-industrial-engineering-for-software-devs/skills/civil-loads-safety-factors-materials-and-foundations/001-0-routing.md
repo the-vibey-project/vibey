@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-6dcb9f3fd7
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
 requires: []
 links: ["skill-1-why-this-comparison-keeps-coming-up-be5e9d2c72"]
 ---

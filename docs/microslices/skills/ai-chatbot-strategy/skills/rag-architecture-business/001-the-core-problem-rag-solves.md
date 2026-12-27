@@ -1,7 +1,7 @@
 ---
 id: skill-the-core-problem-rag-solves-fc47fee80d
 purpose: the core problem rag solves
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: []
 links: ["skill-what-rag-is-d7d256ff04"]
 ---

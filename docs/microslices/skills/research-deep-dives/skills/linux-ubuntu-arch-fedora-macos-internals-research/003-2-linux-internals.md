@@ -1,7 +1,7 @@
 ---
 id: skill-2-linux-internals-e407509031
 purpose: 2 linux internals
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-1-universal-os-model-caec6f7213"]
 links: ["skill-3-linux-languages-and-programming-68a24d3393"]
 ---

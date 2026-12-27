@@ -1,7 +1,7 @@
 ---
 id: skill-3-batna-reservation-value-and-zopa-d951553f94
 purpose: 3 batna reservation value and zopa
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
 requires: ["skill-2-distributive-and-integrative-7e3612b4da"]
 links: ["skill-4-interests-positions-and-issues-3703017c33"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-books-and-quick-reference-fd908333d5
 purpose: 19 books and quick reference
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
 requires: ["skill-18-numbers-57b9afd62a"]
 links: ["skill-20-method-355a5c5597"]
 ---

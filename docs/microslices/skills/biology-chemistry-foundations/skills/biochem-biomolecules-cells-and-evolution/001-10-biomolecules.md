@@ -1,7 +1,7 @@
 ---
 id: skill-10-biomolecules-4b1d8c57b8
 purpose: 10 biomolecules
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
 requires: []
 links: ["skill-11-enzymes-687f0788cc"]
 ---

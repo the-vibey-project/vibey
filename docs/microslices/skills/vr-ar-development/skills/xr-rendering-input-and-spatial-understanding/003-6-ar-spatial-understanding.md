@@ -1,7 +1,7 @@
 ---
 id: skill-6-ar-spatial-understanding-94f6c56e47
 purpose: 6 ar spatial understanding
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-rendering-input-and-spatial-understanding/SKILL.md
+source: plugins/vr-ar-development/skills/xr-rendering-input-and-spatial-understanding/SKILL.md
 requires: ["skill-5-input-and-interaction-17085c4c8b"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-ros-2-and-middleware-22e45f3041
 purpose: 2 ros 2 and middleware
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
+source: plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
 requires: ["skill-1-the-stack-1b347a9e06"]
 links: ["skill-3-perception-0ad064825f"]
 ---

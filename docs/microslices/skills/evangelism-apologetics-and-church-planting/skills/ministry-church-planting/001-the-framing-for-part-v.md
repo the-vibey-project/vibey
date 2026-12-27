@@ -1,7 +1,7 @@
 ---
 id: skill-the-framing-for-part-v-2f3cb82c0a
 purpose: the framing for part v
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-church-planting/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-church-planting/SKILL.md
 requires: []
 links: ["skill-19-church-planting-models-3ecaff40ec"]
 ---

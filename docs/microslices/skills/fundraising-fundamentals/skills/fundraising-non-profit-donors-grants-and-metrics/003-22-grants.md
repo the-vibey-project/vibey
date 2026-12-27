@@ -1,7 +1,7 @@
 ---
 id: skill-22-grants-b02105fcd8
 purpose: 22 grants
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
 requires: ["skill-21-the-donor-pyramid-and-major-gifts-838c5f1b81"]
 links: ["skill-23-capital-campaigns-af407fe6ad"]
 ---

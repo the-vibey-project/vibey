@@ -1,7 +1,7 @@
 ---
 id: skill-15-backtesting-pitfalls-a65e638125
 purpose: 15 backtesting pitfalls
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-risk-costs-backtesting-and-psychology/SKILL.md
+source: plugins/trading-mechanics/skills/trading-risk-costs-backtesting-and-psychology/SKILL.md
 requires: ["skill-14-costs-and-frictions-9abd953352"]
 links: ["skill-16-psychology-and-harm-ca059d859f"]
 ---

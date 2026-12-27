@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-principle-efda402f1d
 purpose: quick reference principle
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: []
 links: ["skill-section-1-modern-framework-updates-what-changed-2024-2025-6e9007474a"]
 ---

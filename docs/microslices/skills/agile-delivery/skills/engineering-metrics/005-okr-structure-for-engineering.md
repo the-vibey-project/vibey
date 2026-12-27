@@ -1,7 +1,7 @@
 ---
 id: skill-okr-structure-for-engineering-acd02f29ea
 purpose: okr structure for engineering
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-cycle-time-breakdown-62f0c013db"]
 links: ["skill-engineering-efficiency-ratios-ab5b13fc72"]
 ---

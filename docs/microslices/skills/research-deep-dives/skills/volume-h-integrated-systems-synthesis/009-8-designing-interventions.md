@@ -1,7 +1,7 @@
 ---
 id: skill-8-designing-interventions-7ca130d298
 purpose: 8 designing interventions
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-7-communication-and-double-empathy-across-systems-34b3c5ee54"]
 links: ["skill-9-ethics-of-integration-0f0d588931"]
 ---

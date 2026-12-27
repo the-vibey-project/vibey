@@ -2,7 +2,7 @@
 ci(release): the Arch Linux image variant is published beside the Debian one, from its own tested digest
 
 ## Why
-Sub-doctrine 8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`): "Arch Linux is always the
+Sub-doctrine 8.h (`docs/governance/doctrines.md:326-333`): "Arch Linux is always the
 default sovereign operating system vibey supports ... every change is proven on it". Lane
 `gap-image-arch` adds `deploy/docker/Dockerfile.arch` and its `Image contract - … (Arch Linux)`
 steps to `ci.yml`'s `image` job, but publishes nothing. Sub-doctrine 2.b (`doctrines.md:30`)

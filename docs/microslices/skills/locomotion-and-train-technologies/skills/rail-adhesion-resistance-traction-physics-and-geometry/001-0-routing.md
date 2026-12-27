@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-ee1b6cc1dc
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
 requires: []
 links: ["skill-1-adhesion-and-resistance-c0a0e6d6f5"]
 ---

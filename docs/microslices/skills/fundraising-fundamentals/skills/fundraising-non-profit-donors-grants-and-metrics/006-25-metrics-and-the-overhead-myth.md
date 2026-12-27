@@ -1,7 +1,7 @@
 ---
 id: skill-25-metrics-and-the-overhead-myth-7c22de1c34
 purpose: 25 metrics and the overhead myth
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
 requires: ["skill-24-individual-and-recurring-giving-eb07dafd3d"]
 links: []
 ---

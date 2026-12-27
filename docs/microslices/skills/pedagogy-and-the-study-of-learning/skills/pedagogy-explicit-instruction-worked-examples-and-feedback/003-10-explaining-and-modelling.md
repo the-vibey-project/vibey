@@ -1,7 +1,7 @@
 ---
 id: skill-10-explaining-and-modelling-2ff04d6c12
 purpose: 10 explaining and modelling
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
 requires: ["skill-9-worked-examples-and-fading-9f6e709819"]
 links: ["skill-11-questioning-and-checking-understanding-a7112f5b62"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-spatial-analysis-12e2cf65fd
 purpose: 11 spatial analysis
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-spatial-analysis-remote-sensing-and-privacy/SKILL.md
+source: plugins/geospatial-software/skills/gis-spatial-analysis-remote-sensing-and-privacy/SKILL.md
 requires: []
 links: ["skill-12-remote-sensing-0c5b3a12bd"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-indicators-exact-definitions-and-how-each-one-lies-b4c978d0c8
 purpose: 6 indicators exact definitions and how each one lies
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-market-analysis-and-timing/SKILL.md
+source: plugins/home-valuation/skills/homeval-market-analysis-and-timing/SKILL.md
 requires: ["skill-5-the-market-research-procedure-the-funnel-bc701e6ac1"]
 links: ["skill-7-what-moves-the-marginal-buyer-the-demand-side-ab20dbc11e"]
 ---

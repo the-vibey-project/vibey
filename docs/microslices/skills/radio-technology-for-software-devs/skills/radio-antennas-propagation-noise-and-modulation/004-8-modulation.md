@@ -1,7 +1,7 @@
 ---
 id: skill-8-modulation-efb6fe582d
 purpose: 8 modulation
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-antennas-propagation-noise-and-modulation/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-antennas-propagation-noise-and-modulation/SKILL.md
 requires: ["skill-7-noise-and-interference-fde3733375"]
 links: ["skill-9-shannon-s-limit-1554ca7251"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-property-relations-0da03a2da2
 purpose: 5 property relations
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
 requires: ["skill-4-the-second-law-and-entropy-4954e7540e"]
 links: ["skill-6-equations-of-state-ff86e555d7"]
 ---

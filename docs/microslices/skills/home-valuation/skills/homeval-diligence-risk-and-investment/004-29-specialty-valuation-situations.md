@@ -1,7 +1,7 @@
 ---
 id: skill-29-specialty-valuation-situations-aba40ce7cd
 purpose: 29 specialty valuation situations
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
+source: plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
 requires: ["skill-28-the-income-approach-and-investment-math-46f0b9bfaf"]
 links: ["skill-30-fraud-scams-bias-and-ethics-f04fc56bf6"]
 ---

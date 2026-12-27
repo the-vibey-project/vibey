@@ -1,5 +1,9 @@
 {{- if .Values.operator.enabled }}
 {{- $fullName := include "vibey.fullname" . }}
+{{- if and .Values.operator.clusterWide .Values.operator.watchNamespace }}
+{{- fail "operator.clusterWide and operator.watchNamespace are mutually exclusive: a cluster-wide operator watches every namespace" }}
+{{- end }}
+{{- $watchNamespace := default .Release.Namespace .Values.operator.watchNamespace }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -12,29 +16,21 @@ metadata:
   name: {{ $fullName }}-operator
   labels: {{- include "vibey.labels" . | nindent 4 }}
 rules:
-  # kopf's own bookkeeping: peering for high-availability election, and
-  # events so parks show up in `kubectl describe`.
-  - apiGroups: [kopf.dev]
-    resources: [clusterkopfpeerings, kopfpeerings]
-    verbs: [list, watch, patch, get]
-  - apiGroups: [""]
-    resources: [events]
-    verbs: [create]
+  # kopf's discovery, read-only and needed in either mode: it watches CRDs
+  # to learn when the resources it serves appear, and lists namespaces to
+  # resolve the one it watches.
   - apiGroups: [apiextensions.k8s.io]
     resources: [customresourcedefinitions]
     verbs: [list, watch]
   - apiGroups: [""]
     resources: [namespaces]
     verbs: [list, watch]
-  # The resource this operator exists for. Deliberately no `delete`: the
-  # operator reconciles projects, it does not remove them, and a controller
-  # that cannot delete cannot delete the wrong thing.
-  - apiGroups: [vibey.dev]
-    resources: [vibeyprojects, vibeyprojects/status, vibeysurfaces, vibeysurfaces/status]
-    verbs: [list, watch, get, patch, update]
-  - apiGroups: [apps]
-    resources: [deployments, deployments/status]
-    verbs: [get, list, watch]
+  {{- if .Values.operator.clusterWide }}
+  - apiGroups: [kopf.dev]
+    resources: [clusterkopfpeerings]
+    verbs: [list, watch, patch, get]
+  {{- include "vibey.operatorRules" . | nindent 2 }}
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -49,6 +45,35 @@ subjects:
   - kind: ServiceAccount
     name: {{ $fullName }}-operator
     namespace: {{ .Release.Namespace }}
+{{- if not .Values.operator.clusterWide }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullName }}-operator
+  namespace: {{ $watchNamespace }}
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [kopf.dev]
+    resources: [kopfpeerings]
+    verbs: [list, watch, patch, get]
+  {{- include "vibey.operatorRules" . | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullName }}-operator
+  namespace: {{ $watchNamespace }}
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullName }}-operator
+subjects:
+  - kind: ServiceAccount
+    name: {{ $fullName }}-operator
+    namespace: {{ .Release.Namespace }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -102,9 +127,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - operator
-            {{- if .Values.operator.watchNamespace }}
+            {{- if not .Values.operator.clusterWide }}
             - --namespace
-            - {{ .Values.operator.watchNamespace | quote }}
+            - {{ $watchNamespace | quote }}
             {{- end }}
           env:
             - name: VIBEY_PG_URL
@@ -112,6 +137,20 @@ spec:
                 secretKeyRef:
                   name: {{ include "vibey.dsnSecretName" . }}
                   key: {{ include "vibey.dsnSecretKey" . }}
+            {{- /* The operator opens the same app a worker does, so it follows the transport. */}}
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: {{ .Values.surfaceLanes.transport | quote }}
+            {{- if eq .Values.surfaceLanes.transport "queue" }}
+            {{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
+            - name: VIBEY_BUS_VHOST
+              value: {{ .Values.broker.vhost | quote }}
+            - name: VIBEY_BUS_PREFIX
+              value: {{ .Values.broker.prefix | quote }}
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
+            {{- end }}
           securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
           resources: {{- toYaml .Values.operator.resources | nindent 12 }}
       {{- with .Values.nodeSelector }}

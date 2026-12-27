@@ -1,7 +1,7 @@
 ---
 id: skill-2-orientation-and-solar-design-aed6bf3bc2
 purpose: 2 orientation and solar design
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
 requires: ["skill-1-site-and-ground-investigation-32bafd6162"]
 links: ["skill-3-structural-systems-and-material-selection-a9d3b32f2f"]
 ---

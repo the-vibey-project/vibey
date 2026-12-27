@@ -1,7 +1,7 @@
 ---
 id: skill-14-delivery-and-speech-anxiety-a131f63186
 purpose: 14 delivery and speech anxiety
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
 requires: ["skill-13-expository-preaching-and-the-curse-of-knowledge-f61f0e3d71"]
 links: ["skill-15-sermon-preparation-the-weekly-rhythm-and-the-one-sentence-test-bab371f3bc"]
 ---

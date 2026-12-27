@@ -1,7 +1,7 @@
 ---
 id: skill-non-developer-paths-the-quickest-route-to-working-code-through-a-ui-298497f89a
 purpose: non developer paths the quickest route to working code through a ui
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-non-developers-and-visual-design/SKILL.md
+source: plugins/developer-experience/skills/devex-non-developers-and-visual-design/SKILL.md
 requires: []
 links: ["skill-visual-appeal-and-ease-of-use-7b9f5f9d4d"]
 ---

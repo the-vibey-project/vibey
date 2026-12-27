@@ -1,7 +1,7 @@
 ---
 id: skill-anti-patterns-to-avoid-c3f0a25a8b
 purpose: anti patterns to avoid
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-emerging-patterns-893d12ab17"]
 links: ["skill-staged-implementation-roadmap-5678f10d22"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-rigid-bodies-and-gyroscopes-b99c2bd943
 purpose: 7 rigid bodies and gyroscopes
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-rotation-rigid-bodies-and-oscillations/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-rotation-rigid-bodies-and-oscillations/SKILL.md
 requires: ["skill-6-rotation-47790d8830"]
 links: ["skill-8-oscillations-and-resonance-53bb0796b4"]
 ---

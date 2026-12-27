@@ -2,7 +2,7 @@
 feat(measure): every surface port is measured at the composition root
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): "Nothing runs unmeasured."
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): "Nothing runs unmeasured."
 `build_app` composes the twelve sovereign surface ports and hands them out unmeasured
 (`src/vibey/bootstrap.py:751-914`, yielded at `:939-950`). `bootstrap.py` is the sole composition
 root (CLAUDE.md), so wrapping each port there, once, with lane `gap-measure-surfaces-1`'s

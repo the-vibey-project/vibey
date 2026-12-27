@@ -1,7 +1,7 @@
 ---
 id: skill-16-misconceptions-f9a5e4a2b3
 purpose: 16 misconceptions
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-reference/SKILL.md
+source: plugins/chaos-theory/skills/chaos-reference/SKILL.md
 requires: []
 links: ["skill-17-numbers-ba21a1a5f6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-what-swift-actually-is-705edb21f4
 purpose: 7 what swift actually is
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
 requires: ["skill-6-correspondent-banking-40b7e2cf3d"]
 links: ["skill-8-message-formats-mt-to-iso-20022-2d848dc91f"]
 ---

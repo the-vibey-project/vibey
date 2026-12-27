@@ -1,7 +1,7 @@
 ---
 id: skill-10-captions-and-accessibility-21b26772b1
 purpose: 10 captions and accessibility
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
+source: plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
 requires: []
 links: ["skill-11-podcast-infrastructure-edc2953ab9"]
 ---

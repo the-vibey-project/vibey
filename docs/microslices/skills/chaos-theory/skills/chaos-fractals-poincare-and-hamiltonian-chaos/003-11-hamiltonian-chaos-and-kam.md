@@ -1,7 +1,7 @@
 ---
 id: skill-11-hamiltonian-chaos-and-kam-9923a346cc
 purpose: 11 hamiltonian chaos and kam
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-fractals-poincare-and-hamiltonian-chaos/SKILL.md
+source: plugins/chaos-theory/skills/chaos-fractals-poincare-and-hamiltonian-chaos/SKILL.md
 requires: ["skill-10-poincar-sections-and-symbolic-dynamics-0e3fe813d5"]
 links: []
 ---

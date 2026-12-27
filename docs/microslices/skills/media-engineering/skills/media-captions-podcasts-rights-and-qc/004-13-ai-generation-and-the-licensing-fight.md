@@ -1,7 +1,7 @@
 ---
 id: skill-13-ai-generation-and-the-licensing-fight-8d9fcbfad2
 purpose: 13 ai generation and the licensing fight
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
+source: plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
 requires: ["skill-12-metadata-identifiers-and-rights-1ea076bf16"]
 links: ["skill-14-testing-and-qc-f5a19ed54d"]
 ---

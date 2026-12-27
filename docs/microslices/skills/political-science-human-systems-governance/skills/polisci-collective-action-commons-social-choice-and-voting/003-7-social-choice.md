@@ -1,7 +1,7 @@
 ---
 id: skill-7-social-choice-71fbd69bf4
 purpose: 7 social choice
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
 requires: ["skill-6-the-commons-and-ostrom-s-correction-1ebe2be328"]
 links: ["skill-8-voting-systems-a4c95bf651"]
 ---

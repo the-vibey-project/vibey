@@ -1,7 +1,7 @@
 ---
 id: skill-design-process-by-scale-c476d426c3
 purpose: design process by scale
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-design-as-decision-making-96593e366c"]
 links: ["skill-principles-as-contextual-heuristics-5122902a99"]
 ---

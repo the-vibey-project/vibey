@@ -1,7 +1,7 @@
 ---
 id: skill-10-biomechanics-5edaa27425
 purpose: 10 biomechanics
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
 requires: []
 links: ["skill-11-biomaterials-5d07363d2e"]
 ---

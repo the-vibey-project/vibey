@@ -1,7 +1,7 @@
 ---
 id: skill-2-threat-model-parties-assets-and-the-trust-you-cannot-remove-41c68db807
 purpose: 2 threat model parties assets and the trust you cannot remove
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-1-what-confidential-inference-is-and-what-it-is-not-eaa6c32a35"]
 links: ["skill-3-trusted-execution-cpu-confidential-vms-and-enclaves-5ff5798053"]
 ---

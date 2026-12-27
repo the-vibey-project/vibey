@@ -1,7 +1,7 @@
 ---
 id: skill-7-air-breathing-propulsion-72086cbbc8
 purpose: 7 air breathing propulsion
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-performance-stability-and-propulsion/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-performance-stability-and-propulsion/SKILL.md
 requires: ["skill-6-stability-and-control-ea2fc7e91a"]
 links: []
 ---

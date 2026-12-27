@@ -1,7 +1,7 @@
 ---
 id: skill-recording-provenance-3e26945010
 purpose: recording provenance
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
+source: plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
 requires: ["skill-dating-a-claim-910f97afa4"]
 links: ["skill-when-the-evidence-is-thin-e9be9ae4b1"]
 ---

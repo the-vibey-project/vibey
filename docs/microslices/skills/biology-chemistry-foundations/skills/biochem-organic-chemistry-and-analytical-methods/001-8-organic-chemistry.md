@@ -1,7 +1,7 @@
 ---
 id: skill-8-organic-chemistry-5a8011d81e
 purpose: 8 organic chemistry
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-organic-chemistry-and-analytical-methods/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-organic-chemistry-and-analytical-methods/SKILL.md
 requires: []
 links: ["skill-9-analytical-methods-and-spectroscopy-5f3ea0f15a"]
 ---

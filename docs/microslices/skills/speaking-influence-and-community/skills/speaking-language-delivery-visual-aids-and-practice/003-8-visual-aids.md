@@ -1,7 +1,7 @@
 ---
 id: skill-8-visual-aids-6a53626a76
 purpose: 8 visual aids
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-language-delivery-visual-aids-and-practice/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-language-delivery-visual-aids-and-practice/SKILL.md
 requires: ["skill-7-delivery-492c3e4d45"]
 links: ["skill-9-q-a-and-hostility-5c8ade6152"]
 ---

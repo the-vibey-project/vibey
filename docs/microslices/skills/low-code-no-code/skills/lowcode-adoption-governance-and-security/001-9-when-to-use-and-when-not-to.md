@@ -1,7 +1,7 @@
 ---
 id: skill-9-when-to-use-and-when-not-to-496245990d
 purpose: 9 when to use and when not to
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
 requires: []
 links: ["skill-10-governance-and-shadow-it-7cf26db979"]
 ---

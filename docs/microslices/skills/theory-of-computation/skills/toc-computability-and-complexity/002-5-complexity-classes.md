@@ -1,7 +1,7 @@
 ---
 id: skill-5-complexity-classes-a018974ce3
 purpose: 5 complexity classes
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
+source: plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
 requires: ["skill-4-computability-what-you-cannot-do-c1d36c8bf6"]
 links: ["skill-6-your-problem-is-np-hard-now-what-26f15bc1fa"]
 ---

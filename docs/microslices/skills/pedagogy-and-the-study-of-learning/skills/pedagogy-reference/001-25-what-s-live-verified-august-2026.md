@@ -1,7 +1,7 @@
 ---
 id: skill-25-what-s-live-verified-august-2026-98c6cfe088
 purpose: 25 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
 requires: []
 links: ["skill-26-misconceptions-d0811fd022"]
 ---

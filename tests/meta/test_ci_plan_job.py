@@ -30,15 +30,15 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github/workflows/ci.yml"
 LIMITS = REPO / "tests/meta/ci_job_limits.toml"
 OUTPUTS = {
+    "level",
+    "narrow",
+    "test_shards",
+    "compat_shards",
     "areas",
     "full",
     "tier",
-    "tools_any",
     "postgres_any",
-    "desktop_any",
-    "tools_matrix",
     "postgres_matrix",
-    "desktop_matrix",
 }
 ZEROS = "0" * 40
 
@@ -91,9 +91,7 @@ def test_the_first_step_writes_the_all_full_defaults_before_anything_else() -> N
     for line in (
         "full=true",
         "tier=full",
-        "tools_any=true",
         "postgres_any=true",
-        "desktop_any=true",
     ):
         assert line in script, line
     assert "areas=[]" in script
@@ -102,19 +100,20 @@ def test_the_first_step_writes_the_all_full_defaults_before_anything_else() -> N
 
 def test_the_checkout_is_deep_and_keeps_no_credentials() -> None:
     (checkout,) = [s for s in _steps() if str(s.get("uses", "")).startswith("actions/checkout@")]
-    assert checkout["uses"] == "actions/checkout@v4"
+    # Pinned to a commit (the `# v4` comment is not parsed), so the name is what is asserted.
+    assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"]), checkout["uses"]
     assert checkout["with"] == {"fetch-depth": 0, "persist-credentials": False}
     order = [s.get("id") or s.get("uses") for s in _steps()]
-    assert order.index("defaults") < order.index("actions/checkout@v4")
+    assert order.index("defaults") < order.index(checkout["uses"])
 
 
-def test_only_vibey_gh_is_installed_from_the_checkout() -> None:
+def test_only_the_one_package_is_installed_from_the_checkout() -> None:
     installs = [
         s["run"]
         for s in _steps()
         if s.get("id") != "defaults" and "pip install" in s.get("run", "")
     ]
-    assert installs == ["pip install -e src/vibey_tools/gh"]
+    assert installs == ["pip install -e ."]
 
 
 def test_the_matrix_defaults_are_literals_written_by_the_first_step() -> None:
@@ -125,7 +124,7 @@ def test_the_matrix_defaults_are_literals_written_by_the_first_step() -> None:
     ids = [s.get("id") for s in _steps()]
     assert "matrices" not in ids
     script = _step("defaults")["run"]
-    for key in ("tools_matrix=", "postgres_matrix=", "desktop_matrix="):
+    for key in ("postgres_matrix=",):
         assert key in script
     # (the literals themselves mention `pip install`: they are data, never run by this step)
     assert "vibey-gh ci-" not in script.replace("`vibey-gh ci-matrix", ""), (
@@ -143,13 +142,13 @@ def test_no_workflow_expression_is_interpolated_into_a_script() -> None:
 
 def test_every_output_falls_through_from_the_cli_to_the_defaults() -> None:
     pattern = re.compile(
-        r"^\$\{\{ steps\.cli\.outputs\.(\w+) \|\| steps\.(defaults)\.outputs\.(\w+) \}\}$"
+        r"^\$\{\{ steps\.(cli|select)\.outputs\.(\w+) \|\| steps\.defaults\.outputs\.(\w+) \}\}$"
     )
     for name, expression in _plan()["outputs"].items():
         match = pattern.match(expression)
         assert match, f"{name}: {expression}"
-        assert match.group(1) == match.group(3) == name
-        assert match.group(2) == "defaults"
+        assert match.group(2) == match.group(3) == name
+        assert match.group(1) == ("select" if name == "narrow" else "cli"), name
 
 
 def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
@@ -164,19 +163,28 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
     assert consumers - {"ci-result"} == {
         "noloss",
         "postgres-compatibility",
-        "tools",
-        "tools-lint",
-        "krypton-app",
-        "vibey-core",
-        "app",
-        "vscode-extension-ubuntu",
-        "vscode-extension-macos",
-        "desktop",
+        "python-compatibility",
+        "linux-platform",
+        "docs",
         "image",
+        "image-arm64",
+        "tests",
+        "gates",
         "chart",
         "cluster-smoke",
+        "installer-smoke-arch",
+        "installer-smoke-macos",
+        "arch-install",
+        "tests-arch",
+        "gates-arch",
+        "tests-macos",
+        "gates-macos",
+        # The nightly's two (SP1-B Task 4, tests/meta/test_ci_nightly.py): `lint` reads `tier`
+        # on a schedule only, and `nightly-report` runs on a schedule only.
+        "lint",
+        "nightly-report",
     }
-    assert "gates" not in consumers and "lint" not in consumers and "uv-lock" not in consumers
+    assert "uv-lock" not in consumers
 
 
 # --- the shell of the `vibey-gh ci-areas` step, executed -----------------------------------
@@ -187,7 +195,10 @@ def _run_cli_step(tmp_path: Path, env: dict[str, str]) -> tuple[list[str], str, 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "vibey-gh").write_text(
-        '#!/bin/bash\nprintf "%s\\n" "$@" > "$STUB_ARGS"\n'
+        "#!/bin/bash\n"
+        'if [ "$1" = "gates" ]; then printf "%s\\n" "$@" > "$STUB_ARGS.gates"; '
+        'echo "level=feature"; exit 0; fi\n'
+        'printf "%s\\n" "$@" > "$STUB_ARGS"\n'
         'echo "areas=[\\"docs\\"]"\necho "full=false"\necho "tier=pr"\n'
         'echo "reason: stub" >&2\n',
         encoding="utf-8",
@@ -259,7 +270,21 @@ CASES: list[tuple[str, dict[str, str], list[str]]] = [
         ["ci-areas", "--event", "merge_group", "--base", "b3", "--head", "h3"],
     ),
     ("workflow_dispatch", {}, ["ci-areas", "--event", "workflow_dispatch"]),
-    ("schedule", {}, ["ci-areas", "--event", "schedule"]),
+    (
+        "schedule",
+        {"PUSH_AFTER": "h5", "PUSH_REF_NAME": "develop", "LAST_GREEN": "g5"},
+        [
+            "ci-areas",
+            "--event",
+            "schedule",
+            "--head",
+            "h5",
+            "--base-ref",
+            "develop",
+            "--last-green",
+            "g5",
+        ],
+    ),
 ]
 
 
@@ -272,6 +297,9 @@ def test_each_event_passes_exactly_its_own_arguments(
     assert argv == expected
     assert "tier=pr" in text.split("--output--")[1], "the CLI's lines reach $GITHUB_OUTPUT"
     assert "reason: stub" in text, "the CLI's reasons reach the step summary"
+    assert "level=feature" in text.split("--output--")[1], "the gate level reaches the outputs"
+    level_argv = (tmp_path / "args.gates").read_text(encoding="utf-8").split()
+    assert level_argv[:4] == ["gates", "level", "--event", event]
 
 
 def test_the_merge_group_summary_prints_the_base_and_head_it_used(tmp_path: Path) -> None:
@@ -343,3 +371,4 @@ def test_the_cli_step_reads_every_github_value_from_env() -> None:
     assert env["PUSH_REF_NAME"] == "${{ github.ref_name }}"
     assert env["MQ_BASE_SHA"] == "${{ github.event.merge_group.base_sha }}"
     assert env["MQ_HEAD_SHA"] == "${{ github.event.merge_group.head_sha }}"
+    assert env["LAST_GREEN"] == "${{ steps.watermark.outputs.last_green }}"

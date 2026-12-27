@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-farm-to-food-chain-0df06c8c3f
 purpose: 1 the farm to food chain
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-executive-synthesis-fff5451253"]
 links: ["skill-2-food-safety-as-a-production-system-35edf8d1f6"]
 ---

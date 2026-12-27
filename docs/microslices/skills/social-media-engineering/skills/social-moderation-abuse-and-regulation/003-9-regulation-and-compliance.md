@@ -1,7 +1,7 @@
 ---
 id: skill-9-regulation-and-compliance-16c6366c59
 purpose: 9 regulation and compliance
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-moderation-abuse-and-regulation/SKILL.md
+source: plugins/social-media-engineering/skills/social-moderation-abuse-and-regulation/SKILL.md
 requires: ["skill-8-spam-bots-and-abuse-a36b61dcc5"]
 links: []
 ---

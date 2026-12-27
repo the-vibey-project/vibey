@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-4559038877
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
 requires: ["skill-15-anti-patterns-987d3017a6"]
 links: ["skill-17-currency-snapshot-verified-august-2026-1ffb29cd74"]
 ---

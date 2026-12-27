@@ -1,7 +1,7 @@
 ---
 id: skill-8-inverters-renewables-and-the-inertia-problem-fdb0fa2f76
 purpose: 8 inverters renewables and the inertia problem
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
+source: plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
 requires: []
 links: ["skill-9-storage-527b705108"]
 ---

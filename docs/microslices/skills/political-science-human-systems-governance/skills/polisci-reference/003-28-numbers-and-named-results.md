@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-and-named-results-da03794bd2
 purpose: 28 numbers and named results
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
 requires: ["skill-27-misconceptions-bea1b52073"]
 links: ["skill-29-books-and-sources-e95724d972"]
 ---

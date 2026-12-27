@@ -1,7 +1,7 @@
 ---
 id: skill-avoiding-plagiarism-the-patchwriting-trap-ae882a6899
 purpose: avoiding plagiarism the patchwriting trap
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-academic-writing-standards-97d8cf2247"]
 links: ["skill-source-evaluation-f82d189f89"]
 ---

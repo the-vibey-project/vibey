@@ -1,7 +1,7 @@
 ---
 id: skill-6-family-systems-cf4689c6f4
 purpose: 6 family systems
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
+source: plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
 requires: []
 links: ["skill-7-family-roles-and-life-stages-83c7345047"]
 ---

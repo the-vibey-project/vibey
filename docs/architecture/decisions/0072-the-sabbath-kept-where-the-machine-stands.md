@@ -17,7 +17,7 @@ Sub-doctrine 8.i (ratified 2026-09-22) says that from sundown Friday to sundown 
 nothing in this family writes, merges, tests or ships code; that the merge train does not
 run and `promote-to-main` does not fire; that held work is paused, not failed and not
 silently dropped (10.f). Nothing in `src/` read the day of the week: `grep -rniE
-"weekday|sabbath|isoweekday" src/vibey src/vibey_tools/gh/vibey_gh` found only the canon
+"weekday|sabbath|isoweekday" src/vibey src/vibey/infrastructure/gh` found only the canon
 text. The spec `docs/plans/qwenstorm-3.0.0/specs/gap-sabbath-window-guard.md` proposed a
 declared, wide wall-clock window for vibey-gh alone.
 

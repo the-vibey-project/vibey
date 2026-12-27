@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-303cd24a21
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
 requires: ["skill-29-quick-reference-325ac9af9f"]
 links: []
 ---

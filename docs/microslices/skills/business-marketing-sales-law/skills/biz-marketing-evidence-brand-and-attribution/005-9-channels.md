@@ -1,7 +1,7 @@
 ---
 id: skill-9-channels-4a6b813015
 purpose: 9 channels
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-marketing-evidence-brand-and-attribution/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-marketing-evidence-brand-and-attribution/SKILL.md
 requires: ["skill-8-measurement-and-attribution-ef43132267"]
 links: []
 ---

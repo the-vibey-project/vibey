@@ -1,7 +1,7 @@
 ---
 id: skill-15-gaap-vs-ifrs-93694b1201
 purpose: 15 gaap vs ifrs
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
 requires: []
 links: ["skill-16-audit-and-controls-6862baa41a"]
 ---

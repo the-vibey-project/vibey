@@ -10,13 +10,13 @@ This is lane 4 of 4 of `roadmap-134-cost-integral`:
 - `-p3` gave `OperationEstimate` a `MeasuredCost`.
 
 Nothing reads the ledger for `estimate` yet. `OperationEstimator.estimate`
-(`src/vibey_tools/gh/vibey_gh/operation_estimate.py:119-152`) builds the report with no cost,
+(`src/vibey/infrastructure/gh/operation_estimate.py:119-152`) builds the report with no cost,
 and the module docstring still says "Cost is `unknown`. Neither paid-lane spend nor local
 generation-seconds reach this command yet" (`:22-23`).
 
 The ledger to read already has one declared home: `[estimate.forecast] billing_ledger`. The
 forecast resolves it at `vibey_gh/cli.py:841-844` and reads it with `BillingLedgerReader`
-(`:845`). Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`) and 12.c (`:455`): the
+(`:845`). Sub-doctrine 10.e (`docs/governance/doctrines.md:417`) and 12.c (`:455`): the
 estimate reads the same key through the same reader, with no second key and no second
 reader. The conductor writes that file (`roadmap-134-billing-ledger-export`).
 
@@ -58,9 +58,9 @@ Reading a local file leaves the machine, so the estimate's offline default
    This mirrors the forecast's flag (`:1711-1715`).
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/operation_estimate.py` (220 lines; `edit_file` only).
-- `src/vibey_tools/gh/vibey_gh/cli.py` (long: `edit_file` only; the two sites above).
-- `src/vibey_tools/gh/test/test_operation_estimate.py`: in `_estimator` (`:55-75`), add the
+- `src/vibey/infrastructure/gh/operation_estimate.py` (220 lines; `edit_file` only).
+- `src/vibey/cli/gh/cli.py` (long: `edit_file` only; the two sites above).
+- `tests/infrastructure/gh/test_operation_estimate.py`: in `_estimator` (`:55-75`), add the
   parameter `billing_ledger: Path | None = None` and pass `billing_ledger=billing_ledger`. Then
   append the tests below. Change no other line.
 
@@ -75,11 +75,11 @@ Reading a local file leaves the machine, so the estimate's offline default
       `cost.measured.paid_dollars == 2.5`, `generation_seconds == 2.0` and `cost.value is None`.
 - [ ] An absent ledger is a named problem in the report, never a zero, and the exit code is
       unchanged.
-- [ ] Zero new runtime dependencies (`src/vibey_tools/gh/pyproject.toml:30`). The whole suite
+- [ ] Zero new runtime dependencies (`pyproject.toml:30`). The whole suite
       passes at its 100% branch floor.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_operation_estimate.py`. Add a helper
+Append to `tests/infrastructure/gh/test_operation_estimate.py`. Add a helper
 `_billing(path, *records)` that writes `{"shard": {}}` and then one `json.dumps(record)` line
 per record. `BillingLedgerReader` skips any line with a `"shard"` key
 (`vibey_gh/estimate_ledger.py:72-73`).
@@ -99,12 +99,12 @@ per record. `BillingLedgerReader` skips any line with a `"shard"` key
   is 3.
 
 ## Checks the lane must run (all must pass)
-The focused run passes `--no-cov`: the tenant's `addopts` (`src/vibey_tools/gh/pyproject.toml:66-71`)
+The focused run passes `--no-cov`: the tenant's `addopts` (`pyproject.toml:66-71`)
 enforce the 100% floor, which only the whole suite can meet.
 
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_operation_estimate.py test/test_estimate_ledger.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_operation_estimate.py test/test_estimate_ledger.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
 

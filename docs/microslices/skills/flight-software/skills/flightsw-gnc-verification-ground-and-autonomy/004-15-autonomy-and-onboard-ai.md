@@ -1,7 +1,7 @@
 ---
 id: skill-15-autonomy-and-onboard-ai-86c34ad723
 purpose: 15 autonomy and onboard ai
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
+source: plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
 requires: ["skill-14-ground-segment-6abbbf1445"]
 links: ["skill-16-failure-case-studies-ea6529494f"]
 ---

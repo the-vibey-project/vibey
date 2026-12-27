@@ -1,7 +1,7 @@
 ---
 id: skill-7-governance-what-the-v30-fight-taught-2025-contested-ca7068edee
 purpose: 7 governance what the v30 fight taught 2025 contested
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: ["skill-6-developing-on-bitcoin-89b6bc1d2d"]
 links: ["skill-sources-as-of-16-sep-2026-008bf5bc39"]
 ---

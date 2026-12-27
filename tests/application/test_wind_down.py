@@ -12,27 +12,31 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import StopSummary
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import RotationHandoffService
-from vibey.application.wind_down import WindDownOrchestrator, _budget_from_events
-from vibey.application.worker import Park, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import HandoffEnvelope, HandoffReason, LedgerRef
-from vibey.domain.job import JobState
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-    digest_range,
+from tests.fakes.ledger import InMemoryHandoffStore
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.contracts.stop_summary import StopSummary
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.rotation_handoff_service import RotationHandoffService
+from vibey.application.engine.services.wind_down_orchestrator import WindDownOrchestrator
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.handoff_reason import HandoffReason
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
+from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -57,7 +61,7 @@ def _event(project_id: UUID, seq: int, kind: EventKind, payload: dict[str, objec
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -92,23 +96,6 @@ def _ledger_events(project_id: UUID, *, question_text: str) -> tuple[LedgerEvent
     )
 
 
-class _FakeLedgerReader:
-    def __init__(self, events: tuple[LedgerEvent, ...]) -> None:
-        self._events = events
-
-    async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        return self._events
-
-
-class _FakeHandoffStore:
-    def __init__(self) -> None:
-        self.envelopes: list[HandoffEnvelope] = []
-
-    async def record(self, envelope: HandoffEnvelope) -> UUID:
-        self.envelopes.append(envelope)
-        return envelope.handoff_id
-
-
 class _RecordingLedgerWriter:
     def __init__(self) -> None:
         self.calls: list[tuple[int, Path]] = []
@@ -123,7 +110,7 @@ class _RecordingLedgerWriter:
             from_seq=ordered[0].seq,
             to_seq=ordered[-1].seq,
             event_count=len(ordered),
-            digest=digest_range(ordered),
+            digest=Ledger.digest_range(ordered),
         )
 
 
@@ -133,20 +120,20 @@ async def _orchestrator(
     *,
     tracer: TelemetryTracer | None = None,
     metrics: TelemetryMetrics | None = None,
-) -> tuple[WindDownOrchestrator, _FakeHandoffStore, FakeJobRepository, _RecordingLedgerWriter]:
+) -> tuple[WindDownOrchestrator, InMemoryHandoffStore, FakeJobRepository, _RecordingLedgerWriter]:
     health_repo = FakeEngineHealthRepository()
     for engine_id in (EngineId.CLAUDELOOP, EngineId.CODEXLOOP):
         await health_repo.upsert(_healthy_record(project_id, engine_id))
     selector = EngineSelector(
         health_service=EngineHealthService(health_repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
-    handoffs = _FakeHandoffStore()
+    handoffs = InMemoryHandoffStore()
     jobs = FakeJobRepository()
     writer = _RecordingLedgerWriter()
     orchestrator = WindDownOrchestrator(
-        ledger=_FakeLedgerReader(events),
+        ledger=InMemoryLedgerRepository(stored=events),
         handoff_service=RotationHandoffService(selector),
         handoffs=handoffs,
         jobs=jobs,
@@ -344,7 +331,7 @@ def test_budget_from_events_ignores_non_numeric_payloads() -> None:
     events = _ledger_events(project_id, question_text="q") + (
         _event(project_id, 7, EventKind.BUDGET_SPENT, {"dollars": "bad", "turns": "bad"}),
     )
-    budget = _budget_from_events(events)
+    budget = WindDownOrchestrator.budget_from_events(events)
     assert budget.dollars_spent == 0.25
     assert budget.turns_spent == 3
     assert budget.max_turns is None
@@ -381,7 +368,108 @@ async def test_a_kind_this_vibey_does_not_know_is_handed_on_whole(tmp_path: Path
     assert len(writer.written) == len(events)
     (envelope,) = handoffs.envelopes
     assert envelope.gate.ok
-    assert envelope.ledger_ref.digest == digest_range(events)
+    assert envelope.ledger_ref.digest == Ledger.digest_range(events)
     # The spend-shaped payload is not spend this vibey can account for.
     assert envelope.budget.dollars_spent == 0.25
     assert envelope.budget.turns_spent == 3
+
+
+# --- the run inputs the outgoing run was given (SP-LOOPS Phase 3c, Task 7) ---------------------
+
+D_PASTE, D_FILE = "a" * 64, "b" * 64
+
+
+def _given_event(project_id: UUID, seq: int, job_id: UUID, digests: object) -> LedgerEvent:
+    payload = {"artifact_type": "vibey_run_inputs_given", "run_id": "r", "digests": digests}
+    return replace(
+        _event(project_id, seq, EventKind.ARTIFACT_PRODUCED, payload),
+        job_id=job_id,
+        provenance=Provenance.TRUSTED,
+    )
+
+
+async def _wind_down_with(
+    tmp_path: Path, project_id: UUID, extra: tuple[LedgerEvent, ...], job: object
+) -> tuple[object, FakeJobRepository, InMemoryHandoffStore]:
+    events = _ledger_events(project_id, question_text="cap retries at 5?") + extra
+    orchestrator, handoffs, jobs, _ = await _orchestrator(project_id, events)
+    outcome = await orchestrator.execute(
+        job=job,  # type: ignore[arg-type]
+        worktree_path=tmp_path,
+        engine_id=EngineId.CLAUDELOOP,
+        effort=Effort.LOW,
+        stop=_STOP,
+    )
+    return outcome, jobs, handoffs
+
+
+async def test_the_follow_up_payload_pins_the_inputs_the_outgoing_run_was_given(
+    tmp_path: Path,
+) -> None:
+    project_id = uuid4()
+    job = _wind_down_job(project_id)
+    other = uuid4()
+    outcome, jobs, _ = await _wind_down_with(
+        tmp_path,
+        project_id,
+        (
+            _given_event(project_id, 7, job.id, [D_PASTE]),
+            _given_event(project_id, 8, job.id, [D_PASTE, D_FILE]),
+            _given_event(project_id, 9, other, ["c" * 64]),
+        ),
+        job,
+    )
+    assert isinstance(outcome, Success)
+    follow_up = next(j for j in jobs._jobs.values() if j.state is JobState.READY)
+    assert follow_up.payload["handoff_input_digests"] == [D_PASTE, D_FILE]
+
+
+async def test_a_run_given_no_inputs_pins_an_empty_list(tmp_path: Path) -> None:
+    project_id = uuid4()
+    outcome, jobs, _ = await _wind_down_with(tmp_path, project_id, (), _wind_down_job(project_id))
+    assert isinstance(outcome, Success)
+    follow_up = next(j for j in jobs._jobs.values() if j.state is JobState.READY)
+    assert follow_up.payload["handoff_input_digests"] == []
+
+
+async def test_the_seed_prompt_bytes_are_unchanged_by_the_pin(tmp_path: Path) -> None:
+    from vibey.application.engine.services.seed_prompt import SeedPrompt
+
+    project_id = uuid4()
+    job = _wind_down_job(project_id)
+    outcome, jobs, handoffs = await _wind_down_with(
+        tmp_path, project_id, (_given_event(project_id, 7, job.id, [D_PASTE]),), job
+    )
+    assert isinstance(outcome, Success)
+    (envelope,) = handoffs.envelopes
+    assert envelope.gate.ok
+    follow_up = next(j for j in jobs._jobs.values() if j.state is JobState.READY)
+    assert follow_up.payload["seed_prompt"] == SeedPrompt.render_seed_prompt(envelope.brief)
+    assert D_PASTE not in follow_up.payload["seed_prompt"]
+
+
+async def test_a_given_event_that_cannot_be_pinned_parks_before_anything_is_recorded(
+    tmp_path: Path,
+) -> None:
+    project_id = uuid4()
+    job = _wind_down_job(project_id)
+    outcome, jobs, handoffs = await _wind_down_with(
+        tmp_path, project_id, (_given_event(project_id, 7, job.id, ["not-hex"]),), job
+    )
+    assert isinstance(outcome, Park)
+    assert outcome.request.kind == "handoff_gate_failed"
+    assert "cannot be pinned" in outcome.request.prompt
+    assert handoffs.envelopes == []
+    assert not [j for j in jobs._jobs.values() if j.state is JobState.READY]
+
+
+async def test_the_pin_is_found_by_job_even_under_another_cycle(tmp_path: Path) -> None:
+    """Review N7: the given event carries the project's cycle, which can differ from the job's;
+    the pin is matched on the job id alone, so it is never silently empty."""
+    project_id = uuid4()
+    job = _wind_down_job(project_id)
+    given = replace(_given_event(project_id, 7, job.id, [D_PASTE]), cycle=job.cycle + 1)
+    outcome, jobs, _ = await _wind_down_with(tmp_path, project_id, (given,), job)
+    assert isinstance(outcome, Success)
+    follow_up = next(j for j in jobs._jobs.values() if j.state is JobState.READY)
+    assert follow_up.payload["handoff_input_digests"] == [D_PASTE]

@@ -1,7 +1,7 @@
 ---
 id: skill-troubleshooting-toolkit-755d8d90b7
 purpose: troubleshooting toolkit
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-performance-metrics-b09b968337"]
 links: ["skill-the-thread-connecting-everything-5cb90e2f0a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-fac101d625
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
 requires: ["skill-25-what-s-live-verified-august-2026-1917266cea"]
 links: ["skill-27-numbers-48426d6cf8"]
 ---

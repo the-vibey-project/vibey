@@ -1,7 +1,7 @@
 ---
 id: skill-threat-modeling-reference-stride-applied-to-ai-agents-6b9d6c6fee
 purpose: threat modeling reference stride applied to ai agents
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-8-10-point-agentic-security-design-checklist-9a315ee0f1"]
 links: ["skill-rag-security-pattern-d327e92958"]
 ---

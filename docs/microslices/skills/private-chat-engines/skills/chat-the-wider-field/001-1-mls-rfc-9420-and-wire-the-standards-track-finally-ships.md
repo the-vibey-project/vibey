@@ -1,7 +1,7 @@
 ---
 id: skill-1-mls-rfc-9420-and-wire-the-standards-track-finally-ships-e64265a4dd
 purpose: 1 mls rfc 9420 and wire the standards track finally ships
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: []
 links: ["skill-2-whatsapp-the-default-e2ee-of-the-planet-now-partially-pried-open-3a3336804e"]
 ---

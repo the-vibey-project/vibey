@@ -1,7 +1,7 @@
 ---
 id: skill-14-stimulation-and-intervention-d3dcdd0419
 purpose: 14 stimulation and intervention
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
 requires: ["skill-13-neural-engineering-methods-d0864610d3"]
 links: []
 ---

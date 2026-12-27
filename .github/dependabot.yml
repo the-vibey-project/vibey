@@ -13,6 +13,14 @@ updates:
     # Dependabot cannot ignore a FILE, only a dependency, so these names are the
     # actions the managed templates pin. Actions absent from this list are still
     # bumped normally wherever you use them.
+    #
+    # The same limit applies to the hand-written workflows: their SHA pins of these
+    # five actions (actions/checkout, actions/download-artifact, actions/setup-python,
+    # actions/upload-artifact, astral-sh/setup-uv) are NOT bumped by Dependabot either.
+    # `vibey-gh pin-actions --refresh` moves those pins to the current commit of their
+    # `# <ref>` comment, and pin-freshness.yml opens one issue weekly while any pin is
+    # stale ([pin_actions] in .vibey-gh.toml). The managed ones change only by upgrading
+    # vibey-gh.
     ignore:
       - dependency-name: actions/checkout
       - dependency-name: actions/configure-pages
@@ -24,3 +32,20 @@ updates:
       - dependency-name: anthropics/claude-code-action
       - dependency-name: astral-sh/setup-uv
       - dependency-name: oras-project/setup-oras
+  # The two container bases in the Dockerfile are pinned by digest; this keeps the
+  # digests moving instead of freezing them.
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule:
+      interval: weekly
+    # Digest updates of the same tag are wanted; a new Python minor or major is not. The
+    # virtualenv is built in the `uv` image's Python (3.12) and copied into the `python`
+    # runtime image, so the two must stay on the same minor version, and a bump of the runtime
+    # alone (3.12 to 3.15, #1920) broke the image: `ModuleNotFoundError: No module named
+    # 'vibey'`. Moving Python is a deliberate change to both stages, the pip paths in the
+    # Dockerfile and `requires-python`, so it is made by hand, not proposed weekly.
+    ignore:
+      - dependency-name: python
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major

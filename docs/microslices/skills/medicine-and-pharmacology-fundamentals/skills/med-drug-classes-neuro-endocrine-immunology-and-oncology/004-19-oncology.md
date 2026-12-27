@@ -1,7 +1,7 @@
 ---
 id: skill-19-oncology-26d6f7a6a5
 purpose: 19 oncology
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-neuro-endocrine-immunology-and-oncology/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-neuro-endocrine-immunology-and-oncology/SKILL.md
 requires: ["skill-18-immunology-and-biologics-66a3b18353"]
 links: []
 ---

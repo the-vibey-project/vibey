@@ -1,7 +1,7 @@
 ---
 id: skill-dora-metrics-2024-benchmarks-816dddc4e1
 purpose: dora metrics 2024 benchmarks
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-ai-coding-governance-in-agile-64833efdea"]
 links: ["skill-owasp-samm-integration-7057e84fe8"]
 ---

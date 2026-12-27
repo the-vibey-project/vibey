@@ -1,7 +1,7 @@
 ---
 id: skill-staged-implementation-roadmap-2f911cf846
 purpose: staged implementation roadmap
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-data-mesh-what-actually-works-38b4ee810c"]
 links: []
 ---

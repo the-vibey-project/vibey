@@ -1,7 +1,7 @@
 ---
 id: skill-9-accommodation-ebb475d144
 purpose: 9 accommodation
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-airfare-flights-points-accommodation-and-booking-order/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-airfare-flights-points-accommodation-and-booking-order/SKILL.md
 requires: ["skill-8-points-and-miles-honestly-9c89b18abf"]
 links: ["skill-10-ground-transport-b7eb88792e"]
 ---

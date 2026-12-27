@@ -1,7 +1,7 @@
 ---
 id: skill-azure-ai-search-deep-dive-91a7480313
 purpose: azure ai search deep dive
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-rag-evaluation-489316c9f0"]
 links: ["skill-ai-agent-fundamentals-b3879d5844"]
 ---

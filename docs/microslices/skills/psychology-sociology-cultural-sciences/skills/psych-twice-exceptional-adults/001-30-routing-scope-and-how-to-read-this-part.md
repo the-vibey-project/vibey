@@ -1,7 +1,7 @@
 ---
 id: skill-30-routing-scope-and-how-to-read-this-part-2ef479b55b
 purpose: 30 routing scope and how to read this part
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: []
 links: ["skill-31-defining-giftedness-competing-definitions-and-why-it-matters-2795624ef3"]
 ---

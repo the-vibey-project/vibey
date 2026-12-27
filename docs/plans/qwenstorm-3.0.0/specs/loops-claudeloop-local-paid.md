@@ -10,7 +10,7 @@ adapter, declared-only** — the operator's ruling of 2026-09-22. Claude Code is
 paid-side even when its model is local. Its descriptor's tier becomes PAID, it leaves
 sovereignloop's pool and its feature switch, and it runs only when `[engines].enabled` or
 `--engines` names it." `STORM-CONTEXT.md` ("Operator rulings") repeats the ruling, and
-sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-135`) keeps paid adapters
+sub-doctrine 8.b (`docs/governance/doctrines.md:120-135`) keeps paid adapters
 declared-only.
 
 At integration `d3b4a388` claudeloop-local is sovereign-side and switch-driven:

@@ -1,7 +1,7 @@
 ---
 id: skill-9-parenting-4283f55326
 purpose: 9 parenting
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
+source: plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
 requires: ["skill-8-child-development-edc16004ee"]
 links: []
 ---

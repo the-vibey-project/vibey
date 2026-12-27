@@ -1,7 +1,7 @@
 ---
 id: skill-3-what-reform-changed-700eec5223
 purpose: 3 what reform changed
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
 requires: ["skill-2-why-these-fields-are-hard-3fe1250632"]
 links: []
 ---

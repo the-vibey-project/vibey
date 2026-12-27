@@ -1,7 +1,7 @@
 ---
 id: skill-12-audio-interfaces-0a99455689
 purpose: 12 audio interfaces
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-audio-printers-storage-controllers-and-haptics/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-audio-printers-storage-controllers-and-haptics/SKILL.md
 requires: []
 links: ["skill-13-printers-and-scanners-dc0ca49b59"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-source-tiers-b4921561f5
 purpose: source tiers
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
+source: plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
 requires: ["skill-constructing-the-search-1458ae774e"]
 links: ["skill-dating-a-claim-910f97afa4"]
 ---

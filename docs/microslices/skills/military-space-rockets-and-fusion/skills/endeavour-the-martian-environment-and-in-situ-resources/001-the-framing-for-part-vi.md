@@ -1,7 +1,7 @@
 ---
 id: skill-the-framing-for-part-vi-5fd3c02544
 purpose: the framing for part vi
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
 requires: []
 links: ["skill-29-the-martian-environment-engineering-parameters-34a90f1f1b"]
 ---

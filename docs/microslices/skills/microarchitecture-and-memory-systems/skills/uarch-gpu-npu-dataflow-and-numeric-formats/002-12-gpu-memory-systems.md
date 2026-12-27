@@ -1,7 +1,7 @@
 ---
 id: skill-12-gpu-memory-systems-f3c1f929b2
 purpose: 12 gpu memory systems
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-gpu-npu-dataflow-and-numeric-formats/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-gpu-npu-dataflow-and-numeric-formats/SKILL.md
 requires: ["skill-11-gpu-microarchitecture-b7d127b156"]
 links: ["skill-13-npus-and-dataflow-architectures-2b6c89ea98"]
 ---

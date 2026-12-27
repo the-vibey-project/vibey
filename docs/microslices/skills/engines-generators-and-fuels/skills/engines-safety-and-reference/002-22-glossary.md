@@ -1,7 +1,7 @@
 ---
 id: skill-22-glossary-82df7851df
 purpose: 22 glossary
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-safety-and-reference/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-safety-and-reference/SKILL.md
 requires: ["skill-21-safety-the-things-that-kill-728f5eb5d6"]
 links: ["skill-23-further-reading-the-books-that-actually-teach-this-d9c0c55bc9"]
 ---

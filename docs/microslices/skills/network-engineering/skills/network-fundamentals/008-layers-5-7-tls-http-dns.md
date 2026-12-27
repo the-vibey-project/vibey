@@ -1,7 +1,7 @@
 ---
 id: skill-layers-5-7-tls-http-dns-d019076848
 purpose: layers 5 7 tls http dns
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-the-tcp-three-way-handshake-129c809616"]
 links: ["skill-network-devices-roles-and-layers-e7d53f5d8a"]
 ---

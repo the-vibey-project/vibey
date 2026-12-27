@@ -1,7 +1,7 @@
 ---
 id: skill-10-mice-and-pointing-devices-7cb9241541
 purpose: 10 mice and pointing devices
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-buses-pcie-hid-keyboards-mice-and-displays/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-buses-pcie-hid-keyboards-mice-and-displays/SKILL.md
 requires: ["skill-9-keyboards-16c2ba5598"]
 links: ["skill-11-displays-ace928c986"]
 ---

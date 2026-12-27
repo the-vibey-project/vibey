@@ -1,7 +1,7 @@
 ---
 id: skill-17-misconceptions-61db452df3
 purpose: 17 misconceptions
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-reference/SKILL.md
+source: plugins/game-theory/skills/gametheory-reference/SKILL.md
 requires: []
 links: ["skill-18-formulas-and-facts-39cc1816e4"]
 ---

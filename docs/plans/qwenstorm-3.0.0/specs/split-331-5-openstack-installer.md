@@ -5,7 +5,7 @@ feat(install): the OpenStack CLI and its Heat plugin are an opt-in dependency on
 
 ## Why
 `vibey worker --cloud cli` with `[deploy].target = "openstack"` (the sovereign cloud default,
-sub-doctrine 8.b, `src/vibey_tools/gh/docs/doctrines.md:136-137`) drives `openstack stack create|update|show|delete`
+sub-doctrine 8.b, `docs/governance/doctrines.md:136-137`) drives `openstack stack create|update|show|delete`
 (lane `split-331-2-openstack-cli-adapter`), but nothing installs the `openstack` CLI, and
 `openstack stack` exists only when the Heat client plugin is installed beside the base client. The
 operator's standard (2026-09-22) is that `vibey install` installs everything a developer needs on

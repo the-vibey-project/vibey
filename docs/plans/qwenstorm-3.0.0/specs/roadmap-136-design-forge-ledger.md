@@ -8,9 +8,9 @@ Issue #136 (rewrite: `issue-audit/updates/136.md`, "Proposed child issues" 6) ma
 `src/vibey/infrastructure/` behind an application port, with an in-memory fake, through the ORM
 seam. The gap, verified at integration `4317cff6`:
 - The snapshot writes files only: "writes nothing into the vibey ledger: that writer needs the
-  storage tiers of vibey#114" (`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:17-21`). The sink
+  storage tiers of vibey#114" (`src/vibey/infrastructure/gh/forge_snapshot.py:17-21`). The sink
   seam already exists as `SnapshotStoreInterface`
-  (`src/vibey_tools/gh/vibey_gh/interfaces/forge_snapshot_interface.py:130-167`), and the
+  (`src/vibey/infrastructure/gh/interfaces/forge_snapshot_interface.py:130-167`), and the
   interface module says "the vibey ledger writer is a second store" (`:11-12`).
 - `event` is per project: `project_id uuid NOT NULL REFERENCES project(id)`, a gapless per-project
   `seq`, `phase` and `correlation_id NOT NULL` (`migrations/0013_ledger_partitioning.sql:18-35`,
@@ -20,14 +20,14 @@ seam. The gap, verified at integration `4317cff6`:
   while a forge record is sealed over its payload in vibey-gh, so rewriting it later breaks its seal.
 
 Ratified law the ADR must honour: 7.c, record everything, append-only, redactions recorded
-(`src/vibey_tools/gh/docs/doctrines.md:82-91`); 7.a, searchable by anyone
+(`docs/governance/doctrines.md:82-91`); 7.a, searchable by anyone
 (`doctrines.md:72-78`); 8.b, the sovereign host holds a declared relay's state
 (`doctrines.md:179-186`); 9.b (`doctrines.md:349`); 10.e (`doctrines.md:417`); 10.f
 (`doctrines.md:419`); 12.c (`doctrines.md:455`); SD-01 §1 and §7
-(`src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md:26`, `:73`). The operator's
+(`docs/governance/sd-01-counterparties-trust-verification.md:26`, `:73`). The operator's
 standards: ORM behind interfaces (storm draft `specs/ADR-orm.md` §1, §5, §6), a registered
 in-memory fake for every new port (`specs/ADR-test-harness-fakes-amendment.md`), vibey-gh stays
-stdlib-only (`src/vibey_tools/gh/pyproject.toml:30`), new migrations take the next free number
+stdlib-only (`pyproject.toml:30`), new migrations take the next free number
 (0014 is `rmq-r08`'s, 0015 is ADR-0047's, so **0016 at this cutoff**).
 
 ## Required behaviour
@@ -142,7 +142,7 @@ The ADR carries these parts, in this order, each heading exactly as written:
     records are held in the database and are not added to the published shard
     (`LedgerShardStore`, `application/interfaces/ledger.py:149-161`), because SD-01 §7 says
     "Silence from the operator means no"
-    (`src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md:73`).
+    (`docs/governance/sd-01-counterparties-trust-verification.md:73`).
 13. `## Verification owed` — what must be proven by the lanes and by whom: the seal verifying
     after a ledger round trip; a replayed capture writing nothing; the migration applying on
     PostgreSQL 17 (integration tier); the canonical form test staying green.

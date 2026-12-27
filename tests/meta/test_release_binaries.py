@@ -78,7 +78,7 @@ def test_only_attach_writes_and_it_runs_nothing_from_the_tree() -> None:
             for scope, value in (job.get("permissions") or {}).items()
         )
     }
-    assert writers == {"attach", "nightly"}
+    assert writers == {"attach"}
     attach = spec["jobs"]["attach"]
     assert attach["if"] == "needs.plan.outputs.mode == 'publish'"
     assert attach["needs"] == ["plan", "collect"]
@@ -122,37 +122,6 @@ def test_a_dispatched_publish_must_prove_its_commit_first() -> None:
     assert "mode=skip" in mode, "a push that bumps no version attaches nothing"
 
 
-def test_a_missing_credential_is_said_and_tracked_never_a_failure() -> None:
-    job = _spec()["jobs"]["app-ios"]
-    assert job["permissions"] == {"contents": "read", "issues": "write"}
-    missing = next(step for step in job["steps"] if step.get("if") == "env.EXPO_TOKEN == ''")
-    assert "::warning::" in missing["run"] and "vibey-gh tracking-issue raise" in missing["run"]
-    assert "exit 1" not in missing["run"]
-    build = next(step for step in job["steps"] if "eas-cli" in str(step.get("run", "")))
-    assert build["if"] == "env.EXPO_TOKEN != ''"
-    assert "|| true" not in build["run"], "with the credential, a failed build stays loud"
-
-
-def test_the_nightly_writes_only_its_own_rolling_prerelease_and_runs_nothing_from_the_tree() -> (
-    None
-):
-    nightly = _spec()["jobs"]["nightly"]
-    assert nightly["if"] == "needs.plan.outputs.mode == 'nightly'"
-    assert nightly["needs"] == ["plan", "collect"]
-    uses = [step.get("uses", "") for step in nightly["steps"]]
-    assert not any(use.startswith("actions/checkout@") for use in uses)
-    assert any(use.startswith("actions/attest-build-provenance@") for use in uses)
-    script = _run(nightly)
-    assert "--prerelease --latest=false" in script  # never the release people are pointed to
-    assert "git/refs/tags/${TAG}" in script  # the one tag it moves is the declared one
-    assert "not the commit these files were built from" in script
-    # Built from the integration branch only, and only when something it ships from changed.
-    plan = _run(_spec()["jobs"]["plan"])
-    assert "schedule) mode=nightly ;;" in plan
-    assert "the nightly is built from $integration only" in plan
-    assert "release_binaries.py nightly-due" in plan
-
-
 def test_nothing_is_swallowed_in_any_build() -> None:
     for name, job in _spec()["jobs"].items():
         assert "|| true" not in _run(job), f"{name} swallows a failure"
@@ -170,7 +139,10 @@ def test_the_downloads_page_is_in_the_guides_nav_and_linked_from_the_install_sec
     guides = nav.split("  - Guides:", 1)[1].split("\n  - ", 1)[0]
     assert f"Downloads: {PAGE}" in guides
     assert (REPO / "docs" / PAGE).is_file()
-    for document, link in (("README.md", f"docs/{PAGE}"), ("docs/index.md", PAGE)):
+    for document, link in (
+        ("README.md", f"https://github.com/the-vibey-project/vibey/blob/develop/docs/{PAGE}"),
+        ("docs/index.md", PAGE),
+    ):
         text = (REPO / document).read_text(encoding="utf-8")
         install = text.split("## Install", 1)[1].split("\n## ", 1)[0]
         assert f"]({link})" in install, f"{document}'s install section does not link {link}"

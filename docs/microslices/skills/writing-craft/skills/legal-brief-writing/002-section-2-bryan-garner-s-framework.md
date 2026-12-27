@@ -1,7 +1,7 @@
 ---
 id: skill-section-2-bryan-garner-s-framework-d199067045
 purpose: section 2 bryan garner s framework
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-1-the-core-strategic-insight-63f3a52c11"]
 links: ["skill-section-3-john-roberts-as-appellate-advocate-a2100d22cc"]
 ---

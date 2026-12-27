@@ -18,9 +18,10 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HumanGateRequest, ProjectRecord
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.cli.main import app
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -36,16 +37,18 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
         await conn.execute("CREATE SCHEMA public")
     finally:
         await conn.close()
-    await TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
 
 
 def _run(*args: str) -> Result:
-    return runner.invoke(app, list(args))
+    return runner.invoke(Main.app, list(args))
 
 
 async def _seed(repo: Path, *, stale: bool = False) -> tuple[ProjectRecord, UUID]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("greeter", repo, max_cycles=3, config={})
         gate = await resources.gates.raise_gate(project.project_id, None, APPROVAL)
     if stale:
@@ -105,10 +108,10 @@ def test_dry_run_applies_only_with_remind() -> None:
 
 def test_the_doctor_counts_the_gates_nobody_will_be_told_about(tmp_path: Path) -> None:
     """Read over a pool of its own, as the application role: no build_app, no migration."""
-    from vibey.cli.gate_notices import GATE_NOTICE_DOCTOR
+    from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 
     asyncio.run(_seed(tmp_path))
-    line = asyncio.run(GATE_NOTICE_DOCTOR.line())
+    line = asyncio.run(GateNoticesSupport.gate_notice_doctor().line())
     assert line.startswith(
         "WARN gate-notices         1 gate waiting, nobody will be told: "
         "greeter 1 (notifications disabled)."

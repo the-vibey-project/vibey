@@ -1,7 +1,7 @@
 ---
 id: skill-9-personal-security-3f32e49841
 purpose: 9 personal security
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
 requires: []
 links: ["skill-10-the-hierarchy-c28c6a0c23"]
 ---

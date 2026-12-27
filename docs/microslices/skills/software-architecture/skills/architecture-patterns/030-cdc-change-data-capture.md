@@ -1,7 +1,7 @@
 ---
 id: skill-cdc-change-data-capture-3405ab4c9e
 purpose: cdc change data capture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-lambda-vs-kappa-fcaa1ad17d"]
 links: ["skill-rag-retrieval-augmented-generation-1f95ecf8dd"]
 ---

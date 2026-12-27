@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-kind-of-trip-54deda4169
 purpose: 1 what kind of trip
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
 requires: ["skill-0-routing-eefcab1569"]
 links: ["skill-2-choosing-a-destination-6c7e29717a"]
 ---

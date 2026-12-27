@@ -4,7 +4,7 @@
 feat(openstack): OpenStackCliAdapter drives Heat stacks through the `openstack` CLI
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137`) makes self-hosted OpenStack the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137`) makes self-hosted OpenStack the
 cloud default, and ADR-0042
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:61-64`)
 promises "a real `openstack` CLI adapter plus the existing in-memory default". Today the only real

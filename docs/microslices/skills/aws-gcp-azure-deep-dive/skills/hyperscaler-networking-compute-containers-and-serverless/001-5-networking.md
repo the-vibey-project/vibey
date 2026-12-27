@@ -1,7 +1,7 @@
 ---
 id: skill-5-networking-d0d3745678
 purpose: 5 networking
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-networking-compute-containers-and-serverless/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-networking-compute-containers-and-serverless/SKILL.md
 requires: []
 links: ["skill-6-compute-ebfbe0e368"]
 ---

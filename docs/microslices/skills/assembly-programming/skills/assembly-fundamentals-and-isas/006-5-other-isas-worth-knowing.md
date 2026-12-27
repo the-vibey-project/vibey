@@ -1,7 +1,7 @@
 ---
 id: skill-5-other-isas-worth-knowing-4a37752128
 purpose: 5 other isas worth knowing
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
+source: plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
 requires: ["skill-4-risc-v-158f761c5f"]
 links: []
 ---

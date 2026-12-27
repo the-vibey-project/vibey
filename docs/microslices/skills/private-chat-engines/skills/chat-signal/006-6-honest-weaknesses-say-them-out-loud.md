@@ -1,7 +1,7 @@
 ---
 id: skill-6-honest-weaknesses-say-them-out-loud-68f1fb6ffb
 purpose: 6 honest weaknesses say them out loud
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: ["skill-5-developer-perspective-bb73117d03"]
 links: ["skill-sources-this-file-280630e9a0"]
 ---

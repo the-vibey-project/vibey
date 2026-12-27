@@ -1,7 +1,7 @@
 ---
 id: skill-16-designing-a-custom-peripheral-afaea6c199
 purpose: 16 designing a custom peripheral
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
 requires: []
 links: ["skill-17-firmware-b57ef2da16"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-podcast-infrastructure-edc2953ab9
 purpose: 11 podcast infrastructure
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
+source: plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
 requires: ["skill-10-captions-and-accessibility-21b26772b1"]
 links: ["skill-12-metadata-identifiers-and-rights-1ea076bf16"]
 ---

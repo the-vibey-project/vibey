@@ -1,7 +1,7 @@
 ---
 id: skill-11-new-testament-textual-criticism-the-story-0b4a50e284
 purpose: 11 new testament textual criticism the story
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
 requires: ["skill-10-the-reasoning-external-and-internal-evidence-09313a602d"]
 links: ["skill-12-hebrew-bible-textual-criticism-cb29afce5e"]
 ---

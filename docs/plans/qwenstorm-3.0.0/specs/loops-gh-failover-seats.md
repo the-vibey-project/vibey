@@ -5,7 +5,7 @@ ADR-0046 lane L39b (slug `loops-gh-failover-seats`).
 
 ## Why
 vibey-gh's failover engine (#208) hands the operator seat to "the first healthy local agent
-(qwenloop, then opencode, by default)" (`src/vibey_tools/gh/vibey_gh/failover.py:4-5`, defaults at
+(qwenloop, then opencode, by default)" (`src/vibey/infrastructure/gh/failover.py:4-5`, defaults at
 `:81-86`, integration `d3b4a388`). After ADR-0046 both names are gone as tools: `qwenloop` is
 renamed `sovereignloop` (lane `loops-tenant-rename`; the old script is only a deprecated alias
 through 3.x), and `opencodeloop` is retired to a stub that exits 64 (lane
@@ -22,15 +22,15 @@ wants (`load`, `:73-95`).
    `(Seat(name="sovereignloop", launch="sovereignloop run"), Seat(name="vscodeloop", launch="vscodeloop run"))`.
 2. The module docstring's "(qwenloop, then opencode, by default)" (`:4-5`) reads
    "(sovereignloop, then vscodeloop, by default)".
-3. The two existing assertions of the old defaults in `src/vibey_tools/gh/test/test_failover.py`
+3. The two existing assertions of the old defaults in `tests/infrastructure/gh/test_failover.py`
    (`:40-42`, and `:69`) expect `["sovereignloop", "vscodeloop"]`; the first test is renamed
    `test_the_default_seat_order_is_sovereignloop_then_vscodeloop`. No other edit to that file.
 4. A config file that still names `qwenloop` or `opencode` seats keeps working exactly as written
    (the engine runs operator commands; it never validates names).
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/failover.py` (docstring and the default factory).
-- `src/vibey_tools/gh/test/test_failover.py` (the two assertions and one rename, plus the new test below appended).
+- `src/vibey/infrastructure/gh/failover.py` (docstring and the default factory).
+- `tests/infrastructure/gh/test_failover.py` (the two assertions and one rename, plus the new test below appended).
 
 ## Acceptance criteria
 - [ ] `[s.name for s in FailoverConfig().seats] == ["sovereignloop", "vscodeloop"]`.
@@ -38,14 +38,14 @@ wants (`load`, `:73-95`).
 - [ ] vibey-gh's suite and linters pass (below).
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_failover.py`:
+Append to `tests/infrastructure/gh/test_failover.py`:
 - `test_an_operator_config_naming_legacy_seats_is_honoured` (writes a `failover.toml` with a
   `qwenloop` seat and asserts `load(where).seats == (Seat(name="qwenloop", launch="qwenloop run"),)`).
 
 ## Checks the lane must run (all must pass)
-    (cd src/vibey_tools/gh && pip install -e ".[dev]" && python -m pytest -q test/test_failover.py)
-    (cd src/vibey_tools/gh && python -m pytest -q)
-    (cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
+    (cd src/vibey/infrastructure/gh && pip install -e ".[dev]" && python -m pytest -q test/test_failover.py)
+    (cd src/vibey/infrastructure/gh && python -m pytest -q)
+    (cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

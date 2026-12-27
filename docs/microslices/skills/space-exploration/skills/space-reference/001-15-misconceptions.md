@@ -1,7 +1,7 @@
 ---
 id: skill-15-misconceptions-f25611e01a
 purpose: 15 misconceptions
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-reference/SKILL.md
+source: plugins/space-exploration/skills/space-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-2b27bfd7ad"]
 ---

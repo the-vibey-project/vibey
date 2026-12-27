@@ -1,7 +1,7 @@
 ---
 id: skill-how-to-read-a-pointer-71be88d721
 purpose: how to read a pointer
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-reference/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-reference/SKILL.md
 requires: []
 links: ["skill-23-the-glossary-a66511fef7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-cannabis-45eb94b6eb
 purpose: 20 cannabis
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
 requires: ["skill-19-the-framing-509001c16d"]
 links: ["skill-21-alcohol-ethanol-23bca96aa5"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-signalling-and-rescue-7ef401771e
 purpose: 9 signalling and rescue
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
+source: plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
 requires: ["skill-8-navigation-and-being-lost-ecb1e673df"]
 links: ["skill-10-field-medical-priorities-092d2aa819"]
 ---

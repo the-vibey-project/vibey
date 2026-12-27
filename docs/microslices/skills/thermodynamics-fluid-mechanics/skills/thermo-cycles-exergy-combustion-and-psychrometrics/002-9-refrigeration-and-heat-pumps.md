@@ -1,7 +1,7 @@
 ---
 id: skill-9-refrigeration-and-heat-pumps-2c4a00abe5
 purpose: 9 refrigeration and heat pumps
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
 requires: ["skill-8-power-cycles-f575324fd6"]
 links: ["skill-10-exergy-24f618d16e"]
 ---

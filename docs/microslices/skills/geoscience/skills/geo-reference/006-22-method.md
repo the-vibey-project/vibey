@@ -1,7 +1,7 @@
 ---
 id: skill-22-method-497f86744c
 purpose: 22 method
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-reference/SKILL.md
+source: plugins/geoscience/skills/geo-reference/SKILL.md
 requires: ["skill-21-quick-reference-5a14a278be"]
 links: []
 ---

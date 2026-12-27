@@ -41,9 +41,9 @@ are not currently delivered and unsettled; RabbitMQ counts only those against `x
 3. A queue declared without these arguments behaves exactly as today.
 
 ## Where to change
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory.py` only. Keep per-queue state as the
+- `src/vibey/infrastructure/bootstrap/amqp/memory.py` only. Keep per-queue state as the
   plain lists R04 left (351.md behaviour 5, last paragraph).
-- New test module `src/vibey_tools/bootstrap/test/amqp/test_memory_queue_limits.py`.
+- New test module `tests/infrastructure/bootstrap/amqp/test_memory_queue_limits.py`.
 
 ## Acceptance criteria
 - [ ] A `reject-publish` queue with `x-max-length=2` accepts two messages; the third confirmed publish raises naming the queue and the limit, and an unconfirmed third lands in `dropped`.
@@ -65,9 +65,9 @@ are not currently delivered and unsettled; RabbitMQ counts only those against `x
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
 
 ## Out of scope
 - The real broker needs no change: RabbitMQ implements these arguments. The integration
@@ -79,14 +79,14 @@ are not currently delivered and unsettled; RabbitMQ counts only those against `x
 ## Lane card
 - **Depends on:** `surfaces-amqp-publish-modes` (the `confirm` keyword and `dropped`).
 - **Shares a file with:** `memory.py` (T21, L21, `surfaces-amqp-publish-modes`); keep their additions.
-- **Must keep passing unchanged:** every existing test under `src/vibey_tools/bootstrap/test/amqp/`; the whole vibey-bootstrap suite; all protected root tests.
+- **Must keep passing unchanged:** every existing test under `tests/infrastructure/bootstrap/amqp/`; the whole vibey-bootstrap suite; all protected root tests.
 - **Standing constraints (every vibey-bootstrap surfaces lane):**
   - Read `STORM/EDITING-RULES.md` first. `memory.py`
     is long: change it with `edit_file` only.
   - Line 1 of every new file is the provenance comment, copied byte-for-byte from a sibling.
   - No `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`.
   - The default run needs no broker.
-  - If `src/vibey_tools/bootstrap/test/fakes/registry.py` exists, keep `InMemoryAmqpClient`
+  - If `tests/infrastructure/bootstrap/fakes/registry.py` exists, keep `InMemoryAmqpClient`
     registered; add nothing else.
 
 ## Hard repository rules (always)

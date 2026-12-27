@@ -1,7 +1,7 @@
 ---
 id: skill-10-workspaces-monorepos-and-overrides-a610e5e369
 purpose: 10 workspaces monorepos and overrides
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-supply-chain-and-workspaces/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-supply-chain-and-workspaces/SKILL.md
 requires: ["skill-9-lifecycle-scripts-and-building-8b40fb61eb"]
 links: []
 ---

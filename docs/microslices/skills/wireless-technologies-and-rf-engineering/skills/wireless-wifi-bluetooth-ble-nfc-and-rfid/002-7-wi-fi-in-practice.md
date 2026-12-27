@@ -1,7 +1,7 @@
 ---
 id: skill-7-wi-fi-in-practice-888c8e8ed9
 purpose: 7 wi fi in practice
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
 requires: ["skill-6-wi-fi-557f3a6933"]
 links: ["skill-8-bluetooth-6c026af017"]
 ---

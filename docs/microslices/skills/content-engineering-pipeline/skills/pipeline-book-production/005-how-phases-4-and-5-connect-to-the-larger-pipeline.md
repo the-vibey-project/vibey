@@ -1,7 +1,7 @@
 ---
 id: skill-how-phases-4-and-5-connect-to-the-larger-pipeline-be622bccaf
 purpose: how phases 4 and 5 connect to the larger pipeline
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
 requires: ["skill-phase-5-iteration-revision-6f10bec0aa"]
 links: ["skill-operating-principles-for-this-skill-bbe3888435"]
 ---

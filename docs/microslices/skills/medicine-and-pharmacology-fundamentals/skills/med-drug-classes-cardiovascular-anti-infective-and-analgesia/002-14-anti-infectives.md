@@ -1,7 +1,7 @@
 ---
 id: skill-14-anti-infectives-315f95d3af
 purpose: 14 anti infectives
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md
 requires: ["skill-13-cardiovascular-abdc215348"]
 links: ["skill-15-analgesia-e83840870f"]
 ---

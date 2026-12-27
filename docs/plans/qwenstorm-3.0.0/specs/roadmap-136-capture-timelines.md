@@ -5,9 +5,9 @@ feat(gh): forge-snapshot captures issue and change-request timelines, one call p
 Issue #136 (rewrite: `issue-audit/updates/136.md`, "Proposed child issues" 4, slice S3) names
 "timeline events" first among what a forge holds and the snapshot drops. Today:
 `("timeline-event", "Issue and change-request timelines are not read.")`
-(`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:141` at integration `4317cff6`), and the docs
+(`src/vibey/infrastructure/gh/forge_snapshot.py:141` at integration `4317cff6`), and the docs
 say "The state their events produced is inside the captured payloads; the sequence of events
-is not" (`src/vibey_tools/gh/docs/forge-snapshot.md:283`).
+is not" (`docs/gh/forge-snapshot.md:283`).
 
 GitHub serves a timeline per issue (`GET /repos/{repo}/issues/{number}/timeline`), and its
 issue listing returns pull requests too (`docs/forge-snapshot.md:142-145`), so one class covers
@@ -19,15 +19,15 @@ Two facts shape the records:
   record's native id is `{number}/{event}/{id}`, else `{number}/{event}/{sha}`, else
   `{number}/{event}/{content digest}`: unique, stable across captures, and a rerun appends nothing.
 - `committed` events carry `author.email` and `committer.email`. SD-01 §1 forbids relaying
-  people's private details (`src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md:26`),
-  and 7.c redacts them visibly (`src/vibey_tools/gh/docs/doctrines.md:82-91`), so the class
+  people's private details (`docs/governance/sd-01-counterparties-trust-verification.md:26`),
+  and 7.c redacts them visibly (`docs/governance/doctrines.md:82-91`), so the class
   declares both paths in `redact` (the mechanism of `roadmap-136-capture-repo-metadata`).
 
 Also 10.f (`doctrines.md:419`): a timeline that could not be read is "could not look". No
 host-specific code: the suite runs unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
 
 ## Required behaviour
-All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise. This lane runs
+All in `src/vibey/infrastructure/gh/forge_snapshot.py` unless named otherwise. This lane runs
 after `roadmap-136-capture-checks`; anchors are text.
 1. `CLASSES`: replace `)\n\nEXCLUDED: tuple[tuple[str, str], ...] = (` with
    ```python
@@ -134,7 +134,7 @@ after `roadmap-136-capture-checks`; anchors are text.
            return f"{number}/{kind}/{digest(event)}"
    ```
    The digest is taken over the redacted payload, so no identity is derived from an address.
-6. `src/vibey_tools/gh/docs/forge-snapshot.md` (rows only; the schema-document test
+6. `docs/gh/forge-snapshot.md` (rows only; the schema-document test
    `test/test_forge_snapshot.py:1143-1153` owns them):
    - replace `\n\nA few things about GitHub that the files keep rather than hide:` with a newline,
      this row, and the same text:
@@ -144,9 +144,9 @@ after `roadmap-136-capture-checks`; anchors are text.
    - delete the row beginning `| `timeline-event` | Issue and change-request timelines are one call per item.`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 1-5).
-- `src/vibey_tools/gh/docs/forge-snapshot.md` (behaviour 6, two rows only).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py` — fixture edits, then append the tests.
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 1-5).
+- `docs/gh/forge-snapshot.md` (behaviour 6, two rows only).
+- `tests/infrastructure/gh/test_forge_snapshot.py` — fixture edits, then append the tests.
   Use `edit_file`; each anchor is unique:
   1. `World` fields: directly above `\n    @classmethod\n    def seeded(cls, per_page: int = 100) -> World:` insert
      `    timelines: dict[int, list[dict[str, Any]]] = field(default_factory=dict)`.
@@ -194,7 +194,7 @@ after `roadmap-136-capture-checks`; anchors are text.
      `        "timeline-event": (1, 0, 1),\n    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")`
      (the resume walks issue 1 only, whose one event is unchanged).
   Change no other existing test.
-- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey_tools/gh`.
+- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey/infrastructure/gh`.
 
 ## Acceptance criteria
 - [ ] `timeline-event` is a captured class, gone from `EXCLUDED`, and in the docs table.
@@ -205,12 +205,12 @@ after `roadmap-136-capture-checks`; anchors are text.
 - [ ] A resume reads only the timelines of issues updated since the resume point.
 - [ ] An unlistable issue walk, an issue with no number, and a failed timeline listing are each
       `could-not-look` with the exact message, and nothing is written.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py` (`REDACTED`, `digest`, `Ticks`
+Append to `tests/infrastructure/gh/test_forge_snapshot.py` (`REDACTED`, `digest`, `Ticks`
 are already imported or defined):
 - `test_every_issue_timeline_is_read_once_per_issue` — `capture(classes=["issue",
   "timeline-event"])`: native ids are `["1/labeled/6001", f"2/committed/{'a' * 40}"]`, the first
@@ -241,7 +241,7 @@ are already imported or defined):
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

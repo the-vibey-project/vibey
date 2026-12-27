@@ -1,7 +1,7 @@
 ---
 id: skill-11-spiritual-experiences-b4627f1378
 purpose: 11 spiritual experiences
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-10-christian-12-step-practice-25a2208b63"]
 links: ["skill-12-social-death-and-reintegration-2c475e0c2a"]
 ---

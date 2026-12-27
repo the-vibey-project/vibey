@@ -1,7 +1,7 @@
 ---
 id: skill-security-champions-model-6f05dcaa73
 purpose: security champions model
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-threat-modeling-in-sprint-planning-4832aabe55"]
 links: ["skill-security-sprint-cadence-7190370048"]
 ---

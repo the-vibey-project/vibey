@@ -1,7 +1,7 @@
 ---
 id: skill-13-cross-platform-strategy-a802491a86
 purpose: 13 cross platform strategy
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
 requires: ["skill-12-analytics-and-qoe-e7e6e98f0a"]
 links: ["skill-14-accessibility-privacy-and-regulation-220d7c8731"]
 ---

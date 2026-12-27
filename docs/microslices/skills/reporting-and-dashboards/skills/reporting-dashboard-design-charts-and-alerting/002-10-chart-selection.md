@@ -1,7 +1,7 @@
 ---
 id: skill-10-chart-selection-03668a9586
 purpose: 10 chart selection
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-dashboard-design-charts-and-alerting/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-dashboard-design-charts-and-alerting/SKILL.md
 requires: ["skill-9-dashboard-design-87aa5eb11c"]
 links: ["skill-11-alerting-cb1cafe075"]
 ---

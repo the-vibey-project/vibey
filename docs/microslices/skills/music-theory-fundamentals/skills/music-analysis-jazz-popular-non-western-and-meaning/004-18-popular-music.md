@@ -1,7 +1,7 @@
 ---
 id: skill-18-popular-music-68e47a9720
 purpose: 18 popular music
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: ["skill-17-jazz-harmony-0bff255c42"]
 links: ["skill-19-non-western-systems-95a25a2979"]
 ---

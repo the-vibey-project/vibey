@@ -566,8 +566,10 @@ def test_the_attempt_child_runs_the_plan_and_records_escaping_pids(
         seen.update(cwd=cwd, run_id=run_id, text=text, pid=process.pid)
         return State()
 
-    monkeypatch.setattr(qwenlane, "_run_plan", fake_run_plan)
-    monkeypatch.setattr(qwenlane, "_server_for", lambda config: (None, None))
+    monkeypatch.setattr(qwenlane.QwenloopApp, "_run_plan", staticmethod(fake_run_plan))
+    monkeypatch.setattr(
+        qwenlane.QwenloopApp, "_server_for", staticmethod(lambda config: (None, None))
+    )
     read_end, write_end = os.pipe()
     monkeypatch.setenv(lane_watchdog.REPORT_FD_ENV, str(write_end))
     spec = write_spec(tmp_path, lane, monkeypatch)
@@ -622,8 +624,10 @@ def test_a_spec_rewritten_after_the_parent_wrote_it_is_refused(
     async def fake_run_plan(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
         ran.append(args)
 
-    monkeypatch.setattr(qwenlane, "_run_plan", fake_run_plan)
-    monkeypatch.setattr(qwenlane, "_server_for", lambda config: (None, None))
+    monkeypatch.setattr(qwenlane.QwenloopApp, "_run_plan", staticmethod(fake_run_plan))
+    monkeypatch.setattr(
+        qwenlane.QwenloopApp, "_server_for", staticmethod(lambda config: (None, None))
+    )
     read_end, write_end = os.pipe()
     monkeypatch.setenv(lane_watchdog.REPORT_FD_ENV, str(write_end))
     spec = write_spec(tmp_path, lane, monkeypatch)

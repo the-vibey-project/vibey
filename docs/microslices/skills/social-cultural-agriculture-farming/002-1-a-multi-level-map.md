@@ -1,7 +1,7 @@
 ---
 id: skill-1-a-multi-level-map-9407543261
 purpose: 1 a multi level map
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-research-brief-19066529e7"]
 links: ["skill-2-personal-dimensions-e58af629ad"]
 ---

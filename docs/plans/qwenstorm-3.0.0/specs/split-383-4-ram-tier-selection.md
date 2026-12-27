@@ -4,7 +4,7 @@
 feat(qwenloop)!: with no model configured, the sovereign loop picks the 8.d default wherever it fits, and a RAM-tier default only where it does not
 
 ## Why
-Sub-doctrine 8.d (`src/vibey_tools/gh/docs/doctrines.md:236-269`) has vibey choose among its
+Sub-doctrine 8.d (`docs/governance/doctrines.md:236-269`) has vibey choose among its
 supported models "by the machine it finds itself on", designates GPT-OSS 20B on Ollama as this
 era's default, and says "on a machine it does not fit, the catalogue's default for that machine's
 tier applies"; where two models are otherwise comparable, the OSI-licensed one wins. The operator
@@ -12,14 +12,14 @@ ruled on 2026-09-22 that gpt-oss:20b is the default **wherever it fits**, that e
 an opt-in alternative except in tiers where gpt-oss does not fit, and that within a tier an OSI
 licence wins a tie — so the tier table's 48–64 GB Qwen3.6-35B-A3B and 128 GB DeepSeek V4 Flash
 rows are opt-in alternatives, not defaults. Today qwenloop's model is the constant
-`DEFAULT_ENDPOINT_MODEL` (`src/vibey_runners/qwen/src/qwenloop/domain/config.py:16`, used at `:32`)
+`DEFAULT_ENDPOINT_MODEL` (`src/vibey/domain/qwenloop/config.py:16`, used at `:32`)
 on every machine, whatever its memory, and a run's `meta.json`
 (`src/qwenloop/application/runner.py:233-247`) does not say why its model was chosen (8.g,
 `doctrines.md:316-324`). This lane adds a pure selector, injected with the family memory probe
 (split-383-3), whose RAM-tier table is catalogue data with evidence and a date (10.f, 12.c).
 
 ## Required behaviour
-All paths are under `src/vibey_runners/qwen/` unless they start with `.github/`.
+All paths are under `src/vibey/domain/qwenloop/` unless they start with `.github/`.
 
 1. **Configuration** (`src/qwenloop/domain/config.py`). `QwenConfig` gains three fields after
    `endpoint_timeout_seconds` (`:34`), with these comments:
@@ -335,7 +335,7 @@ Appended elsewhere:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_runners/qwen
+cd src/vibey/domain/qwenloop
 python -c "import qwenloop, vibey_runners.common.infrastructure.memory_probe" || { python -m pip install -e ../common && python -m pip install -e ".[dev]"; }
 python -m pytest -q -p no:cacheprovider --no-cov tests/test_model_selection.py tests/test_domain.py tests/test_settings.py tests/test_catalogue.py tests/test_runner.py tests/test_cli.py
 python -m pytest -q -p no:cacheprovider          # whole suite, 100% branch floor from addopts

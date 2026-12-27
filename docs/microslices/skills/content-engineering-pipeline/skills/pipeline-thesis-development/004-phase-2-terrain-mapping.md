@@ -1,7 +1,7 @@
 ---
 id: skill-phase-2-terrain-mapping-70301b3a4f
 purpose: phase 2 terrain mapping
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
 requires: ["skill-phase-1-problem-identification-8c77533cef"]
 links: ["skill-phase-3-argument-investigation-522c8ddb59"]
 ---

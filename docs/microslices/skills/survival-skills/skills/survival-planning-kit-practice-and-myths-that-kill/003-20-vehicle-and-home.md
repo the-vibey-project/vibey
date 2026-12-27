@@ -1,7 +1,7 @@
 ---
 id: skill-20-vehicle-and-home-a0c7412e26
 purpose: 20 vehicle and home
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
+source: plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
 requires: ["skill-19-kit-that-earns-its-weight-502d0befbb"]
 links: ["skill-21-practising-c56bc065ee"]
 ---

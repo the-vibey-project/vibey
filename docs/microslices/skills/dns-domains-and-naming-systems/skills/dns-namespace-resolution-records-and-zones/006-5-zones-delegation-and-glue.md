@@ -1,7 +1,7 @@
 ---
 id: skill-5-zones-delegation-and-glue-fff60db48e
 purpose: 5 zones delegation and glue
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
 requires: ["skill-4-record-types-e482acf209"]
 links: []
 ---

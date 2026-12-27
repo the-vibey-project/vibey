@@ -1,7 +1,7 @@
 ---
 id: skill-23-new-product-introduction-2d9e56ba92
 purpose: 23 new product introduction
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: ["skill-22-physical-supply-chain-bf1127fc91"]
 links: ["skill-24-what-transfers-and-what-doesn-t-7d22397fc4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-ecology-and-tradeoffs-3a57c5b2a6
 purpose: 6 ecology and tradeoffs
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-5-agriculture-specific-systems-9eceb17de1"]
 links: ["skill-7-worker-food-and-public-safety-bf8e423444"]
 ---

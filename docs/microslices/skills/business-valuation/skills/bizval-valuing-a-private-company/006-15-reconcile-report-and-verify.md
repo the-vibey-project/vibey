@@ -1,7 +1,7 @@
 ---
 id: skill-15-reconcile-report-and-verify-0907075343
 purpose: 15 reconcile report and verify
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
+source: plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
 requires: ["skill-14-discounts-premiums-and-the-bridge-to-equity-7c4d0c979d"]
 links: []
 ---

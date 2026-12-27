@@ -1,7 +1,7 @@
 ---
 id: skill-3-retrieval-protocols-6a55ccaa33
 purpose: 3 retrieval protocols
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: ["skill-2-smtp-and-email-architecture-2dfbd07720"]
 links: ["skill-4-message-format-978595998d"]
 ---

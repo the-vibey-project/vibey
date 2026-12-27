@@ -1,7 +1,7 @@
 ---
 id: skill-17-method-0540b8bf79
 purpose: 17 method
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-reference/SKILL.md
+source: plugins/vr-ar-development/skills/xr-reference/SKILL.md
 requires: ["skill-16-quick-reference-8f4dd9400c"]
 links: []
 ---

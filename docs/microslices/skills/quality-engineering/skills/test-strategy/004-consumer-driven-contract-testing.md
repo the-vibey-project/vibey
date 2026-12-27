@@ -1,7 +1,7 @@
 ---
 id: skill-consumer-driven-contract-testing-bf5fe2b3f9
 purpose: consumer driven contract testing
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-tdd-vs-bdd-vs-atdd-when-to-use-each-c76976e23a"]
 links: ["skill-property-based-testing-with-hypothesis-00be087fe4"]
 ---

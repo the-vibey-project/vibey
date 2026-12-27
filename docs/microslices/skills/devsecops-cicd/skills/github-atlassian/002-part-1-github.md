@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-github-1f7789b953
 purpose: part 1 github
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
+source: plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
 requires: ["skill-the-three-things-you-must-plan-around-now-e600ca920b"]
 links: ["skill-part-2-atlassian-cc9b251323"]
 ---

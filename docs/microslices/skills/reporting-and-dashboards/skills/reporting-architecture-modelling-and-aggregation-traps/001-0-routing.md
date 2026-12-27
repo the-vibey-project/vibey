@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-a8d5d0d78b
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
 requires: []
 links: ["skill-1-the-architecture-ea924d1aca"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-57b8a38227
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
+source: plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
 requires: []
 links: ["skill-1-the-framework-075795fe51"]
 ---

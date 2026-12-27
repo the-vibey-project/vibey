@@ -13,14 +13,15 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import database_url
-from vibey.cli import main as cli_main
-from vibey.cli.main import _on_a_terminal as real_on_a_terminal
-from vibey.cli.main import app
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.errors import Errors
 
 pytestmark = pytest.mark.integration
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
+
+real_on_a_terminal = Main._on_a_terminal
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +31,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -38,14 +39,16 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _no_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cli_main, "_on_a_terminal", lambda: False)
+    monkeypatch.setattr(Main, "_on_a_terminal", lambda: False)
 
 
 def test_watch_prints_the_status_snapshot_and_exits_when_not_a_terminal(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path), "--ignore-sabbath"])
+    created = runner.invoke(
+        Main.app, ["new", "widget", "--repo", str(tmp_path), "--ignore-sabbath"]
+    )
     assert created.exit_code == 0, created.output
 
-    result = runner.invoke(app, ["watch"])
+    result = runner.invoke(Main.app, ["watch"])
 
     assert result.exit_code == 0, result.output
     assert "not a terminal" in result.output
@@ -56,16 +59,16 @@ def test_watch_prints_the_status_snapshot_and_exits_when_not_a_terminal(tmp_path
 
 
 def test_watch_with_no_project_says_what_to_do_when_not_a_terminal() -> None:
-    result = runner.invoke(app, ["watch"])
+    result = runner.invoke(Main.app, ["watch"])
 
     assert result.exit_code == 1
     assert "no projects found; create one with `vibey new` first" in result.output
 
 
 def test_replay_needs_a_terminal_and_is_a_usage_error_without_one() -> None:
-    result = runner.invoke(app, ["watch", "--replay"])
+    result = runner.invoke(Main.app, ["watch", "--replay"])
 
-    assert result.exit_code == cli_main.EXIT_USAGE
+    assert result.exit_code == Errors.EXIT_USAGE
     assert "--replay" in result.output
     assert "terminal" in result.output
 

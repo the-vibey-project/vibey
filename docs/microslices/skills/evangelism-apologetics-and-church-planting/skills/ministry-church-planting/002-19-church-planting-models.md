@@ -1,7 +1,7 @@
 ---
 id: skill-19-church-planting-models-3ecaff40ec
 purpose: 19 church planting models
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-church-planting/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-church-planting/SKILL.md
 requires: ["skill-the-framing-for-part-v-2f3cb82c0a"]
 links: ["skill-20-the-church-planting-process-assessment-to-post-launch-3cd37c8115"]
 ---

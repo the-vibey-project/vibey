@@ -1,7 +1,7 @@
 ---
 id: skill-part-4-integration-architecture-step-7-d2839e78d5
 purpose: part 4 integration architecture step 7
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-3-data-foundation-and-the-knowledge-base-step-5-4324e589cf"]
 links: ["skill-part-5-the-cost-spectrum-cfc70eccde"]
 ---

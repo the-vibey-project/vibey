@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-manifest-273a55ce0c
 purpose: 2 the manifest
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
 requires: ["skill-1-versions-and-constraints-0e6cc9b259"]
 links: ["skill-3-dependency-resolution-the-hard-part-d02d370a89"]
 ---

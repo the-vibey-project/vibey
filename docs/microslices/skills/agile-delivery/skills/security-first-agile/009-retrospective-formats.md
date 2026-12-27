@@ -1,7 +1,7 @@
 ---
 id: skill-retrospective-formats-d1a539f2de
 purpose: retrospective formats
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-blameless-postmortems-92ac08863a"]
 links: ["skill-team-health-checks-3c85ebd381"]
 ---

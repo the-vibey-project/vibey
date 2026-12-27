@@ -1,7 +1,7 @@
 ---
 id: skill-stride-systematic-threat-enumeration-3d1ffad6be
 purpose: stride systematic threat enumeration
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-what-threat-modeling-is-and-why-it-exists-cb4cb99582"]
 links: ["skill-pasta-risk-centric-threat-modeling-cec8d3db65"]
 ---

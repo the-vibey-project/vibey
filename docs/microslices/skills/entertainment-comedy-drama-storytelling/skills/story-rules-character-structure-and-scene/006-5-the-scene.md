@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-scene-58faf02f05
 purpose: 5 the scene
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: ["skill-4-structure-models-assessed-68c5beca8a"]
 links: ["skill-6-conflict-tension-and-stakes-981e6ba9f9"]
 ---

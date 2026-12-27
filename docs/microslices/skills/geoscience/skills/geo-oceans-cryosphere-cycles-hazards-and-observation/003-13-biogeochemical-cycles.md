@@ -1,7 +1,7 @@
 ---
 id: skill-13-biogeochemical-cycles-c516fd24b8
 purpose: 13 biogeochemical cycles
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
+source: plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
 requires: ["skill-12-cryosphere-68b43fb647"]
 links: ["skill-14-resources-28d16d3257"]
 ---

@@ -14,19 +14,17 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import DBAPIError
 
-from vibey.bootstrap import migrations_dir
-from vibey.domain.state_sync import (
-    NOT_SYNCED,
-    TABLES,
-    RowChange,
-    Snapshot,
-    SnapshotDiff,
-    SnapshotDiffer,
-    StateMoved,
-)
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
-from vibey.infrastructure.state.postgres_state_store import PostgresStateStore, quote
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.row_change import RowChange
+from vibey.domain.engine.models.state_moved import StateMoved
+from vibey.domain.engine.services.snapshot import Snapshot
+from vibey.domain.engine.services.snapshot_diff import SnapshotDiff
+from vibey.domain.engine.services.snapshot_differ import SnapshotDiffer
+from vibey.domain.engine.services.state_sync_support import StateSyncSupport
+from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.repositories.postgres_state_store import PostgresStateStore
 
 pytestmark = pytest.mark.asyncio
 
@@ -121,10 +119,12 @@ async def _seed(conn: asyncpg.Connection) -> UUID:
     return pid
 
 
-async def _wipe(conn: asyncpg.Connection) -> None:
+async def _wipe(conn: asyncpg.Connection, database_url: str) -> None:
     await conn.execute("DROP SCHEMA public CASCADE")
     await conn.execute("CREATE SCHEMA public")
-    await apply_migrations(conn, discover_migrations(migrations_dir()))
+    await Migrator.apply_migrations(
+        database_url, Migrator.discover_migrations(BootstrapSupport.migrations_dir())
+    )
 
 
 async def test_every_table_the_migrations_make_is_synced_or_named_as_not(
@@ -138,7 +138,7 @@ async def test_every_table_the_migrations_make_is_synced_or_named_as_not(
                 "AND relkind IN ('r', 'p') AND NOT relispartition"
             )
         }
-    assert found == {spec.name for spec in TABLES} | NOT_SYNCED
+    assert found == {spec.name for spec in StateSyncSupport.TABLES} | StateSyncSupport.NOT_SYNCED
 
 
 async def test_a_snapshot_restored_into_an_empty_database_reads_back_the_same(
@@ -154,7 +154,7 @@ async def test_a_snapshot_restored_into_an_empty_database_reads_back_the_same(
     assert isinstance(row["ewma_failure"], Decimal)
 
     async with owner_pool.acquire() as conn:
-        await _wipe(conn)
+        await _wipe(conn, database_url)
     assert await store.is_empty()
     empty = await store.snapshot()
     await store.apply(SnapshotDiffer().diff(empty, before))
@@ -241,6 +241,17 @@ async def test_a_table_held_by_a_writer_past_the_lock_timeout_is_a_merge_again(
             await store.apply(SnapshotDiffer().diff(read, _with(read, "project", name="x")))
 
 
+async def test_a_refused_write_is_the_databases_error_and_not_a_merge_again(
+    owner_pool: asyncpg.Pool, database_url: str
+) -> None:
+    store = PostgresStateStore(database_url)
+    async with owner_pool.acquire() as conn:
+        await _seed(conn)
+    read = await store.snapshot()
+    with pytest.raises(DBAPIError, match="phase"):
+        await store.apply(SnapshotDiffer().diff(read, _with(read, "project", phase="nowhere")))
+
+
 async def test_a_generated_column_is_neither_read_nor_written(
     owner_pool: asyncpg.Pool, database_url: str
 ) -> None:
@@ -287,7 +298,7 @@ async def test_the_store_refuses_no_database_and_no_lock_timeout() -> None:
         PostgresStateStore("")
     with pytest.raises(ValueError, match="lock timeout"):
         PostgresStateStore("postgresql://x", lock_timeout_ms=0)
-    assert quote('a"b') == '"a""b"'
+    assert PostgresStateStore.quote('a"b') == '"a""b"'
 
 
 async def test_two_syncs_applying_at_once_serialise_on_the_tables(

@@ -1,7 +1,7 @@
 ---
 id: skill-6-artificial-intelligence-and-farm-software-fa7de20650
 purpose: 6 artificial intelligence and farm software
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-5-automation-and-robotics-013410ef18"]
 links: ["skill-7-connectivity-cloud-and-data-governance-497dbaad6b"]
 ---

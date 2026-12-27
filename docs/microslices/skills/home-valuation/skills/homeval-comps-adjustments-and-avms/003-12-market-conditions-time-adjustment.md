@@ -1,7 +1,7 @@
 ---
 id: skill-12-market-conditions-time-adjustment-974917e649
 purpose: 12 market conditions time adjustment
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
+source: plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
 requires: ["skill-11-the-adjustment-grid-32fe32ede4"]
 links: ["skill-13-hedonic-regression-cross-check-6b10a51487"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-improv-582ab02a16
 purpose: 16 improv
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
 requires: ["skill-15-character-comedy-and-status-ba3c859eb4"]
 links: ["skill-17-standup-4db2a41737"]
 ---

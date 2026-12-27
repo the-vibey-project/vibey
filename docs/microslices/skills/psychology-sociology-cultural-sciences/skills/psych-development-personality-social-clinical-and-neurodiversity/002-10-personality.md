@@ -1,7 +1,7 @@
 ---
 id: skill-10-personality-566306e401
 purpose: 10 personality
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: ["skill-9-development-214e348c95"]
 links: ["skill-11-motivation-0c1ecb5c81"]
 ---

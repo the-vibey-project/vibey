@@ -1,7 +1,7 @@
 ---
 id: skill-tooling-ecosystem-2026-dfd3f3400f
 purpose: tooling ecosystem 2026
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-ai-assisted-requirements-engineering-2024-2026-f1ea784c4a"]
 links: ["skill-key-evidence-and-caveats-9e3bff7dfb"]
 ---

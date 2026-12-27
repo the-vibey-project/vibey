@@ -1,7 +1,7 @@
 ---
 id: skill-assessment-types-qsa-vs-isa-vs-self-assessment-522027cc2e
 purpose: assessment types qsa vs isa vs self assessment
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-key-technical-requirements-9878ff16ea"]
 links: ["skill-compensating-controls-31e133e42d"]
 ---

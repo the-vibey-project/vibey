@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-f8c28a6986
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
 requires: []
 links: ["skill-1-the-peripheral-stack-cc98cad3df"]
 ---

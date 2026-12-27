@@ -4,7 +4,7 @@
 feat(gh): branch reconciliation reaches the forge only through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, with GitHub and GitLab declared-only, and `[platform] kind` defaults to `forgejo`
 (`vibey_gh/config.py:288`). `vibey_gh/reconcile.py` still lists, comments on, closes, updates and
 deletes through `gh` and `github_state`: `update_branch` (`reconcile.py:238-260`),
@@ -20,7 +20,7 @@ host rather than replace it (`doctrines.md:179-184`); that relay belongs behind
 moves the tests onto the `forge=` seam.
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`).
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`).
 
 Each of the five functions in items 1-5 **resolves** (C6.1) and **binds** (C6.2), because each
 site calls `github_state.repository()` today. A binding problem raises `RuntimeError(problem)`,
@@ -120,14 +120,14 @@ except in `update_branch`, which returns `(False, problem)`.
   survey, the one module already on the adapter), with `ForgeSelector().resolve(forge, cfg)` in
   place of its `if forge is None` test.
 - Tests: `test/test_reconcile.py` only (649 lines: `edit_file` per test, never `write_file`).
-- Once the edits are in, format the touched files once from `src/vibey_tools/gh`:
+- Once the edits are in, format the touched files once from `src/vibey/infrastructure/gh`:
   `python -m black --line-length 100 vibey_gh/reconcile.py test/test_reconcile.py` then
   `isort vibey_gh/reconcile.py test/test_reconcile.py`; then run the check block. If `ruff format --check` still
   disagrees on a line, restructure that line (C8); never alternate formatters.
 - No new class, so no new interface.
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -nE '"gh"|github_state' vibey_gh/reconcile.py` prints
+- [ ] `cd src/vibey/infrastructure/gh && grep -nE '"gh"|github_state' vibey_gh/reconcile.py` prints
   nothing (git's `subprocess` use stays).
 - [ ] `grep -c 'monkeypatch.setattr' test/test_reconcile.py` prints a number no higher than 38
   (63 at `4317cff6`; this lane removes the 25 patches of `subprocess.run` for `gh`, of
@@ -373,7 +373,7 @@ be reached is left unscripted: reaching it raises `AttributeError`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_reconcile.py test/test_flatten.py test/test_gh_cli.py
 python -c "import vibey_gh.reconcile, vibey_gh.realign, vibey_gh.flatten, vibey_gh.forge_selector"
 python -m pytest -q
@@ -381,13 +381,13 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole suite at 100% line and branch coverage of
 `vibey_gh` (`pyproject.toml:64-71`). `git diff --stat` must list only
-`src/vibey_tools/gh/vibey_gh/reconcile.py` and `src/vibey_tools/gh/test/test_reconcile.py`.
+`src/vibey/infrastructure/gh/reconcile.py` and `tests/infrastructure/gh/test_reconcile.py`.
 Nothing here is platform-specific: run the same block on macOS and on Arch Linux (8.h); CI's
 `tools` job reruns it on Linux.
 
@@ -469,7 +469,7 @@ problem (10.f), never special-cases a forge, and never skips silently.
   = False)`, frozen.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`).
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`).
   Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never `monkeypatch.setattr` a module or
   class attribute (`subprocess.run`, `github_state.gh_json`, a module function), never

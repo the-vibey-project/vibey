@@ -1,7 +1,7 @@
 ---
 id: skill-section-1-amazon-kdp-submission-bd9e01aaa7
 purpose: section 1 amazon kdp submission
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: ["skill-critical-pre-submission-manuscript-gate-e960f470ce"]
 links: ["skill-section-2-hub-and-spoke-content-distribution-8e6997cd8a"]
 ---

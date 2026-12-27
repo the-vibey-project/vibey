@@ -1,7 +1,7 @@
 ---
 id: skill-15-myths-and-anti-patterns-4afb01dfd9
 purpose: 15 myths and anti patterns
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-reference/SKILL.md
+source: plugins/quantum-computing/skills/quantum-reference/SKILL.md
 requires: ["skill-14-learning-it-b9d7607d1d"]
 links: ["skill-16-contested-questions-ce782b808c"]
 ---

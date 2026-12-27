@@ -1,7 +1,7 @@
 ---
 id: skill-25-the-historian-s-method-step-by-step-9945b398bc
 purpose: 25 the historian s method step by step
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
 requires: ["skill-24-how-the-discipline-developed-the-ideas-that-still-matter-e30945bb0b"]
 links: ["skill-26-the-special-problems-of-ancient-history-1b9ed10ab8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-toolchain-and-abi-8e84e15fb5
 purpose: 22 toolchain and abi
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
 requires: ["skill-21-cortex-m-and-embedded-9715330020"]
 links: ["skill-23-porting-from-x86-2324db594c"]
 ---

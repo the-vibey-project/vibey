@@ -1,7 +1,7 @@
 ---
 id: skill-13-performance-cc5061d73d
 purpose: 13 performance
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-deep-learning-neural-rendering-and-performance/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-deep-learning-neural-rendering-and-performance/SKILL.md
 requires: ["skill-12-neural-rendering-where-the-fields-meet-ce54d7908d"]
 links: []
 ---

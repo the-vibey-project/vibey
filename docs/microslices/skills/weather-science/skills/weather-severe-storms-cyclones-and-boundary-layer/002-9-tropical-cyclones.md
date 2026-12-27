@@ -1,7 +1,7 @@
 ---
 id: skill-9-tropical-cyclones-b60258f10e
 purpose: 9 tropical cyclones
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-severe-storms-cyclones-and-boundary-layer/SKILL.md
+source: plugins/weather-science/skills/weather-severe-storms-cyclones-and-boundary-layer/SKILL.md
 requires: ["skill-8-thunderstorms-and-severe-weather-406f3e4613"]
 links: ["skill-10-boundary-layer-and-local-effects-eeb66f6bf9"]
 ---

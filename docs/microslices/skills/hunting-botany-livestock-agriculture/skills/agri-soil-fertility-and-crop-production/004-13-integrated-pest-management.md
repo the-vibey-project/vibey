@@ -1,7 +1,7 @@
 ---
 id: skill-13-integrated-pest-management-116d278652
 purpose: 13 integrated pest management
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
 requires: ["skill-12-crop-production-1fa94163ef"]
 links: ["skill-14-water-and-irrigation-9668f340f4"]
 ---

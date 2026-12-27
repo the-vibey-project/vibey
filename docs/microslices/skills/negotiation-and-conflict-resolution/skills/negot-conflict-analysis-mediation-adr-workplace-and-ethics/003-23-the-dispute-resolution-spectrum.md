@@ -1,7 +1,7 @@
 ---
 id: skill-23-the-dispute-resolution-spectrum-e55313f8b9
 purpose: 23 the dispute resolution spectrum
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
 requires: ["skill-22-mediation-360073fabc"]
 links: ["skill-24-facilitation-and-dialogue-f903c8c3c5"]
 ---

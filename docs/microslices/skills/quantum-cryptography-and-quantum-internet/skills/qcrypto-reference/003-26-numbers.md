@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-b1b8e53c15
 purpose: 26 numbers
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
 requires: ["skill-25-misconceptions-1fb9ca2159"]
 links: ["skill-27-sources-1f833e963d"]
 ---

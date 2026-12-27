@@ -1,7 +1,7 @@
 ---
 id: skill-19-method-0aeee88144
 purpose: 19 method
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
 requires: ["skill-18-quick-reference-843615e472"]
 links: []
 ---

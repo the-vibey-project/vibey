@@ -1,7 +1,7 @@
 ---
 id: skill-vector-databases-honest-selection-guide-c0719ac20d
 purpose: vector databases honest selection guide
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-embedding-models-2026-fe4d373f9b"]
 links: ["skill-retrieval-strategies-21e8cb5c41"]
 ---

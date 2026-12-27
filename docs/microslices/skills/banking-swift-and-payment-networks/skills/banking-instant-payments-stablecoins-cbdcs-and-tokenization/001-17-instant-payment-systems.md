@@ -1,7 +1,7 @@
 ---
 id: skill-17-instant-payment-systems-ef41ab8c45
 purpose: 17 instant payment systems
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-instant-payments-stablecoins-cbdcs-and-tokenization/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-instant-payments-stablecoins-cbdcs-and-tokenization/SKILL.md
 requires: []
 links: ["skill-18-stablecoins-480b754bf5"]
 ---

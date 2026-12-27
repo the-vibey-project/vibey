@@ -1,7 +1,7 @@
 ---
 id: skill-33-method-6598da9902
 purpose: 33 method
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
 requires: ["skill-32-quick-reference-c9385299a2"]
 links: []
 ---

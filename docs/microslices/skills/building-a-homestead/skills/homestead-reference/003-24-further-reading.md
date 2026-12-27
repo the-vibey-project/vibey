@@ -1,7 +1,7 @@
 ---
 id: skill-24-further-reading-89eaa6d370
 purpose: 24 further reading
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-reference/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-reference/SKILL.md
 requires: ["skill-23-the-glossary-a66511fef7"]
 links: ["skill-where-to-go-next-54841105ff"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-theory-traditions-briefly-and-plurally-a1e87663b4
 purpose: 4 theory traditions briefly and plurally
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-what-the-field-establishes-power-the-state-and-theory/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-what-the-field-establishes-power-the-state-and-theory/SKILL.md
 requires: ["skill-3-the-state-f5fb431fd8"]
 links: []
 ---

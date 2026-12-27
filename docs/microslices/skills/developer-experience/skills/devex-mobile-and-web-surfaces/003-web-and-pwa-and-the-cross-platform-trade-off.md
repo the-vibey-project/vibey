@@ -1,7 +1,7 @@
 ---
 id: skill-web-and-pwa-and-the-cross-platform-trade-off-052eea5de2
 purpose: web and pwa and the cross platform trade off
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-mobile-and-web-surfaces/SKILL.md
+source: plugins/developer-experience/skills/devex-mobile-and-web-surfaces/SKILL.md
 requires: ["skill-android-52462dbf9d"]
 links: []
 ---

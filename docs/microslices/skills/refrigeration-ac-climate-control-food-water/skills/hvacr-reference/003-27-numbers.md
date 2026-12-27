@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-facdcb484a
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
 requires: ["skill-26-misconceptions-5c8e984480"]
 links: ["skill-28-books-and-standards-cabeb684b9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-sources-6c6eed0a71
 purpose: 26 sources
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-reference/SKILL.md
+source: plugins/survival-skills/skills/survival-reference/SKILL.md
 requires: ["skill-25-numbers-482414a304"]
 links: ["skill-27-quick-reference-66eef9609d"]
 ---

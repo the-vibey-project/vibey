@@ -73,14 +73,14 @@ the caller's `AsyncConnection`, so it joins whatever transaction the caller open
    sync code does, so importing the module still needs no SQLAlchemy.
 
 ## Where to change
-- `src/vibey_tools/bootstrap/vibey_bootstrap/db/outbox.py`
-- `src/vibey_tools/bootstrap/vibey_bootstrap/db/interfaces/outbox_interface.py` (new)
-- `src/vibey_tools/bootstrap/vibey_bootstrap/db/interfaces/__init__.py`
+- `src/vibey/infrastructure/bootstrap/db/outbox.py`
+- `src/vibey/infrastructure/bootstrap/db/interfaces/outbox_interface.py` (new)
+- `src/vibey/infrastructure/bootstrap/db/interfaces/__init__.py`
 - Copy the ordering and filter of `drain_outbox` (`:159-165`) for the claim sub-select.
 
 ## Acceptance criteria
 - [ ] Every statement, compiled with `sqlalchemy.dialects.postgresql.asyncpg.dialect()`, is asserted: `ON CONFLICT (idempotency_key) DO NOTHING`, `FOR UPDATE SKIP LOCKED` inside the claim's `IN (…)`, `claimed_at` stamped only when tracked, and every value a bound parameter.
-- [ ] `grep -n "text(f\|nosec" src/vibey_tools/bootstrap/vibey_bootstrap/db/outbox.py` shows only the unchanged sync code.
+- [ ] `grep -n "text(f\|nosec" src/vibey/infrastructure/bootstrap/db/outbox.py` shows only the unchanged sync code.
 - [ ] Against a real PostgreSQL (integration, skipped without `VIBEY_TEST_DATABASE_URL`), two concurrent `claim_batch` calls on two autocommit connections never return the same row.
 - [ ] Against a real PostgreSQL, `reclaim_stale` returns a stale `sending` row to `pending`.
 - [ ] Against a real PostgreSQL, a duplicate `enqueue` returns `False`, and an `enqueue` inside a transaction that rolls back leaves no row.
@@ -101,10 +101,10 @@ the caller's `AsyncConnection`, so it joins whatever transaction the caller open
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/db -m "not integration")
-    (cd src/vibey_tools/bootstrap && VIBEY_TEST_DATABASE_URL=${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@localhost:5432/vibey_test} uv run python -m pytest -q -p no:cacheprovider --no-cov test/db/test_outbox_async.py -m integration)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/db -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && VIBEY_TEST_DATABASE_URL=${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@localhost:5432/vibey_test} uv run python -m pytest -q -p no:cacheprovider --no-cov test/db/test_outbox_async.py -m integration)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
 The third command is the whole suite: the tenant's 100% line floor is in its own pytest
 `addopts`, so a partial run needs `--no-cov`.
 
@@ -123,13 +123,13 @@ See STORM/SPEC-TEMPLATE.md.
 - **Depends on:** `orm-bootstrap-async-engine` (the `vibey_bootstrap.db.interfaces` package and the engine factory the integration tests use).
 - **Wave:** 1.
 - **Files touched:**
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/db/outbox.py`
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/db/interfaces/outbox_interface.py` (new)
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/db/interfaces/__init__.py`
-  - `src/vibey_tools/bootstrap/test/db/test_outbox_async.py` (new)
+  - `src/vibey/infrastructure/bootstrap/db/outbox.py`
+  - `src/vibey/infrastructure/bootstrap/db/interfaces/outbox_interface.py` (new)
+  - `src/vibey/infrastructure/bootstrap/db/interfaces/__init__.py`
+  - `tests/infrastructure/bootstrap/db/test_outbox_async.py` (new)
 - **Parallel-safe with:** every wave-1 lane.
 - **Must keep passing unchanged:**
-  - `src/vibey_tools/bootstrap/test/db/test_outbox.py` (the sync API must not change)
+  - `tests/infrastructure/bootstrap/db/test_outbox.py` (the sync API must not change)
   - the whole vibey-bootstrap suite
   - all protected tests
 - **Standing constraints:** see the list above.

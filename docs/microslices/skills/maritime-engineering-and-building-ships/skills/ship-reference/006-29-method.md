@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-2888d1e0fb
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
 requires: ["skill-28-quick-reference-ccb99111be"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-1392fc1eb8
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
 requires: ["skill-19-quick-reference-f9462082eb"]
 links: []
 ---

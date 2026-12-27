@@ -1,7 +1,7 @@
 ---
 id: skill-13-neural-interfaces-and-prosthetics-86bf595f85
 purpose: 13 neural interfaces and prosthetics
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
 requires: ["skill-12-tissue-engineering-586d86e0b2"]
 links: ["skill-14-lab-automation-and-instrumentation-841743ba70"]
 ---

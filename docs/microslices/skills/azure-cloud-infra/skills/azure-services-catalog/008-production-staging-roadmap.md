@@ -1,7 +1,7 @@
 ---
 id: skill-production-staging-roadmap-a102c1539d
 purpose: production staging roadmap
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-service-retirements-act-now-9f7d89fd95"]
 links: []
 ---

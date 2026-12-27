@@ -12,7 +12,7 @@ exist without a project: `human_gate.project_id uuid NOT NULL REFERENCES project
 (`migrations/0008_human_gate_artifact_budget.sql:1-14`), and `HumanGateRequest`/`HumanGateRecord`
 (`src/vibey/application/dto.py:85-100`) carry a project. Creating a project in order to park its
 proposal would break the acceptance criterion. This is a real design gap, not an operator question,
-so it is a spike. Sub-doctrines 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`: the proposal,
+so it is a spike. Sub-doctrines 7.c (`docs/governance/doctrines.md:82-91`: the proposal,
 the decision and the actor are ledger material) and 12.c (`doctrines.md:455`) bind it; the ORM
 standard (STORM-CONTEXT: SQLAlchemy through the `orm-*` seams, no new raw SQL) binds any new table.
 

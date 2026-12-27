@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-3ef42f831c
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
 requires: ["skill-26-what-s-live-checked-august-2026-16a0f58733"]
 links: ["skill-28-numbers-45f0df2400"]
 ---

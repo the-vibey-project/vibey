@@ -2,7 +2,7 @@
 feat(surfaces): every surface operation made for a project is written to that project's ledger, redacted, with the redactions recorded
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md`, "7.c — the thorough ledger"): "the
+Sub-doctrine 7.c (`docs/governance/doctrines.md`, "7.c — the thorough ledger"): "the
 ledger always holds as much of what happened as can be recorded … every job, run, turn, tool
 call, decision, capacity signal, cost, measurement (8.g) and outcome, with its time, its actor
 and its evidence, written as it happens … secrets, credentials and people's private details are

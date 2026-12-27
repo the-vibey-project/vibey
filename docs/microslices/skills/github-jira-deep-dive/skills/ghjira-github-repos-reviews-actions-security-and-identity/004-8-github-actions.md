@@ -1,7 +1,7 @@
 ---
 id: skill-8-github-actions-0124609904
 purpose: 8 github actions
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-7-rulesets-and-branch-protection-2993182716"]
 links: ["skill-9-security-products-1dad34cbc8"]
 ---

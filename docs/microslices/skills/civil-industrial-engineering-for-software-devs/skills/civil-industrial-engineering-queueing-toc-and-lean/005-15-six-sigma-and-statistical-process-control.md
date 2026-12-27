@@ -1,7 +1,7 @@
 ---
 id: skill-15-six-sigma-and-statistical-process-control-2127d6bdf2
 purpose: 15 six sigma and statistical process control
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
 requires: ["skill-14-lean-and-the-toyota-production-system-6e9efebacd"]
 links: ["skill-16-work-measurement-and-standard-work-9dbd0bcb3d"]
 ---

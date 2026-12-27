@@ -1,7 +1,7 @@
 ---
 id: skill-7-rulesets-and-branch-protection-2993182716
 purpose: 7 rulesets and branch protection
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-6-pull-requests-and-review-18849318f4"]
 links: ["skill-8-github-actions-0124609904"]
 ---

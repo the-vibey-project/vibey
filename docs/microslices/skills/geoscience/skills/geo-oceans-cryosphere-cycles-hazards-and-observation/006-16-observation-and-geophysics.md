@@ -1,7 +1,7 @@
 ---
 id: skill-16-observation-and-geophysics-b775aac502
 purpose: 16 observation and geophysics
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
+source: plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
 requires: ["skill-15-natural-hazards-a28d07a39d"]
 links: []
 ---

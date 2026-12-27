@@ -1,7 +1,7 @@
 ---
 id: skill-blameless-postmortems-92ac08863a
 purpose: blameless postmortems
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-psychological-safety-project-aristotle-8a70bceba3"]
 links: ["skill-retrospective-formats-d1a539f2de"]
 ---

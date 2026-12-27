@@ -1,7 +1,7 @@
 ---
 id: skill-where-the-rest-of-part-i-lives-ed77f54f44
 purpose: where the rest of part i lives
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
 requires: ["skill-6-the-law-of-armed-conflict-a0fc06efb2"]
 links: []
 ---

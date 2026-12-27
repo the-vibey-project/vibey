@@ -1,7 +1,7 @@
 ---
 id: skill-6-cache-organization-373d70d3a8
 purpose: 6 cache organization
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
 requires: []
 links: ["skill-7-cache-coherence-d30980d133"]
 ---

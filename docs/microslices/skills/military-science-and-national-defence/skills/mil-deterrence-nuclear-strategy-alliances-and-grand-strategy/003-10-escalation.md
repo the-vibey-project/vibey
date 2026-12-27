@@ -1,7 +1,7 @@
 ---
 id: skill-10-escalation-37650995a0
 purpose: 10 escalation
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
 requires: ["skill-9-nuclear-strategy-75c312903e"]
 links: ["skill-11-alliances-57d96e5ce2"]
 ---

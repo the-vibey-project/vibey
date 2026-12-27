@@ -1,7 +1,7 @@
 ---
 id: skill-3-linux-languages-and-programming-68a24d3393
 purpose: 3 linux languages and programming
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-2-linux-internals-e407509031"]
 links: ["skill-4-kernel-programming-b1694a8ab6"]
 ---

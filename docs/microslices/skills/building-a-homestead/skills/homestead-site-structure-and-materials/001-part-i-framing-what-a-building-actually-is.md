@@ -1,7 +1,7 @@
 ---
 id: skill-part-i-framing-what-a-building-actually-is-a07f1cce7e
 purpose: part i framing what a building actually is
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
 requires: []
 links: ["skill-1-site-and-ground-investigation-32bafd6162"]
 ---

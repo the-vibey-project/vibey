@@ -1,7 +1,7 @@
 ---
 id: skill-17-tax-fundamentals-and-why-this-section-is-deliberately-general-f4b9d40e63
 purpose: 17 tax fundamentals and why this section is deliberately general
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
 requires: ["skill-16-audit-and-controls-6862baa41a"]
 links: ["skill-18-book-tax-differences-and-deferred-tax-0a7794e5cc"]
 ---

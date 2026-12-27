@@ -1,7 +1,7 @@
 ---
 id: skill-security-champions-program-g3-level-2-4bfd7b902f
 purpose: security champions program g3 level 2
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-starting-points-by-organization-type-8ddb889951"]
 links: ["skill-integrating-samm-with-agile-scrum-sprints-078af6bdff"]
 ---

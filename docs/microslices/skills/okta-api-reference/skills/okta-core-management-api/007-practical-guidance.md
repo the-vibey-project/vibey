@@ -1,7 +1,7 @@
 ---
 id: skill-practical-guidance-f383c12129
 purpose: practical guidance
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-core-management-api/SKILL.md
+source: plugins/okta-api-reference/skills/okta-core-management-api/SKILL.md
 requires: ["skill-the-official-python-sdk-okta-6479b7c855"]
 links: []
 ---

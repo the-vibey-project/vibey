@@ -1,7 +1,7 @@
 ---
 id: skill-12-data-i-o-and-units-4adaa9e87b
 purpose: 12 data i o and units
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
+source: plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
 requires: ["skill-11-performance-and-parallelism-36e18650e2"]
 links: ["skill-13-testing-and-verification-a58519bdbd"]
 ---

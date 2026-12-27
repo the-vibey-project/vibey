@@ -1,7 +1,7 @@
 ---
 id: skill-12-magnetic-fields-f71ccdc046
 purpose: 12 magnetic fields
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
 requires: []
 links: ["skill-13-induction-d8e977bf9e"]
 ---

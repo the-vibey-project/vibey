@@ -1,7 +1,7 @@
 ---
 id: skill-the-five-convergent-gold-standards-for-2026-26a4a36d16
 purpose: the five convergent gold standards for 2026
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-python-network-automation-379d08f99d"]
 links: []
 ---

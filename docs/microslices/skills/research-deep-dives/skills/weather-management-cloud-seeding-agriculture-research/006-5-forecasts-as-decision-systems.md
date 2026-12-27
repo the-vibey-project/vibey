@@ -1,7 +1,7 @@
 ---
 id: skill-5-forecasts-as-decision-systems-80c3ad95bf
 purpose: 5 forecasts as decision systems
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-4-water-management-is-the-most-important-practical-form-of-weather-management-f0c2b441b7"]
 links: ["skill-6-risk-management-beyond-agronomy-8333f99432"]
 ---

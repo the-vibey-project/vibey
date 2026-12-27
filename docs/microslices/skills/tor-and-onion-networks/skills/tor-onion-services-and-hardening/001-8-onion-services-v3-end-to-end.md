@@ -1,7 +1,7 @@
 ---
 id: skill-8-onion-services-v3-end-to-end-1df9fb0a83
 purpose: 8 onion services v3 end to end
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-onion-services-and-hardening/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-onion-services-and-hardening/SKILL.md
 requires: []
 links: ["skill-9-hardening-onion-services-vanguards-proof-of-work-load-balancing-a0718aa37d"]
 ---

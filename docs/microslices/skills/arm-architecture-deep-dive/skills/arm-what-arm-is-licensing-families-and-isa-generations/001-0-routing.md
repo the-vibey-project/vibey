@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-d8fcf5b95d
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
 requires: []
 links: ["skill-1-what-arm-actually-names-b5dd568df7"]
 ---

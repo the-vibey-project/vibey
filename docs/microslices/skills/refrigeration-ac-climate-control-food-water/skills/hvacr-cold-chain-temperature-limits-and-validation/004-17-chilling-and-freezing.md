@@ -1,7 +1,7 @@
 ---
 id: skill-17-chilling-and-freezing-f1b9a46130
 purpose: 17 chilling and freezing
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
 requires: ["skill-16-temperature-limits-ff045be24b"]
 links: ["skill-18-controlled-and-modified-atmosphere-a1d4dec0b7"]
 ---

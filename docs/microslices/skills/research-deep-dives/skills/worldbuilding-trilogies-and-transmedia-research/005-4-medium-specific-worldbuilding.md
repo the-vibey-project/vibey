@@ -1,7 +1,7 @@
 ---
 id: skill-4-medium-specific-worldbuilding-296786b60f
 purpose: 4 medium specific worldbuilding
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-3-writing-a-trilogy-ac657ddf3b"]
 links: ["skill-5-transmedia-and-franchise-design-55c7c868a0"]
 ---

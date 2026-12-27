@@ -83,3 +83,13 @@ In the new `src/vibey/infrastructure/surface_lanes/queued_sends.py`, four classe
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #1004. `QueuedEmail`, `QueuedSms`, `QueuedMessaging` and `QueuedSiem` are one module each
+under `src/vibey/infrastructure/engine/services/` (ADR-0117), with an interface each.
+
+- The ports are `EmailPortInterface`, `SmsPortInterface`, `MessagingPortInterface` and
+  `SiemPortInterface`.
+- The composition root does not choose these adapters yet, and `vibey surface dead-letters`,
+  which the docstrings name, is not built yet (`surfaces-cli-dead-letters`).

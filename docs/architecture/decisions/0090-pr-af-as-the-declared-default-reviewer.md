@@ -1,6 +1,6 @@
 # 0090 — pr-af is the declared default exact-head reviewer
 
-**Status:** proposed · **Date:** 2026-10-22 · **Cites:** sub-doctrine 8.b; ADR-0018, ADR-0038 · **Related:** ADR-0042, ADR-0064
+**Status:** superseded by [ADR-0121](0121-pr-af-is-removed.md) · **Date:** 2026-10-22 · **Cites:** sub-doctrine 8.b; ADR-0018, ADR-0038 · **Related:** ADR-0042, ADR-0064
 
 ## Context
 
@@ -138,3 +138,19 @@ ends with no verdict and the fallback decides, never a pass. The host venue stil
 reviews (fixed ports 8080 and 8004). Adopters change nothing: both new defaults reproduce the
 first cut exactly.
 
+
+## Amendment 2026-12-22 — Claude reviews, pr-af is off
+
+The operator asked for Claude, signed in with `CLAUDE_CODE_OAUTH_TOKEN`, to be the reviewer.
+This repository now declares `[pr_automation.pr_af] enabled = false`; the paid `review` job,
+already declared, is the reviewer. The pinned reviewer model had been answering pr-af's first
+step with nothing, so no review was produced.
+
+The capability stays in the product until a Claude review has been seen to reach the gate.
+Removing it is a separate change that supersedes this record.
+
+The same day the operator asked that, with that token defined, the review go straight to
+Claude. `[pr_automation] paid_review_first` declares it: the sovereign lane does not run ahead
+of Claude for a head Claude will review. It is false by default, so sub-doctrine 8.a's order holds wherever
+a repository has not said otherwise. When Claude gives no verdict, a second copy of the lane
+(`review-sovereign-fallback`) runs after it and the gate reads its answer.

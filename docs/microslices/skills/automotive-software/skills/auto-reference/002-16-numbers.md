@@ -1,7 +1,7 @@
 ---
 id: skill-16-numbers-58df2dbc77
 purpose: 16 numbers
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-reference/SKILL.md
+source: plugins/automotive-software/skills/auto-reference/SKILL.md
 requires: ["skill-15-anti-patterns-d78f54fd1d"]
 links: ["skill-17-what-actually-moved-051ec7bf0c"]
 ---

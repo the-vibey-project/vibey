@@ -1,7 +1,7 @@
 ---
 id: skill-3-focus-and-input-411efcd90c
 purpose: 3 focus and input
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-platforms-and-10-foot-ui/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-platforms-and-10-foot-ui/SKILL.md
 requires: ["skill-2-the-10-foot-ui-ba1b6789fc"]
 links: []
 ---

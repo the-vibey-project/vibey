@@ -1,7 +1,7 @@
 ---
 id: skill-orchestration-tool-selection-33376f13a6
 purpose: orchestration tool selection
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-dbt-project-structure-7397ed7111"]
 links: ["skill-data-quality-layered-approach-625fecd953"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-instruction-set-characteristics-7455ae0ad0
 purpose: 6 instruction set characteristics
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-aarch64-exception-levels-memory-model-and-mmu/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-aarch64-exception-levels-memory-model-and-mmu/SKILL.md
 requires: ["skill-5-aarch64-5c0e340783"]
 links: ["skill-7-exception-levels-901f596968"]
 ---

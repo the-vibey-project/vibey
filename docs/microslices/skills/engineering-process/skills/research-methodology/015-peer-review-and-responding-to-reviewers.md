@@ -1,7 +1,7 @@
 ---
 id: skill-peer-review-and-responding-to-reviewers-846b090f49
 purpose: peer review and responding to reviewers
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-open-science-movement-bc23b83d76"]
 links: ["skill-workflow-inception-to-publication-1dc1d45a13"]
 ---

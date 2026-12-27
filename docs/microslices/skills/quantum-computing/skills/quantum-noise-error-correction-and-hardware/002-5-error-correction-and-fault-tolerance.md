@@ -1,7 +1,7 @@
 ---
 id: skill-5-error-correction-and-fault-tolerance-bbd626470d
 purpose: 5 error correction and fault tolerance
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-noise-error-correction-and-hardware/SKILL.md
+source: plugins/quantum-computing/skills/quantum-noise-error-correction-and-hardware/SKILL.md
 requires: ["skill-4-noise-and-the-nisq-era-69c489f1e4"]
 links: ["skill-6-hardware-modalities-a4ab1862ef"]
 ---

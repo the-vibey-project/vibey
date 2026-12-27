@@ -1,7 +1,7 @@
 ---
 id: skill-ebpf-the-kernel-programmable-network-primitive-58e3bd207f
 purpose: ebpf the kernel programmable network primitive
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-spine-leaf-dominance-and-east-west-traffic-4fa9b06328"]
 links: ["skill-cilium-the-production-kubernetes-networking-standard-e4f4f44786"]
 ---

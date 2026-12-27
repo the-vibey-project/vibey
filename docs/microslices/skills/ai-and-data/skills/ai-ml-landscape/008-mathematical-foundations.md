@@ -1,7 +1,7 @@
 ---
 id: skill-mathematical-foundations-c6ba07b729
 purpose: mathematical foundations
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-classical-ml-tabular-data-44244ce7bd"]
 links: ["skill-classical-ml-reference-3f394cc82a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-quick-reference-8084b532c6
 purpose: 12 quick reference
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-11-an-optional-pacing-outline-d4ec83ebe2"]
 links: ["skill-sources-a360a1fd8a"]
 ---

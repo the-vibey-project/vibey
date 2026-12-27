@@ -1,7 +1,7 @@
 ---
 id: skill-5-python-v2-tier-2-tier-3-subpackages-opt-in-62e6334ff0
 purpose: 5 python v2 tier 2 tier 3 subpackages opt in
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-subpackages/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-subpackages/SKILL.md
 requires: []
 links: ["skill-6-python-end-to-end-recipes-10f02ecb06"]
 ---

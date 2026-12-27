@@ -10,7 +10,7 @@ ratifies (Article II.3). It leaves two debts open, named under *Consequences*.
 ## Context
 
 The local engine vibey called `qwenloop` did not run Qwen. Its runner
-(`src/vibey_runners/qwen`) asked an OpenAI-compatible endpoint for `DEFAULT_ENDPOINT_MODEL =
+(`src/vibey/domain/qwenloop`) asked an OpenAI-compatible endpoint for `DEFAULT_ENDPOINT_MODEL =
 "gpt-oss:20b"`, and vibey handed it the same model through `VIBEY_OLLAMA_MODEL`. Measured on
 2026-09-25 before this change: `qwenloop run` in a throwaway repository, with no
 `QWENLOOP_*` variable and no config file, recorded `"backend": "openai-compat"` and

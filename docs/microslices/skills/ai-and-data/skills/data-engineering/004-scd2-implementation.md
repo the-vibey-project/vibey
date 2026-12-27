@@ -1,7 +1,7 @@
 ---
 id: skill-scd2-implementation-e91c9192e2
 purpose: scd2 implementation
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-incremental-loads-cdc-b74db18ed6"]
 links: ["skill-dbt-project-structure-7397ed7111"]
 ---

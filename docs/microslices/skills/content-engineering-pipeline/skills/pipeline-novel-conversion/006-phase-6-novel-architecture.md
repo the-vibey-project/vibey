@@ -1,7 +1,7 @@
 ---
 id: skill-phase-6-novel-architecture-e86e8e2bcd
 purpose: phase 6 novel architecture
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-the-four-phase-inputs-b2cb4493e2"]
 links: ["skill-phase-7-novel-draft-3cbedc270a"]
 ---

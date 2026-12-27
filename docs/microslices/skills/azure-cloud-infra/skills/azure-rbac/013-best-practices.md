@@ -1,7 +1,7 @@
 ---
 id: skill-best-practices-f274b432f9
 purpose: best practices
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-azure-rbac-vs-entra-id-roles-6beed49c87"]
 links: ["skill-auditing-kql-queries-b03929eed4"]
 ---

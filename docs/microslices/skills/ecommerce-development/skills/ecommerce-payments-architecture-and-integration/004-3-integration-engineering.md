@@ -1,7 +1,7 @@
 ---
 id: skill-3-integration-engineering-a9a2667c92
 purpose: 3 integration engineering
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
 requires: ["skill-2-the-payment-lifecycle-e236e24a65"]
 links: ["skill-4-psps-and-the-platform-layer-041d325e1c"]
 ---

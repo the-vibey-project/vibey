@@ -1,7 +1,7 @@
 ---
 id: skill-azure-cli-quick-reference-6a9569eb18
 purpose: azure cli quick reference
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-iac-terraform-patterns-1411762fb4"]
 links: ["skill-common-mistakes-and-production-incidents-03b560bef1"]
 ---

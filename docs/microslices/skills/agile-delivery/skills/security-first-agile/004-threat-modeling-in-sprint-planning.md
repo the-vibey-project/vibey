@@ -1,7 +1,7 @@
 ---
 id: skill-threat-modeling-in-sprint-planning-4832aabe55
 purpose: threat modeling in sprint planning
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-security-as-definition-of-done-7e172ba8c3"]
 links: ["skill-security-champions-model-6f05dcaa73"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-operations-and-observability-097f9fa372
 purpose: 9 operations and observability
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-cost-security-and-operations/SKILL.md
+source: plugins/cloud-computing/skills/cloud-cost-security-and-operations/SKILL.md
 requires: ["skill-8-security-and-shared-responsibility-2efeb1bbef"]
 links: []
 ---

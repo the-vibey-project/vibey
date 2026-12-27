@@ -1,7 +1,7 @@
 ---
 id: skill-13-observability-3dad571535
 purpose: 13 observability
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
 requires: ["skill-12-ai-ml-services-607931e3af"]
 links: []
 ---

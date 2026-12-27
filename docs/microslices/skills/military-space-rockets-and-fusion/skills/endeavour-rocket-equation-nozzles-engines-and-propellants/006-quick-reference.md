@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-45bf6d3664
 purpose: quick reference
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
 requires: ["skill-10-propellants-and-density-impulse-5ffc757a7d"]
 links: []
 ---

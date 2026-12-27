@@ -1,7 +1,7 @@
 ---
 id: skill-12-accessibility-5487f3b0ac
 purpose: 12 accessibility
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
+source: plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
 requires: ["skill-11-storage-media-and-capabilities-49308be52b"]
 links: ["skill-13-standards-and-interop-0cb5fe5d58"]
 ---

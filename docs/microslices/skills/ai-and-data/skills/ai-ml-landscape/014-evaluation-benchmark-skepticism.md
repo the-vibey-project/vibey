@@ -1,7 +1,7 @@
 ---
 id: skill-evaluation-benchmark-skepticism-4c1574b63b
 purpose: evaluation benchmark skepticism
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-llm-inference-optimization-467ffd72e7"]
 links: ["skill-rag-fundamentals-quick-reference-e009d8b375"]
 ---

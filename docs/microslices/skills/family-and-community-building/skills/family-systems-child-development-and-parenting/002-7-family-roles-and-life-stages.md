@@ -1,7 +1,7 @@
 ---
 id: skill-7-family-roles-and-life-stages-83c7345047
 purpose: 7 family roles and life stages
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
+source: plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
 requires: ["skill-6-family-systems-cf4689c6f4"]
 links: ["skill-8-child-development-edc16004ee"]
 ---

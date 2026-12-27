@@ -8,7 +8,7 @@ non-negotiables and plugins between vibey's markers (`src/vibey/domain/provision
 `AgentSurfaceProvisioner.provision`, `src/vibey/infrastructure/provision/agent_surface.py:68-87`).
 The VS Code adapter of ADR-0046 §8 (`specs/ADR-two-loops.md`, runner `vscodeloop`, run
 directories under `.vscodeloop/runs/`) has none, so an agent driven through VS Code builds
-without the guidance every other engine receives (7.b, `src/vibey_tools/gh/docs/doctrines.md:80`;
+without the guidance every other engine receives (7.b, `docs/governance/doctrines.md:80`;
 SD-01 §8, carried in the block by lane `gap-sd01-carriage`).
 
 An agent extension reads its rules from a directory, not a top-level file, and the provisioner

@@ -1,7 +1,7 @@
 ---
 id: skill-2-listening-earning-the-right-to-be-heard-and-spiritual-conversations-8db2d214be
 purpose: 2 listening earning the right to be heard and spiritual conversations
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-persuasion-and-listening/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-persuasion-and-listening/SKILL.md
 requires: ["skill-1-evangelism-as-a-communication-task-and-what-the-persuasion-evidence-says-700a4fdfab"]
 links: ["skill-cross-references-2808e93b20"]
 ---

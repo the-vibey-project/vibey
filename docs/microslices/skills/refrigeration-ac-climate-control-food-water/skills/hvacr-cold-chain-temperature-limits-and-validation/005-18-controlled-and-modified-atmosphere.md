@@ -1,7 +1,7 @@
 ---
 id: skill-18-controlled-and-modified-atmosphere-a1d4dec0b7
 purpose: 18 controlled and modified atmosphere
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
 requires: ["skill-17-chilling-and-freezing-f1b9a46130"]
 links: ["skill-19-transport-refrigeration-0f958334b3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-misconceptions-014a617bc3
 purpose: 15 misconceptions
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-reference/SKILL.md
+source: plugins/geospatial-software/skills/gis-reference/SKILL.md
 requires: []
 links: ["skill-16-what-moved-verified-august-2026-f534542668"]
 ---

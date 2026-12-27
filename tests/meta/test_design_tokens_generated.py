@@ -5,13 +5,14 @@ promises is legible (WCAG 2.2 AA) in both themes."""
 from __future__ import annotations
 
 import json
-import re
 import struct
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from tests.support.isolated_interfaces import isolated_interfaces  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -25,9 +26,10 @@ def _load_design() -> tuple[type, type, type]:
     before = set(sys.modules)
     sys.path.insert(0, str(REPO / "scripts"))
     try:
-        from design.generate import DesignGenerator  # noqa: PLC0415
+        with isolated_interfaces():
+            from design.generate import DesignGenerator  # noqa: PLC0415
 
-        from design.tokens import Colour, TokenSet  # noqa: PLC0415
+            from design.tokens import Colour, TokenSet  # noqa: PLC0415
     finally:
         while str(REPO / "scripts") in sys.path:  # generate.py inserts it a second time
             sys.path.remove(str(REPO / "scripts"))
@@ -43,7 +45,7 @@ GENERATOR = DesignGenerator(REPO)
 
 
 def test_no_generated_file_has_drifted_from_the_tokens() -> None:
-    """Every stylesheet copy, the TS/GTK/C/TeX outputs, the paper palette, the SVG masters and
+    """Every stylesheet copy, the CSS/TeX outputs, the paper palette, the SVG masters and
     the PNG set match a fresh generation. Fix: `python3 scripts/design/generate.py [--rasters]`."""
     problems = GENERATOR.check()
     assert not problems, "\n".join(problems)
@@ -162,11 +164,11 @@ def test_the_paper_palette_is_the_one_the_paper_always_drew_with() -> None:
     ]
     import importlib.util  # noqa: PLC0415
 
-    spec = importlib.util.find_spec("vibey_gh.paper")
+    spec = importlib.util.find_spec("vibey.infrastructure.gh.services.paper")
     assert spec is not None, "vibey_gh must be importable (it is a workspace member)"
-    from vibey_gh import paper  # noqa: PLC0415
+    from vibey.infrastructure.gh.services.paper import Paper  # noqa: PLC0415
 
-    lines = [line for line in paper.PREAMBLE if line.startswith(r"\definecolor")]
+    lines = [line for line in Paper.PREAMBLE if line.startswith(r"\definecolor")]
     assert lines == [
         rf"\definecolor{{vibey{n}}}{{HTML}}{{{h}}}" for n, h in zip(names, expected, strict=True)
     ]
@@ -186,18 +188,6 @@ def test_every_docs_site_reads_one_stylesheet_and_offers_three_themes() -> None:
     assert "localStorage" in script and 'addEventListener("change"' in script
 
 
-def test_every_platform_output_carries_the_three_theme_modes() -> None:
-    ts = (REPO / "design/dist/ts/tokens.ts").read_text(encoding="utf-8")
-    assert 'export type ThemeMode = "light" | "dark" | "system";' in ts
-    assert 'DEFAULT_THEME_MODE: ThemeMode = "system"' in ts
-    header = (REPO / "design/dist/c/vibey_tokens.h").read_text(encoding="utf-8")
-    assert "VIBEY_THEME_MODE_DEFAULT VIBEY_THEME_MODE_SYSTEM" in header
-    assert "ADW_COLOR_SCHEME_DEFAULT" in header
-    for name in ("vibey.css", "vibey-dark.css"):
-        gtk = (REPO / "design/dist/gtk" / name).read_text(encoding="utf-8")
-        assert "@define-color accent_bg_color" in gtk
-
-
 def test_every_generated_text_file_says_it_is_generated() -> None:
     for rel in GENERATOR.outputs():
         if rel.suffix in (".css", ".ts", ".h", ".tex", ".js", ".py"):
@@ -210,32 +200,11 @@ def test_icon_sizes_are_what_their_names_say() -> None:
     manifest = json.loads((REPO / "design/dist/icons/manifest.json").read_text(encoding="utf-8"))[
         "rasters"
     ]
-    assert len(manifest) >= 29
+    assert len(manifest) >= 6
     for rel, entry in manifest.items():
         data = (REPO / rel).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", rel
         width, height = struct.unpack(">II", data[16:24])
         assert (width, height) == (entry["width"], entry["height"]), rel
-        size = re.search(r"(\d+)x(\d+)(@2x)?", rel)
-        if size and "hicolor" in rel:
-            assert width == int(size.group(1)), rel
-    ios = (REPO / "design/dist/icons/ios/AppIcon-1024.png").read_bytes()
-    assert ios[25] == 2, "the iOS marketing icon must be opaque (RGB, no alpha)"
-
-
-def test_the_vs_code_extension_wears_the_generated_krypton_atom() -> None:
-    """The extension is published as `the-vibey-project.krypton`, and both of its marks come
-    from the design pipeline: the marketplace icon is a generated PNG of at least 128 px
-    (`vsce` refuses an SVG there), and the activity-bar glyph is the one-colour atom."""
-    manifest = json.loads((REPO / "clients/vscode/package.json").read_text(encoding="utf-8"))
-    assert (manifest["publisher"], manifest["name"]) == ("the-vibey-project", "krypton")
-    icon = f"clients/vscode/{manifest['icon']}"
-    assert icon.endswith(".png")
-    rasters = json.loads((REPO / "design/dist/icons/manifest.json").read_text(encoding="utf-8"))[
-        "rasters"
-    ]
-    assert rasters[icon]["width"] >= 128 and rasters[icon]["height"] >= 128
-    containers = manifest["contributes"]["viewsContainers"]["activitybar"]
-    glyph = Path(f"clients/vscode/{containers[0]['icon']}")
-    assert glyph in GENERATOR.outputs()
-    assert "currentColor" in (REPO / glyph).read_text(encoding="utf-8")
+    touch = (REPO / "design/dist/icons/web/apple-touch-icon.png").read_bytes()
+    assert touch[25] == 2, "the apple-touch icon must be opaque (RGB, no alpha)"

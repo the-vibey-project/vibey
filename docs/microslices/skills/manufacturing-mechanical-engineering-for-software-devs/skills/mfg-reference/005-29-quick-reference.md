@@ -1,7 +1,7 @@
 ---
 id: skill-29-quick-reference-3b5321079d
 purpose: 29 quick reference
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
 requires: ["skill-28-books-6832814b33"]
 links: ["skill-30-method-3429315842"]
 ---

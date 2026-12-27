@@ -4,7 +4,7 @@ feat(domain): seat slugs and the residency policy that picks sovereignloop's mod
 ADR-0046 lane L02a (slug `loops-residency-policy`).
 
 ## Why
-- **The law.** Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) makes the inner
+- **The law.** Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) makes the inner
   rotation layer "mindful that a machine keeps one model resident", and it runs "a single instance
   per model". The rule was learned by measurement: three qwenloop sessions on one model server
   overflowed its context. 8.d makes `gpt-oss:20b` this era's default model.

@@ -83,3 +83,15 @@ In the new `src/vibey/infrastructure/surface_lanes/queued_stores.py`, four class
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #974. `QueuedSecrets`, `QueuedFiles`, `QueuedBlob` and `QueuedCache` are one module each
+under `src/vibey/infrastructure/engine/services/` (ADR-0117), with an interface each.
+
+- The ports are `SecretsPortInterface`, `FilesPortInterface`, `BlobPortInterface` and
+  `CachePortInterface`.
+- The answer checks are `SurfaceTextAnswer` (`str` and `str | None`) and `SurfaceBytesAnswer`.
+- A test feeds each mapping through the real catalogue and args codec, because the recording
+  client accepts any argument names.
+- Nothing chooses these adapters yet (`surfaces-transport-selection`, `surfaces-composition`).

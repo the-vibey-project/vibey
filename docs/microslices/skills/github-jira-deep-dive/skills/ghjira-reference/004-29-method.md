@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-bd313c886a
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-reference/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-reference/SKILL.md
 requires: ["skill-28-quick-reference-c4cc234a80"]
 links: []
 ---

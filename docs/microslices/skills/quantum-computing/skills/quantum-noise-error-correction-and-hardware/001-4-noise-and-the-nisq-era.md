@@ -1,7 +1,7 @@
 ---
 id: skill-4-noise-and-the-nisq-era-69c489f1e4
 purpose: 4 noise and the nisq era
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-noise-error-correction-and-hardware/SKILL.md
+source: plugins/quantum-computing/skills/quantum-noise-error-correction-and-hardware/SKILL.md
 requires: []
 links: ["skill-5-error-correction-and-fault-tolerance-bbd626470d"]
 ---

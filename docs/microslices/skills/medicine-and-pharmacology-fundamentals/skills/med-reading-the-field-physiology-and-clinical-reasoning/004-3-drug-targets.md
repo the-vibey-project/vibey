@@ -1,7 +1,7 @@
 ---
 id: skill-3-drug-targets-f40580b292
 purpose: 3 drug targets
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
 requires: ["skill-2-homeostasis-and-physiological-organization-e0552cba12"]
 links: ["skill-4-pathophysiology-8519369bc9"]
 ---

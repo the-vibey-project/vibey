@@ -1,7 +1,7 @@
 ---
 id: skill-16-the-12v-system-f980c18879
 purpose: 16 the 12v system
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
 requires: []
 links: ["skill-17-vehicle-networks-c434e11b4c"]
 ---

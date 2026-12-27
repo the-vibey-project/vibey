@@ -1,7 +1,7 @@
 ---
 id: skill-bicep-azure-native-alternative-c0f0d41e6d
 purpose: bicep azure native alternative
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-terraform-for-aks-provisioning-20b00e2bbb"]
 links: ["skill-aks-security-hardening-eccb2957dc"]
 ---

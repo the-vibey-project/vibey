@@ -1,7 +1,7 @@
 ---
 id: skill-14-avms-zestimate-redfin-estimate-and-friends-e9012a6ff4
 purpose: 14 avms zestimate redfin estimate and friends
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
+source: plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
 requires: ["skill-13-hedonic-regression-cross-check-6b10a51487"]
 links: ["skill-15-worked-example-sandbox-verified-and-the-recipe-for-any-house-e63c6e4331"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-copyrights-registration-portal-deposits-fees-dmca-2f2e5d3cfe
 purpose: part 2 copyrights registration portal deposits fees dmca
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-copyrights/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-copyrights/SKILL.md
 requires: []
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-analytical-methods-14e45235df
 purpose: 15 analytical methods
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: []
 links: ["skill-16-melody-136e46aa2c"]
 ---

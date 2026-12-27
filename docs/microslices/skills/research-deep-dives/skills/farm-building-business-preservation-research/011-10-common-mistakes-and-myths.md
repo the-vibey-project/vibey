@@ -1,7 +1,7 @@
 ---
 id: skill-10-common-mistakes-and-myths-12449a1e4b
 purpose: 10 common mistakes and myths
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-9-practical-implementation-sequence-096ea32246"]
 links: ["skill-research-note-3e49eb8f81"]
 ---

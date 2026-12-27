@@ -1,7 +1,7 @@
 ---
 id: skill-part-14-ai-self-governance-89f0b0cc43
 purpose: part 14 ai self governance
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-13-infrastructure-security-and-devsecops-a83108d32e"]
 links: ["skill-part-15-agentic-execution-protocol-9-steps-ae97cf7181"]
 ---

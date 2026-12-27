@@ -1,7 +1,7 @@
 ---
 id: skill-key-caveats-b460037cef
 purpose: key caveats
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-recommendations-by-stage-ee178cc65f"]
 links: []
 ---

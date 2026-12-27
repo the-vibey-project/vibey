@@ -1,7 +1,7 @@
 ---
 id: skill-25-handling-disruption-b044194e94
 purpose: 25 handling disruption
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md
 requires: ["skill-24-long-term-travel-45731a1044"]
 links: []
 ---

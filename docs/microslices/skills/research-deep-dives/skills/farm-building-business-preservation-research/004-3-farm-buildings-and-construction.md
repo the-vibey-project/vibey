@@ -1,7 +1,7 @@
 ---
 id: skill-3-farm-buildings-and-construction-9676d8bf17
 purpose: 3 farm buildings and construction
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-2-site-planning-and-civil-engineering-7c92cd8606"]
 links: ["skill-4-insurance-and-risk-management-c2a80e8884"]
 ---

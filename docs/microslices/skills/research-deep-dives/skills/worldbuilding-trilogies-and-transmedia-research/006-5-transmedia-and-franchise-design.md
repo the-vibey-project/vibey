@@ -1,7 +1,7 @@
 ---
 id: skill-5-transmedia-and-franchise-design-55c7c868a0
 purpose: 5 transmedia and franchise design
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-4-medium-specific-worldbuilding-296786b60f"]
 links: ["skill-6-production-and-collaboration-8b0e444119"]
 ---

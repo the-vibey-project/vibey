@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-protocol-layer-a8e23e2532
 purpose: 1 the protocol layer
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
 requires: ["skill-0-routing-92a8c8081a"]
 links: ["skill-2-nodes-and-clients-c48cfe2369"]
 ---

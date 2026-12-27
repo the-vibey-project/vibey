@@ -1,7 +1,7 @@
 ---
 id: skill-azure-pricing-models-ecbfa2d9cf
 purpose: azure pricing models
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-token-economics-fundamentals-84afd10b30"]
 links: ["skill-ptu-spillover-ga-august-2025-4b13d2dd89"]
 ---

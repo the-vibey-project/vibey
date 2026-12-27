@@ -1,7 +1,7 @@
 ---
 id: skill-24-the-policy-process-6760af0879
 purpose: 24 the policy process
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
 requires: ["skill-23-conflict-security-and-cooperation-b5becbf511"]
 links: ["skill-25-the-field-s-own-problems-0001350c70"]
 ---

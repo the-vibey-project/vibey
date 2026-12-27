@@ -1,7 +1,7 @@
 ---
 id: skill-8-where-the-energy-actually-flows-52b7b66e5c
 purpose: 8 where the energy actually flows
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
 requires: ["skill-7-resistance-and-ohm-s-law-938bbb280c"]
 links: ["skill-9-circuit-theory-and-its-validity-550f5a05b9"]
 ---

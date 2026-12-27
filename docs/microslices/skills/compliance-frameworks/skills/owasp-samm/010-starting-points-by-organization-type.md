@@ -1,7 +1,7 @@
 ---
 id: skill-starting-points-by-organization-type-8ddb889951
 purpose: starting points by organization type
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-samm-score-reference-15-practices-summary-table-0512e58c16"]
 links: ["skill-security-champions-program-g3-level-2-4bfd7b902f"]
 ---

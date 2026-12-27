@@ -136,7 +136,7 @@ counts that disagree, fails `tests/meta/test_adr_counts.py`.
    modes, and the KEDA requirement.
 10. `CHANGELOG.md`, through the release tooling's usual path.
 11. **Owed to the operator, not writable by this lane:** an amendment to sub-doctrine
-    8.b (`src/vibey_tools/gh/docs/doctrines.md:109-142`, plus `corpus-index.json`) that
+    8.b (`docs/governance/doctrines.md:109-142`, plus `corpus-index.json`) that
     names the Bus surface and its RabbitMQ default. ADR-0044 flags that the operator's
     decision cites a ratification the canon does not record.
 

@@ -1,7 +1,7 @@
 ---
 id: skill-7-assemblers-and-toolchain-ac83728c71
 purpose: 7 assemblers and toolchain
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
+source: plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
 requires: ["skill-6-calling-conventions-and-abis-8daa8eea89"]
 links: ["skill-8-reading-disassembly-d0b146299d"]
 ---

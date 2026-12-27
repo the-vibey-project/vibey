@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-569c346beb
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
 requires: []
 links: ["skill-1-the-design-spiral-f100f616f8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-scoping-cde-connected-systems-out-of-scope-d5a4044985
 purpose: scoping cde connected systems out of scope
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-key-new-requirements-in-pci-dss-v4-0-a080aded5a"]
 links: ["skill-key-technical-requirements-9878ff16ea"]
 ---

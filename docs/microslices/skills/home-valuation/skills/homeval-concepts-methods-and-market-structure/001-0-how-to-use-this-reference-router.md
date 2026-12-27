@@ -1,7 +1,7 @@
 ---
 id: skill-0-how-to-use-this-reference-router-a89824bc3c
 purpose: 0 how to use this reference router
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
 requires: []
 links: ["skill-1-what-value-means-ea7410edc3"]
 ---

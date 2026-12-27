@@ -1,7 +1,7 @@
 ---
 id: skill-5-spiritual-disciplines-as-means-of-grace-3f6796fd88
 purpose: 5 spiritual disciplines as means of grace
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-4-identity-in-christ-as-a-counter-narrative-to-shame-685d9aae39"]
 links: ["skill-6-neurodivergent-believers-what-the-emerging-theology-says-b0a80e6875"]
 ---

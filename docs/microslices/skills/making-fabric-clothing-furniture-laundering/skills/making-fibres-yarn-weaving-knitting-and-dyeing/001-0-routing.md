@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-a7356ae67b
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: []
 links: ["skill-1-fibres-578af867c0"]
 ---

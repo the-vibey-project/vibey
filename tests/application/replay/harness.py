@@ -20,15 +20,26 @@ production code, so ADR-0016's class rule does not apply.
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EngineEvent, JobRecord
-from vibey.application.interfaces.queue import JobHandler, Outcome
-from vibey.application.worker import Defer, Failure, Park, Success
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
 Snapshot = Mapping[str, object]
 
@@ -52,11 +63,11 @@ class ReplayRig:
     once, before the first lease, and is not part of what is replayed.
     """
 
-    handler: JobHandler
+    handler: JobHandlerInterface
     job: JobRecord
     jobs: FakeJobRepository
     snapshot: Callable[[], Snapshot]
-    redeliver: Callable[[], JobHandler]
+    redeliver: Callable[[], JobHandlerInterface]
     prepare: Callable[[], Awaitable[None]] | None = None
 
 
@@ -116,36 +127,85 @@ def jobs_content(jobs: FakeJobRepository, delivered: UUID) -> list[Mapping[str, 
     return sorted(rows, key=lambda row: (str(row["kind"]), str(row["idempotency_key"])))
 
 
+class Restatements:
+    """What the real ledger would do with a handler fake's append (vibey#1887, #2712): the fake
+    keeps its own content, and asks a contract-held ``InMemoryLedgerRepository`` whether
+    the append adds a row or only restates one."""
+
+    def __init__(self) -> None:
+        self._repository = InMemoryLedgerRepository(None)
+
+    async def admits(
+        self,
+        kind: object,
+        payload: Mapping[str, object],
+        *,
+        project_id: UUID,
+        cycle: int,
+        job_id: UUID | None,
+        causation_id: UUID | None = None,
+    ) -> bool:
+        if kind not in set(EventKind):
+            return True
+        before = len(self._repository.events)
+        await self._repository.append(
+            LedgerEventDraft(
+                project_id=project_id,
+                cycle=cycle,
+                phase=Phase.BUILD,
+                kind=EventKind(kind),
+                engine_id=None,
+                job_id=job_id,
+                causation_id=causation_id,
+                correlation_id=UUID(int=0),
+                provenance=Provenance.AGENT,
+                produced_at=datetime(2026, 1, 1, tzinfo=UTC),
+                payload=dict(payload),
+                digest=Ledger.digest_event(payload),
+            )
+        )
+        return len(self._repository.events) > before
+
+
 class ContentLedger:
     """A ``BuildLedger`` that keeps every argument of every ``record`` call, split by delivery.
 
     ``after_delivery()`` closes one delivery's batch and returns what a redelivery is held
     to. The first delivery's batch is the reference:
 
+    A job's claim is recorded once per job, as the real ledger does (``LedgerRestatement``),
+    so a later batch that adds an entry of its own at all is a difference.
+
     - ``own`` (no ``causation_id``: what the handler records on its own account) is the
       MULTISET of its entries, so a handler writing one entry twice in a single delivery shows.
     - ``runs`` is the engine-run events in order, with the run id and the time removed (the
       run id also appears in payload text, and a redelivery really does run the engine again,
       so a new id and new times are legitimate) and everything else kept.
-    - ``unmatched`` is what a LATER batch adds that the first does not account for: an own
-      entry that is new, different, or more frequent than in the first batch, or a run whose
-      content differs from the first's. It is empty in the first snapshot.
+    - ``unmatched`` is what a LATER batch adds: any own entry, or a run whose content differs
+      from the first's. It is empty in the first snapshot.
 
-    What a later batch is allowed: the same own entries again, and the same run events again.
-    That is the ledger's restatement on a redelivery, not idempotence: the ledger is
-    append-only and does not dedupe on identity (an entry such as ``integrate-gates-<item>``
-    is written twice, identically), and the engine runs again. See #1887; tighten to exact
-    entries once the ledger dedupes on identity, and delete the allowance here.
+    The one thing a later batch is still allowed is the same run events again (the engine runs
+    again, and both runs really happened; vibey#1887).
     """
 
     def __init__(self) -> None:
         self.entries: list[dict[str, object]] = []
         self._batches: list[list[dict[str, object]]] = []
         self._closed = 0
+        self._restatements = Restatements()
 
     async def record(  # type: ignore[no-untyped-def]
         self, *, project_id, cycle, job_id, engine_id, correlation_id, event, causation_id=None
     ):
+        if not await self._restatements.admits(
+            event.kind,
+            event.payload,
+            project_id=project_id,
+            cycle=cycle,
+            job_id=job_id,
+            causation_id=causation_id,
+        ):
+            return
         self.entries.append(
             {
                 "project_id": project_id,
@@ -176,14 +236,13 @@ class ContentLedger:
         def runs(batch: list[dict[str, object]]) -> list[str]:
             return [self._run_content(e) for e in batch if e["causation_id"] is not None]
 
-        reference = own(first)
         unmatched: list[str] = []
         for batch in later:
-            unmatched += sorted((own(batch) - reference).elements())
+            unmatched += sorted(own(batch).elements())
             if runs(batch) != runs(first):
                 unmatched += runs(batch)
         return {
-            "own": sorted(reference.items()),
+            "own": sorted(own(first).items()),
             "runs": runs(first),
             "unmatched": unmatched,
         }
@@ -193,17 +252,17 @@ class EntryBatches:
     """The append-only record of a handler that is not a ``BuildLedger``, split by delivery.
 
     ``add`` takes one entry as content; ``after_delivery()`` closes the delivery's batch and
-    returns what a redelivery is held to, by the same rule as ``ContentLedger`` (see #1887):
-    the first batch is the reference (``own``: its entries as a MULTISET, so one written twice
-    in a single delivery shows), and a later batch may only restate those entries, no more
-    often than the first wrote them. Anything else a later batch adds (``unmatched``) is a
-    difference. Delete the allowance when the ledger dedupes on identity.
+    returns what a redelivery is held to, by the same rule as ``ContentLedger``: the first
+    batch is the reference (``own``: its entries as a MULTISET, so one written twice in a
+    single delivery shows), and anything a later batch adds (``unmatched``) is a difference.
+    A subclass records an entry by asking ``self.restatements`` first.
     """
 
     def __init__(self) -> None:
         self.entries: list[dict[str, object]] = []
         self._batches: list[list[dict[str, object]]] = []
         self._closed = 0
+        self.restatements = Restatements()
 
     def add(self, entry: Mapping[str, object]) -> None:
         self.entries.append(dict(entry))
@@ -214,7 +273,7 @@ class EntryBatches:
         first = Counter(repr(entry) for entry in self._batches[0])
         unmatched: list[str] = []
         for batch in self._batches[1:]:
-            unmatched += sorted((Counter(repr(entry) for entry in batch) - first).elements())
+            unmatched += sorted(repr(entry) for entry in batch)
         return {"own": sorted(first.items()), "unmatched": unmatched}
 
 
@@ -256,7 +315,7 @@ class CallBatches:
         }
 
 
-def outcome_content(outcome: Outcome) -> object:
+def outcome_content(outcome: Queue.Outcome) -> object:
     """The outcome as comparable content: its class, and for a Success its result without
     the keys a redelivery may legitimately change (``RESULT_KEYS_A_REDELIVERY_MAY_CHANGE``).
     Any other outcome is compared whole."""
@@ -349,6 +408,7 @@ __all__ = [
     "EntryBatches",
     "ReplayCase",
     "ReplayRig",
+    "Restatements",
     "assert_replay_is_idempotent",
     "event_content",
     "jobs_content",

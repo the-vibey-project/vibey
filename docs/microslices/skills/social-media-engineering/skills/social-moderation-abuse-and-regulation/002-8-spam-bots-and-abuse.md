@@ -1,7 +1,7 @@
 ---
 id: skill-8-spam-bots-and-abuse-a36b61dcc5
 purpose: 8 spam bots and abuse
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-moderation-abuse-and-regulation/SKILL.md
+source: plugins/social-media-engineering/skills/social-moderation-abuse-and-regulation/SKILL.md
 requires: ["skill-7-moderation-at-scale-cec37c1536"]
 links: ["skill-9-regulation-and-compliance-16c6366c59"]
 ---

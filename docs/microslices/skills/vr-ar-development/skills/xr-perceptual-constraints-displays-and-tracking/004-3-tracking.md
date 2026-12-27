@@ -1,7 +1,7 @@
 ---
 id: skill-3-tracking-f3ef506358
 purpose: 3 tracking
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
+source: plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
 requires: ["skill-2-displays-and-optics-f374770dd2"]
 links: []
 ---

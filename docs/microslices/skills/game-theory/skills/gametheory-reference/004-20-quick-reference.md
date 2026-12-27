@@ -1,7 +1,7 @@
 ---
 id: skill-20-quick-reference-88a22130fc
 purpose: 20 quick reference
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-reference/SKILL.md
+source: plugins/game-theory/skills/gametheory-reference/SKILL.md
 requires: ["skill-19-books-e90aa8d8b5"]
 links: ["skill-21-method-a3178b372a"]
 ---

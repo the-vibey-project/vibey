@@ -1,7 +1,7 @@
 ---
 id: skill-29-misconceptions-e9870ff0e0
 purpose: 29 misconceptions
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-reference/SKILL.md
+source: plugins/communication-technologies/skills/comms-reference/SKILL.md
 requires: ["skill-28-what-s-live-checked-august-2026-f490b4bed2"]
 links: ["skill-30-numbers-and-dates-41ba844fff"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-transparency-and-open-science-f70c06b9ab
 purpose: 5 transparency and open science
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-4-ethics-and-integrity-non-negotiable-gates-a5f134a187"]
 links: ["skill-6-choosing-a-legitimate-journal-46acd6999f"]
 ---

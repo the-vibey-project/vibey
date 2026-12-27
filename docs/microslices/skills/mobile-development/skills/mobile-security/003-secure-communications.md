@@ -1,7 +1,7 @@
 ---
 id: skill-secure-communications-0d8d3524c8
 purpose: secure communications
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-security/SKILL.md
+source: plugins/mobile-development/skills/mobile-security/SKILL.md
 requires: ["skill-secure-storage-hardware-backed-everywhere-369a4ff15c"]
 links: ["skill-binary-runtime-protection-28970050c2"]
 ---

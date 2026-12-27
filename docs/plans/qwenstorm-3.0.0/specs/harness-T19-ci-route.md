@@ -3,7 +3,7 @@ ci: the root suites run through the test harness, always fresh, with nothing run
 
 ## Why
 Two reasons, both in draft ADR-0045 §10 and "Where the drafted rule conflicts" item 3:
-- **10.e** (`src/vibey_tools/gh/docs/doctrines.md:417`) says the family is used "in imports, in CI,
+- **10.e** (`docs/governance/doctrines.md:417`) says the family is used "in imports, in CI,
   and in operations": a project that ships a test harness it does not run in CI has not tested it.
 - **8.b's sovereign forge default is self-hosted Forgejo**, whose runners *do* share a machine
   between jobs. There, the harness's machine lock is what keeps 8.e.

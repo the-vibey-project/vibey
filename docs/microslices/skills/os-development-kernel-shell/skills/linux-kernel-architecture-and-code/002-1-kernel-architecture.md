@@ -1,7 +1,7 @@
 ---
 id: skill-1-kernel-architecture-23112f1bb4
 purpose: 1 kernel architecture
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
 requires: ["skill-0-routing-18ce400993"]
 links: ["skill-2-writing-kernel-code-edeffd33b4"]
 ---

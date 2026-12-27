@@ -1,7 +1,7 @@
 ---
 id: skill-8-soils-1d02cf6d86
 purpose: 8 soils
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-surface-processes-soils-and-hydrology/SKILL.md
+source: plugins/geoscience/skills/geo-surface-processes-soils-and-hydrology/SKILL.md
 requires: ["skill-7-surface-processes-6922eb7433"]
 links: ["skill-9-surface-hydrology-a56b250101"]
 ---

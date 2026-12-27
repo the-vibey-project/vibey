@@ -1,7 +1,7 @@
 ---
 id: skill-8-languages-and-toolchains-899c26e659
 purpose: 8 languages and toolchains
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-7-arch-linux-a2ca2ef159"]
 links: ["skill-9-testing-and-debugging-b5348bd2c8"]
 ---

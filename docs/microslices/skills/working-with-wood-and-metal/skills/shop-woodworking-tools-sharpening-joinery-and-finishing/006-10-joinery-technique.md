@@ -1,7 +1,7 @@
 ---
 id: skill-10-joinery-technique-9160a1c06c
 purpose: 10 joinery technique
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: ["skill-9-the-table-saw-be53142ced"]
 links: ["skill-11-glue-ups-7c6bb6204c"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-multiparty-negotiation-818a60f57b
 purpose: 16 multiparty negotiation
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
 requires: ["skill-15-hard-tactics-and-responses-2f44844d57"]
 links: ["skill-17-agents-teams-and-mandate-e32f9ba84f"]
 ---

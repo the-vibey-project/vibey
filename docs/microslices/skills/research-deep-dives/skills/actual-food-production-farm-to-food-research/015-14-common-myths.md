@@ -1,7 +1,7 @@
 ---
 id: skill-14-common-myths-b221a00ad8
 purpose: 14 common myths
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-13-research-and-validation-370c24efd2"]
 links: ["skill-15-practical-farm-to-food-workflow-67c43ace9f"]
 ---

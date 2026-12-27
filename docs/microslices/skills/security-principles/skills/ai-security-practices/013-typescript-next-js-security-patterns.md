@@ -1,7 +1,7 @@
 ---
 id: skill-typescript-next-js-security-patterns-29d8bad069
 purpose: typescript next js security patterns
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-python-security-patterns-acfb5f9875"]
 links: ["skill-ai-model-supply-chain-llm03-2025-0f0cf804e1"]
 ---

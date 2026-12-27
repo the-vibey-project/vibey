@@ -1,7 +1,7 @@
 ---
 id: skill-12-wood-finishing-93554d877e
 purpose: 12 wood finishing
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: ["skill-11-glue-ups-7c6bb6204c"]
 links: []
 ---

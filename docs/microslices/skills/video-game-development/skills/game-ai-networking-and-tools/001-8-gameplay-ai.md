@@ -1,7 +1,7 @@
 ---
 id: skill-8-gameplay-ai-3d38f8b1fe
 purpose: 8 gameplay ai
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-ai-networking-and-tools/SKILL.md
+source: plugins/video-game-development/skills/game-ai-networking-and-tools/SKILL.md
 requires: []
 links: ["skill-9-networking-0486640ecc"]
 ---

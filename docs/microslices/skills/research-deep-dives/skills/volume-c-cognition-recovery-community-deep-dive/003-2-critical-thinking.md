@@ -1,7 +1,7 @@
 ---
 id: skill-2-critical-thinking-61dbfe5525
 purpose: 2 critical thinking
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-1-system-1-system-2-and-judgment-40afdaac87"]
 links: ["skill-3-systems-thinking-d0d0c809cf"]
 ---

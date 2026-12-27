@@ -1,7 +1,7 @@
 ---
 id: skill-23-total-defence-and-societal-resilience-842176c14a
 purpose: 23 total defence and societal resilience
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
 requires: ["skill-22-irregular-warfare-3916cee5b7"]
 links: ["skill-24-civil-military-relations-e00820d297"]
 ---

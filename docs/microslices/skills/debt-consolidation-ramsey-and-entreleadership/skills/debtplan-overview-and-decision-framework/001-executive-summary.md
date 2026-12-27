@@ -1,7 +1,7 @@
 ---
 id: skill-executive-summary-abf5956098
 purpose: executive summary
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
 requires: []
 links: ["skill-part-4-connecting-the-three-consolidation-ramsey-s-method-and-bankruptcy-44d3c0e083"]
 ---

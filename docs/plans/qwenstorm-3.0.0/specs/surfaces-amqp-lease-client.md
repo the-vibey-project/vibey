@@ -45,10 +45,10 @@ it over aio-pika (ADR-0047 lane S07, part 3; sub-doctrine 10.e).
    If the class does not exist, stop and report; do not guess another name.
 
 ## Where to change
-- New `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/lease.py`.
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/__init__.py` (exports only).
-- New `src/vibey_tools/bootstrap/test/amqp/test_lease_unit.py` and
-  `src/vibey_tools/bootstrap/test/amqp/test_lease_integration.py`.
+- New `src/vibey/infrastructure/bootstrap/amqp/lease.py`.
+- `src/vibey/infrastructure/bootstrap/amqp/__init__.py` (exports only).
+- New `tests/infrastructure/bootstrap/amqp/test_lease_unit.py` and
+  `tests/infrastructure/bootstrap/amqp/test_lease_integration.py`.
 
 ## Acceptance criteria
 - [ ] Against a fake connector (classes in the test module), a successful acquire declares `name` exclusive, auto-delete, not durable, on a connection named `<connection_name>.lease.<name>`.
@@ -72,11 +72,11 @@ it over aio-pika (ADR-0047 lane S07, part 3; sub-doctrine 10.e).
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     # When a broker is available (record in the commit body whether it ran):
-    (cd src/vibey_tools/bootstrap && VIBEY_TEST_AMQP_URL="$VIBEY_TEST_AMQP_URL" uv run python -m pytest -q -p no:cacheprovider --no-cov -m integration test/amqp/test_lease_integration.py)
+    (cd src/vibey/infrastructure/bootstrap && VIBEY_TEST_AMQP_URL="$VIBEY_TEST_AMQP_URL" uv run python -m pytest -q -p no:cacheprovider --no-cov -m integration test/amqp/test_lease_integration.py)
 
 ## Out of scope
 - Changing `AmqpClient` or the robust connection it shares. Anything under `src/vibey/`.

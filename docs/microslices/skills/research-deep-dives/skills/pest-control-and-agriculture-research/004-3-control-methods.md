@@ -1,7 +1,7 @@
 ---
 id: skill-3-control-methods-22ecb6f9b2
 purpose: 3 control methods
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-2-the-ipm-decision-cycle-1c8c66de65"]
 links: ["skill-4-resistance-management-70ef63f559"]
 ---

@@ -4,7 +4,7 @@ feat(bootstrap): the family's database layer builds async SQLAlchemy engines
 ## Why
 vibey's persistence moves onto SQLAlchemy 2 async over the asyncpg driver (draft ADR:
 `specs/ADR-orm.md`). The family already owns the relational database layer:
-`vibey_bootstrap.db` (`src/vibey_tools/bootstrap/vibey_bootstrap/db/__init__.py:22-60`) builds
+`vibey_bootstrap.db` (`src/vibey/infrastructure/bootstrap/db/__init__.py:22-60`) builds
 **sync** engines only (`create_engine_from_env`, `get_engine`). Sub-doctrine 10.e
 (`doctrines.md:417`) says a gap in the family is closed by teaching ours, not by building a
 parallel one in vibey — and vibey's own engine builder today is exactly such a parallel
@@ -36,15 +36,15 @@ interface (9.b), without changing the sync API. vibey adopts it in `orm-database
    `vibey_bootstrap/services/interfaces/telemetry_manager_interface.py`). `AsyncEngineFactory`
    subclasses it. `vibey_bootstrap/db/interfaces/__init__.py` re-exports it.
 4. `vibey_bootstrap.db.interfaces` is added to `[tool.setuptools] packages` in
-   `src/vibey_tools/bootstrap/pyproject.toml`, directly after `"vibey_bootstrap.db.migrations"`.
+   `pyproject.toml`, directly after `"vibey_bootstrap.db.migrations"`.
 5. `vibey_bootstrap/db/__init__.py` and `vibey_bootstrap/db/outbox.py` are unchanged.
 
 ## Where to change
-- `src/vibey_tools/bootstrap/vibey_bootstrap/db/async_engine.py` (new)
-- `src/vibey_tools/bootstrap/vibey_bootstrap/db/interfaces/__init__.py` (new)
-- `src/vibey_tools/bootstrap/vibey_bootstrap/db/interfaces/async_engine_interface.py` (new)
-- `src/vibey_tools/bootstrap/pyproject.toml` (the one `packages` line)
-- `src/vibey_tools/bootstrap/test/db/test_async_engine.py` (new)
+- `src/vibey/infrastructure/bootstrap/db/async_engine.py` (new)
+- `src/vibey/infrastructure/bootstrap/db/interfaces/__init__.py` (new)
+- `src/vibey/infrastructure/bootstrap/db/interfaces/async_engine_interface.py` (new)
+- `pyproject.toml` (the one `packages` line)
+- `tests/infrastructure/bootstrap/db/test_async_engine.py` (new)
 Do not add or change any dependency or extra: `sqlalchemy>=2.0` is already in the `db`
 extra, and vibey's own `pyproject.toml` already carries `sqlalchemy[asyncio]` and `asyncpg`.
 Changing an extra would change `uv.lock`.
@@ -57,7 +57,7 @@ Changing an extra would change `uv.lock`.
 - [ ] The vibey-bootstrap suite keeps its 100% line floor (`fail_under = 100`, `pyproject.toml:402`) with only the non-integration tests (the recording creator covers every line).
 
 ## Tests to write first (TDD)
-`src/vibey_tools/bootstrap/test/db/test_async_engine.py`:
+`tests/infrastructure/bootstrap/db/test_async_engine.py`:
 - `test_url_names_the_asyncpg_driver_for_both_postgres_schemes`
 - `test_url_leaves_any_other_url_alone`
 - `test_create_merges_pool_pre_ping_under_the_callers_options` (a creator that records its args and returns a sentinel)
@@ -69,10 +69,10 @@ Changing an extra would change `uv.lock`.
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/db)
-    (cd src/vibey_tools/bootstrap && VIBEY_TEST_DATABASE_URL=${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@localhost:5432/vibey_test} uv run python -m pytest -q -p no:cacheprovider --no-cov -m integration test/db/test_async_engine.py)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/db)
+    (cd src/vibey/infrastructure/bootstrap && VIBEY_TEST_DATABASE_URL=${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@localhost:5432/vibey_test} uv run python -m pytest -q -p no:cacheprovider --no-cov -m integration test/db/test_async_engine.py)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
 The fourth command is the whole suite: the 100% line floor is enforced by the tenant's own
 pytest `addopts`, so a partial run needs `--no-cov`. Formatting is the root `ruff format`
 (it covers `src/**`); do not run black on this tenant.

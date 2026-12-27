@@ -1,7 +1,7 @@
 ---
 id: skill-6-mechanisms-31cd0a672d
 purpose: 6 mechanisms
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
 requires: []
 links: ["skill-7-reaction-classes-84fb678694"]
 ---

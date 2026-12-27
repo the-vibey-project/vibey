@@ -13,6 +13,6 @@ legacy_papers = []
 
 # properdocs.yml and mkdocs.yml are both book definitions a docs build can read.
 legacy_book_definitions = [
-  "src/vibey_runners/codex/properdocs.yml",
-  "src/vibey_tools/skills/mkdocs.yml",
+  "docs/codexloop/properdocs.tenant.yml",
+  "docs/skills/mkdocs.tenant.yml",
 ]

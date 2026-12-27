@@ -1,7 +1,7 @@
 ---
 id: skill-23-advisors-and-process-00701669f5
 purpose: 23 advisors and process
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
 requires: ["skill-22-valuation-expectations-and-pricing-aa05572b09"]
 links: ["skill-24-structure-and-taxes-stylized-not-tax-advice-1223acc49e"]
 ---

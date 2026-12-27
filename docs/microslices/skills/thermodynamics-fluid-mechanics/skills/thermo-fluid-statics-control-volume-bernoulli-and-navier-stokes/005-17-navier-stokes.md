@@ -1,7 +1,7 @@
 ---
 id: skill-17-navier-stokes-7401d82682
 purpose: 17 navier stokes
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-fluid-statics-control-volume-bernoulli-and-navier-stokes/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-fluid-statics-control-volume-bernoulli-and-navier-stokes/SKILL.md
 requires: ["skill-16-bernoulli-and-the-lift-myth-5d87c07053"]
 links: ["skill-18-boundary-layers-eca1ca34f7"]
 ---

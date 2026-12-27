@@ -1,7 +1,7 @@
 ---
 id: skill-next-js-typescript-performance-341b4ed557
 purpose: next js typescript performance
-source: src/vibey_tools/skills/plugins/frontend-design/skills/performance-optimization/SKILL.md
+source: plugins/frontend-design/skills/performance-optimization/SKILL.md
 requires: ["skill-python-performance-059ab084a9"]
 links: ["skill-azure-cloud-performance-ad6961f569"]
 ---

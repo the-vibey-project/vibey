@@ -1,7 +1,7 @@
 ---
 id: skill-13-public-systems-as-publicly-described-5316c45f34
 purpose: 13 public systems as publicly described
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-12-reference-architecture-830f2bc1f0"]
 links: ["skill-14-deployment-checklist-28e4ad55eb"]
 ---

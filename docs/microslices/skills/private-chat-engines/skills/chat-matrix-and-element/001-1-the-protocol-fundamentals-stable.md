@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-protocol-fundamentals-stable-9c05e1c9e4
 purpose: 1 the protocol fundamentals stable
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
+source: plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
 requires: []
 links: ["skill-2-matrix-2-0-verified-and-where-it-stands-in-sept-2026-84446e49d5"]
 ---

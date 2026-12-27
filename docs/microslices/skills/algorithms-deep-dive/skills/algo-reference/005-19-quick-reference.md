@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-868ab365c5
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-reference/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-reference/SKILL.md
 requires: ["skill-18-the-canon-46b017ee1d"]
 links: ["skill-20-sources-and-method-58e15c6df3"]
 ---

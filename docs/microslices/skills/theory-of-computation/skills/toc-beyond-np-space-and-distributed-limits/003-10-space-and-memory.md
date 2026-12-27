@@ -1,7 +1,7 @@
 ---
 id: skill-10-space-and-memory-0e7de93f11
 purpose: 10 space and memory
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-beyond-np-space-and-distributed-limits/SKILL.md
+source: plugins/theory-of-computation/skills/toc-beyond-np-space-and-distributed-limits/SKILL.md
 requires: ["skill-9-fine-grained-complexity-b574dcec9d"]
 links: ["skill-11-distributed-computing-impossibility-results-9e7cb01903"]
 ---

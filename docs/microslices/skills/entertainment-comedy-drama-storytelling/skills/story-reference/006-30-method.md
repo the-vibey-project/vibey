@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-75c6225ee9
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
 requires: ["skill-29-quick-reference-db17c0caee"]
 links: []
 ---

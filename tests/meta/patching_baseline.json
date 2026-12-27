@@ -1,0 +1,682 @@
+{
+  "tests/application/test_build_implement_inputs.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/application/test_engine_selector.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/capabilities/runners/test_scrubbed_exec.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/codexloop/test_app.py": {
+    "setattr": 8,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/skills/test_cli.py": {
+    "setattr": 0,
+    "patch": 4,
+    "mock": 0
+  },
+  "tests/cli/test_acp_cli.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_acp_trust.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_acp_unload.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_connect_cli.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_doctor_database.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_doctor_json.py": {
+    "setattr": 0,
+    "patch": 1,
+    "mock": 0
+  },
+  "tests/cli/test_doctor_probes.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_driver_cli.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_errors_and_logging.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_hub_engine_cli.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_hub_pair_cli.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_inputs.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_inputs_integration.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_isolation_doctor.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_local_install_cli.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_loops_bundle.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_retry.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_sabbath.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_searxng_cli.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_serve_cli.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_state_cli.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_supervisor_cli.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_up.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_watch_not_a_terminal.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_web.py": {
+    "setattr": 7,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_web_session_client.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_worker_all_projects.py": {
+    "setattr": 0,
+    "patch": 2,
+    "mock": 0
+  },
+  "tests/cli/test_worker_session_sweep.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/cli/test_workflows_cli.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/conftest.py": {
+    "setattr": 21,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/domain/test_config.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/acp/test_folder_case.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/acp/test_host_connector.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/acp/test_service_loader.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/acp/test_stdio_transport.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/blob/test_s3_request_signer.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/bootstrap/composition_roots/engine/test_build_app_and_searxng.py": {
+    "setattr": 1,
+    "patch": 2,
+    "mock": 2
+  },
+  "tests/infrastructure/bootstrap/composition_roots/skills/test_package_facade.py": {
+    "setattr": 0,
+    "patch": 3,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/api/test_gateway.py": {
+    "setattr": 9,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/api/test_providers_gateway_extra.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_coverage_boost.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_events.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_git_savepoints_units.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_handoff_marker.py": {
+    "setattr": 0,
+    "patch": 2,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_logging_redact.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_rollout.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/codexloop/test_rollout_scan.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/container/test_isolation.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/driver/test_probe_directory.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/engines/test_claudeloop_process_contained.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/engines/test_session_token_sweep.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/engines/test_worktree_files.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_branch_health.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_ci_nightly.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_gh_retry.py": {
+    "setattr": 0,
+    "patch": 2,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_issue_triage.py": {
+    "setattr": 0,
+    "patch": 4,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_pin_actions.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_tracking_issue.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_hub_adapters.py": {
+    "setattr": 11,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_hub_live.py": {
+    "setattr": 5,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_hub_pairing.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_hub_processes.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_serve_lock.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_session_registry.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/hub/test_session_token_store.py": {
+    "setattr": 5,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/ledger/test_tier_manager.py": {
+    "setattr": 0,
+    "patch": 1,
+    "mock": 0
+  },
+  "tests/infrastructure/loops/test_snapshot_pruner.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/mcp/test_host_installer_writes.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/mcp/test_hub_gateway_lock.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/mcp/test_hub_gateway_trust.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/mcp/test_hub_start_policy.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/mcp/test_mcp_server.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/mcp/test_session_web_mcp.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/media/test_http_provider.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/media/test_stores_spend_catalog.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/qwenloop/test_dispatch_benchmark.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/qwenloop/test_text_tool_protocol.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/qwenloop/test_tools.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/qwenloop/test_turn_dispatch.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/qwenloop/test_web_search.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/searxng/test_container_runtime.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/searxng/test_searxng_files.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/searxng/test_searxng_provisioner.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/searxng/test_searxng_serve.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/skills/test_context_cli.py": {
+    "setattr": 0,
+    "patch": 1,
+    "mock": 0
+  },
+  "tests/infrastructure/skills/test_marketplace_root.py": {
+    "setattr": 0,
+    "patch": 5,
+    "mock": 0
+  },
+  "tests/infrastructure/test_bootstrap_otlp.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/test_host_packages.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/test_local_database_setup.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/test_operator_handlers.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/test_queue_priority_grant.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/test_supervisor_installer.py": {
+    "setattr": 5,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/test_worker_launcher.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/vm/test_isolation.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_fetch.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_guarded_fetch.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_guarded_opener.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_guarded_opener_abort.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_page_fetcher.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_search_provisioned.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/web/test_session_hub_client.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/workflows/test_gh_workflows.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_db_reaper.py": {
+    "setattr": 0,
+    "patch": 1,
+    "mock": 0
+  },
+  "tests/meta/test_session_environment.py": {
+    "setattr": 9,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_containment.py": {
+    "setattr": 5,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_lane_environment.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_lane_watchdog.py": {
+    "setattr": 7,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_ledger.py": {
+    "setattr": 10,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_priority.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_push_gate_review.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/meta/test_storm_qwenlane_tools.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_backlog_killer.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_backlog_splitter.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_cover_hook.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_docs_updater.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_first_hour.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_host_health.py": {
+    "setattr": 11,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_host_tuning.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_minimum_specs.py": {
+    "setattr": 6,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_self_healer.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_triaged_delivery.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_vibey_remote.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/scripts/test_vibey_state_action.py": {
+    "setattr": 4,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/support/plugins/gh.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/system/test_primary_interface_e2e.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/system/test_worker_run_inputs_wiring.py": {
+    "setattr": 5,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/test_bootstrap.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/unit/test_bootstrap_loop_capabilities.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/unit/test_bootstrap_loops_shipped_root.py": {
+    "setattr": 7,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/unit/test_bootstrap_run_inputs.py": {
+    "setattr": 8,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/unit/test_bootstrap_run_web_grants.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  }
+}

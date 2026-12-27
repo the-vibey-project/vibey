@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-dcea3e799a
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: []
 links: ["skill-1-the-two-layers-44e3cd10bb"]
 ---

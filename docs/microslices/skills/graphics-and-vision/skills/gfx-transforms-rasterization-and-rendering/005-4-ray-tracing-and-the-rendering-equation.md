@@ -1,7 +1,7 @@
 ---
 id: skill-4-ray-tracing-and-the-rendering-equation-0089667957
 purpose: 4 ray tracing and the rendering equation
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
 requires: ["skill-3-shading-and-pbr-9a061209f6"]
 links: []
 ---

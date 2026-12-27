@@ -1,7 +1,7 @@
 ---
 id: skill-6-networking-bda8ff045c
 purpose: 6 networking
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-systemd-storage-and-networking/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-systemd-storage-and-networking/SKILL.md
 requires: ["skill-5-storage-94c4fefc3f"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-universal-structure-f85bca7d8a
 purpose: 2 the universal structure
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
 requires: ["skill-1-what-fundraising-actually-is-19b4cc815e"]
 links: ["skill-3-the-narrative-f710c9573b"]
 ---

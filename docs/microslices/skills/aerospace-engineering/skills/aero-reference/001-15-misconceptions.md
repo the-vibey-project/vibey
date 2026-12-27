@@ -1,7 +1,7 @@
 ---
 id: skill-15-misconceptions-b7d82ed609
 purpose: 15 misconceptions
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-reference/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-reference/SKILL.md
 requires: []
 links: ["skill-16-what-moved-verified-august-2026-ef39e0a7a4"]
 ---

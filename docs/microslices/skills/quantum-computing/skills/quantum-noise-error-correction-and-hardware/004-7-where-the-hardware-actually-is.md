@@ -1,7 +1,7 @@
 ---
 id: skill-7-where-the-hardware-actually-is-ab62833892
 purpose: 7 where the hardware actually is
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-noise-error-correction-and-hardware/SKILL.md
+source: plugins/quantum-computing/skills/quantum-noise-error-correction-and-hardware/SKILL.md
 requires: ["skill-6-hardware-modalities-a4ab1862ef"]
 links: []
 ---

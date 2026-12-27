@@ -1,7 +1,7 @@
 ---
 id: skill-15-parties-and-party-systems-a90e910e1c
 purpose: 15 parties and party systems
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
 requires: ["skill-14-bureaucracy-and-public-administration-27686fe974"]
 links: ["skill-16-voter-behaviour-a48453636e"]
 ---

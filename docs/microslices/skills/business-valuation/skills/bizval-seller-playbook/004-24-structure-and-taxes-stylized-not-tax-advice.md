@@ -1,7 +1,7 @@
 ---
 id: skill-24-structure-and-taxes-stylized-not-tax-advice-1223acc49e
 purpose: 24 structure and taxes stylized not tax advice
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
 requires: ["skill-23-advisors-and-process-00701669f5"]
 links: ["skill-25-alternatives-special-sellers-and-after-the-sale-9d868bc5aa"]
 ---

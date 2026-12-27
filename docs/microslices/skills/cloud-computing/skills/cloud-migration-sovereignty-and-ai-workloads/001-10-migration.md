@@ -1,7 +1,7 @@
 ---
 id: skill-10-migration-a72474a0b5
 purpose: 10 migration
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
+source: plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
 requires: []
 links: ["skill-11-sovereignty-the-eu-data-act-and-egress-2a3eecc79a"]
 ---

@@ -2,7 +2,7 @@
 feat(qwenloop): a model bench that replays a fixed ten-turn session through the loop's own chat client
 
 ## Why
-Sub-doctrine 8.d (`src/vibey_tools/gh/docs/doctrines.md:236-269`) makes GPT-OSS 20B the era's
+Sub-doctrine 8.d (`docs/governance/doctrines.md:236-269`) makes GPT-OSS 20B the era's
 default on measured evidence. Its catalogue "names, for each choice, the evidence behind it
 and the date". 8.g (`:316-325`) chooses defaults "from live evidence, never from assumption".
 10.f and 12.c require that the evidence be reproducible from the tree.
@@ -18,7 +18,7 @@ Paths are qwenloop's. If ADR-0046's rename (`loops-rename`) has landed first, ap
 change under `src/vibey_runners/sovereign/src/sovereignloop/`.
 
 ## Required behaviour
-1. New module `src/vibey_runners/qwen/src/qwenloop/application/bench.py`. It has the provenance
+1. New module `src/vibey/application/qwenloop/bench.py`. It has the provenance
    header, copied from `application/runner.py:1`, and defines:
    - `BENCH_METHOD: Final = "qwenloop-turn-v1"`. It is recorded with every result, because the
      2026-09-22 numbers used a different method (`bench.py`: no tools, `max_tokens=160`) and
@@ -60,17 +60,17 @@ change under `src/vibey_runners/sovereign/src/sovereignloop/`.
          These are the method's exact strings, from `bench.py:66-68`.
      - It returns `BenchResult(model=info.model or info.profile, backend=info.backend.value, method=BENCH_METHOD, turns=...)`.
      - An exception from `chat_stream` propagates. A partial bench is not evidence.
-2. New interface `src/vibey_runners/qwen/src/qwenloop/application/interfaces/bench_interface.py`:
+2. New interface `src/vibey/application/qwenloop/interfaces/bench_interface.py`:
    `class ModelBenchInterface(Protocol)` with `run`, in the style of
    `clock_interface.py`. Export it from `application/interfaces/__init__.py`, in the imports
    and in `__all__`.
 3. No infrastructure or CLI change in this lane.
 
 ## Where to change
-- New: `src/vibey_runners/qwen/src/qwenloop/application/bench.py`,
-  `src/vibey_runners/qwen/src/qwenloop/application/interfaces/bench_interface.py`.
-- Edit with edit_file: `src/vibey_runners/qwen/src/qwenloop/application/interfaces/__init__.py`.
-- New test file `src/vibey_runners/qwen/tests/test_bench.py`. It uses a test class
+- New: `src/vibey/application/qwenloop/bench.py`,
+  `src/vibey/application/qwenloop/interfaces/bench_interface.py`.
+- Edit with edit_file: `src/vibey/application/qwenloop/interfaces/__init__.py`.
+- New test file `tests/qwenloop/test_bench.py`. It uses a test class
   `ScriptedServer` implementing `InferenceServer`, whose `chat_stream` yields planned
   `ChatChunk`s per call and records the messages it received, and a `SteppingClock` whose
   `monotonic()` returns 0.0, 2.0, 2.0, 5.0, and so on from a list. Define both in the test
@@ -92,7 +92,7 @@ change under `src/vibey_runners/sovereign/src/sovereignloop/`.
 - [ ] The qwen tenant's gates pass at its 100% floor.
 
 ## Tests to write first (TDD)
-`src/vibey_runners/qwen/tests/test_bench.py`:
+`tests/qwenloop/test_bench.py`:
 - `test_each_turn_appends_the_reply_and_the_next_tool_result`
 - `test_tool_results_wrap_around`
 - `test_wall_times_come_from_the_injected_clock`
@@ -102,7 +102,7 @@ change under `src/vibey_runners/sovereign/src/sovereignloop/`.
 - `test_the_bench_satisfies_its_interface`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && python -m pytest -q -p no:cacheprovider && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q -p no:cacheprovider && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
     cd ../../.. && uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

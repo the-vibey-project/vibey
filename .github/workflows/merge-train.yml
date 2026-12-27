@@ -47,6 +47,7 @@ jobs:
     # a completed, successful `PR evaluate / gate` AND `PR review / gate` on the head
     # before merging anything.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Python
@@ -58,19 +59,19 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="src/vibey_tools/gh"
+          self="."
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
-            python -m pip install --quiet "vibey-engine==0.3.0"
+            python -m pip install --quiet "vibey-engine==0.4.0"
           fi
       - name: Resolve the gated PR
         id: resolve
@@ -83,7 +84,15 @@ jobs:
           set -euo pipefail
           number="${INPUT_PR:-}"
           if [ -z "$number" ] && [ -n "${EVENT_SHA:-}" ]; then
-            number=$(gh api "repos/${REPO}/commits/${EVENT_SHA}/pulls" --jq '.[0].number // empty')
+            # A released vibey-gh may predate the `forge` verbs (#2641), so ask first (#2710).
+            if vibey-gh forge commit change-request --help >/dev/null 2>&1; then
+              number=$(vibey-gh forge commit change-request "$EVENT_SHA" --repo "$REPO")
+            else
+              # bootstrap-fallback: begin
+              number=$(gh api "repos/${REPO}/commits/${EVENT_SHA}/pulls" \
+                --jq '.[0].number // empty')
+              # bootstrap-fallback: end
+            fi
           fi
           echo "pr=$number" >> "$GITHUB_OUTPUT"
       - name: Merge what is ready
@@ -112,5 +121,12 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh workflow run promote-to-main.yml --repo "$REPO" \
-            --ref "${{ github.event.repository.default_branch }}"
+          if vibey-gh forge workflow dispatch --help >/dev/null 2>&1; then
+            vibey-gh forge workflow dispatch promote-to-main.yml --repo "$REPO" \
+              --ref "${{ github.event.repository.default_branch }}"
+          else
+            # bootstrap-fallback: begin
+            gh workflow run promote-to-main.yml --repo "$REPO" \
+              --ref "${{ github.event.repository.default_branch }}"
+            # bootstrap-fallback: end
+          fi

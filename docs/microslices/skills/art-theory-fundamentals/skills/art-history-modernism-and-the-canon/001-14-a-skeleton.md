@@ -1,7 +1,7 @@
 ---
 id: skill-14-a-skeleton-936cbe5c35
 purpose: 14 a skeleton
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-history-modernism-and-the-canon/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-history-modernism-and-the-canon/SKILL.md
 requires: []
 links: ["skill-15-modernism-to-contemporary-ae8edd730e"]
 ---

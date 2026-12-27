@@ -1,7 +1,7 @@
 ---
 id: skill-14-costs-and-frictions-9abd953352
 purpose: 14 costs and frictions
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-risk-costs-backtesting-and-psychology/SKILL.md
+source: plugins/trading-mechanics/skills/trading-risk-costs-backtesting-and-psychology/SKILL.md
 requires: ["skill-13-risk-and-position-sizing-7c13453806"]
 links: ["skill-15-backtesting-pitfalls-a65e638125"]
 ---

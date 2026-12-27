@@ -1,7 +1,7 @@
 ---
 id: skill-6-stability-and-control-ea2fc7e91a
 purpose: 6 stability and control
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-performance-stability-and-propulsion/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-performance-stability-and-propulsion/SKILL.md
 requires: ["skill-5-performance-c681b4c5c3"]
 links: ["skill-7-air-breathing-propulsion-72086cbbc8"]
 ---

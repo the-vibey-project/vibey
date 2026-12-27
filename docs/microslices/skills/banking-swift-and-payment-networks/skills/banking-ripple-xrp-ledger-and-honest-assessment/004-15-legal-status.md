@@ -1,7 +1,7 @@
 ---
 id: skill-15-legal-status-2f86d5ae00
 purpose: 15 legal status
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-ripple-xrp-ledger-and-honest-assessment/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-ripple-xrp-ledger-and-honest-assessment/SKILL.md
 requires: ["skill-14-ripple-s-products-66f3b14029"]
 links: ["skill-16-an-honest-assessment-87e5f5f57a"]
 ---

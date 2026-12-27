@@ -5,14 +5,12 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
-from vibey.infrastructure.otel import (
-    TelemetryMetrics,
-    TelemetryTracer,
-    calculate_rotation_fairness,
-)
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.services.otel import Otel
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
+from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 
 
 def test_span_recording_and_attributes() -> None:
@@ -75,17 +73,17 @@ def test_rotation_fairness_calculation() -> None:
     # Equal weights and equal distribution -> perfect fairness (1.0)
     selections = {"claudeloop": 10, "codexloop": 10}
     weights = {"claudeloop": 1, "codexloop": 1}
-    fairness = calculate_rotation_fairness(selections, weights)
+    fairness = Otel.calculate_rotation_fairness(selections, weights)
     assert pytest.approx(fairness, 0.01) == 1.0
 
     # Skewed selections -> lower fairness
     skewed = {"claudeloop": 18, "codexloop": 2}
-    skewed_fairness = calculate_rotation_fairness(skewed, weights)
+    skewed_fairness = Otel.calculate_rotation_fairness(skewed, weights)
     assert skewed_fairness < 0.7
 
     # Empty selections -> 1.0
-    assert calculate_rotation_fairness({}, {}) == 1.0
-    assert calculate_rotation_fairness({"a": 0, "b": 0}, {"a": 1, "b": 1}) == 1.0
+    assert Otel.calculate_rotation_fairness({}, {}) == 1.0
+    assert Otel.calculate_rotation_fairness({"a": 0, "b": 0}, {"a": 1, "b": 1}) == 1.0
 
 
 def test_trace_handoff_and_error_span() -> None:
@@ -211,12 +209,12 @@ def test_trace_handoff_with_string_engines() -> None:
 
 
 def test_rotation_fairness_with_zero_weight() -> None:
-    result = calculate_rotation_fairness({"a": 5}, {"a": 0})
+    result = Otel.calculate_rotation_fairness({"a": 5}, {"a": 0})
     assert result == pytest.approx(1.0)
 
 
 def test_rotation_fairness_with_negative_weight() -> None:
-    result = calculate_rotation_fairness({"a": 5}, {"a": -1})
+    result = Otel.calculate_rotation_fairness({"a": 5}, {"a": -1})
     assert result == pytest.approx(1.0)
 
 

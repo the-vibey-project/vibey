@@ -6,30 +6,28 @@ key, not a constant each adapter keeps for itself. Redis is the case that moves:
 was 5 seconds, and it now follows the declared 10."""
 
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from tests.infrastructure.test_sovereign_surfaces import _InForcePreparer, _mock_pool
-from vibey.bootstrap import AppResources, build_app
-from vibey.domain.config import (
-    DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
-    BlobConfig,
-    BusConfig,
-    CacheConfig,
-    ConfigStoreConfig,
-    DocsConfig,
-    EmailConfig,
-    FilesConfig,
-    MessagingConfig,
-    ProjectConfig,
-    SecretsConfig,
-    SiemConfig,
-    SmsConfig,
-    SurfacesConfig,
-    TrackerConfig,
-    VibeyConfig,
-)
+from tests.fakes.app import InMemoryResourcesFactory
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.blob_config import BlobConfig
+from vibey.domain.engine.models.bus_config import BusConfig
+from vibey.domain.engine.models.cache_config import CacheConfig
+from vibey.domain.engine.models.config_store_config import ConfigStoreConfig
+from vibey.domain.engine.models.docs_config import DocsConfig
+from vibey.domain.engine.models.email_config import EmailConfig
+from vibey.domain.engine.models.files_config import FilesConfig
+from vibey.domain.engine.models.messaging_config import MessagingConfig
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.secrets_config import SecretsConfig
+from vibey.domain.engine.models.siem_config import SiemConfig
+from vibey.domain.engine.models.sms_config import SmsConfig
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.models.tracker_config import TrackerConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
+from vibey.domain.engine.services.config import Config
 
 
 def _all_surfaces(**extra: object) -> VibeyConfig:
@@ -49,56 +47,47 @@ def _all_surfaces(**extra: object) -> VibeyConfig:
         bus=BusConfig(url="http://bus:15672", username="u", password="p"),
         blob=BlobConfig(url="http://blob:3900", access_key="ak", secret_key="sk"),
         siem=SiemConfig(url="http://siem:9200"),
-        **extra,  # type: ignore[arg-type]
+        **{"surfaces": SurfacesConfig(transport="direct"), **extra},  # type: ignore[arg-type]
     )
 
 
 def _timeouts(resources: AppResources) -> dict[str, float]:
     """The bound each of the twelve real adapters holds, by surface name."""
-    bus: Any = getattr(resources.bus, "_delegate", resources.bus)
+    bus: Any = getattr(resources.bus.inner, "_delegate", resources.bus.inner)
     return {
-        "tracker": resources.tracker._timeout,  # type: ignore[attr-defined]
-        "docs": resources.docs._timeout,  # type: ignore[attr-defined]
-        "secrets": resources.secrets._timeout,  # type: ignore[attr-defined]
-        "files": resources.files._timeout,  # type: ignore[attr-defined]
-        "email": resources.email._timeout,  # type: ignore[attr-defined]
-        "sms": resources.sms._timeout,  # type: ignore[attr-defined]
-        "messaging": resources.messaging._timeout,  # type: ignore[attr-defined]
-        "config_store": resources.config_store._timeout,  # type: ignore[attr-defined]
-        "cache": resources.cache._timeout,  # type: ignore[attr-defined]
+        "tracker": resources.tracker.inner._timeout,  # type: ignore[attr-defined]
+        "docs": resources.docs.inner._timeout,  # type: ignore[attr-defined]
+        "secrets": resources.secrets.inner._timeout,  # type: ignore[attr-defined]
+        "files": resources.files.inner._timeout,  # type: ignore[attr-defined]
+        "email": resources.email.inner._timeout,  # type: ignore[attr-defined]
+        "sms": resources.sms.inner._timeout,  # type: ignore[attr-defined]
+        "messaging": resources.messaging.inner._timeout,  # type: ignore[attr-defined]
+        "config_store": resources.config_store.inner._timeout,  # type: ignore[attr-defined]
+        "cache": resources.cache.inner._timeout,  # type: ignore[attr-defined]
         "bus": bus._api._timeout,
-        "blob": resources.blob._timeout,  # type: ignore[attr-defined]
-        "siem": resources.siem._timeout,  # type: ignore[attr-defined]
+        "blob": resources.blob.inner._timeout,  # type: ignore[attr-defined]
+        "siem": resources.siem.inner._timeout,  # type: ignore[attr-defined]
     }
-
-
-def _database() -> tuple[object, ...]:
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-    return (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.PostgresMigrator", **{"from_environ.return_value": migrator}),
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
-    )
 
 
 @pytest.mark.asyncio
 async def test_build_app_hands_the_declared_timeout_to_every_real_adapter() -> None:
-    cfg = _all_surfaces(surfaces=SurfacesConfig(adapter_timeout_seconds=7))
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app(config=cfg) as resources:
-            assert _timeouts(resources) == dict.fromkeys(_timeouts(resources), 7)
-            assert len(_timeouts(resources)) == 12
+    cfg = _all_surfaces(surfaces=SurfacesConfig(transport="direct", adapter_timeout_seconds=7))
+    async with BootstrapSupport.build_app(
+        config=cfg, resources_factory=InMemoryResourcesFactory()
+    ) as resources:
+        assert _timeouts(resources) == dict.fromkeys(_timeouts(resources), 7)
+        assert len(_timeouts(resources)) == 12
 
 
 @pytest.mark.asyncio
 async def test_build_app_defaults_every_real_adapter_to_the_surface_timeout() -> None:
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app(config=_all_surfaces()) as resources:
-            assert set(_timeouts(resources).values()) == {DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS}
+    async with BootstrapSupport.build_app(
+        config=_all_surfaces(), resources_factory=InMemoryResourcesFactory()
+    ) as resources:
+        assert set(_timeouts(resources).values()) == {
+            Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+        }
 
 
 @pytest.mark.asyncio
@@ -111,7 +100,7 @@ async def test_the_environment_declares_the_adapter_timeout(
     monkeypatch.setenv("VIBEY_TRACKER_TOKEN", "t")
     monkeypatch.setenv("VIBEY_TRACKER_WORKSPACE_SLUG", "my-team")
     monkeypatch.setenv("VIBEY_TRACKER_PROJECT_ID", "pid")
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app() as resources:
-            assert resources.tracker._timeout == 9  # type: ignore[attr-defined]
+    async with BootstrapSupport.build_app(
+        resources_factory=InMemoryResourcesFactory()
+    ) as resources:
+        assert resources.tracker.inner._timeout == 9  # type: ignore[attr-defined]

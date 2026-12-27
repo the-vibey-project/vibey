@@ -1,7 +1,7 @@
 ---
 id: skill-anti-patterns-and-dark-patterns-be3fb0ce0d
 purpose: anti patterns and dark patterns
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-ai-design-tools-honest-assessment-d5312f2185"]
 links: ["skill-staged-recommendations-a9655d4c54"]
 ---

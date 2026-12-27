@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-verified-august-2026-478ba2553c
 purpose: 26 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-reference/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-fcbc29e466"]
 ---

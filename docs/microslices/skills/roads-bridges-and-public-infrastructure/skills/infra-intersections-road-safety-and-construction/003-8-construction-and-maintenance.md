@@ -1,7 +1,7 @@
 ---
 id: skill-8-construction-and-maintenance-9392a0ed88
 purpose: 8 construction and maintenance
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-intersections-road-safety-and-construction/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-intersections-road-safety-and-construction/SKILL.md
 requires: ["skill-7-road-safety-74a3cae6a4"]
 links: []
 ---

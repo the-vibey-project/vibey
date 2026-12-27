@@ -1,7 +1,7 @@
 ---
 id: skill-12-endpoint-management-and-patching-07c8f23464
 purpose: 12 endpoint management and patching
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
 requires: []
 links: ["skill-13-backup-dr-and-continuity-1f63342bae"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-122967ed57
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-reference/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-9215fffa11"]
 ---

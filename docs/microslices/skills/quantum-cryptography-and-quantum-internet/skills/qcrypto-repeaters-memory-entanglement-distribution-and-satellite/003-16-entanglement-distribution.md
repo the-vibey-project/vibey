@@ -1,7 +1,7 @@
 ---
 id: skill-16-entanglement-distribution-c2d963ba98
 purpose: 16 entanglement distribution
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
 requires: ["skill-15-quantum-memory-f93a549729"]
 links: ["skill-17-satellite-qkd-0979c930fa"]
 ---

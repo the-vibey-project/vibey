@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-acddf0085c
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
 requires: ["skill-16-the-reference-shelf-4ee5cf37c1"]
 links: []
 ---

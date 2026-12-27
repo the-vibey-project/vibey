@@ -1,7 +1,7 @@
 ---
 id: skill-33-method-97c14af4dd
 purpose: 33 method
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
 requires: ["skill-32-quick-reference-cf880f5423"]
 links: []
 ---

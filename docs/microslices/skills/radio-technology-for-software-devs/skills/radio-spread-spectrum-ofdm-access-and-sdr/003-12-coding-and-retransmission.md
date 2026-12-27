@@ -1,7 +1,7 @@
 ---
 id: skill-12-coding-and-retransmission-1bc572f0c9
 purpose: 12 coding and retransmission
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
 requires: ["skill-11-ofdm-fbc6424340"]
 links: ["skill-13-multiple-access-cff0c792f0"]
 ---

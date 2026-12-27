@@ -1,7 +1,7 @@
 ---
 id: skill-5-repos-organizations-permissions-761f48cfaf
 purpose: 5 repos organizations permissions
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: []
 links: ["skill-6-pull-requests-and-review-18849318f4"]
 ---

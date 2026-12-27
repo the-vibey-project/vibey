@@ -1,7 +1,7 @@
 ---
 id: skill-28-what-s-live-verified-august-2026-b9d568c185
 purpose: 28 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
 requires: []
 links: ["skill-29-misconceptions-dcb544eb17"]
 ---

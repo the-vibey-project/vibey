@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-c970ef6620
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-signals-and-medical-imaging/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-signals-and-medical-imaging/SKILL.md
 requires: []
 links: ["skill-1-physiological-signal-processing-0db3a4c8cd"]
 ---

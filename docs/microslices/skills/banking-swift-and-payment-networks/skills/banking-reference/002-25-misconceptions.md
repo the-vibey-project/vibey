@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-bdb71ebae5
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
 requires: ["skill-24-what-s-live-checked-august-2026-b926deb6ee"]
 links: ["skill-26-numbers-and-dates-8b38593c95"]
 ---

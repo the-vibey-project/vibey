@@ -1,7 +1,7 @@
 ---
 id: skill-4-sequenced-study-roadmap-8-serious-weeks-0b3db809b7
 purpose: 4 sequenced study roadmap 8 serious weeks
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
+source: plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
 requires: ["skill-3-the-four-engineering-patterns-that-transfer-everywhere-78ed7c0d95"]
 links: ["skill-5-canonical-documentation-shelf-61bccdf9da"]
 ---

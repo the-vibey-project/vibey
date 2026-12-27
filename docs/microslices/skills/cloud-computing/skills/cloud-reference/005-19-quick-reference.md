@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-5a6fcfd895
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-reference/SKILL.md
+source: plugins/cloud-computing/skills/cloud-reference/SKILL.md
 requires: ["skill-18-the-canon-20375dd3b9"]
 links: ["skill-20-sources-and-method-c43fb684f6"]
 ---

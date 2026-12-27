@@ -1,7 +1,7 @@
 ---
 id: skill-10-electoral-systems-in-practice-f5bcb5e554
 purpose: 10 electoral systems in practice
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
 requires: ["skill-9-constitutional-design-51d082470a"]
 links: ["skill-11-executives-and-legislatures-feb547d5e7"]
 ---

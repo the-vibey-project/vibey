@@ -128,4 +128,7 @@ spec:
   surface: messaging
   components:
     - deployment: {{ $fullName }}-synapse
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.messaging.enabled }}
+    - deployment: {{ $fullName }}-surface-messaging
+    {{- end }}
 {{- end }}

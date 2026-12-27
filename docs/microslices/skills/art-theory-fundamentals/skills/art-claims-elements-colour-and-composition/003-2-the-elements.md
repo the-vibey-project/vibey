@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-elements-03017aef03
 purpose: 2 the elements
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
 requires: ["skill-1-what-kind-of-claim-is-this-3c03344c0b"]
 links: ["skill-3-value-3acc588a32"]
 ---

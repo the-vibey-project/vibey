@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-4148cbbc09
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
 requires: ["skill-19-quick-reference-6bc8a12809"]
 links: []
 ---

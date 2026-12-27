@@ -1,0 +1,42 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+#
+# The `vibey` Arch package, built from this checkout (#1603). Arch ships none of vibey's
+# engine SDKs, so the package carries its own virtual environment under /opt/vibey with the
+# versions `uv.lock` pins, and links every `[project.scripts]` command into /usr/bin.
+# Publishing it to the AUR is the operator's step and is not done from here.
+pkgname=vibey
+pkgver=0.0.0
+pkgrel=1
+pkgdesc="Free and open-source AI principal software engineer"
+arch=('x86_64' 'aarch64')
+url="https://github.com/the-vibey-project/vibey"
+license=('MIT')
+depends=('python')
+makedepends=('uv')
+options=('!strip' '!debug')
+source=()
+
+pkgver() {
+    sed -n 's/^version = "\(.*\)"$/\1/p' "$startdir/../../pyproject.toml" | head -n 1
+}
+
+build() {
+    cd "$startdir/../.."
+    uv export --frozen --no-dev --no-emit-project -o "$srcdir/requirements.txt" >/dev/null
+    uv build --wheel --out-dir "$srcdir/dist"
+}
+
+package() {
+    local venv="$pkgdir/opt/vibey"
+    uv venv --relocatable --python /usr/bin/python "$venv"
+    VIRTUAL_ENV="$venv" uv pip install --require-hashes -r "$srcdir/requirements.txt"
+    VIRTUAL_ENV="$venv" uv pip install --no-deps "$srcdir"/dist/*.whl
+
+    install -d "$pkgdir/usr/bin"
+    local name
+    for name in $(python -c 'import sys, tomllib
+print(*tomllib.load(open(sys.argv[1], "rb"))["project"]["scripts"])' "$startdir/../../pyproject.toml"); do
+        ln -s "/opt/vibey/bin/$name" "$pkgdir/usr/bin/$name"
+    done
+    install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

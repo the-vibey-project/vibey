@@ -2,7 +2,7 @@
 feat(surfaces): every surface lane measures each operation and, each interval, its throughput, latency, queue depth and consumers
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md`, "8.g — always measured"): "Every
+Sub-doctrine 8.g (`docs/governance/doctrines.md`, "8.g — always measured"): "Every
 loop, lane, queue, surface, test run and model records its latency, throughput, queue depth and
 waiting time, resource use and outcome as it works, continuously and in real time … A component
 that cannot report its measurements is incomplete." `issue-audit/gaps.md` D1 records that
@@ -44,7 +44,7 @@ uses the family's latency histogram (`vibey_bootstrap.tracing`, 10.e).
 ## Required behaviour
 In the new `src/vibey/infrastructure/surface_lanes/meter.py`:
 
-1. **Precondition.** `grep -n "async def inspect_queue" src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py`
+1. **Precondition.** `grep -n "async def inspect_queue" src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py`
    must print one line. If it does not, stop and report (the T21 pair has not landed in its
    shared form); do not add a passive declare here.
 2. `class FamilyLatencyRecorder`: `record(self, operation: str, seconds: float, *, error: bool) -> None`
@@ -132,3 +132,19 @@ In the new `src/vibey/infrastructure/surface_lanes/meter.py`:
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #969. The requirements above are kept as written; the paths they name predate the
+current layout. The meter is `SurfaceLaneMeter` in
+`src/vibey/infrastructure/engine/services/surface_lane_meter.py`; tests are
+`tests/infrastructure/surface_lanes/test_meter.py`. Differences:
+
+- There is no `inspect_queue`. The queue state landed as `queue_depth` and `consumer_count`
+  (#2201, #2202), and the meter calls those; the precondition above is superseded.
+- `FamilyLatencyRecorder` is `LatencyRecorder`, to pair with its interface, and there is no
+  `FAMILY_LATENCY` module constant.
+- `wait_ms` and `service_ms` come from `ElapsedMilliseconds`, which the ledger recorder now
+  uses too.
+- A queue that cannot be inspected is also logged as `surface.lane.queue_uninspectable`, with
+  the error's type only. An interval of no time has `throughput_per_second` `None`.

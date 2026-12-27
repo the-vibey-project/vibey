@@ -1,7 +1,7 @@
 ---
 id: skill-12-anatomy-of-a-vs-code-extension-aa2f33b204
 purpose: 12 anatomy of a vs code extension
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
 requires: []
 links: ["skill-13-contribution-points-and-activation-409a216508"]
 ---

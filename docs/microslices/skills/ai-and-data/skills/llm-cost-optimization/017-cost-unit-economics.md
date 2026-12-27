@@ -1,7 +1,7 @@
 ---
 id: skill-cost-unit-economics-ae3f1aaa90
 purpose: cost unit economics
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-azure-monitor-metrics-reference-690c72d795"]
 links: ["skill-real-world-optimization-recipes-fa25ed877e"]
 ---

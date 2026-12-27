@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "vibey": {
+      "command": "/opt/vibey/bin/vibey",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

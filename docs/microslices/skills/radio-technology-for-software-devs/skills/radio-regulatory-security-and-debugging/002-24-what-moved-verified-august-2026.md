@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-moved-verified-august-2026-4179363e5a
 purpose: 24 what moved verified august 2026
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-regulatory-security-and-debugging/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-regulatory-security-and-debugging/SKILL.md
 requires: ["skill-23-regulatory-63ff32a0bb"]
 links: ["skill-25-security-4e22411d6b"]
 ---

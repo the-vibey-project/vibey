@@ -1,7 +1,7 @@
 ---
 id: skill-41-claim-ledger-every-flagged-claim-at-a-glance-9719f60829
 purpose: 41 claim ledger every flagged claim at a glance
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-40-families-workplaces-and-what-the-evidence-supports-doing-395e0f6e17"]
 links: ["skill-42-sources-and-method-de009fd09a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-structural-biology-0fb8c24163
 purpose: 6 structural biology
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-structural-systems-biology-and-pharmacology/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-structural-systems-biology-and-pharmacology/SKILL.md
 requires: []
 links: ["skill-7-systems-biology-4bf74f83b0"]
 ---

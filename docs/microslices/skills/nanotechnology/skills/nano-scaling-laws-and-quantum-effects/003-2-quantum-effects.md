@@ -1,7 +1,7 @@
 ---
 id: skill-2-quantum-effects-ddc3acb4aa
 purpose: 2 quantum effects
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-scaling-laws-and-quantum-effects/SKILL.md
+source: plugins/nanotechnology/skills/nano-scaling-laws-and-quantum-effects/SKILL.md
 requires: ["skill-1-scaling-laws-d0b5b36f3c"]
 links: []
 ---

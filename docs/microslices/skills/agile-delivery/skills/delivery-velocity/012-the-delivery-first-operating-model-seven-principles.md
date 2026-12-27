@@ -1,7 +1,7 @@
 ---
 id: skill-the-delivery-first-operating-model-seven-principles-1eca58a55c
 purpose: the delivery first operating model seven principles
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-dora-elite-benchmarks-b632e5b0cf"]
 links: ["skill-applying-the-playbook-per-engagement-checklist-e74ecb3263"]
 ---

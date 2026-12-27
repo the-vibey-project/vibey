@@ -1,7 +1,7 @@
 ---
 id: skill-12-instrumentation-806bb6e354
 purpose: 12 instrumentation
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
+source: plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
 requires: ["skill-11-radiation-environments-and-shielding-36c93afb91"]
 links: ["skill-13-planetary-protection-09eb27d8a3"]
 ---

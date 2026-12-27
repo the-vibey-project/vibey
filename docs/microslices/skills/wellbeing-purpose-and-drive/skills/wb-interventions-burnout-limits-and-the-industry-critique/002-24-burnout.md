@@ -1,7 +1,7 @@
 ---
 id: skill-24-burnout-9b08a55532
 purpose: 24 burnout
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
 requires: ["skill-23-interventions-dff3cadc78"]
 links: ["skill-25-self-criticism-and-self-compassion-7c67e1879a"]
 ---

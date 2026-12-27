@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-9b5a2f6566
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-2d5bd2992a"]
 links: ["skill-19-quick-reference-2dd61e90a8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-31-mars-mission-design-windows-edl-communications-and-surface-power-8ca7ce05e7
 purpose: 31 mars mission design windows edl communications and surface power
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-mars-mission-design-and-settlement/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-mars-mission-design-and-settlement/SKILL.md
 requires: []
 links: ["skill-32-mars-settlement-habitats-mobility-eclss-closure-and-the-psychological-challenge-114c15aa10"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-21-small-craft-and-boatbuilding-9d9119c7ca
 purpose: 21 small craft and boatbuilding
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
 requires: ["skill-20-safety-regulation-79e305dc6d"]
 links: ["skill-22-operation-drydock-and-end-of-life-36890c4640"]
 ---

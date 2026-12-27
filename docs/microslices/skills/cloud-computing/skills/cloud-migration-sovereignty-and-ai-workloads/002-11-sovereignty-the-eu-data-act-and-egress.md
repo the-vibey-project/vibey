@@ -1,7 +1,7 @@
 ---
 id: skill-11-sovereignty-the-eu-data-act-and-egress-2a3eecc79a
 purpose: 11 sovereignty the eu data act and egress
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
+source: plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
 requires: ["skill-10-migration-a72474a0b5"]
 links: ["skill-12-multi-cloud-and-lock-in-45b76b10cb"]
 ---

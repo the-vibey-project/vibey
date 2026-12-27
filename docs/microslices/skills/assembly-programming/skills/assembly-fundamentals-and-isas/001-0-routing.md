@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-6231e1d3de
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
+source: plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
 requires: []
 links: ["skill-1-the-machine-model-43bdcbc0f5"]
 ---

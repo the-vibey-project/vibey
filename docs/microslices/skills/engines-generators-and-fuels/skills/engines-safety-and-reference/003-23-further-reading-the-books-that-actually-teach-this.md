@@ -1,7 +1,7 @@
 ---
 id: skill-23-further-reading-the-books-that-actually-teach-this-d9c0c55bc9
 purpose: 23 further reading the books that actually teach this
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-safety-and-reference/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-safety-and-reference/SKILL.md
 requires: ["skill-22-glossary-82df7851df"]
 links: []
 ---

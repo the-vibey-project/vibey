@@ -1,7 +1,7 @@
 ---
 id: skill-relationship-to-other-frameworks-08fccdc22b
 purpose: relationship to other frameworks
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-integrating-samm-with-agile-scrum-sprints-078af6bdff"]
 links: ["skill-samm-roadmap-template-0115f57e41"]
 ---

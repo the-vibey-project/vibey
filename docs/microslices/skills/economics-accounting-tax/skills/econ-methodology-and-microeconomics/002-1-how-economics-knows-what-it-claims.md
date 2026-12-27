@@ -1,7 +1,7 @@
 ---
 id: skill-1-how-economics-knows-what-it-claims-0291548472
 purpose: 1 how economics knows what it claims
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
 requires: ["skill-0-routing-de5017eeab"]
 links: ["skill-2-microeconomics-a0081cbea1"]
 ---

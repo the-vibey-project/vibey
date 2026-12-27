@@ -1,7 +1,7 @@
 ---
 id: skill-3-character-and-desire-02bda03997
 purpose: 3 character and desire
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: ["skill-2-what-a-story-is-d2969c81b6"]
 links: ["skill-4-structure-models-assessed-68c5beca8a"]
 ---

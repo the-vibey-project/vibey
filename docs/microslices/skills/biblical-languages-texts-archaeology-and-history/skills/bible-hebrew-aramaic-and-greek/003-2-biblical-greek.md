@@ -1,7 +1,7 @@
 ---
 id: skill-2-biblical-greek-c0820da79a
 purpose: 2 biblical greek
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-hebrew-aramaic-and-greek/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-hebrew-aramaic-and-greek/SKILL.md
 requires: ["skill-1-biblical-hebrew-and-biblical-aramaic-f0da8ef5a2"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-0f8b8a8ff0"]
 ---

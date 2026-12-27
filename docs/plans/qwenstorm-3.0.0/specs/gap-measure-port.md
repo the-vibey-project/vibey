@@ -2,7 +2,7 @@
 feat(measure): MeasurementPort and MeasurementSource, a fan-out over sinks, and a registered in-memory fake
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) binds every loop, lane, queue,
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) binds every loop, lane, queue,
 surface, test run and model to record measurements, and "a component that cannot report its
 measurements is incomplete". A component can only report through a declared seam (9.b, `:349`):
 this lane declares the one every measuring component takes, `MeasurementPort`, and the one every

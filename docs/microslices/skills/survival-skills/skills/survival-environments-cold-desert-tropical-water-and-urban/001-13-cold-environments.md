@@ -1,7 +1,7 @@
 ---
 id: skill-13-cold-environments-e9d61d0dd2
 purpose: 13 cold environments
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
+source: plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
 requires: []
 links: ["skill-14-desert-adda0f813d"]
 ---

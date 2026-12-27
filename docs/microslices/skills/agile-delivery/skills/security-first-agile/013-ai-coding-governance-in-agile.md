@@ -1,7 +1,7 @@
 ---
 id: skill-ai-coding-governance-in-agile-64833efdea
 purpose: ai coding governance in agile
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-sprint-planning-checklist-with-security-gates-8a5ff01814"]
 links: ["skill-dora-metrics-2024-benchmarks-816dddc4e1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-14-customer-issue-triage-e857987992
 purpose: part 14 customer issue triage
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-13-testing-for-debuggability-66932570f0"]
 links: ["skill-part-15-observability-2-0-23a0133a38"]
 ---

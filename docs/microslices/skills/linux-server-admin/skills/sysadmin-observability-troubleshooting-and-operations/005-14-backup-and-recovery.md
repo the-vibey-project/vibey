@@ -1,7 +1,7 @@
 ---
 id: skill-14-backup-and-recovery-ac96ca6797
 purpose: 14 backup and recovery
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
 requires: ["skill-13-automation-and-configuration-management-e8adcfc970"]
 links: []
 ---

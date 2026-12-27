@@ -1,7 +1,7 @@
 ---
 id: skill-what-a-white-paper-actually-is-8d9df92d1f
 purpose: what a white paper actually is
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: []
 links: ["skill-how-white-papers-differ-from-neighboring-genres-fd04a11117"]
 ---

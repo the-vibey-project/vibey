@@ -1,7 +1,7 @@
 ---
 id: skill-4-protein-and-amino-acids-335f5af680
 purpose: 4 protein and amino acids
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: []
 links: ["skill-5-carbohydrates-and-fibre-1798abbd40"]
 ---

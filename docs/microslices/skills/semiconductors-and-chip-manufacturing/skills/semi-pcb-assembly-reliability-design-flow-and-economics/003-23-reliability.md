@@ -1,7 +1,7 @@
 ---
 id: skill-23-reliability-ddf00744e0
 purpose: 23 reliability
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
 requires: ["skill-22-assembly-and-soldering-3f84242c57"]
 links: ["skill-24-design-flow-f1f08e3935"]
 ---

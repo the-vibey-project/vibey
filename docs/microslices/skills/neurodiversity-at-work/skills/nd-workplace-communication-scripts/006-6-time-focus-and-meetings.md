@@ -1,7 +1,7 @@
 ---
 id: skill-6-time-focus-and-meetings-2a654f960e
 purpose: 6 time focus and meetings
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-5-getting-instructions-clear-and-in-writing-8698f535c4"]
 links: ["skill-7-boundaries-feedback-disagreement-and-repair-52b589ac0c"]
 ---

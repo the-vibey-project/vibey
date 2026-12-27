@@ -1,7 +1,7 @@
 ---
 id: skill-5-resistance-and-powering-1b0c42714d
 purpose: 5 resistance and powering
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-resistance-propulsion-seakeeping-and-manoeuvring/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-resistance-propulsion-seakeeping-and-manoeuvring/SKILL.md
 requires: []
 links: ["skill-6-propulsion-f42cf24295"]
 ---

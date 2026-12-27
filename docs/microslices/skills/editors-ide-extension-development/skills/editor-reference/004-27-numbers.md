@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-c87f1623de
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
 requires: ["skill-26-misconceptions-8ceca638ab"]
 links: ["skill-28-resources-1a3b819107"]
 ---

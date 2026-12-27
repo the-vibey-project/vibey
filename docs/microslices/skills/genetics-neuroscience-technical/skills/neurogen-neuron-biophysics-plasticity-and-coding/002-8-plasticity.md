@@ -1,7 +1,7 @@
 ---
 id: skill-8-plasticity-f49ae19a33
 purpose: 8 plasticity
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-neuron-biophysics-plasticity-and-coding/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-neuron-biophysics-plasticity-and-coding/SKILL.md
 requires: ["skill-7-neuron-biophysics-and-synapses-a3bccd6f39"]
 links: ["skill-9-neural-coding-dfa2e30272"]
 ---

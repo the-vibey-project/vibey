@@ -1,7 +1,7 @@
 ---
 id: skill-how-to-read-this-volume-dcee8ecb7d
 purpose: how to read this volume
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: []
 links: ["skill-1-the-farm-as-an-agroecosystem-52904814d6"]
 ---

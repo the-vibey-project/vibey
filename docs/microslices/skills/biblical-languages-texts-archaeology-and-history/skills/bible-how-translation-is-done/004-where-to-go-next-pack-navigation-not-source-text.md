@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-fd45169fe5
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-how-translation-is-done/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-how-translation-is-done/SKILL.md
 requires: ["skill-7-minority-language-field-translation-how-it-actually-works-in-2026-8d939c8bef"]
 links: []
 ---

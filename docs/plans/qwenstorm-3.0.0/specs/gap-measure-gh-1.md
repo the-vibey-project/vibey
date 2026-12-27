@@ -2,12 +2,12 @@
 feat(vibey-gh): an append-only, digest-chained measurement log in the family-neutral measurement format
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) measures every lane, and the
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) measures every lane, and the
 merge train, the review gate and promotion are vibey-gh's lanes. vibey-gh cannot reach vibey's
 ledger: it declares `dependencies = []` and a tenant never imports `vibey` (CLAUDE.md), and it
 often runs where no database exists (a CI runner, a push hook). The family already has the
 shape for this: the delivery-estimate ledger, an append-only JSONL file whose records carry a
-sequence number and a digest-linked predecessor (`src/vibey_tools/gh/vibey_gh/estimate_ledger.py:159-255`,
+sequence number and a digest-linked predecessor (`src/vibey/infrastructure/gh/estimate_ledger.py:159-255`,
 `DELIVERY_ESTIMATE_LEDGER_FORMAT = "vibey-delivery-estimate-ledger/v1"`, `:39`). This lane adds
 the same for measurements. Its payload is exactly the family-neutral measurement format vibey's
 codec reads and writes (`vibey.measurement/1`, lane `gap-measure-domain`), so vibey ingests it
@@ -15,7 +15,7 @@ codec reads and writes (`vibey.measurement/1`, lane `gap-measure-domain`), so vi
 (lane `gap-measure-log-sink`). vibey may import vibey-gh; vibey-gh never imports vibey.
 
 ## Required behaviour
-1. New `src/vibey_tools/gh/vibey_gh/measurement_log.py`:
+1. New `src/vibey/infrastructure/gh/measurement_log.py`:
    - `MEASUREMENT_LOG_FORMAT: Final = "vibey-measurement-log/v1"`,
      `MEASUREMENT_SCHEMA: Final = "vibey.measurement/1"`,
      `DEFAULT_MEASUREMENT_LOG: Final = Path(".vibey/measurements.jsonl")`, `_GENESIS = "0" * 64`.
@@ -44,7 +44,7 @@ codec reads and writes (`vibey.measurement/1`, lane `gap-measure-domain`), so vi
        digest chain", "has an invalid digest", "has no object payload").
      - The digest is a `@staticmethod _digest(value: Mapping[str, object]) -> str` (copy
        `estimate_ledger.py:280-282`).
-2. New `src/vibey_tools/gh/vibey_gh/interfaces/measurement_log_interface.py`:
+2. New `src/vibey/infrastructure/gh/interfaces/measurement_log_interface.py`:
    `@runtime_checkable class MeasurementLogInterface(Protocol)` with `append` and `read`
    (copy the style of `vibey_gh/interfaces/delivery_estimate_interface.py:313-319`).
 3. The module docstring says: the payload format is vibey's `vibey.measurement/1`
@@ -52,8 +52,8 @@ codec reads and writes (`vibey.measurement/1`, lane `gap-measure-domain`), so vi
    vibey; vibey's contract test (lane `gap-measure-log-ingest`) proves both sides agree.
 
 ## Where to change
-- New `src/vibey_tools/gh/vibey_gh/measurement_log.py` and its interface file.
-- New `src/vibey_tools/gh/test/test_measurement_log.py`.
+- New `src/vibey/infrastructure/gh/measurement_log.py` and its interface file.
+- New `tests/infrastructure/gh/test_measurement_log.py`.
 
 ## Acceptance criteria
 - [ ] Three appends give seqs 1, 2, 3; `read` returns them in order; the second's
@@ -67,7 +67,7 @@ codec reads and writes (`vibey.measurement/1`, lane `gap-measure-domain`), so vi
 - [ ] `vibey_gh` still declares `dependencies = []`; the tenant's suite passes at its floor.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_measurement_log.py` (`tmp_path` files; no `monkeypatch.setattr`):
+`tests/infrastructure/gh/test_measurement_log.py` (`tmp_path` files; no `monkeypatch.setattr`):
 - `test_appends_number_and_chain`
 - `test_append_is_idempotent_by_measurement_id`
 - `test_a_payload_that_is_not_a_measurement_is_refused`
@@ -78,8 +78,8 @@ codec reads and writes (`vibey.measurement/1`, lane `gap-measure-domain`), so vi
 - `test_the_log_satisfies_its_interface`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
 

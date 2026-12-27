@@ -35,8 +35,8 @@ truth on purpose (8.b's relay rule) may run with `kind = "forgejo"` and a declar
    infos never fail it (`cli.py:932-952`).
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/doctor.py` (270 lines; edit_file only).
-- Tests: append to `src/vibey_tools/gh/test/test_doctor.py`. Build a `GhConfig` the way that
+- `src/vibey/infrastructure/gh/doctor.py` (270 lines; edit_file only).
+- Tests: append to `tests/infrastructure/gh/test_doctor.py`. Build a `GhConfig` the way that
   file already does, and pass `env` explicitly. No `monkeypatch.setattr`; `setenv` is not needed.
 
 ## Acceptance criteria
@@ -51,7 +51,7 @@ truth on purpose (8.b's relay rule) may run with `kind = "forgejo"` and a declar
 - [ ] vibey-gh's gates pass.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_doctor.py`:
+Append to `tests/infrastructure/gh/test_doctor.py`:
 - `test_github_actions_with_the_forgejo_default_warns`
 - `test_forgejo_actions_does_not_warn`
 - `test_declared_github_does_not_warn`
@@ -60,8 +60,8 @@ Append to `src/vibey_tools/gh/test/test_doctor.py`:
 - `test_this_repository_is_clean_under_github_actions`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

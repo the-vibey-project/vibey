@@ -1,7 +1,7 @@
 ---
 id: skill-kustomize-overlays-and-patches-5480ec6daa
 purpose: kustomize overlays and patches
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-helm-chart-design-c98e31b83c"]
 links: ["skill-terraform-for-aks-provisioning-20b00e2bbb"]
 ---

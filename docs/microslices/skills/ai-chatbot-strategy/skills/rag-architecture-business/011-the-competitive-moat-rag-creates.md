@@ -1,7 +1,7 @@
 ---
 id: skill-the-competitive-moat-rag-creates-09b19a8fe5
 purpose: the competitive moat rag creates
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-real-world-rag-applications-by-industry-d861b15219"]
 links: ["skill-where-rag-systems-fail-in-production-e86853f889"]
 ---

@@ -2,7 +2,7 @@
 feat(ledger): a gate answer that releases a parked job is a JobReleased event in the answer's transaction
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) names the answer among the job
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) names the answer among the job
 facts the ledger must hold ("enqueue, claim, lease renewal and expiry, reap, park, answer and
 completion", gap E3). Answering a gate re-readies its parked job in the same transaction as the
 answer (`src/vibey/infrastructure/db/human_gate_repository.py:61-86`; ADR-0009: never block a

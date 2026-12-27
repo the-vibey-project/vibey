@@ -1,7 +1,7 @@
 ---
 id: skill-the-c4-model-simon-brown-74f8e07a56
 purpose: the c4 model simon brown
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-architecture-decision-records-adrs-049a181753"]
 links: ["skill-design-documents-and-rfcs-89d3b74c55"]
 ---

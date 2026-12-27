@@ -5,7 +5,7 @@
 
 [error_catalog]
 # The table of error codes, and the page whose GENERATED block it feeds.
-catalog = "src/vibey/cli/error_codes.toml"
+catalog = "src/vibey/cli/engine/error_codes.toml"
 docs_page = "docs/reference/errors.md"
 # The name in the BEGIN/END GENERATED markers the page carries.
 block = "errors:catalog"

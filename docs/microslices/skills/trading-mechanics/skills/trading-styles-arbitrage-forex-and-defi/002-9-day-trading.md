@@ -1,7 +1,7 @@
 ---
 id: skill-9-day-trading-d6ef257b70
 purpose: 9 day trading
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
+source: plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
 requires: ["skill-8-swing-trading-7e370a0ae0"]
 links: ["skill-10-arbitrage-real-vs-apparent-cb8fd0a07f"]
 ---

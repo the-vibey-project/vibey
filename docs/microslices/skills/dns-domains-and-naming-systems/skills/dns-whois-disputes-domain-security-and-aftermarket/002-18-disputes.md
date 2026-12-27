@@ -1,7 +1,7 @@
 ---
 id: skill-18-disputes-5a469f33dc
 purpose: 18 disputes
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
 requires: ["skill-17-whois-and-rdap-4d7d98f2ee"]
 links: ["skill-19-domain-security-c29727734e"]
 ---

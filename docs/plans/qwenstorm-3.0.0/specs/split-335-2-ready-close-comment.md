@@ -4,7 +4,7 @@
 feat(gh)!: the forge adapter readies, closes, comments on and updates change requests, and names a fork's clone URL
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`)
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`)
 and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). PR
 automation, the merge train and reconcile still act on pull requests with raw `gh`:
 `vibey_gh/pr_automation.py:513-517` (`pr ready`), `vibey_gh/pr_automation.py:753-755` and
@@ -22,7 +22,7 @@ Forgejo's work-in-progress prefixes are an instance setting, so they are a decla
 rather than a hard-coded pattern (sub-doctrine 12.c).
 
 ## Required behaviour
-Every path in this spec is relative to `src/vibey_tools/gh/` (package `vibey_gh`). Every verb
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`). Every verb
 returns `tuple[bool, str]` unless stated otherwise, answers `(False, problem)` on any transport or
 client problem, and never raises. Forgejo is the default adapter (8.b): implement and test it
 first. `{R}` = `self._repository()` (Forgejo), `{P}` = `self._project()` (GitLab).
@@ -355,7 +355,7 @@ attribute, never `mock.patch`, `MagicMock` or `AsyncMock`. `monkeypatch.setenv` 
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_change_request_actions.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

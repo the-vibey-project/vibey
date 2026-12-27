@@ -1,7 +1,7 @@
 ---
 id: skill-the-pull-request-body-3b66f6bf25
 purpose: the pull request body
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
+source: plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
 requires: ["skill-branch-and-commit-bdefcd18d1"]
 links: ["skill-scope-limits-for-an-unattended-run-8f24808388"]
 ---

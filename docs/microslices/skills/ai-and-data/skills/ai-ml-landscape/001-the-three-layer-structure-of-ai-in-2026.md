@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-layer-structure-of-ai-in-2026-275d9b5482
 purpose: the three layer structure of ai in 2026
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: []
 links: ["skill-frontier-model-landscape-mid-2026-e6270fd91a"]
 ---

@@ -37,7 +37,7 @@ The rest of claudeloop's patching is in its infrastructure tests:
 - `tests/application/fakes.py`, `tests/application/test_port_parity.py`, `tests/patching_baseline.json`, and the listed test modules.
 
 ## Acceptance criteria
-- [ ] `python -c "import json; print(json.load(open('src/vibey_runners/claude/tests/patching_baseline.json')))"` prints `{}`, or only entries with a reason.
+- [ ] `python -c "import json; print(json.load(open('tests/claudeloop/patching_baseline.json')))"` prints `{}`, or only entries with a reason.
 - [ ] claudeloop's CI row passes on 3.12, 3.13 and 3.14.
 
 ## Tests to write first (TDD)
@@ -46,8 +46,8 @@ The rest of claudeloop's patching is in its infrastructure tests:
 - `test_command_runner_and_platform_fakes`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/claude && python -m pytest -q
-    cd src/vibey_runners/claude && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop
+    cd src/vibey/domain/claudeloop && python -m pytest -q
+    cd src/vibey/domain/claudeloop && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

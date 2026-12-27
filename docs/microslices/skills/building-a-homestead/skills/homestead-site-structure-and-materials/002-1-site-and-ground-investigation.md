@@ -1,7 +1,7 @@
 ---
 id: skill-1-site-and-ground-investigation-32bafd6162
 purpose: 1 site and ground investigation
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
 requires: ["skill-part-i-framing-what-a-building-actually-is-a07f1cce7e"]
 links: ["skill-2-orientation-and-solar-design-aed6bf3bc2"]
 ---

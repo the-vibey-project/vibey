@@ -1,7 +1,7 @@
 ---
 id: skill-25-the-waste-hierarchy-dd915140c7
 purpose: 25 the waste hierarchy
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
 requires: ["skill-24-wastewater-treatment-461900d026"]
 links: ["skill-26-landfills-f0bc969f6a"]
 ---

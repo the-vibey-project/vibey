@@ -1,7 +1,7 @@
 ---
 id: skill-3-out-of-order-execution-1711d24fb2
 purpose: 3 out of order execution
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
 requires: ["skill-2-pipelining-6ffdd3e794"]
 links: ["skill-4-branch-prediction-91d71e6dc6"]
 ---

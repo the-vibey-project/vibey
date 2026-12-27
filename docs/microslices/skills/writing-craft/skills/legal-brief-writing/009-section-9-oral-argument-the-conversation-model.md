@@ -1,7 +1,7 @@
 ---
 id: skill-section-9-oral-argument-the-conversation-model-dbf32e3428
 purpose: section 9 oral argument the conversation model
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-8-practical-brief-writing-checklist-41091ff466"]
 links: ["skill-section-10-overcoming-the-pro-se-credibility-gap-b478814cc0"]
 ---

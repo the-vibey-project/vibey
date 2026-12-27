@@ -1,7 +1,7 @@
 ---
 id: skill-12-farm-processing-integration-75d89d22e6
 purpose: 12 farm processing integration
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-11-co-products-waste-and-circular-systems-dc06670cc9"]
 links: ["skill-13-research-and-validation-370c24efd2"]
 ---

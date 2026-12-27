@@ -1,7 +1,7 @@
 ---
 id: skill-microservices-architecture-62fbe9e8e4
 purpose: microservices architecture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-monolithic-architecture-33981d97e4"]
 links: ["skill-serverless-architecture-6e3a8ced63"]
 ---

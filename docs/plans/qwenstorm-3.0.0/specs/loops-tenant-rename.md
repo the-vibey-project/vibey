@@ -4,7 +4,7 @@ refactor(sovereignloop)!: the qwenloop runner becomes the sovereignloop package,
 ADR-0046 lane L18a (slug `loops-tenant-rename`).
 
 ## Why
-Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-199`): "**`sovereignloop`** — what
+Sub-doctrine 8.c (`docs/governance/doctrines.md:196-199`): "**`sovereignloop`** — what
 `qwenloop` becomes". Draft ADR-0046's *Migration* table (`specs/ADR-two-loops.md`) renames the
 package and tenant with "none: a clean import rename", and keeps the console script `qwenloop`
 through all of 3.x with "a deprecation line on stderr". Its *Context* table lists the surfaces;
@@ -12,19 +12,19 @@ at integration `d3b4a388` they are:
 
 | surface | where |
 |---|---|
-| tenant directory and package | `src/vibey_runners/qwen`, `src/vibey_runners/qwen/src/qwenloop` |
-| tenant packaging | `src/vibey_runners/qwen/pyproject.toml:6` (name), `:38` (script), `:41`, `:62`, `:68`, `:72`, `:75`, `:81-98` (import-linter module names) |
+| tenant directory and package | `src/vibey/domain/qwenloop`, `src/vibey/domain/qwenloop/qwenloop` |
+| tenant packaging | `pyproject.toml:6` (name), `:38` (script), `:41`, `:62`, `:68`, `:72`, `:75`, `:81-98` (import-linter module names) |
 | root console scripts | `pyproject.toml:75` |
 | root wheel packages and sources | `pyproject.toml:206`, `:231` |
 | container image | `deploy/docker/Dockerfile:132` and `:142` |
 | CI tenant rows | `.github/workflows/ci.yml:531-546` (`package`, `dir`, `static` at `:535`) |
 | console-script contracts | `ci.yml:827`; `.github/workflows/release.yml:148` |
-| the shared code's forbidden list | `src/vibey_runners/common/pyproject.toml:80` |
+| the shared code's forbidden list | `pyproject.toml:80` |
 | release content paths | `.vibey-gh.toml:52` (bound by `tests/meta/test_shipped_trees_are_reachable.py`) |
 | the lock | `uv.lock:17`, `:4582-4584` |
-| the CLI's own name | `src/vibey_runners/qwen/src/qwenloop/cli/app.py:81` (`typer.Typer(name="qwenloop")`), `:92` (`--version`) |
+| the CLI's own name | `src/vibey/cli/qwenloop/app.py:81` (`typer.Typer(name="qwenloop")`), `:92` (`--version`) |
 
-No module outside the tenant imports `qwenloop` (`git grep -n "import qwenloop\|from qwenloop" -- ':!src/vibey_runners/qwen'`
+No module outside the tenant imports `qwenloop` (`git grep -n "import qwenloop\|from qwenloop" -- ':!src/vibey/domain/qwenloop'`
 prints nothing). This lane renames **module paths only**. Environment names, the config and
 cache directories, `.qwenloop/` run directories and the done marker keep their old spelling
 here; lanes L18c and L18d rename each with its legacy read. The move is mechanical and wide,
@@ -75,7 +75,7 @@ Run everything from the repository root, in this order.
 
 1. Move the tree:
    ```
-   git mv src/vibey_runners/qwen src/vibey_runners/sovereign
+   git mv src/vibey/domain/qwenloop src/vibey_runners/sovereign
    git mv src/vibey_runners/sovereign/src/qwenloop src/vibey_runners/sovereign/src/sovereignloop
    ```
 2. Save the script in *The rename script* below with `write_file` as `loops_tenant_rename.py`
@@ -107,7 +107,7 @@ from pathlib import Path
 ROOT = Path.cwd()
 TENANT = ROOT / "src/vibey_runners/sovereign"
 assert (TENANT / "src/sovereignloop/cli/app.py").is_file(), "run the two git mv commands first"
-assert not (ROOT / "src/vibey_runners/qwen").exists(), "src/vibey_runners/qwen still exists"
+assert not (ROOT / "src/vibey/domain/qwenloop").exists(), "src/vibey/domain/qwenloop still exists"
 
 
 def edit(path: Path, old: str, new: str, count: int = 1) -> None:
@@ -193,12 +193,12 @@ edit(
 )
 edit(
     root,
-    '    "src/vibey_runners/qwen/src/qwenloop",\n',
+    '    "src/vibey/domain/qwenloop/qwenloop",\n',
     '    "src/vibey_runners/sovereign/src/sovereignloop",\n',
 )
 edit(
     root,
-    '"src/vibey_runners/qwen/src/qwenloop" = "qwenloop"\n',
+    '"src/vibey/domain/qwenloop/qwenloop" = "qwenloop"\n',
     '"src/vibey_runners/sovereign/src/sovereignloop" = "sovereignloop"\n',
 )
 edit(root, '    # qwenloop\n    "platformdirs>=4.0",', '    # sovereignloop\n    "platformdirs>=4.0",')
@@ -207,12 +207,12 @@ edit(root, '    # qwenloop\n    "platformdirs>=4.0",', '    # sovereignloop\n   
 docker = ROOT / "deploy/docker/Dockerfile"
 edit(
     docker,
-    "COPY src/vibey_runners/qwen/pyproject.toml ./src/vibey_runners/qwen/\n",
+    "COPY pyproject.toml ./src/vibey/domain/qwenloop/\n",
     "COPY src/vibey_runners/sovereign/pyproject.toml ./src/vibey_runners/sovereign/\n",
 )
 edit(
     docker,
-    "COPY src/vibey_runners/qwen/src/qwenloop/ ./src/vibey_runners/qwen/src/qwenloop/\n",
+    "COPY src/vibey/domain/qwenloop/qwenloop/ ./src/vibey/domain/qwenloop/qwenloop/\n",
     "COPY src/vibey_runners/sovereign/src/sovereignloop/"
     " ./src/vibey_runners/sovereign/src/sovereignloop/\n",
 )
@@ -221,7 +221,7 @@ edit(
 ci = ROOT / ".github/workflows/ci.yml"
 edit(
     ci,
-    "          - package: qwenloop\n            dir: src/vibey_runners/qwen\n",
+    "          - package: qwenloop\n            dir: src/vibey/domain/qwenloop\n",
     "          - package: sovereignloop\n            dir: src/vibey_runners/sovereign\n",
     count=3,
 )
@@ -235,12 +235,12 @@ release = ROOT / ".github/workflows/release.yml"
 edit(release, "agyloop qwenloop; do", "agyloop sovereignloop qwenloop; do")
 
 # 7. The shared runner code may import no concrete runner, under its new name.
-common = ROOT / "src/vibey_runners/common/pyproject.toml"
+common = ROOT / "pyproject.toml"
 edit(common, '    "opencodeloop",\n    "qwenloop",\n]', '    "opencodeloop",\n    "sovereignloop",\n]')
 
 # 8. The release derivation's content paths.
 vibey_gh = ROOT / ".vibey-gh.toml"
-edit(vibey_gh, '  "src/vibey_runners/qwen/src/",\n', '  "src/vibey_runners/sovereign/src/",\n')
+edit(vibey_gh, '  "src/vibey/domain/qwenloop/",\n', '  "src/vibey_runners/sovereign/src/",\n')
 print("L18a edits applied")
 ```
 
@@ -248,7 +248,7 @@ print("L18a edits applied")
 should have rewritten, stop and report it; do not edit test logic.
 
 ## Acceptance criteria
-- [ ] `test ! -e src/vibey_runners/qwen && test -d src/vibey_runners/sovereign/src/sovereignloop`.
+- [ ] `test ! -e src/vibey/domain/qwenloop && test -d src/vibey_runners/sovereign/src/sovereignloop`.
 - [ ] `git grep -nE "^\s*(from|import) qwenloop\b" -- src tests scripts` prints nothing.
 - [ ] `git grep -n "[\"']qwenloop\." -- src/vibey_runners/sovereign` prints nothing.
 - [ ] `git grep -n "vibey_runners/qwen" -- . ':!docs' ':!*.md' ':!*.mdc'` prints nothing.

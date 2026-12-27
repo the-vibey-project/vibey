@@ -4,7 +4,7 @@ docs(canon): draft the remaining owed sub-doctrines 7.d, 9.f, 9.g, 9.h, 10.h, 10
 ## Why
 Gap N3 (`issue-audit/gaps.md:720-728`) listed five owed rules (lane `gap-canon-owed-drafts`).
 Reading every ADR at integration HEAD `4317cff6` finds eight more rules the ADRs themselves say
-are owed and not proposed. 12.b (`src/vibey_tools/gh/docs/doctrines.md:435-447`) admits no
+are owed and not proposed. 12.b (`docs/governance/doctrines.md:435-447`) admits no
 exceptions, so this lane drafts them all. Each parent is the one the ADR names:
 - `docs/architecture/decisions/0004-no-loss-gate-on-handoff.md:5`: "a handoff that fails the gate
   is a retry, an escalation to the full transcript, or a human gate, never a silent partial
@@ -33,11 +33,11 @@ exceptions, so this lane drafts them all. Each parent is the one the ADR names:
 
 ## Required behaviour
 1. After `gap-canon-owed-drafts` has landed, apply these four checked insertions to
-   `src/vibey_tools/gh/docs/doctrines.md`: with edit_file, one call per insertion, or by running
+   `docs/governance/doctrines.md`: with edit_file, one call per insertion, or by running
    this block from the repository root. No existing line changes.
 ```python
 from pathlib import Path
-p = Path("src/vibey_tools/gh/docs/doctrines.md"); s = p.read_text(encoding="utf-8")
+p = Path("docs/governance/doctrines.md"); s = p.read_text(encoding="utf-8")
 E7D = "**7.d — no silent partial handoff** *(ratified by the merge that carried this entry)*: when work passes from one engine to another, nothing the first one knew is lost on the way. The brief that carries it is checked against what the ledger holds before the next engine starts, and a brief that fails the check is never passed on as it stands: it is retried, replaced by the full transcript, or put to a human at a designed moment (Article II.4). A partial handoff that looks complete is the loss this forbids, because the engine that receives it cannot know what it was not told."
 E9F = "**9.f — one source of agent guidance** *(ratified by the merge that carried this entry)*: what an agent working on this project is told has one source of truth, and every agent surface — each engine's router file and every tree of skills or rules — carries it, materialized from that source and changed for all of them in the same change. No surface keeps a private variant, and a surface that has drifted from its source is a defect the build reports, not a preference: rotating from one engine to another never changes the rules a project is built under."
 E9G = "**9.g — an absorbed package keeps every gate it arrived with** *(ratified by the merge that carried this entry)*: a package the family absorbs into this tree brings its own suite, its own static gates, its own coverage floor and its own oldest supported interpreter, and every one of them runs here on every change from the day of the absorption, so the numbers that were true the day before the import are asserted the day after. Absorption never folds a package's gates into weaker ones, never changes what its floor measures and never drops the oldest interpreter it promised: a floor nothing runs is a claim, not a contract."
@@ -72,12 +72,12 @@ p.write_text(s, encoding="utf-8")
    - ratification triggers Article V.4 at the next release (`constitution.md:140-148`).
 
 ## Where to change
-- `src/vibey_tools/gh/docs/doctrines.md` (four insertions, eight entries) and
-  `src/vibey_tools/gh/corpus-index.json` (regenerated). Nothing else.
+- `docs/governance/doctrines.md` (four insertions, eight entries) and
+  `docs/governance/corpus-index.json` (regenerated). Nothing else.
 
 ## Acceptance criteria
 - [ ] `git diff --numstat` shows `doctrines.md` with 16 added and 0 deleted lines.
-- [ ] `grep -c "^\*\*7.d — \|^\*\*9.[fgh] — \|^\*\*10.[hi] — \|^\*\*12.[ef] — " src/vibey_tools/gh/docs/doctrines.md` prints 8.
+- [ ] `grep -c "^\*\*7.d — \|^\*\*9.[fgh] — \|^\*\*10.[hi] — \|^\*\*12.[ef] — " docs/governance/doctrines.md` prints 8.
 - [ ] `uv run vibey-gh corpus-index --check` exits 0 and `tests/meta/test_corpus_index_is_current.py` passes.
 
 ## Tests to write first (TDD)
@@ -86,7 +86,7 @@ None new: the corpus meta-test (`gap-canon-rulings-amendment`) fails after step 
 ## Checks the lane must run (all must pass)
     uv run vibey-gh corpus-index --check
     uv run pytest -q -p no:cacheprovider tests/meta
-    cd src/vibey_tools/gh && python -m pytest -q test/test_corpus.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q test/test_corpus.py
     git diff --numstat
 
 ## Out of scope

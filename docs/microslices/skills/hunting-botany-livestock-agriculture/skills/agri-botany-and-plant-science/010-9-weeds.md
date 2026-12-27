@@ -1,7 +1,7 @@
 ---
 id: skill-9-weeds-0d92d36457
 purpose: 9 weeds
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-8-plant-pathology-77ed5a9a2f"]
 links: []
 ---

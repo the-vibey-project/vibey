@@ -1,7 +1,7 @@
 ---
 id: skill-network-observability-0d261d5e05
 purpose: network observability
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-service-meshes-when-to-use-which-c2e5c49ab7"]
 links: ["skill-chaos-engineering-for-networks-7918e2f652"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-section-8-practical-brief-writing-checklist-41091ff466
 purpose: section 8 practical brief writing checklist
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-7-the-fluency-effect-a398be378c"]
 links: ["skill-section-9-oral-argument-the-conversation-model-dbf32e3428"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-database-migrations-in-ci-d37ba1492b
 purpose: database migrations in ci
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-testing-in-ci-cd-43013e4028"]
 links: ["skill-ai-assisted-ci-cd-5e66af1cce"]
 ---

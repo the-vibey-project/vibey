@@ -1,7 +1,7 @@
 ---
 id: skill-15-contested-questions-36f8abf8ad
 purpose: 15 contested questions
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-reference/SKILL.md
+source: plugins/web-scraping/skills/scraping-reference/SKILL.md
 requires: ["skill-14-anti-patterns-a4eb5fb740"]
 links: ["skill-16-currency-snapshot-verified-august-2026-ec21d4c5bf"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-extensions-f6bd740699
 purpose: 10 extensions
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
+source: plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
 requires: []
 links: ["skill-11-storage-media-and-capabilities-49308be52b"]
 ---

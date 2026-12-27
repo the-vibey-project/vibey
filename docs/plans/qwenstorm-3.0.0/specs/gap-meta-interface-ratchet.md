@@ -2,7 +2,7 @@
 test(meta): a ratchet that only lowers the count of classes without an interface beside them and of unexplained module functions
 
 ## Why
-9.b (`src/vibey_tools/gh/docs/doctrines.md:349` at integration HEAD `4317cff6`): "every class has
+9.b (`docs/governance/doctrines.md:349` at integration HEAD `4317cff6`): "every class has
 its contract declared beside it — an interface in a mirrored `interfaces/` package … A bare
 module-level function is the method of last resort … and its reason is written at the
 definition … The existing tree, and every absorbed package, converges module by module as it is
@@ -48,7 +48,7 @@ whatever the implemented counter prints.
      - (b) one of its base names was imported by an `ast.ImportFrom` anywhere in the module
        whose `module` has a dotted component `interfaces`, or whose last component ends
        `_interface` (for example `class Pipeline(PipelineInterface)` in
-       `src/vibey_tools/gh/vibey_gh/feasibility.py`).
+       `src/vibey/infrastructure/gh/feasibility.py`).
    - Every other class counts, whatever it is: a dataclass, an enum or an exception. 9.b says
      "every class".
 3. **Functions.** Only top-level `FunctionDef` and `AsyncFunctionDef` nodes count.
@@ -62,7 +62,7 @@ whatever the implemented counter prints.
        (`lines[node.lineno - 1 : node.body[0].lineno + 3]`).
    - Existing reasons that pass: `src/vibey/cli/ledger_search.py:275`,
      `src/vibey/infrastructure/db/migrator.py:285`, `src/vibey/domain/plan.py:197`,
-     `src/vibey_tools/skills/tools/check_links.py:261`.
+     `scripts/skills/check_links.py:261`.
 4. **The baseline** `tests/meta/interface_ratchet_baseline.json` holds
    `json.dumps(count_tree(REPO), indent=1, sort_keys=True) + "\n"`. It is generated once by the
    module's `if __name__ == "__main__":` guard, which prints exactly that:

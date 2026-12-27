@@ -1,7 +1,7 @@
 ---
 id: skill-16-the-signal-protocol-55e2dcd3cc
 purpose: 16 the signal protocol
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-sms-rcs-signal-protocol-and-messaging-apps/SKILL.md
+source: plugins/communication-technologies/skills/comms-sms-rcs-signal-protocol-and-messaging-apps/SKILL.md
 requires: ["skill-15-rcs-7140ef0b94"]
 links: ["skill-17-the-messaging-landscape-ea19aee3ca"]
 ---

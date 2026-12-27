@@ -1,7 +1,7 @@
 ---
 id: skill-6-deliverability-9647d54f44
 purpose: 6 deliverability
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: ["skill-5-spf-dkim-dmarc-d6bab0af3e"]
 links: ["skill-7-email-encryption-3fd1dda0aa"]
 ---

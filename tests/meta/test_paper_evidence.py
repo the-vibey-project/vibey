@@ -98,7 +98,7 @@ def test_paper_evidence_reports_zero_variance_for_one_active_day(tmp_path: Path)
             "--repo",
             str(repo),
             "--stress",
-            str(REPO / "src/vibey_tools/gh/docs/sovereignty-stress-2026-08-30.md"),
+            str(REPO / "docs/gh/sovereignty-stress-2026-08-30.md"),
             "--no-qwen-storm",
             "--since",
             "",

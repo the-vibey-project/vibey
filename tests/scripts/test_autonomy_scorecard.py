@@ -199,7 +199,6 @@ def test_every_class_implements_the_contract_beside_it() -> None:
         (sc.StalenessPolicy(14), contracts.StalenessPolicyInterface),
         (sc.StageEvaluator(), contracts.StageEvaluatorInterface),
         (sc.ScorecardLedger(), contracts.ScorecardLedgerInterface),
-        (sc.DocsPageRenderer(SETTINGS), contracts.ScorecardRendererInterface),
     ]
     for instance, interface in pairs:
         for name in (n for n in vars(interface) if not n.startswith("_")):
@@ -315,7 +314,7 @@ def test_gh_forge_builds_its_queries_and_reports_failures() -> None:
 def test_the_canary_is_read_through_its_own_status_command() -> None:
     runner = FakeRunner(sc.CommandResult(0, json.dumps(CANARY), ""))
     figures = by_id(sc.CanarySource(runner, SETTINGS).observe(CUTOFF))
-    assert runner.calls[0][1:] == ["-m", "vibey_gh", "review-canary", "status", "--json"]
+    assert runner.calls[0][1:] == ["-m", "vibey.cli.gh", "review-canary", "status", "--json"]
     assert figures["canary.meets_floor"].value is True
     assert figures["canary.recall_lower_bound"].value == 0.524
     assert figures["canary.false_positive_upper_bound"].value == 0.215
@@ -542,11 +541,6 @@ def root(tmp_path: Path) -> Path:
         return sc.GeneratedBlocks.wrap(name, "")
 
     docs = {
-        s["docs_page"]: "\n\n".join(
-            marker(n) for n in ("headline", "table", "evidence", "figures")
-        ),
-        s["readme"]: marker("summary"),
-        s["docs_index"]: marker("summary"),
         s["paper"]: "Prose.\n\n" + marker("paper") + "\n\nMore prose.\n",
     }
     for name, text in docs.items():
@@ -574,14 +568,6 @@ def test_measure_appends_one_chained_line_and_renders_every_document(root: Path)
     assert payload["headline"]["total"] == len(SETTINGS.stages)
     assert scorecard.check() == []
     s = SETTINGS.scorecard
-    page = (root / s["docs_page"]).read_text(encoding="utf-8")
-    assert (
-        "stages autonomous" in page
-        and "### The pull-request review reaches a verdict { #pr-review }" in page
-    )
-    readme = (root / s["readme"]).read_text(encoding="utf-8")
-    assert "(docs/reference/autonomy.md)" in readme and "Distance from full autonomy" in readme
-    assert "(reference/autonomy.md)" in (root / s["docs_index"]).read_text(encoding="utf-8")
     paper = (root / s["paper"]).read_text(encoding="utf-8")
     assert paper.startswith("Prose.") and paper.rstrip().endswith("More prose.")
     assert r"\label{tab:autonomy-scorecard}" in paper and "At the latest measurement's cutoff, 2026-10-02 00:00Z" in paper  # fmt: skip
@@ -618,10 +604,10 @@ def test_check_names_every_kind_of_drift(root: Path) -> None:
     scorecard = card(root, queue=FakeQueue())
     assert scorecard.check() == [f"{SETTINGS.scorecard['record']} holds no measurement"]
     scorecard.record([scorecard.observe(sc.ScorecardCli.SOURCES)])
-    readme = root / SETTINGS.scorecard["readme"]
-    readme.write_text(readme.read_text(encoding="utf-8").replace("Distance", "Distanse"), encoding="utf-8")  # fmt: skip
-    assert scorecard.check() == ["README.md: block autonomy:summary is missing or out of date (run `python scripts/autonomy_scorecard.py render`)"]  # fmt: skip
-    assert scorecard.render() == ["README.md"]
+    paper = root / SETTINGS.scorecard["paper"]
+    paper.write_text(paper.read_text(encoding="utf-8").replace("delivery loop", "delivery lop"), encoding="utf-8")  # fmt: skip
+    assert scorecard.check() == ["docs/paper.md: block autonomy:paper is missing or out of date (run `python scripts/autonomy_scorecard.py render`)"]  # fmt: skip
+    assert scorecard.render() == ["docs/paper.md"]
     assert scorecard.render() == []
     toml = root / sc.DEFAULT_CONFIG
     toml.write_text(toml.read_text(encoding="utf-8").replace("autonomous = 0.95", "autonomous = 0.9", 1), encoding="utf-8")  # fmt: skip
@@ -657,9 +643,9 @@ def test_the_cli_observes_records_reevaluates_renders_and_checks(root: Path, tmp
     assert cli.run(["reevaluate"]) == 0
     assert cli.run(["render"]) == 0
     assert cli.run(["check"]) == 0
-    (root / SETTINGS.scorecard["readme"]).write_text("no markers\n", encoding="utf-8")
+    (root / SETTINGS.scorecard["paper"]).write_text("no markers\n", encoding="utf-8")
     assert cli.run(["check"]) == 1
-    assert "block autonomy:summary is missing" in capsys.readouterr().err
+    assert "block autonomy:paper is missing" in capsys.readouterr().err
 
 
 def test_an_unavailable_source_is_named_in_the_record(root: Path) -> None:

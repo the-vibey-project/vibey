@@ -1,7 +1,7 @@
 ---
 id: skill-word-level-mechanics-the-anglo-saxon-latinate-divide-33fe8dbb66
 purpose: word level mechanics the anglo saxon latinate divide
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-the-major-prose-style-families-aad0661317"]
 links: ["skill-sentence-mechanics-the-stress-position-e4a606674f"]
 ---

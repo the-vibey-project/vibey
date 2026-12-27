@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-eight-inviolable-security-principles-saltzer-schroeder-zero-trust-dae7dda65c
 purpose: part 3 eight inviolable security principles saltzer schroeder zero trust
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-2-prime-directive-before-writing-any-code-46114d242e"]
 links: ["skill-part-4-spec-driven-development-7e7a48e97d"]
 ---

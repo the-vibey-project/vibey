@@ -1,7 +1,7 @@
 ---
 id: skill-32-what-moved-verified-october-6-2026-469b08c94a
 purpose: 32 what moved verified october 6 2026
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-reference/SKILL.md
+source: plugins/car-valuation/skills/carval-reference/SKILL.md
 requires: ["skill-31-misconceptions-5a4747b32c"]
 links: ["skill-33-canon-and-data-sources-b0db6b0c4c"]
 ---

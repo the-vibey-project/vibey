@@ -1,7 +1,7 @@
 ---
 id: skill-11-licensing-and-cost-traps-7f2c804c01
 purpose: 11 licensing and cost traps
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
 requires: ["skill-10-governance-and-shadow-it-7cf26db979"]
 links: ["skill-12-security-1112bc1cf9"]
 ---

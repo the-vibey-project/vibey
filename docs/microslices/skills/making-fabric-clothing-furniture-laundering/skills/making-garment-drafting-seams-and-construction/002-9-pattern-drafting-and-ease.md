@@ -1,7 +1,7 @@
 ---
 id: skill-9-pattern-drafting-and-ease-f64c04987e
 purpose: 9 pattern drafting and ease
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
 requires: ["skill-8-grain-3d6c60cdd8"]
 links: ["skill-10-cutting-and-layout-cd69f76271"]
 ---

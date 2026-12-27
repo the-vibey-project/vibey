@@ -1,7 +1,7 @@
 ---
 id: skill-21-jira-service-management-c4c3f6fbcd
 purpose: 21 jira service management
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
 requires: ["skill-20-permissions-413e85f726"]
 links: ["skill-22-configuration-hygiene-a22f81a2c9"]
 ---

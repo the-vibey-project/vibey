@@ -1,7 +1,7 @@
 ---
 id: skill-14-ai-era-interfaces-0724d40f99
 purpose: 14 ai era interfaces
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-writing-forms-research-and-ethics/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-writing-forms-research-and-ethics/SKILL.md
 requires: ["skill-13-ethics-persuasion-and-dark-patterns-7be0195082"]
 links: []
 ---

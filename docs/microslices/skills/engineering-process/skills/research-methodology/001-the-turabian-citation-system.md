@@ -1,7 +1,7 @@
 ---
 id: skill-the-turabian-citation-system-61ff4dadae
 purpose: the turabian citation system
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: []
 links: ["skill-research-design-f95dc9b9f0"]
 ---

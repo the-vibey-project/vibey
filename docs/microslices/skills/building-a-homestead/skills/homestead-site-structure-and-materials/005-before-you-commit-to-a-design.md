@@ -1,7 +1,7 @@
 ---
 id: skill-before-you-commit-to-a-design-8b4cdd6c4c
 purpose: before you commit to a design
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-site-structure-and-materials/SKILL.md
 requires: ["skill-3-structural-systems-and-material-selection-a9d3b32f2f"]
 links: []
 ---

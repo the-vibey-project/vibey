@@ -4,7 +4,7 @@ feat(bootstrap): vibey_bootstrap.amqp can say whether anyone consumes a queue
 ## Why
 Draft ADR-0045 §3 and §12. harness-T21a taught the real `AmqpClient` to count a queue's consumers
 with a passive declare. This lane completes the capability in the family (10.e,
-`src/vibey_tools/gh/docs/doctrines.md:417`): the interface declares it, and the in-memory client,
+`docs/governance/doctrines.md:417`): the interface declares it, and the in-memory client,
 which amendment A4 names **the registered in-memory bus fake** for the harness's AMQP lanes
 (`specs/ADR-test-harness-fakes-amendment.md:134-135`), answers it with real behaviour.
 
@@ -17,10 +17,10 @@ fake stays as strict as the broker (amendment A2: a fake kinder than the real ad
 comprehensive).
 
 ## Required behaviour
-1. **`AmqpClientInterface`** (`src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py`)
+1. **`AmqpClientInterface`** (`src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py`)
    gains `async def consumer_count(self, queue: str) -> int | None`, with a docstring: the number of
    active consumers of a declared queue, or `None` when the queue does not exist.
-2. **`InMemoryAmqpClient.consumer_count(queue)`** (`src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory.py`)
+2. **`InMemoryAmqpClient.consumer_count(queue)`** (`src/vibey/infrastructure/bootstrap/amqp/memory.py`)
    returns the number of active consumers on a declared queue, or `None` for an undeclared one. A
    cancelled consumer no longer counts.
 3. **The default exchange.** If `InMemoryAmqpClient.publish("", "<queue name>", body, properties, mandatory=...)`
@@ -32,9 +32,9 @@ comprehensive).
    `f"amq.gen-{uuid.uuid4().hex}"`, the broker's prefix).
 
 ## Where to change
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory.py` and
-  `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py` (with `edit_file`).
-- `src/vibey_tools/bootstrap/test/amqp/test_memory_client.py` (append).
+- `src/vibey/infrastructure/bootstrap/amqp/memory.py` and
+  `src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py` (with `edit_file`).
+- `tests/infrastructure/bootstrap/amqp/test_memory_client.py` (append).
 
 ## Acceptance criteria
 - [ ] In memory: an undeclared queue gives `None`, a declared one `0`, one after `consume` `1`, and after `cancel` `0` again.
@@ -45,7 +45,7 @@ comprehensive).
 - [ ] The tenant's suite (`-m "not integration"`) and static gates pass.
 
 ## Tests to write first (TDD)
-Appended to `src/vibey_tools/bootstrap/test/amqp/test_memory_client.py`:
+Appended to `tests/infrastructure/bootstrap/amqp/test_memory_client.py`:
 - `test_consumer_count_follows_consume_and_cancel`
 - `test_default_exchange_routes_to_the_named_queue`
 - `test_server_named_queues_are_unique`
@@ -53,8 +53,8 @@ Appended to `src/vibey_tools/bootstrap/test/amqp/test_memory_client.py`:
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run lint-imports
 
 ## Out of scope
@@ -65,7 +65,7 @@ Do not push, open a pull request or change remotes. Commit locally with the Titl
 
 ## Lane card
 - **Depends on:** harness-T21a-amqp-consumer-count-client.
-- **Files touched:** `vibey_bootstrap/amqp/memory.py`, `vibey_bootstrap/amqp/interfaces/client_interface.py`, `test/amqp/test_memory_client.py` (all under `src/vibey_tools/bootstrap/`).
+- **Files touched:** `vibey_bootstrap/amqp/memory.py`, `vibey_bootstrap/amqp/interfaces/client_interface.py`, `test/amqp/test_memory_client.py` (all under `src/vibey/infrastructure/bootstrap/`).
 - **Shares a file with:** rmq-r04's module; fakes-tenant-bootstrap-3 (it registers the in-memory client in the tenant's registry).
 - **Must keep passing unchanged:** every rmq-r04 test, the whole vibey-bootstrap suite, and the protected root tests.
 - **Registry (amendment A4):** `InMemoryAmqpClient` is the registered bus fake; this lane keeps it complete for its interface. The root registry entry is added by harness-T22.

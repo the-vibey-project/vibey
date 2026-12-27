@@ -1,7 +1,7 @@
 ---
 id: skill-canon-is-searched-before-it-is-written-40f81ac2cd
 purpose: canon is searched before it is written
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-computed-facts-bb6216686c"]
 links: ["skill-standing-rules-are-gates-8680a34756"]
 ---

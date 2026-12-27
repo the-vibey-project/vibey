@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-c5d6743c0f
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-development-reference/SKILL.md
+source: plugins/programming-language-development/skills/language-development-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-09580a9a30"]
 ---

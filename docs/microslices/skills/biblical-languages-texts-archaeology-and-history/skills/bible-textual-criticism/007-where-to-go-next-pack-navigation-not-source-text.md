@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-384e62ebb5
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
 requires: ["skill-13-digital-tools-and-new-science-6d5a071b64"]
 links: []
 ---

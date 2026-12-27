@@ -1,7 +1,7 @@
 ---
 id: skill-19-vendor-and-third-party-risk-920c443b19
 purpose: 19 vendor and third party risk
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
 requires: ["skill-18-capacity-and-lifecycle-8074d2ddd7"]
 links: []
 ---

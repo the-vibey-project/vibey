@@ -1,7 +1,7 @@
 ---
 id: skill-10-drug-interactions-eee800f7a2
 purpose: 10 drug interactions
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
 requires: ["skill-9-dose-response-and-the-therapeutic-window-1b34a90e21"]
 links: ["skill-11-variability-between-people-0a719be5b7"]
 ---

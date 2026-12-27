@@ -1,7 +1,7 @@
 ---
 id: skill-22-sustainability-beyond-the-plant-344172aa67
 purpose: 22 sustainability beyond the plant
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-church-planting/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-church-planting/SKILL.md
 requires: ["skill-21-building-sustainable-community-onboarding-norms-volunteers-and-conflict-c99abea6de"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-alternatives-83a19dc3e3
 purpose: 16 alternatives
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
 requires: ["skill-15-ipo-mechanics-3abcfacd6d"]
 links: ["skill-17-post-ipo-raising-07e01c5ed9"]
 ---

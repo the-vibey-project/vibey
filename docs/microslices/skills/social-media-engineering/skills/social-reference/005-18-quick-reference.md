@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-21cc860d43
 purpose: 18 quick reference
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-reference/SKILL.md
+source: plugins/social-media-engineering/skills/social-reference/SKILL.md
 requires: ["skill-17-resources-34b0c167a8"]
 links: ["skill-19-sources-and-method-32ce3c3d80"]
 ---

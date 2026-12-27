@@ -1,7 +1,7 @@
 ---
 id: skill-19-quality-and-inspection-f990fd01af
 purpose: 19 quality and inspection
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
 requires: ["skill-18-materials-in-construction-d8f6840747"]
 links: []
 ---

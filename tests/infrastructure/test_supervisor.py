@@ -7,16 +7,20 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.supervisor import SupervisedService, SupervisorSettings
-from vibey.infrastructure.driver.interfaces.timer_units_interface import (
-    TimerUnitRendererInterface,
-)
-from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.interfaces.supervisor_interface import (
+from vibey.domain.engine.models.supervised_service import SupervisedService
+from vibey.domain.engine.models.supervisor_settings import SupervisorSettings
+from vibey.infrastructure.engine.services.interfaces.supervisor_host_interface import (
     SupervisorHostInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.supervisor_settings_loader_interface import (
     SupervisorSettingsLoaderInterface,
 )
-from vibey.infrastructure.supervisor import SupervisorHost, SupervisorSettingsLoader
+from vibey.infrastructure.engine.services.interfaces.timer_unit_renderer_interface import (
+    TimerUnitRendererInterface,
+)
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
+from vibey.infrastructure.engine.services.supervisor_settings_loader import SupervisorSettingsLoader
+from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 
 SERVICE = SupervisedService(
     name="worker",
@@ -275,3 +279,32 @@ def test_the_systemd_unit_restarts_on_failure_only_and_logs_durably() -> None:
     assert "StandardOutput=append:/home/op/logs/delivery.log" in lines
     assert "StandardError=append:/home/op/logs/delivery.log" in lines
     assert "WantedBy=default.target" in lines
+
+
+# --- what `vibey acp` adds (ADR-0101) ----------------------------------------------------
+
+
+def test_the_throttle_keys_are_read(tmp_path: Path) -> None:
+    config = tmp_path / "vibey.toml"
+    config.write_text("[supervisor]\nstart_limit_interval_seconds = 120\nstart_limit_burst = 3\n")
+    settings = SupervisorSettingsLoader().load(config)
+    assert (settings.start_limit_interval_seconds, settings.start_limit_burst) == (120, 3)
+
+
+def test_launchd_unload_commands_boot_out_each_label_from_the_users_own_domain() -> None:
+    assert _host("launchd").unload_commands(["dev.vibey.hub", "dev.vibey.worker"]) == [
+        "launchctl bootout gui/501/dev.vibey.hub; "
+        "rm /home/op/Library/LaunchAgents/dev.vibey.hub.plist",
+        "launchctl bootout gui/501/dev.vibey.worker; "
+        "rm /home/op/Library/LaunchAgents/dev.vibey.worker.plist",
+    ]
+
+
+def test_systemd_unload_commands_disable_and_stop_each_user_unit() -> None:
+    assert _host("systemd").unload_commands(["dev.vibey.hub", "dev.vibey.worker"]) == [
+        "systemctl --user disable --now dev.vibey.hub.service dev.vibey.worker.service"
+    ]
+
+
+def test_the_host_names_its_uid() -> None:
+    assert _host("launchd").uid == 501

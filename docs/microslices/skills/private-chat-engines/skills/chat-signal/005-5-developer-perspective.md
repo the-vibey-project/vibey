@@ -1,7 +1,7 @@
 ---
 id: skill-5-developer-perspective-bb73117d03
 purpose: 5 developer perspective
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: ["skill-4-operator-perspective-there-is-no-signal-server-to-run-now-what-d6df0fdf73"]
 links: ["skill-6-honest-weaknesses-say-them-out-loud-68f1fb6ffb"]
 ---

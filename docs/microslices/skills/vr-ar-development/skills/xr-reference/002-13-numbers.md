@@ -1,7 +1,7 @@
 ---
 id: skill-13-numbers-bb47899ed0
 purpose: 13 numbers
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-reference/SKILL.md
+source: plugins/vr-ar-development/skills/xr-reference/SKILL.md
 requires: ["skill-12-anti-patterns-1b9eb809f2"]
 links: ["skill-14-the-platform-landscape-verified-august-2026-540cff073f"]
 ---

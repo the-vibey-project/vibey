@@ -1,7 +1,7 @@
 ---
 id: skill-13-water-and-drainage-d7ada6ba73
 purpose: 13 water and drainage
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-processing-metallurgy-gold-tailings-and-water/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-processing-metallurgy-gold-tailings-and-water/SKILL.md
 requires: ["skill-12-tailings-d19dcbf9b2"]
 links: []
 ---

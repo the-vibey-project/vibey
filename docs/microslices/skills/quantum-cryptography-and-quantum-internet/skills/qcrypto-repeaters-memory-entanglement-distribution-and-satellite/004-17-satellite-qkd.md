@@ -1,7 +1,7 @@
 ---
 id: skill-17-satellite-qkd-0979c930fa
 purpose: 17 satellite qkd
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
 requires: ["skill-16-entanglement-distribution-c2d963ba98"]
 links: ["skill-18-the-quantum-internet-roadmap-3b8bb43197"]
 ---

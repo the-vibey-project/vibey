@@ -2,7 +2,7 @@
 feat(ledger): every lease renewal, failed attempt, defer, park and grant is a ledger event
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks for "every job … decision,
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks for "every job … decision,
 capacity signal … and outcome, with its time, its actor and its evidence". After
 `gap-ledger-job-events-2` the ledger holds enqueue, claim and completion; the five lease-fenced
 writes that happen in between still change only the mutable row: heartbeat

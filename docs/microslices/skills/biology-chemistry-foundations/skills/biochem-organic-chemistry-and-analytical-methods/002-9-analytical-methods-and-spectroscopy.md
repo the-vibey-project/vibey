@@ -1,7 +1,7 @@
 ---
 id: skill-9-analytical-methods-and-spectroscopy-5f3ea0f15a
 purpose: 9 analytical methods and spectroscopy
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-organic-chemistry-and-analytical-methods/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-organic-chemistry-and-analytical-methods/SKILL.md
 requires: ["skill-8-organic-chemistry-5a8011d81e"]
 links: []
 ---

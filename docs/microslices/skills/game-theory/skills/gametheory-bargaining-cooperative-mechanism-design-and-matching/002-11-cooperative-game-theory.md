@@ -1,7 +1,7 @@
 ---
 id: skill-11-cooperative-game-theory-67e7a68c7b
 purpose: 11 cooperative game theory
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-bargaining-cooperative-mechanism-design-and-matching/SKILL.md
+source: plugins/game-theory/skills/gametheory-bargaining-cooperative-mechanism-design-and-matching/SKILL.md
 requires: ["skill-10-bargaining-5af17d095b"]
 links: ["skill-12-mechanism-design-and-auctions-0de48cdb19"]
 ---

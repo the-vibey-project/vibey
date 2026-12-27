@@ -1,7 +1,7 @@
 ---
 id: skill-agent-frameworks-c7f465a44d
 purpose: agent frameworks
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-ai-agent-fundamentals-b3879d5844"]
 links: ["skill-mcp-model-context-protocol-c7a2214409"]
 ---

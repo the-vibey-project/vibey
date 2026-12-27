@@ -1,7 +1,7 @@
 ---
 id: skill-27-what-s-live-checked-august-2026-5b2be1741c
 purpose: 27 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
 requires: []
 links: ["skill-28-misconceptions-480f24f425"]
 ---

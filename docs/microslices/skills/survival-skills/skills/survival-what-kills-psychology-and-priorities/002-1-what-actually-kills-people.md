@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-actually-kills-people-bc051324b3
 purpose: 1 what actually kills people
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-what-kills-psychology-and-priorities/SKILL.md
+source: plugins/survival-skills/skills/survival-what-kills-psychology-and-priorities/SKILL.md
 requires: ["skill-0-routing-1ab605d9b6"]
 links: ["skill-2-survival-psychology-b9c2d38ba5"]
 ---

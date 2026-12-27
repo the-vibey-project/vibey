@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-9523322014
 purpose: 26 numbers
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
 requires: ["skill-25-misconceptions-96b1a13ef9"]
 links: ["skill-27-tools-and-resources-67a142893d"]
 ---

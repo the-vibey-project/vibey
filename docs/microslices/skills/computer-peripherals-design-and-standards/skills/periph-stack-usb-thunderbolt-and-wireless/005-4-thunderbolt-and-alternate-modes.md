@@ -1,7 +1,7 @@
 ---
 id: skill-4-thunderbolt-and-alternate-modes-cd7a050602
 purpose: 4 thunderbolt and alternate modes
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
 requires: ["skill-3-usb-c-and-power-delivery-5719929265"]
 links: ["skill-5-wireless-peripherals-fe83353333"]
 ---

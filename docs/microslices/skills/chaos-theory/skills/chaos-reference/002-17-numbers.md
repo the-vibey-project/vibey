@@ -1,7 +1,7 @@
 ---
 id: skill-17-numbers-ba21a1a5f6
 purpose: 17 numbers
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-reference/SKILL.md
+source: plugins/chaos-theory/skills/chaos-reference/SKILL.md
 requires: ["skill-16-misconceptions-f9a5e4a2b3"]
 links: ["skill-18-books-e981b5566f"]
 ---

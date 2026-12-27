@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-8975cdc264
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
 requires: ["skill-28-misconceptions-1136b3550b"]
 links: ["skill-30-learning-and-resources-e62928e163"]
 ---

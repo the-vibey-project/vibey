@@ -1,7 +1,7 @@
 ---
 id: skill-8-routing-b4fb25541a
 purpose: 8 routing
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-routing-geocoding-and-positioning/SKILL.md
+source: plugins/geospatial-software/skills/gis-routing-geocoding-and-positioning/SKILL.md
 requires: []
 links: ["skill-9-geocoding-7d5fa67ffd"]
 ---

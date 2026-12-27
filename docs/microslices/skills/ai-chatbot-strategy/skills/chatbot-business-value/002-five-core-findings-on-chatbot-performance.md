@@ -1,7 +1,7 @@
 ---
 id: skill-five-core-findings-on-chatbot-performance-4731507e2e
 purpose: five core findings on chatbot performance
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-the-central-argument-2f5544eb5b"]
 links: ["skill-industry-roi-case-studies-7ceb70e74c"]
 ---

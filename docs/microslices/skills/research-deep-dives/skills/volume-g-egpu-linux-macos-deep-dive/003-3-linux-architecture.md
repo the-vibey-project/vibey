@@ -1,7 +1,7 @@
 ---
 id: skill-3-linux-architecture-7725430551
 purpose: 3 linux architecture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-2-interface-and-enclosure-constraints-ab596c36d6"]
 links: ["skill-4-macos-compatibility-22054ec87f"]
 ---

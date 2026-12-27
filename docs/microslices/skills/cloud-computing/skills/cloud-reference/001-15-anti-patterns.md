@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-e8cb9db57b
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-reference/SKILL.md
+source: plugins/cloud-computing/skills/cloud-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-e5029064d0"]
 ---

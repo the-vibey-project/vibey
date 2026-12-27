@@ -1,7 +1,7 @@
 ---
 id: skill-tdd-red-green-refactor-72bf781e1e
 purpose: tdd red green refactor
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-pytest-the-complete-reference-dd27bcd55e"]
 links: ["skill-bdd-with-pytest-bdd-df49ce9f51"]
 ---

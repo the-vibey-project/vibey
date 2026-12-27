@@ -1,7 +1,7 @@
 ---
 id: skill-21-directing-0c0299b506
 purpose: 21 directing
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
 requires: ["skill-20-acting-46f22b566d"]
 links: ["skill-22-medium-differences-f25cee09e2"]
 ---

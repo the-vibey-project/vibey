@@ -1,7 +1,7 @@
 ---
 id: skill-19-class-flag-and-imo-6c945beecb
 purpose: 19 class flag and imo
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
 requires: []
 links: ["skill-20-safety-regulation-79e305dc6d"]
 ---

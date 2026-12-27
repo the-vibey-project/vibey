@@ -1,7 +1,7 @@
 ---
 id: skill-6-pictorial-space-ee7015f5dc
 purpose: 6 pictorial space
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
 requires: ["skill-5-composition-5e306c65d4"]
 links: ["skill-7-medium-and-materiality-70938f22ac"]
 ---

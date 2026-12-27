@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-crypto-layer-pyusd-and-the-2026-strategy-versioned-8327f03de7
 purpose: 4 the crypto layer pyusd and the 2026 strategy versioned
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-paypal/SKILL.md
+source: plugins/money-on-the-internet/skills/money-paypal/SKILL.md
 requires: ["skill-3-us-merchant-fees-official-schedule-effective-1-sep-2026-d95fc8d254"]
 links: ["skill-5-developing-on-paypal-9cdc0ec28b"]
 ---

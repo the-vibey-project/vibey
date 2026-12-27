@@ -2,7 +2,7 @@
 test(runners-common): the shared runner ports ship in-memory fakes, and vibey-runners-common gets the suite it never had
 
 ## Why
-`vibey-runners-common` (`src/vibey_runners/common`) declares the ports its runners share:
+`vibey-runners-common` (`src/vibey/capabilities/runners`) declares the ports its runners share:
 - `Clock` and `Sleeper` (`application/interfaces/system.py:11-21`);
 - `StreamUi` (`ui.py:11-20`);
 - `RunControl` and `ControlInbox` (`control.py:23-33`);
@@ -23,7 +23,7 @@ runners install `../common` in CI (`ci.yml:306-311`), so a fake shipped in
 `tests/` would not be.
 
 ## Required behaviour
-1. **`src/vibey_runners/common/src/vibey_runners/common/testing/fakes.py`** (new package
+1. **`src/vibey/capabilities/runners/src/vibey/capabilities/runners/testing/fakes.py`** (new package
    `testing`, with `__init__.py`). Each class below implements its port with real in-memory
    behaviour, and each has an interface in `testing/interfaces/fakes_interface.py`
    (ADR-0016), subclassing the port:
@@ -46,7 +46,7 @@ runners install `../common` in CI (`ci.yml:306-311`), so a fake shipped in
      scripted value per `method_path`, or raises the scripted exception, and records the call.
      An unscripted path raises `LookupError`.
    The package stays dependency-free (`dependencies = []`). The fakes use only the stdlib.
-2. **`src/vibey_runners/common/tests/`** (new):
+2. **`tests/capabilities/runners/`** (new):
    - `tests/application/test_fakes.py` has behaviour tests for every fake;
    - `tests/application/test_port_parity.py` is the tenant's registry: a `REGISTRY` tuple of
      `(port, factory)` with the same checks as vibey's `tests/fakes/test_port_parity.py`
@@ -63,12 +63,12 @@ runners install `../common` in CI (`ci.yml:306-311`), so a fake shipped in
    `vibey_runners.common.testing`: production code never uses a fake.
 
 ## Where to change
-- New `src/vibey_runners/common/src/vibey_runners/common/testing/{__init__,fakes}.py`, `testing/interfaces/{__init__,fakes_interface}.py`.
-- New `src/vibey_runners/common/tests/{__init__.py,application/__init__.py,application/test_fakes.py,application/test_port_parity.py,application/test_completion.py}`.
-- `src/vibey_runners/common/pyproject.toml` (the import contract), `.github/workflows/ci.yml` (three `test:` keys and one comment).
+- New `src/vibey/capabilities/runners/src/vibey/capabilities/runners/testing/{__init__,fakes}.py`, `testing/interfaces/{__init__,fakes_interface}.py`.
+- New `tests/capabilities/runners/{__init__.py,application/__init__.py,application/test_fakes.py,application/test_port_parity.py,application/test_completion.py}`.
+- `pyproject.toml` (the import contract), `.github/workflows/ci.yml` (three `test:` keys and one comment).
 
 ## Acceptance criteria
-- [ ] `(cd src/vibey_runners/common && pip install -e ".[dev]" && python -m pytest -q --cov=vibey_runners.common --cov-branch --cov-fail-under=100 && mypy --strict src/vibey_runners/common && lint-imports)` passes.
+- [ ] `(cd src/vibey/capabilities/runners && pip install -e ".[dev]" && python -m pytest -q --cov=vibey_runners.common --cov-branch --cov-fail-under=100 && mypy --strict src/vibey/capabilities/runners && lint-imports)` passes.
 - [ ] `uv run pytest -q -p no:cacheprovider tests/meta/test_tools_matrix_covers_every_package.py` passes.
 - [ ] Every common port has a registered fake.
 
@@ -76,8 +76,8 @@ runners install `../common` in CI (`ci.yml:306-311`), so a fake shipped in
 - `test_every_port_has_a_registered_fake`, then one behaviour test per fake, then the use case tests.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/common && python -m pytest -q --cov=vibey_runners.common --cov-branch --cov-fail-under=100
-    cd src/vibey_runners/common && mypy --strict src/vibey_runners/common && lint-imports
+    cd src/vibey/capabilities/runners && python -m pytest -q --cov=vibey_runners.common --cov-branch --cov-fail-under=100
+    cd src/vibey/capabilities/runners && mypy --strict src/vibey/capabilities/runners && lint-imports
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta
 

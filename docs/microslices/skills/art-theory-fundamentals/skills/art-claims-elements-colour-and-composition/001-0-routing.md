@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-797a216b7d
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
 requires: []
 links: ["skill-1-what-kind-of-claim-is-this-3c03344c0b"]
 ---

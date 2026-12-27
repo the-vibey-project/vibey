@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-patents-documentation-search-provisional-nonprovisional-prosecution-maintenance-c45f6badf8
 purpose: part 3 patents documentation search provisional nonprovisional prosecution maintenance
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-patents/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-patents/SKILL.md
 requires: []
 links: []
 ---

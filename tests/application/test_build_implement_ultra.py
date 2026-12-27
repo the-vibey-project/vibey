@@ -10,22 +10,30 @@ from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased
 from tests.application.test_build_implement_handler import (
-    FakeLedger,
-    FakeProvisioner,
-    FakeWorktrees,
     FixedClock,
     _job,
 )
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import RunSpec
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.effort import Effort
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.ultra import ULTRA_PAYLOAD_KEY, UltraPass
-from vibey.infrastructure.engines.descriptors import QWENLOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.budget_ledger import BudgetLedger
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ultra import Ultra
+from vibey.domain.engine.services.ultra_pass import UltraPass
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class EventsReader:
@@ -45,7 +53,7 @@ class EventsReader:
                 provenance=Provenance.TRUSTED,
                 produced_at=datetime(2026, 9, 25, tzinfo=UTC),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
             for seq, (kind, payload) in enumerate(kinds, start=1)
         ]
@@ -56,10 +64,10 @@ class EventsReader:
 
 class FixedBudget:
     def __init__(self, ledger: BudgetLedger) -> None:
-        self._ledger = ledger
+        self.ledger = ledger
 
     async def current(self, project_id: object, cycle: int) -> BudgetLedger:
-        return self._ledger
+        return self.ledger
 
 
 class RecordingEngine(ScriptedEngine):
@@ -90,20 +98,22 @@ class FakeCheckpoint:
 def _handler(
     tmp_path: Path,
     reader: EventsReader | None,
-    budget: BudgetLedger | None = CAPPED,
+    budget: BudgetLedger | FixedBudget | None = CAPPED,
     checkpoint: FakeCheckpoint | None = None,
-) -> tuple[BuildImplementHandler, RecordingEngine, FakeLedger, FakeJobRepository]:
-    engine = RecordingEngine(descriptor=QWENLOOP, base_dir=tmp_path / "engine")
-    ledger = FakeLedger()
+) -> tuple[BuildImplementHandler, RecordingEngine, InMemoryLedgerRepository, FakeJobRepository]:
+    engine = RecordingEngine(
+        descriptor=ClaudeloopLocalDescriptors.QWENLOOP, base_dir=tmp_path / "engine"
+    )
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
-        budget_source=FixedBudget(budget) if budget is not None else None,
+        budget_source=FixedBudget(budget) if isinstance(budget, BudgetLedger) else budget,
         ultra_ledger=reader,
         checkpoint=checkpoint,
     )
@@ -115,18 +125,18 @@ async def test_an_active_run_passes_at_ultra_past_the_ladder_and_enqueues_the_ne
 ) -> None:
     handler, engine, ledger, jobs = _handler(tmp_path, EventsReader(STARTED))
     # Attempt 40 would exhaust any ladder; at ULTRA the ladder is not consulted.
-    job = _job(attempts=40, payload={"title": "improve", ULTRA_PAYLOAD_KEY: 2})
+    job = _job(attempts=40, payload={"title": "improve", Ultra.ULTRA_PAYLOAD_KEY: 2})
 
     outcome = await handle_leased(handler, job)
 
     assert isinstance(outcome, Success)
     assert engine.efforts == [Effort.ULTRA]
-    passes = [e for e in ledger.recorded if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
+    passes = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert len(passes) == 1 and passes[0].payload["pass"] == 2
     kinds = [job.kind for job in jobs._jobs.values()]
     assert kinds == ["build.verify", "build.implement"]
     verify, following = list(jobs._jobs.values())
-    assert following.payload[ULTRA_PAYLOAD_KEY] == 3
+    assert following.payload[Ultra.ULTRA_PAYLOAD_KEY] == 3
     assert following.idempotency_key == UltraPass("item-1", 3).job_key(job.project_id, job.cycle)
     assert passes[0].payload["next_job_key"] == following.idempotency_key
     assert following.payload["title"] == "improve"
@@ -134,7 +144,7 @@ async def test_an_active_run_passes_at_ultra_past_the_ladder_and_enqueues_the_ne
 
 async def test_stop_ends_a_queued_pass_without_running_it(tmp_path: Path) -> None:
     handler, engine, _, jobs = _handler(tmp_path, EventsReader(STARTED, STOPPED))
-    outcome = await handle_leased(handler, _job(payload={ULTRA_PAYLOAD_KEY: 5}))
+    outcome = await handle_leased(handler, _job(payload={Ultra.ULTRA_PAYLOAD_KEY: 5}))
     assert outcome == Success({"work_item_id": "item-1", "ultra": "stopped"})
     assert engine.efforts == [] and not jobs._jobs
 
@@ -166,9 +176,9 @@ async def test_no_budget_source_is_uncapped_so_it_needs_the_declaration(tmp_path
 async def test_a_first_pass_after_start_is_pass_one(tmp_path: Path) -> None:
     handler, _, ledger, jobs = _handler(tmp_path, EventsReader(STARTED))
     await handle_leased(handler, _job(payload={"title": "t"}))
-    passes = [e for e in ledger.recorded if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
+    passes = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert passes[0].payload["pass"] == 1
-    assert list(jobs._jobs.values())[-1].payload[ULTRA_PAYLOAD_KEY] == 2
+    assert list(jobs._jobs.values())[-1].payload[Ultra.ULTRA_PAYLOAD_KEY] == 2
 
 
 async def test_without_a_run_the_ladder_decides_as_before(tmp_path: Path) -> None:
@@ -177,7 +187,7 @@ async def test_without_a_run_the_ladder_decides_as_before(tmp_path: Path) -> Non
     assert isinstance(outcome, Success) and "verify_job_id" not in outcome.result
     assert engine.efforts == [Effort.LOW]
     assert [job.kind for job in jobs._jobs.values()] == ["build.verify"]
-    assert not any(e.kind == EventKind.ULTRA_PASS_COMPLETED.value for e in ledger.recorded)
+    assert not any(e.kind == EventKind.ULTRA_PASS_COMPLETED.value for e in ledger.events)
 
 
 async def test_an_ultra_pass_skips_forced_rotation(tmp_path: Path) -> None:
@@ -189,16 +199,16 @@ async def test_an_ultra_pass_skips_forced_rotation(tmp_path: Path) -> None:
 
 async def test_a_failed_pass_enqueues_no_next_pass(tmp_path: Path) -> None:
     engine = RecordingEngine(
-        descriptor=QWENLOOP,
+        descriptor=ClaudeloopLocalDescriptors.QWENLOOP,
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
         budget_source=FixedBudget(CAPPED),
@@ -228,7 +238,42 @@ async def test_the_next_pass_depends_on_the_checks(tmp_path: Path) -> None:
 async def test_done_is_a_checkpoint_committed_before_the_next_pass(tmp_path: Path) -> None:
     checkpoint = FakeCheckpoint()
     handler, _, ledger, _ = _handler(tmp_path, EventsReader(STARTED), checkpoint=checkpoint)
-    await handle_leased(handler, _job(payload={ULTRA_PAYLOAD_KEY: 4}))
+    await handle_leased(handler, _job(payload={Ultra.ULTRA_PAYLOAD_KEY: 4}))
     assert checkpoint.commits == [(tmp_path / "item-1", "chore(ultra): pass 4 of item-1")]
-    [done] = [e for e in ledger.recorded if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
+    [done] = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert done.payload["commit"] == "c0ffee"
+
+
+async def test_the_chain_runs_pass_after_pass_until_a_stop_ends_it(tmp_path: Path) -> None:
+    """ADR-0063: each pass is fed the job the pass before it enqueued, until Stop."""
+    reader = EventsReader(STARTED)
+    handler, engine, _, jobs = _handler(tmp_path, reader)
+
+    first = await handle_leased(handler, _job(payload={"title": "improve"}))
+    second = [job for job in jobs._jobs.values() if job.kind == "build.implement"][-1]
+    assert second.payload[Ultra.ULTRA_PAYLOAD_KEY] == 2
+    ran = await handle_leased(handler, second)
+    third = [job for job in jobs._jobs.values() if job.kind == "build.implement"][-1]
+    reader.events = EventsReader(STARTED, STOPPED).events
+    stopped = await handle_leased(handler, third)
+
+    assert isinstance(first, Success) and isinstance(ran, Success)
+    assert third.payload[Ultra.ULTRA_PAYLOAD_KEY] == 3
+    assert stopped == Success({"work_item_id": "item-1", "ultra": "stopped"})
+    assert engine.efforts == [Effort.ULTRA, Effort.ULTRA]
+
+
+async def test_the_chain_parks_at_the_cap_instead_of_running_the_next_pass(
+    tmp_path: Path,
+) -> None:
+    spent = BudgetLedger(turns_spent=0, dollars_spent=10.0, max_turns=None, max_dollars=10.0)
+    budget = FixedBudget(CAPPED)
+    handler, engine, _, jobs = _handler(tmp_path, EventsReader(STARTED), budget=budget)
+
+    await handle_leased(handler, _job())
+    second = [job for job in jobs._jobs.values() if job.kind == "build.implement"][-1]
+    budget.ledger = spent
+    outcome = await handle_leased(handler, second)
+
+    assert isinstance(outcome, Park) and outcome.request.kind == "budget_exhausted"
+    assert engine.efforts == [Effort.ULTRA]

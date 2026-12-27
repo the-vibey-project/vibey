@@ -1,7 +1,7 @@
 ---
 id: skill-26-physical-and-legal-due-diligence-62ee53a725
 purpose: 26 physical and legal due diligence
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
+source: plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
 requires: []
 links: ["skill-27-climate-insurance-and-location-risk-as-valuation-inputs-2ea8f8eeeb"]
 ---

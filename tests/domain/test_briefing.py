@@ -6,11 +6,16 @@ import pytest
 from hypothesis import given
 
 from tests.domain.test_noloss_reference import REFERENCE, Scenario, scenarios
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.handoff import BudgetSnapshot, LedgerRef, QuestionRef
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.question_ref import QuestionRef
+from vibey.domain.engine.services.briefing import Briefing
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.domain.engine.services.noloss import Noloss
 
 # Part of the no-loss property suite: protected (`[merge_train] protected_paths`,
 # .github/CODEOWNERS), and run alone at 10,000 examples by CI's no-loss lane.
@@ -35,19 +40,21 @@ def _event(seq: int, kind: EventKind, payload: dict[str, object]) -> LedgerEvent
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
 def _ref_for(events: list[LedgerEvent]) -> LedgerRef:
     if not events:
-        return LedgerRef(uri="u", from_seq=0, to_seq=0, event_count=0, digest=digest_range(()))
+        return LedgerRef(
+            uri="u", from_seq=0, to_seq=0, event_count=0, digest=Ledger.digest_range(())
+        )
     return LedgerRef(
         uri="u",
         from_seq=min(e.seq for e in events),
         to_seq=max(e.seq for e in events),
         event_count=len(events),
-        digest=digest_range(events),
+        digest=Ledger.digest_range(events),
     )
 
 
@@ -55,8 +62,8 @@ ZERO_BUDGET = BudgetSnapshot(turns_spent=0, dollars_spent=0.0, max_turns=None, m
 
 
 def test_empty_ledger_produces_a_passing_brief() -> None:
-    brief = build_deterministic_brief([])
-    result = verify(ledger=[], brief=brief, ref=_ref_for([]), budget=ZERO_BUDGET)
+    brief = Briefing.build_deterministic_brief([])
+    result = Noloss.verify(ledger=[], brief=brief, ref=_ref_for([]), budget=ZERO_BUDGET)
     assert result.ok
 
 
@@ -66,10 +73,10 @@ def test_open_question_is_carried_verbatim_by_id() -> None:
             1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "capped?", "blocking": True}
         )
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
 
     assert brief.open_questions == (QuestionRef("q1", "capped?", blocking=True),)
-    result = verify(ledger=events, brief=brief, ref=_ref_for(events), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=events, brief=brief, ref=_ref_for(events), budget=ZERO_BUDGET)
     assert result.ok
 
 
@@ -78,7 +85,7 @@ def test_answered_question_is_not_carried() -> None:
         _event(1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False}),
         _event(2, EventKind.ANSWER_GIVEN, {"question_id": "q1", "text": "yes"}),
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     assert brief.open_questions == ()
 
 
@@ -93,7 +100,7 @@ def test_superseded_decision_is_not_carried_but_current_one_is() -> None:
             {"decision_id": "d2", "title": "new", "choice": "b", "supersedes": "d1"},
         ),
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     ids = {d.decision_id for d in brief.decisions}
     assert ids == {"d2"}
 
@@ -112,9 +119,9 @@ def test_a_decision_recorded_after_the_supersede_naming_it_is_carried() -> None:
             2, EventKind.DECISION_RECORDED, {"decision_id": "late", "title": "t", "choice": "b"}
         ),
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     assert {d.decision_id for d in brief.decisions} == {"early", "late"}
-    assert verify(ledger=events, brief=brief, ref=_ref_for(events), budget=ZERO_BUDGET).ok
+    assert Noloss.verify(ledger=events, brief=brief, ref=_ref_for(events), budget=ZERO_BUDGET).ok
 
 
 def test_a_reinstated_decision_is_carried_with_its_latest_wording() -> None:
@@ -127,9 +134,9 @@ def test_a_reinstated_decision_is_carried_with_its_latest_wording() -> None:
         ),
         _event(3, EventKind.DECISION_RECORDED, {"decision_id": "d1", "title": "v2", "choice": "a"}),
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     assert {(d.decision_id, d.restatement) for d in brief.decisions} == {("d1", "v2"), ("d2", "b")}
-    assert verify(ledger=events, brief=brief, ref=_ref_for(events), budget=ZERO_BUDGET).ok
+    assert Noloss.verify(ledger=events, brief=brief, ref=_ref_for(events), budget=ZERO_BUDGET).ok
 
 
 def test_remaining_work_from_latest_verdict_is_carried() -> None:
@@ -137,13 +144,13 @@ def test_remaining_work_from_latest_verdict_is_carried() -> None:
         _event(1, EventKind.VERDICT_RENDERED, {"complete": False, "remaining_work": ["stale"]}),
         _event(2, EventKind.VERDICT_RENDERED, {"complete": False, "remaining_work": ["fresh"]}),
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     assert [r.text for r in brief.remaining] == ["fresh"]
     assert brief.next_action == "fresh"
 
 
 def test_next_action_defaults_when_nothing_remaining() -> None:
-    brief = build_deterministic_brief([])
+    brief = Briefing.build_deterministic_brief([])
     assert brief.next_action == "Review and accept."
 
 
@@ -160,13 +167,13 @@ def test_referenced_artifact_is_carried_unreferenced_is_not() -> None:
             {"artifact_id": "art2", "path": "y.sql", "referenced_by_open_item": False},
         ),
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     ids = {a.artifact_id for a in brief.artifacts}
     assert ids == {"art1"}
 
 
 def test_spec_constraints_are_carried_verbatim() -> None:
-    brief = build_deterministic_brief([], spec_constraints=("must work offline",))
+    brief = Briefing.build_deterministic_brief([], spec_constraints=("must work offline",))
     assert brief.constraints == ("must work offline",)
 
 
@@ -176,7 +183,7 @@ def test_finding_with_unknown_severity_falls_back_to_low() -> None:
             1, EventKind.FINDING_RAISED, {"finding_id": "f1", "severity": "nonsense", "text": "x"}
         )
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     assert brief.open_findings[0].severity.value == "low"
 
 
@@ -188,7 +195,7 @@ def test_finding_with_unknown_ambiguity_falls_back_to_clear() -> None:
             {"finding_id": "f1", "severity": "high", "text": "x", "ambiguity": "nonsense"},
         )
     ]
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     assert brief.open_findings[0].ambiguity.value == "clear"
 
 
@@ -201,10 +208,10 @@ def test_finding_with_unknown_ambiguity_falls_back_to_clear() -> None:
 
 @given(scenario=scenarios())
 def test_deterministic_brief_always_passes_the_gate(scenario: Scenario) -> None:
-    brief = build_deterministic_brief(
+    brief = Briefing.build_deterministic_brief(
         scenario.presented, spec_constraints=scenario.spec_constraints
     )
-    result = verify(
+    result = Noloss.verify(
         ledger=scenario.presented,
         brief=brief,
         ref=scenario.ref,
@@ -219,7 +226,7 @@ def test_deterministic_brief_carries_exactly_what_is_owed(scenario: Scenario) ->
     """Lossless, and not padded: the floor carries every open item and no closed one, so a
     receiving engine is never told to resume work the ledger already settled."""
     expected = REFERENCE.expected(scenario)
-    brief = build_deterministic_brief(
+    brief = Briefing.build_deterministic_brief(
         scenario.presented, spec_constraints=scenario.spec_constraints
     )
 

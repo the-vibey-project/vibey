@@ -89,7 +89,7 @@ id-less type given an id is rejected, because the API rejects it too. Every
 adopter gets the capability, not just this repository.
 
 **Project roots.** `find_root` walked up to `.git`, because a repository used to
-be a project. In a monorepo `src/vibey_tools/gh` *is* a project — its own
+be a project. In a monorepo `src/vibey/infrastructure/gh` *is* a project — its own
 distribution, version line and fingerprint globs — inside a repository whose root
 belongs to something else, and walking past it loaded the wrong configuration
 silently. The quick fix was to pass an explicit root from the two call sites that

@@ -1,7 +1,7 @@
 ---
 id: skill-25-numbers-9d93346e35
 purpose: 25 numbers
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
 requires: ["skill-24-misconceptions-55ea9e899a"]
 links: ["skill-26-books-13fbc1337b"]
 ---

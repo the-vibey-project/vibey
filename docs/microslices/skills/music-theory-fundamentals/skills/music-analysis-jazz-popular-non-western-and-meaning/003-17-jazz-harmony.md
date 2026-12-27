@@ -1,7 +1,7 @@
 ---
 id: skill-17-jazz-harmony-0bff255c42
 purpose: 17 jazz harmony
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: ["skill-16-melody-136e46aa2c"]
 links: ["skill-18-popular-music-68e47a9720"]
 ---

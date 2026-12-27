@@ -1,7 +1,7 @@
 ---
 id: skill-24-honest-assessment-c2115a0a60
 purpose: 24 honest assessment
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
 requires: ["skill-23-other-systems-3660c0249f"]
 links: ["skill-25-non-dns-namespaces-b7b6e907fb"]
 ---

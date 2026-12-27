@@ -1,7 +1,7 @@
 ---
 id: skill-12-development-and-glia-562461fb01
 purpose: 12 development and glia
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
 requires: ["skill-11-neuromodulation-eb61e40061"]
 links: ["skill-13-neural-engineering-methods-d0864610d3"]
 ---

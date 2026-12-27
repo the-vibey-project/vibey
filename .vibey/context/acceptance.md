@@ -1,5 +1,10 @@
 # Acceptance criteria
 
+> **Status (2026-12-19):** these are the Front 1 criteria (test parallelization and coverage
+> unification), kept as a historical record. The hook layout AC-11 and AC-12 describe has since
+> changed: the pre-commit stage is ruff and ruff-format only, and the test suite and the heavy
+> gates run at pre-push. `.pre-commit-config.yaml` is the current truth.
+
 ## AC-01
 
 Given a clean checkout on the feature branch with a reachable PostgreSQL server and no pre-existing vibey_test_template or vibey_test_gw* databases
@@ -106,7 +111,7 @@ Given .pre-commit-config.yaml after the hook diet
 
 When `git commit` is run with a staged change to a Python file
 
-Then the pre-commit stage runs ruff check and ruff format on changed files only, runs the full parallel suite exactly once, and the commit-msg stage still enforces Conventional Commits; no hook invokes pytest a second time
+Then the pre-commit stage runs ruff check and ruff format on changed files only, runs the full parallel suite exactly once, and the commit-msg stage still enforces Conventional Commits; no hook invokes pytest a second time (superseded 2026-09-15: pytest now runs once, at pre-push, not at pre-commit)
 
 Fit criterion: pass/fail: `pre-commit run --all-files --verbose` log shows exactly one pytest invocation; conventional-pre-commit still rejects a non-conforming message
 

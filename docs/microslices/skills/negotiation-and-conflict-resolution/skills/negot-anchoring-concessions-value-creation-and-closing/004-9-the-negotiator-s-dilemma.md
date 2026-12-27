@@ -1,7 +1,7 @@
 ---
 id: skill-9-the-negotiator-s-dilemma-280e6fe72e
 purpose: 9 the negotiator s dilemma
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-anchoring-concessions-value-creation-and-closing/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-anchoring-concessions-value-creation-and-closing/SKILL.md
 requires: ["skill-8-creating-value-fd84575ee2"]
 links: ["skill-10-closing-and-commitment-5a44db325d"]
 ---

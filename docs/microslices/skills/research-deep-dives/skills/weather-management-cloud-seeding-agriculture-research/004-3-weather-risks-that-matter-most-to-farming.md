@@ -1,7 +1,7 @@
 ---
 id: skill-3-weather-risks-that-matter-most-to-farming-97503f1af0
 purpose: 3 weather risks that matter most to farming
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-2-what-cloud-seeding-actually-is-df765b9e9f"]
 links: ["skill-4-water-management-is-the-most-important-practical-form-of-weather-management-f0c2b441b7"]
 ---

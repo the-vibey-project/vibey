@@ -1,7 +1,7 @@
 ---
 id: skill-non-functional-design-b8a23c6331
 purpose: non functional design
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-api-design-a88fb9e9ea"]
 links: ["skill-ai-impact-on-software-design-6285a65681"]
 ---

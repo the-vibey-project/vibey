@@ -1,7 +1,7 @@
 ---
 id: skill-10-research-and-extension-workflow-8e6c4104c6
 purpose: 10 research and extension workflow
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-9-economics-and-decision-quality-5003b1de4d"]
 links: ["skill-11-common-myths-and-bad-practices-e702cb9339"]
 ---

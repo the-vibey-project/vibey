@@ -20,7 +20,7 @@ and `range` / `all_for_project` read through `self._orm.connect()` with
 `EVENT_ROWS.to_event` (`specs/orm-ledger.md`, Required behaviour 4). The segment store is
 `LedgerSegmentStore` (`roadmap-114-postgres-tier-store-p3`; PostgreSQL implementation `-p4`); the
 merge rule is `TieredEventMerger` (`roadmap-114-tier-aware-reads-p2`). The repository gains the
-store as an optional constructor keyword (sub-doctrine 9.b, `src/vibey_tools/gh/docs/doctrines.md:349`:
+store as an optional constructor keyword (sub-doctrine 9.b, `docs/governance/doctrines.md:349`:
 substitution at the declared seam), defaulting to none, so `build_app` and every existing caller
 read exactly as today until the rotation lane wires a store.
 

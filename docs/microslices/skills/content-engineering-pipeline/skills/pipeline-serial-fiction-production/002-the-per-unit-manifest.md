@@ -1,7 +1,7 @@
 ---
 id: skill-the-per-unit-manifest-0dfb94338d
 purpose: the per unit manifest
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-the-governing-rule-one-source-every-other-file-derived-6ecce3a212"]
 links: ["skill-computed-facts-bb6216686c"]
 ---

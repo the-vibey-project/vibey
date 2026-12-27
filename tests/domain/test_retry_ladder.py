@@ -1,17 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentAttemptRecord,
-    DeploymentFailureClass,
-    DeploymentLadderDecision,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-    evaluate_retry_ladder,
-)
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.deployment_attempt_record import DeploymentAttemptRecord
+from vibey.domain.engine.models.deployment_failure_class import DeploymentFailureClass
+from vibey.domain.engine.models.deployment_ladder_decision import DeploymentLadderDecision
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment import Deployment
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 
 
 def _sample_spec() -> DeploymentSpec:
@@ -37,7 +35,7 @@ def test_transient_failure_retries() -> None:
         total_spent_usd=2.0,
         last_failure_class=DeploymentFailureClass.TRANSIENT_CAPACITY,
     )
-    decision, reason = evaluate_retry_ladder(attempt, spec)
+    decision, reason = Deployment.evaluate_retry_ladder(attempt, spec)
     assert decision == DeploymentLadderDecision.RETRY
     assert "transient" in reason.lower()
 
@@ -50,7 +48,7 @@ def test_health_failure_triggers_rollback() -> None:
         total_spent_usd=3.0,
         last_failure_class=DeploymentFailureClass.APPLICATION_DEFECT,
     )
-    decision, reason = evaluate_retry_ladder(attempt, spec)
+    decision, reason = Deployment.evaluate_retry_ladder(attempt, spec)
     assert decision == DeploymentLadderDecision.ROLLBACK
     assert "rollback" in reason.lower()
 
@@ -63,7 +61,7 @@ def test_dollar_cap_exhaustion_halts_and_triages() -> None:
         total_spent_usd=20.0,  # exceeds max_deployment_cost_usd (15.0)
         last_failure_class=DeploymentFailureClass.TRANSIENT_CAPACITY,
     )
-    decision, reason = evaluate_retry_ladder(attempt, spec)
+    decision, reason = Deployment.evaluate_retry_ladder(attempt, spec)
     assert decision == DeploymentLadderDecision.HALT_AND_TRIAGE
     assert "dollar cap" in reason.lower()
 
@@ -76,7 +74,7 @@ def test_max_attempts_exhausted_halts_and_triages() -> None:
         total_spent_usd=5.0,
         last_failure_class=DeploymentFailureClass.TRANSIENT_CAPACITY,
     )
-    decision, reason = evaluate_retry_ladder(attempt, spec)
+    decision, reason = Deployment.evaluate_retry_ladder(attempt, spec)
     assert decision == DeploymentLadderDecision.HALT_AND_TRIAGE
     assert "attempts" in reason.lower()
 
@@ -89,7 +87,7 @@ def test_elapsed_time_cap_exhausted_halts_and_triages() -> None:
         total_spent_usd=5.0,
         last_failure_class=DeploymentFailureClass.TRANSIENT_CAPACITY,
     )
-    decision, reason = evaluate_retry_ladder(attempt, spec)
+    decision, reason = Deployment.evaluate_retry_ladder(attempt, spec)
     assert decision == DeploymentLadderDecision.HALT_AND_TRIAGE
     assert "timeout" in reason.lower()
 
@@ -114,6 +112,6 @@ def test_disabled_auto_rollback_halts_and_triages() -> None:
         total_spent_usd=3.0,
         last_failure_class=DeploymentFailureClass.APPLICATION_DEFECT,
     )
-    decision, reason = evaluate_retry_ladder(attempt, spec)
+    decision, reason = Deployment.evaluate_retry_ladder(attempt, spec)
     assert decision == DeploymentLadderDecision.HALT_AND_TRIAGE
     assert "triage" in reason.lower()

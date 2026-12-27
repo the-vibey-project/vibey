@@ -1,7 +1,7 @@
 ---
 id: skill-encryption-eb57256b0d
 purpose: encryption
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-iam-oauth-2-0-flows-3d72903975"]
 links: ["skill-etl-vs-elt-a0c0cb6803"]
 ---

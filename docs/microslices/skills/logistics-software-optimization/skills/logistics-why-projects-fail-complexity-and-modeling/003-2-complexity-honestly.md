@@ -1,7 +1,7 @@
 ---
 id: skill-2-complexity-honestly-fcb56ba9f5
 purpose: 2 complexity honestly
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
 requires: ["skill-1-why-optimization-projects-fail-2d0be2898b"]
 links: ["skill-3-linear-programming-6ab356db91"]
 ---

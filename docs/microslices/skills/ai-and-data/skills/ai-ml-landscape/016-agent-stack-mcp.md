@@ -1,7 +1,7 @@
 ---
 id: skill-agent-stack-mcp-ed82f9638f
 purpose: agent stack mcp
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-rag-fundamentals-quick-reference-e009d8b375"]
 links: ["skill-generative-ai-across-modalities-0275672725"]
 ---

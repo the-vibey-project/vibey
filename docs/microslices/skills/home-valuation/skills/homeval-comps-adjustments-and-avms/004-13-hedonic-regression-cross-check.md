@@ -1,7 +1,7 @@
 ---
 id: skill-13-hedonic-regression-cross-check-6b10a51487
 purpose: 13 hedonic regression cross check
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
+source: plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
 requires: ["skill-12-market-conditions-time-adjustment-974917e649"]
 links: ["skill-14-avms-zestimate-redfin-estimate-and-friends-e9012a6ff4"]
 ---

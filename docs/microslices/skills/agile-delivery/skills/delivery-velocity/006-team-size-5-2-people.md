@@ -1,7 +1,7 @@
 ---
 id: skill-team-size-5-2-people-864bca810e
 purpose: team size 5 2 people
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-pipelined-timeboxes-the-throughput-multiplier-d170db2450"]
 links: ["skill-ci-cd-as-a-velocity-multiplier-79a5ea6ac8"]
 ---

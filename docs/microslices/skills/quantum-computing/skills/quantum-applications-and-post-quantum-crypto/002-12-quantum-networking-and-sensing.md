@@ -1,7 +1,7 @@
 ---
 id: skill-12-quantum-networking-and-sensing-dce2c7ef2e
 purpose: 12 quantum networking and sensing
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-applications-and-post-quantum-crypto/SKILL.md
+source: plugins/quantum-computing/skills/quantum-applications-and-post-quantum-crypto/SKILL.md
 requires: ["skill-11-applications-eb3cf9f7fe"]
 links: ["skill-13-post-quantum-cryptography-246c9f6706"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-mcp-security-new-under-secured-layer-baec8d2947
 purpose: mcp security new under secured layer
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-agentic-ai-security-llm06-2025-owasp-asi-top-10-5e21a166f3"]
 links: ["skill-secrets-management-for-ai-services-7902448662"]
 ---

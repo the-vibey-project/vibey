@@ -1,7 +1,7 @@
 ---
 id: skill-13-medical-self-defense-stop-the-bleed-2e051723ef
 purpose: 13 medical self defense stop the bleed
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
 requires: ["skill-12-less-lethal-tools-0a13f90f6f"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-6584ef88a0"]
 ---

@@ -98,5 +98,12 @@ In the new `src/vibey/infrastructure/surface_lanes/requeue.py`:
   - Never block a worker on a human: nothing here waits for anyone.
   - Substitute only at a declared seam; never `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`.
 
+## Where it landed
+
+Issue #1009. `SurfaceRequeuer` is in
+`src/vibey/infrastructure/engine/services/surface_requeuer.py` with its interface beside it,
+`RequeueResult` in `infrastructure/engine/models/`, and `RequeueRefused` (E0119) in
+`domain/engine/models/` (ADR-0115/0117). No command calls it yet (`surfaces-cli-dead-letters`).
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

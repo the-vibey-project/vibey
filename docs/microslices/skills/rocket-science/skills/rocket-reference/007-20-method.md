@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-227005a0ba
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-reference/SKILL.md
+source: plugins/rocket-science/skills/rocket-reference/SKILL.md
 requires: ["skill-19-quick-reference-9fea30388f"]
 links: []
 ---

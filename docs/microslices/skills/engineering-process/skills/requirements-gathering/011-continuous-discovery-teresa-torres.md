@@ -1,7 +1,7 @@
 ---
 id: skill-continuous-discovery-teresa-torres-ae4963bfc2
 purpose: continuous discovery teresa torres
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-special-contexts-018af83196"]
 links: ["skill-ai-assisted-requirements-engineering-2024-2026-f1ea784c4a"]
 ---

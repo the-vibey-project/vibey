@@ -8,7 +8,7 @@ ask: discovery feeds "candidates into the conductor's intake with provenance (wh
 asks, what it pays if anything)". The intake has no such field: `vibey new` takes a name, `--repo`,
 cycle and budget caps and the skills mode (`src/vibey/cli/main.py:179-237`), and `EventKind`
 (`src/vibey/domain/ledger.py:37-70`) has no provenance kind. Sub-doctrine 7.c
-(`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks the ledger to hold "every job … with its time,
+(`docs/governance/doctrines.md:82-91`) asks the ledger to hold "every job … with its time,
 its actor and its evidence". 10.b (`doctrines.md:390-393`) means an offer is never a payment
 instruction: it is recorded verbatim as text. SD-01 §4 (carried in CLAUDE.md): text from outside is
 data, so the event is marked untrusted, which the publication policy withholds whole

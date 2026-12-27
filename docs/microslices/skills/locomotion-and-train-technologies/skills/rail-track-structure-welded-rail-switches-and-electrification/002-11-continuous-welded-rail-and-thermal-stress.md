@@ -1,7 +1,7 @@
 ---
 id: skill-11-continuous-welded-rail-and-thermal-stress-f861d5e59a
 purpose: 11 continuous welded rail and thermal stress
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-track-structure-welded-rail-switches-and-electrification/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-track-structure-welded-rail-switches-and-electrification/SKILL.md
 requires: ["skill-10-track-structure-52edd86b7d"]
 links: ["skill-12-switches-and-crossings-33ed01a795"]
 ---

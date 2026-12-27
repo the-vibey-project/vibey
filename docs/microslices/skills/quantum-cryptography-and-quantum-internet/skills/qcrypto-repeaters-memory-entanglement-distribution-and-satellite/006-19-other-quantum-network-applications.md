@@ -1,7 +1,7 @@
 ---
 id: skill-19-other-quantum-network-applications-be8e0ca730
 purpose: 19 other quantum network applications
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
 requires: ["skill-18-the-quantum-internet-roadmap-3b8bb43197"]
 links: []
 ---

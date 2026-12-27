@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.3
+    rev: 65dbdb59d2f2d9c3bdc343c566821ad3319ddaa3  # v0.16.3
     hooks:
       - id: ruff
         args: [--fix]
@@ -8,65 +8,32 @@ repos:
 
   - repo: local
     hooks:
-      - id: mypy
-        name: mypy --strict
-        entry: uv run --extra dev mypy --strict src/vibey
+      - id: secret-scan
+        # The credential-shaped-text scan CI runs as "Gate 0 - secret scan": the family's one
+        # catalogue of credential shapes (vibey-runners-common) over the files being committed,
+        # with scripts/secret_scan.toml as the allowlist. Fast, so it runs on every commit.
+        name: no credential-shaped text in the committed files
+        entry: uv run --extra dev python scripts/secret_scan.py
         language: system
-        pass_filenames: false
-        stages: [pre-push]
+        stages: [pre-commit]
 
-      - id: static-gates
-        # The trees `[[tool.vibey.static_gates]]` declares besides src/vibey: measured at
-        # 4.2 s cold, so it runs at the same stage as the mypy hook above (CI: Gate 3b).
-        name: mypy --strict on the other declared trees
-        entry: uv run --extra dev python scripts/static_gates.py
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
-      - id: lint-imports
-        name: import-linter onion contract
-        entry: uv run --extra dev lint-imports
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
-      - id: coverage-gates
-        # Runs the whole suite ONCE and gates the four layers on that run. `test-suite`
-        # used to run the same suite again beforehand without coverage: measured at 147s
-        # against 147s WITH coverage, so the instrumentation was free and the second run
-        # was pure duplication -- half the pre-push time, on every push of every branch,
-        # for a strictly smaller measurement (12.g).
+      - id: prepush-tier
+        # The `push` level of the graduated gate ladder (ADR-0120): `[gates]` in .vibey-gh.toml
+        # says what it runs, and scripts/prepush_tier.py runs it, static checks beside the tests.
+        # It holds every commit-level check again, and `VIBEY_PREPUSH_FULL=1` runs the whole
+        # release level locally. tests/meta/test_gate_ladder.py holds these hooks to the table.
         #
-        # It was kept once so a plain test failure read as itself rather than as a
-        # coverage failure. That reason survives in the name rather than in a second run:
-        # `&&` short-circuits, so a failing test still prints FAILED and the coverage
-        # reports never run.
-        name: test suite, then per-layer 100% coverage gates
-        entry: bash -c 'uv run --extra dev pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run --extra dev coverage report --include="src/vibey/domain/*" --fail-under=100 && uv run --extra dev coverage report --include="src/vibey/application/*" --fail-under=100 && uv run --extra dev coverage report --include="src/vibey/infrastructure/*" --fail-under=100 && uv run --extra dev coverage report --include="src/vibey/cli/*" --fail-under=100'
+        # `always_run`: the framework skips a pre-push hook it thinks has no files, and a push that
+        # ran nothing is the failure this hook exists to prevent.
+        name: pre-push gate level (the declared ladder)
+        entry: uv run --extra dev python scripts/prepush_tier.py
         language: system
         pass_filenames: false
-        stages: [pre-push]
-
-      - id: bandit
-        name: bandit
-        entry: uv run --extra dev bandit -q -r src/vibey
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
-      - id: pip-audit
-        name: pip-audit
-        # The checkout installs vibey-engine editable; auditing that local project
-        # makes pip-audit query PyPI for a package that may not exist yet (or may
-        # transiently return 503). Audit the resolved third-party environment instead.
-        entry: uv run --extra dev pip-audit --skip-editable
-        language: system
-        pass_filenames: false
+        always_run: true
         stages: [pre-push]
 
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v3.4.0
+    rev: 406f0d1a4ffcd9eb0be9f0f6b824df619b38f41e  # v3.4.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]

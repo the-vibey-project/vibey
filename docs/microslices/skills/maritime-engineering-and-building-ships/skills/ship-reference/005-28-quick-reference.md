@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-ccb99111be
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
 requires: ["skill-27-books-and-sources-73774dd5b5"]
 links: ["skill-29-method-2888d1e0fb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-little-s-law-and-wip-limits-4810acb33c
 purpose: little s law and wip limits
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-wsjf-weighted-shortest-job-first-7d77493bd3"]
 links: ["skill-pipelined-timeboxes-the-throughput-multiplier-d170db2450"]
 ---

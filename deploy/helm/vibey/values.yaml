@@ -22,8 +22,8 @@ worker:
   # (ADR-0064).
   provider: scripted
   # Comma-separated engine allow-list (--engines); empty means all.
-  # gptossloop is on unless switched off (VIBEY_FEATURE_GPTOSSLOOP=0 in
-  # extraEnv); naming qwenloop needs its feature switched on
+  # Local engines are off until switched on (ADR-0064): naming gptossloop needs
+  # VIBEY_FEATURE_GPTOSSLOOP=1 in extraEnv, and qwenloop needs its feature too
   # (ollama.qwenloopFeature, or VIBEY_FEATURE_QWENLOOP in extraEnv).
   engines: ""
   # A worker without --project silently binds to whichever project was
@@ -40,6 +40,9 @@ worker:
     limits:
       memory: 2Gi
   worktrees:
+    # ReadWriteOnce puts every pod that mounts the worktrees (the worker, the test harness and
+    # the loop services) on one node; ReadWriteMany lets them spread.
+    accessMode: ReadWriteOnce
     size: 5Gi
     storageClass: ""
   # The queue reaper (ADR-0056). The worker runs it when idle, at most once per
@@ -57,7 +60,8 @@ worker:
     deadLetterPeekLimit: 100
     ownedQueuePattern: "^vibey\\."
     deadLetterQueuePattern: "(\\.dlq|\\.dead)$"
-    # The quorum-queue policy; the classic-queue one is this name plus "-classic".
+    # The quorum-queue policy; the classic-queue one is this name plus "-classic", and the
+    # one for quorum dead-letter queues, which carries no delivery limit, plus "-dead".
     policyName: vibey-reap
     policyPriority: 0
     # At least the longest job lease (two hours for BUILD), with room.
@@ -137,11 +141,19 @@ engineAuth:
   #   key: anthropic
 
 operator:
-  # The kopf operator reconciling VibeyProject custom resources. Off by
-  # default: it is a cluster-scoped controller, and a chart that installs
-  # one without being asked is a surprise.
-  enabled: false
-  # Leave empty to watch cluster-wide.
+  # The kopf operator (ADR-0025, ADR-0043): reconciles VibeyProject custom
+  # resources and keeps the Ready condition of every VibeySurface this chart
+  # installs current. On by default: without it the surfaces' health is
+  # never observed and every VibeySurface carries no status at all.
+  enabled: true
+  # false (the default): watch one namespace -- watchNamespace, or the
+  # release namespace when that is empty -- through a namespaced Role
+  # there. The only cluster-scoped grant left is kopf's read-only discovery
+  # (list/watch CRDs and namespaces). true: watch every namespace, with
+  # every rule in a ClusterRole; watchNamespace must then be empty.
+  clusterWide: false
+  # The namespace a namespaced operator watches. Empty means the release
+  # namespace, which is where the chart puts every VibeySurface.
   watchNamespace: ""
   # The CRD is a cluster-scoped object shared by every release. Turn this
   # off when a second release installs into the same cluster, or when the
@@ -245,7 +257,7 @@ ollama:
   # Also switch on qwenloop in the worker (VIBEY_FEATURE_QWENLOOP=1,
   # ADR-0015): the same runner as gptossloop on qwenModel, joining the local
   # tier beside it, and `worker.engines: qwenloop` is accepted. Off on
-  # shipment (ADR-0064): gptossloop, the sovereign default, needs no switch.
+  # shipment (ADR-0064), like gptossloop: VIBEY_FEATURE_GPTOSSLOOP=1 switches that one on.
   qwenloopFeature: false
   nodeSelector: {}
   tolerations: []
@@ -280,6 +292,106 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# The cluster's one test harness (sub-doctrine 8.e; ADR-0045): a Deployment that runs the
+# test runs queued on the broker, one at a time, in the requester's worktree. It is always
+# one replica, so there is no replica key. It needs a broker, and it shares the worktrees
+# volume, so while this is on it and the worker are scheduled on one node.
+testHarness:
+  enabled: true
+  instance: cluster
+  # How long one run may take; the pod is given this plus 60s to drain.
+  runBoundSeconds: 3600
+  # What a loop service's containers give their engines while this is on: the route a pytest
+  # run takes, and how many seconds one waits for its answer.
+  routeEngines: queue
+  engineWaitSeconds: 110
+  resources: {}
+  # The tests' own PostgreSQL. VIBEY_TEST_DATABASE_URL stays unset unless both are named.
+  testDatabase:
+    existingSecret: ""
+    key: ""
+
+# The two loops (sub-doctrine 8.c), each one router and one seat host per model, over the
+# broker. There is no replica key: a loop runs a single instance per model, and `capacity` is
+# how many runs that instance takes at once.
+#
+# The loops serve engines.invocation=service; in subprocess mode, the default, neither is
+# needed.
+loopServices:
+  sovereignloop:
+    # auto: on when engines.invocation=service and ollama.enabled, off otherwise (8.a).
+    enabled: auto
+    # One seat host per model; empty means ollama.model alone (8.d).
+    models: []
+    capacity: 1
+    terminationGracePeriodSeconds: 7200
+    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}
+    extraEnv: []
+  paidloop:
+    enabled: false # declared-only (8.b)
+    # One seat per adapter; claudeloop is the default (8.b).
+    models: [claudeloop]
+    capacity: 1
+    # Give the loop the engineAuth.keys.
+    engineAuth: true
+    terminationGracePeriodSeconds: 7200
+    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}
+    extraEnv: []
+    # {<engine id>: [EnvVar, ...]}, for that seat's host only.
+    seatEnv: {}
+
+# The RabbitMQ broker is core infrastructure: it runs with every surface off. Its image,
+# credentials, storage and resources are at surfaces.rabbitmq.*.
+broker:
+  # Run the broker in this release. surfaces.rabbitmq.enabled=false also switches it off.
+  enabled: true
+  # A Secret naming a broker you run yourself, read when the chart runs none.
+  existingSecret: ""
+  # Its key holding the AMQP URL (amqp://user:pass@host:5672/vhost).
+  existingSecretUrlKey: amqp-url
+  # Its key holding the management URL with credentials, for KEDA's RabbitMQ scaler.
+  existingSecretKedaHostKey: keda-host
+  # The vhost vibey uses. The chart creates no vhost: the in-cluster broker has only "/",
+  # so another one must already exist. Plane stays on "/" whatever this says.
+  vhost: "/"
+  # The prefix on every queue and exchange name vibey declares.
+  prefix: vibey
+
+queue:
+  # Where the job queue lives: postgres, or rabbitmq (ADR-0044).
+  backend: postgres
+
+engines:
+  # How an engine is run: subprocess, or service (a loop service reached over the broker).
+  invocation: subprocess
+
+surfaceLanes:
+  # queue: one lane per surface, fed by RabbitMQ, reaches it (sub-doctrine 8.f; ADR-0047).
+  # It needs the broker (broker.enabled with surfaces.rabbitmq.enabled, or
+  # broker.existingSecret). direct: the worker reaches each surface itself, and 8.f is not held.
+  transport: queue
+  # Requests and limits of each lane pod.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  # Which lanes run in queue mode. A lane is always one replica (8.f), so there is no
+  # replica key.
+  lanes:
+    tracker: {enabled: true}
+    docs: {enabled: true}
+    secrets: {enabled: true}
+    files: {enabled: true}
+    email: {enabled: true}
+    sms: {enabled: true}
+    messaging: {enabled: true}
+    configuration: {enabled: true}
+    cache: {enabled: true}
+    blob: {enabled: true}
+    siem: {enabled: true}
+
 surfaces:
   # Master toggle for all 18 sovereign operational surfaces (ADR-0042, ADR-0043).
   # Enabled by default: all operational dependencies run in-cluster on sovereign defaults.
@@ -298,6 +410,14 @@ surfaces:
         repository: makeplane/plane-frontend
         tag: latest
         digest: "sha256:30734d16d457d2e2f942debeba0bb4721ff70388f970257cfd7f11e02082aaa5"
+    api:
+      # How long the API Deployment may take to become ready before the rollout fails.
+      progressDeadlineSeconds: 1200
+      # How long it may take to open its port before it is restarted. Keep
+      # periodSeconds * failureThreshold under progressDeadlineSeconds.
+      startupProbe:
+        periodSeconds: 10
+        failureThreshold: 100
     workspaceSlug: "vibey"
     projectId: "00000000-0000-0000-0000-000000000000"
     secretKey: "plane-insecure-secret-key-change-in-prod"
@@ -465,6 +585,11 @@ surfaces:
     authSecret: "infisical-auth-secret-key-32chars"
     projectId: "vibey"
     environment: "dev"
+    # How long the first start may take before liveness can restart the pod:
+    # periodSeconds x failureThreshold, kept under the rollout's 600s deadline.
+    startupProbe:
+      periodSeconds: 10
+      failureThreshold: 54
     resources:
       requests:
         cpu: 100m
@@ -472,13 +597,13 @@ surfaces:
       limits:
         memory: 1Gi
 
-  # 9. Cache: Redis
+  # 9. Cache: Valkey — serves the Redis protocol (the operator's ruling of 2026-09-22; 8.a: BSD-3-Clause)
   redis:
     enabled: true
     image:
-      repository: redis
-      tag: 8-alpine
-      digest: "sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d"
+      repository: valkey/valkey
+      tag: 9.1-alpine
+      digest: "sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc"
     storage:
       size: 2Gi
       storageClass: ""
@@ -580,15 +705,22 @@ surfaces:
         limits:
           memory: 512Mi
 
-  # 13. Forge: Gitea
-  gitea:
+  # 13. Forge: Forgejo (sub-doctrine 8.b names Forgejo as the forge default).
+  # The rootful image: HTTP on 3000, OpenSSH on 22, everything under /data.
+  # Formerly surfaces.gitea; that key is now rejected at render time rather
+  # than silently ignored.
+  forgejo:
     enabled: true
     image:
-      repository: gitea/gitea
-      tag: latest
-      digest: "sha256:87a67ee09d3ae0d1df5fda5dcda3e2a1f9236a45b0a59025d6e00e46adc43bef"
-    adminUser: gitea_admin
-    adminPassword: gitea_password
+      # Forgejo's own registry: Codeberg's copy of this index lists platform
+      # manifests it no longer serves, so a pull from there cannot succeed.
+      repository: data.forgejo.org/forgejo/forgejo
+      tag: "16.0.5"
+      # The multi-arch index (amd64, arm64, arm/v6), read from the registry.
+      # Bump tag and digest together.
+      digest: "sha256:cf5f5ae6acf2ababca0ee3d255705b83a47f35b25e07fc931d694d60664053fe"
+    adminUser: forgejo_admin
+    adminPassword: forgejo_password
     storage:
       size: 10Gi
       storageClass: ""

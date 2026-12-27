@@ -1,7 +1,7 @@
 ---
 id: skill-11-executives-and-legislatures-feb547d5e7
 purpose: 11 executives and legislatures
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
 requires: ["skill-10-electoral-systems-in-practice-f5bcb5e554"]
 links: ["skill-12-federalism-6c7ec777da"]
 ---

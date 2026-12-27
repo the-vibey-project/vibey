@@ -1,7 +1,7 @@
 ---
 id: skill-7-moderation-at-scale-cec37c1536
 purpose: 7 moderation at scale
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-moderation-abuse-and-regulation/SKILL.md
+source: plugins/social-media-engineering/skills/social-moderation-abuse-and-regulation/SKILL.md
 requires: []
 links: ["skill-8-spam-bots-and-abuse-a36b61dcc5"]
 ---

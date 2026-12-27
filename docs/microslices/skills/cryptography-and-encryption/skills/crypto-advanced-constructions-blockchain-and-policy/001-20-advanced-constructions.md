@@ -1,7 +1,7 @@
 ---
 id: skill-20-advanced-constructions-2236bb94d5
 purpose: 20 advanced constructions
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-advanced-constructions-blockchain-and-policy/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-advanced-constructions-blockchain-and-policy/SKILL.md
 requires: []
 links: ["skill-21-blockchain-cryptography-9fd0b38522"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-driveline-and-differentials-56b4d06004
 purpose: 11 driveline and differentials
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
 requires: ["skill-10-transmissions-4ed4112168"]
 links: ["skill-12-suspension-4d9873c9dd"]
 ---

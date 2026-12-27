@@ -2,7 +2,7 @@
 test(codexloop): the CLI commands take their readers, probes and clock from a typer-context composition, shared fakes come from runners-common, and the ratchet starts
 
 ## Why
-codexloop (`src/vibey_runners/codex`) makes 84 `monkeypatch.setattr` calls. Most replace
+codexloop (`src/vibey/domain/codexloop`) makes 84 `monkeypatch.setattr` calls. Most replace
 functions imported into its command modules:
 - `test/cli/test_ops_commands.py`, 24 calls (`:83-203`):
   - `codexloop.cli.commands.capacity.read_capacity_windows`;
@@ -48,7 +48,7 @@ StreamUi, RunControl, ControlInbox, Logger, StateBus, RunStateStore, SessionLock
   `tests/patching_baseline.json`, and the five test modules above.
 
 ## Acceptance criteria
-- [ ] `grep -c "monkeypatch.setattr" src/vibey_runners/codex/tests/cli/test_ops_commands.py src/vibey_runners/codex/tests/test_bootstrap.py src/vibey_runners/codex/tests/infrastructure/test_lock.py` prints `0` for each.
+- [ ] `grep -c "monkeypatch.setattr" tests/codexloop/cli/test_ops_commands.py tests/codexloop/test_bootstrap.py tests/codexloop/infrastructure/test_lock.py` prints `0` for each.
 - [ ] codexloop's CI row passes (install `../common`, then `.[dev]`, then its `test` and `static`).
 
 ## Tests to write first (TDD)
@@ -58,8 +58,8 @@ StreamUi, RunControl, ControlInbox, Logger, StateBus, RunStateStore, SessionLock
 - `tests/application/test_fakes.py` (append): `test_fake_process_os_models_links_and_pids`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/codex && pip install -e ../common && pip install -e ".[dev]" && python -m pytest -q
-    cd src/vibey_runners/codex && mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop
+    cd src/vibey/domain/codexloop && pip install -e ../common && pip install -e ".[dev]" && python -m pytest -q
+    cd src/vibey/domain/codexloop && mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

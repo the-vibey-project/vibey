@@ -1,7 +1,7 @@
 ---
 id: skill-part-16-definition-of-done-d3955a0697
 purpose: part 16 definition of done
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-15-agentic-execution-protocol-9-steps-ae97cf7181"]
 links: ["skill-part-17-anti-patterns-never-do-these-3768dcb030"]
 ---

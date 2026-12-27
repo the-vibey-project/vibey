@@ -1,7 +1,7 @@
 ---
 id: skill-gate-3-epub-build-and-validation-7bc1110f96
 purpose: gate 3 epub build and validation
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-gate-2-covers-from-the-final-interior-c8a8623813"]
 links: ["skill-gate-4-all-page-visual-evidence-835aa8f0f9"]
 ---

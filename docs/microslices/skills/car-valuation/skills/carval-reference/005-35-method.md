@@ -1,7 +1,7 @@
 ---
 id: skill-35-method-7be2b4a69f
 purpose: 35 method
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-reference/SKILL.md
+source: plugins/car-valuation/skills/carval-reference/SKILL.md
 requires: ["skill-34-quick-reference-31c8ef42d5"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-nozzle-thermodynamics-the-c-c-f-factorization-and-the-combustion-chamber-eaf6cdcfc6
 purpose: 8 nozzle thermodynamics the c c f factorization and the combustion chamber
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
 requires: ["skill-7-the-rocket-equation-staging-and-thrust-859667a789"]
 links: ["skill-9-turbomachinery-engine-cycles-and-cooling-ca34e541a4"]
 ---

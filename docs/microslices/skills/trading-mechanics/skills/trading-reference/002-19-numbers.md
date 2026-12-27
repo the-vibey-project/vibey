@@ -1,7 +1,7 @@
 ---
 id: skill-19-numbers-84858c4e25
 purpose: 19 numbers
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-reference/SKILL.md
+source: plugins/trading-mechanics/skills/trading-reference/SKILL.md
 requires: ["skill-18-misconceptions-f662ad6a82"]
 links: ["skill-20-books-2946a03220"]
 ---

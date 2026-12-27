@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-92913c02c4
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: []
 links: ["skill-1-the-four-stroke-cycle-0ef09c6c8a"]
 ---

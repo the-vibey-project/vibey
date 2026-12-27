@@ -1,7 +1,7 @@
 ---
 id: skill-18-utility-coordination-db2fea4e6a
 purpose: 18 utility coordination
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
 requires: ["skill-17-ports-rail-and-airports-f4d95b900b"]
 links: []
 ---

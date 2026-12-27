@@ -1,7 +1,7 @@
 ---
 id: skill-how-to-use-this-document-bb2383c0e6
 purpose: how to use this document
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
 requires: ["skill-how-to-read-a-pointer-64cbcf2b3a"]
 links: ["skill-35-learning-paths-1172257b6d"]
 ---

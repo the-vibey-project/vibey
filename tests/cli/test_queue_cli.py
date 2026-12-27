@@ -9,7 +9,7 @@ import asyncio
 import dataclasses
 import json
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -17,20 +17,30 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import EnqueueRequest, JobRecord, QueueEntry
-from vibey.application.interfaces import JobPriorityStore, QueuePriorityServiceInterface
-from vibey.bootstrap import AppResources, build_app, database_url
-from vibey.cli.interfaces.queue_interface import QueueCommandInterface, QueuePresenterInterface
-from vibey.cli.main import app
-from vibey.cli.queue import QUEUE, QUEUE_PRESENTER, QueuePresenter
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import MovedJob, PriorityAction, PriorityChange
-from vibey.infrastructure.db.job_priority_repository import PostgresJobPriorityStore
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.interfaces.job_priority_store_interface import (
+    JobPriorityStoreInterface,
+)
+from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
+    QueuePriorityServiceInterface,
+)
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.queue_command_interface import QueueCommandInterface
+from vibey.cli.engine.services.interfaces.queue_presenter_interface import QueuePresenterInterface
+from vibey.cli.engine.services.queue_support import QueueSupport
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.infrastructure.engine.repositories.postgres_job_priority_store import (
+    PostgresJobPriorityStore,
+)
 
 pytestmark = pytest.mark.integration
-# See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
+# See tests/cli/ops_support.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 _LEASE = timedelta(seconds=30)
@@ -43,7 +53,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -63,7 +73,7 @@ def _request(project_id: UUID, subject: str, **overrides: object) -> EnqueueRequ
 
 
 async def _seed(repo: Path, *subjects: str) -> tuple[UUID, list[UUID]]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "queue-proj", repo, max_cycles=5, config={"project": {"name": "queue-proj"}}
         )
@@ -72,17 +82,17 @@ async def _seed(repo: Path, *subjects: str) -> tuple[UUID, list[UUID]]:
 
 
 async def _enqueue(project_id: UUID, subject: str, **overrides: object) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return (await resources.jobs.enqueue(_request(project_id, subject, **overrides))).id
 
 
 async def _claim(project_id: UUID) -> JobRecord | None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return await resources.jobs.claim(project_id, owner="w", lease=_LEASE)
 
 
 async def _get(job_id: UUID) -> JobRecord | None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return await resources.jobs.get(job_id)
 
 
@@ -92,18 +102,18 @@ async def _events(project_id: UUID) -> list[LedgerEvent]:
         EventKind.JOB_PRIORITY_UNBUMPED,
         EventKind.JOB_PRIORITY_REFUSED,
     }
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return [e for e in await resources.ledger.all_for_project(project_id) if e.kind in kinds]
 
 
 def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["queue", *args])
+    result = runner.invoke(Main.app, ["queue", *args])
     return result.exit_code, result.output
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(QUEUE, QueueCommandInterface)
-    assert isinstance(QUEUE_PRESENTER, QueuePresenterInterface)
+    assert isinstance(QueueSupport.queue_instance(), QueueCommandInterface)
+    assert isinstance(QueueSupport.queue_presenter(), QueuePresenterInterface)
 
 
 def test_app_resources_offer_no_way_to_reorder_the_queue_but_the_service(tmp_path: Path) -> None:
@@ -111,11 +121,11 @@ def test_app_resources_offer_no_way_to_reorder_the_queue_but_the_service(tmp_pat
     because no entry point is handed one."""
 
     async def inspect() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert isinstance(resources.queue_priority, QueuePriorityServiceInterface)
             for field in dataclasses.fields(AppResources):
                 value = getattr(resources, field.name)
-                assert not isinstance(value, JobPriorityStore), field.name
+                assert not isinstance(value, JobPriorityStoreInterface), field.name
                 assert not isinstance(value, PostgresJobPriorityStore), field.name
 
     asyncio.run(inspect())
@@ -161,7 +171,7 @@ def test_the_project_defaults_to_the_latest_and_the_change_speaks_json(tmp_path:
 
 
 async def _events_project(repo: Path) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         latest = await resources.projects.get_latest()
         assert latest is not None
         return latest.project_id
@@ -300,7 +310,7 @@ def test_bumping_a_finished_job_is_a_recorded_no_op(tmp_path: Path) -> None:
     pid, (job,) = asyncio.run(_seed(tmp_path, "x"))
 
     async def finish() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             await resources.jobs.claim(pid, owner="w", lease=_LEASE)
             await resources.jobs.ack(job, owner="w")
 
@@ -385,7 +395,7 @@ def test_list_with_no_projects_or_an_unknown_one_exits_1(tmp_path: Path) -> None
 
 
 def _new_project(repo: Path) -> UUID:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(repo)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(repo)])
     assert created.exit_code == 0, created.output
     project_line, _ = created.output.strip().splitlines()
     return UUID(project_line.removeprefix("project "))
@@ -394,7 +404,7 @@ def _new_project(repo: Path) -> UUID:
 def test_design_resume_with_priority_enqueues_the_interview_bumped(tmp_path: Path) -> None:
     pid = _new_project(tmp_path)
 
-    result = runner.invoke(app, ["design", "resume", str(pid), "--priority"])
+    result = runner.invoke(Main.app, ["design", "resume", str(pid), "--priority"])
 
     assert result.exit_code == 0, result.output
     job_id = UUID(result.output.strip().removeprefix("design job "))
@@ -408,144 +418,19 @@ def test_design_resume_with_priority_on_a_finished_interview_is_a_recorded_no_op
     tmp_path: Path,
 ) -> None:
     pid = _new_project(tmp_path)
-    plain = runner.invoke(app, ["design", "resume", str(pid)])
+    plain = runner.invoke(Main.app, ["design", "resume", str(pid)])
     job_id = UUID(plain.output.strip().removeprefix("design job "))
 
     async def finish() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             await resources.jobs.claim(pid, owner="w", lease=_LEASE)
             await resources.jobs.ack(job_id, owner="w")
 
     asyncio.run(finish())
 
-    result = runner.invoke(app, ["design", "resume", str(pid), "--priority"])
+    result = runner.invoke(Main.app, ["design", "resume", str(pid), "--priority"])
 
     assert result.exit_code == 0, result.output
     assert result.output.strip() == f"design job {job_id}"
     (event,) = asyncio.run(_events(pid))
     assert event.payload["note"] == "it is succeeded; nothing to move"
-
-
-# -- the presenter's rarer lines ---------------------------------------------------------------
-
-
-def test_the_presenter_names_jobs_already_ahead_and_a_job_now_bumped_by_name() -> None:
-    kept, target = UUID(int=1), UUID(int=3)
-    change = PriorityChange(
-        action=PriorityAction.BUMP,
-        requested_by="operator:adam",
-        target=target,
-        moved=(MovedJob(job_id=target, bump_seq=4, previous=None),),
-        kept=(kept,),
-    )
-    lines = QueuePresenter().change(change)
-    assert any(str(kept) in line and "already bumped" in line for line in lines)
-    named = PriorityChange(
-        action=PriorityAction.BUMP,
-        requested_by="operator:adam",
-        target=target,
-        moved=(),
-        named=True,
-    )
-    assert "now bumped by name" in "\n".join(QueuePresenter().change(named))
-    document = json.loads(QueuePresenter().change_json(change))
-    assert document["kept"] == [str(kept)] and document["by"] == "operator:adam"
-
-
-def test_the_presenter_counts_what_a_job_waits_on() -> None:
-    now = datetime.now(UTC)
-    job = JobRecord(
-        id=UUID(int=9),
-        project_id=UUID(int=8),
-        cycle=1,
-        phase=Phase.BUILD,
-        kind="build.implement",
-        state=JobState.READY,
-        priority=0,
-        work_item_id=None,
-        payload={},
-        requirement={},
-        idempotency_key="k",
-        attempts=0,
-        max_attempts=7,
-        run_after=now,
-        lease_owner=None,
-        lease_expires_at=None,
-        assigned_engine=None,
-        last_error=None,
-        created_at=now,
-        updated_at=now,
-    )
-    (line, summary) = QueuePresenter().entries(
-        [QueueEntry(job=job, waiting_on=(UUID(int=1), UUID(int=2)))]
-    )
-    assert line.endswith("(waits on 2 jobs)")
-    assert summary.startswith("1 unfinished job, 0 bumped")
-
-
-def test_a_row_this_vibey_cannot_claim_is_marked_and_given_no_place() -> None:
-    from vibey.domain.job import UnrecognizedJobState
-    from vibey.domain.phase import UnrecognizedPhase
-
-    now = datetime.now(UTC)
-
-    def record(n: int, **overrides: object) -> JobRecord:
-        fields: dict[str, object] = {
-            "id": UUID(int=n),
-            "project_id": UUID(int=8),
-            "cycle": 1,
-            "phase": Phase.BUILD,
-            "kind": "build.implement",
-            "state": JobState.READY,
-            "priority": 0,
-            "work_item_id": None,
-            "payload": {},
-            "requirement": {},
-            "idempotency_key": f"k{n}",
-            "attempts": 0,
-            "max_attempts": 7,
-            "run_after": now,
-            "lease_owner": None,
-            "lease_expires_at": None,
-            "assigned_engine": None,
-            "last_error": None,
-            "created_at": now,
-            "updated_at": now,
-        }
-        fields.update(overrides)
-        return JobRecord(**fields)  # type: ignore[arg-type]
-
-    entries = [
-        QueueEntry(job=record(1)),
-        QueueEntry(job=record(2, phase=UnrecognizedPhase("triage"))),
-        QueueEntry(job=record(3, state=UnrecognizedJobState("quarantined"))),
-        QueueEntry(job=record(4)),
-    ]
-    lines = QueuePresenter().entries(entries)
-    assert lines[0].split()[0] == "1"
-    assert lines[1].split()[0] == "-" and "not claimable by this vibey: phase 'triage'" in lines[1]
-    assert lines[2].split()[0] == "-" and "state 'quarantined'" in lines[2]
-    assert lines[3].split()[0] == "2"
-    jobs = json.loads(QueuePresenter().entries_json(UUID(int=8), entries))["jobs"]
-    assert [j["position"] for j in jobs] == [1, None, None, 2]
-    assert [j["claimable_here"] for j in jobs] == [True, False, False, True]
-
-
-def test_the_presenter_says_what_a_request_swept_and_what_it_left() -> None:
-    target, gone, left = UUID(int=3), UUID(int=1), UUID(int=2)
-    change = PriorityChange(
-        action=PriorityAction.UNBUMP,
-        requested_by="operator:adam",
-        target=target,
-        moved=(),
-        note="it is not bumped; nothing moved",
-        swept=(MovedJob(job_id=gone, bump_seq=None, previous=4),),
-        skipped=(left,),
-    )
-    lines = QueuePresenter().change(change)
-    assert lines[0].startswith(f"job {target}: it is not bumped")
-    assert any(str(gone) in line and "no longer needed" in line for line in lines)
-    assert any(str(left) in line and "cannot write" in line for line in lines)
-    document = json.loads(QueuePresenter().change_json(change))
-    assert document["swept"] == [{"job_id": str(gone), "bump_seq": None, "previous": 4}]
-    assert document["skipped"] == [str(left)]

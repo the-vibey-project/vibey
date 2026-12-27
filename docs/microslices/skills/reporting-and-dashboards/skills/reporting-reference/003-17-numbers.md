@@ -1,7 +1,7 @@
 ---
 id: skill-17-numbers-36a88d0931
 purpose: 17 numbers
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
 requires: ["skill-16-what-moved-verified-august-2026-b3232ed4e3"]
 links: ["skill-18-books-438c4b4ea3"]
 ---

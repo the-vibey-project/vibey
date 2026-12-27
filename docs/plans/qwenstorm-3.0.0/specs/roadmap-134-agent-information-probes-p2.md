@@ -14,13 +14,13 @@ the preflight results and the engine-health records (`:58-62`). The port declare
 cannot see, such as whether the specification or a credential is at hand, has no way in, and
 stays `unknown` for good.
 
-Sub-doctrine 9.b (`src/vibey_tools/gh/docs/doctrines.md:349`) says every new seam is a
+Sub-doctrine 9.b (`docs/governance/doctrines.md:349`) says every new seam is a
 declared port with a registered fake. 8.g (`:316-324`) says a component that cannot report
 its measurements is incomplete. 10.f (`:419`) says unknown stays unknown.
 
 vibey-gh already takes the shape, with no change on its side:
 `Coordinate(material, prop, value | None, source)` validates the vocabulary
-(`src/vibey_tools/gh/vibey_gh/feasibility.py:136-142`), and `StateVector.with_measurements`
+(`src/vibey/infrastructure/gh/feasibility.py:136-142`), and `StateVector.with_measurements`
 lets a later reading of a coordinate replace an earlier one (`:197-200`).
 
 ## Required behaviour

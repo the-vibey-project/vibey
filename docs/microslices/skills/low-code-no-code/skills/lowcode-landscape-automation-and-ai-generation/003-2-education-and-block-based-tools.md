@@ -1,7 +1,7 @@
 ---
 id: skill-2-education-and-block-based-tools-c07a64b434
 purpose: 2 education and block based tools
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
 requires: ["skill-1-the-taxonomy-a1e31d17be"]
 links: ["skill-3-workflow-automation-c9b091d735"]
 ---

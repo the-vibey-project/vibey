@@ -1,7 +1,7 @@
 ---
 id: skill-6-delivery-screens-synthetic-biology-f02b9c4979
 purpose: 6 delivery screens synthetic biology
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-population-genetics-and-genome-engineering/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-population-genetics-and-genome-engineering/SKILL.md
 requires: ["skill-5-genome-engineering-f4a608d778"]
 links: []
 ---

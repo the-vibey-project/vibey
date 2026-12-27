@@ -1,7 +1,7 @@
 ---
 id: skill-2-data-models-772243b077
 purpose: 2 data models
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
+source: plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
 requires: ["skill-1-coordinate-systems-read-this-first-12c8733c5a"]
 links: ["skill-3-file-formats-85ad4ea723"]
 ---

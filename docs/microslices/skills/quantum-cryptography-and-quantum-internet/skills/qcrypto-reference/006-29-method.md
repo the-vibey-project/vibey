@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-fb6e827e7e
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
 requires: ["skill-28-quick-reference-93a13448cd"]
 links: []
 ---

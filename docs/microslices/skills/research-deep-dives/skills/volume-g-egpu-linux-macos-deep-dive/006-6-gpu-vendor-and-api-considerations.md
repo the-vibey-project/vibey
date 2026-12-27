@@ -1,7 +1,7 @@
 ---
 id: skill-6-gpu-vendor-and-api-considerations-d6ebf28be3
 purpose: 6 gpu vendor and api considerations
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-5-workload-fit-007396fc70"]
 links: ["skill-7-linux-setup-and-test-method-fe5478ce57"]
 ---

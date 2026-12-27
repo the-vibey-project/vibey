@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-chaos-is-d3df5c872f
 purpose: 1 what chaos is
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
+source: plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
 requires: ["skill-0-routing-3d3746ba62"]
 links: ["skill-2-dynamical-systems-bc9348511c"]
 ---

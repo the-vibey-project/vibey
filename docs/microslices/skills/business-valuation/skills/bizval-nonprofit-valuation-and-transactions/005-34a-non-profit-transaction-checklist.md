@@ -1,7 +1,7 @@
 ---
 id: skill-34a-non-profit-transaction-checklist-b771cb6ed7
 purpose: 34a non profit transaction checklist
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-nonprofit-valuation-and-transactions/SKILL.md
+source: plugins/business-valuation/skills/bizval-nonprofit-valuation-and-transactions/SKILL.md
 requires: ["skill-34-process-diligence-and-integration-36043bba07"]
 links: []
 ---

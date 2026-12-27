@@ -1,7 +1,7 @@
 ---
 id: skill-22-reading-education-research-8eddfa3d76
 purpose: 22 reading education research
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md
 requires: []
 links: ["skill-23-zombie-ideas-1cd2d56eec"]
 ---

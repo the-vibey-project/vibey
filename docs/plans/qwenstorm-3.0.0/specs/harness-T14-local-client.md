@@ -8,10 +8,10 @@ and push. With the `local` backend, the requester writes its request to the stor
 for that request; then it waits for the answer.
 
 The supervisor is detached for a concrete reason: qwenloop's shell kills a command after 120 s
-(`src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py:59-64`), and a full suite does not
+(`src/vibey/infrastructure/qwenloop/tools.py:59-64`), and a full suite does not
 fit in that. A requester's death must never cancel or orphan an unrecorded run: the run finishes,
 and the next identical request is answered from its record (8.e, ratified,
-`src/vibey_tools/gh/docs/doctrines.md:279-283`). A requester that stops waiting says so and exits
+`docs/governance/doctrines.md:279-283`). A requester that stops waiting says so and exits
 75, which is neither a pass nor a failure (10.f).
 
 ## Required behaviour

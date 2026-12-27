@@ -10,39 +10,50 @@ on a quorum queue -- is upstream behaviour, owed as verification against the pin
 from __future__ import annotations
 
 import base64
+import io
 import json
 import urllib.error
 from collections.abc import Callable
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
-from vibey.application.interfaces import BusInspectorPort
-from vibey.domain.queue_reap import BrokerPolicy
-from vibey.infrastructure.bus.interfaces import (
-    RabbitMqApiErrorInterface,
-    RabbitMqBusInspectorInterface,
-    RabbitMqManagementApiInterface,
-    RabbitMqUnreachableInterface,
+from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
+    BusInspectorPortInterface,
 )
-from vibey.infrastructure.bus.management import (
+from vibey.domain.engine.services.broker_policy import BrokerPolicy
+from vibey.infrastructure.engine.models.rabbit_mq_api_error import (
     RabbitMqApiError,
-    RabbitMqManagementApi,
+)
+from vibey.infrastructure.engine.models.rabbit_mq_unreachable import (
     RabbitMqUnreachable,
 )
-from vibey.infrastructure.bus.rabbitmq_inspector import PEEK_TRUNCATE_BYTES, RabbitMqBusInspector
+from vibey.infrastructure.engine.services.interfaces.rabbit_mq_bus_inspector_interface import (
+    RabbitMqBusInspectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.rabbit_mq_management_api_interface import (
+    RabbitMqManagementApiInterface,
+)
+from vibey.infrastructure.engine.services.rabbit_mq_bus_inspector import RabbitMqBusInspector
+from vibey.infrastructure.engine.services.rabbit_mq_management_api import RabbitMqManagementApi
 
 POLICY = BrokerPolicy(
     name="vibey-reap", pattern=r"^vibey\.", consumer_timeout_ms=21_600_000, delivery_limit=20
 )
 
 
-def _response(payload: object) -> MagicMock:
-    resp = MagicMock()
-    raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
-    resp.__enter__.return_value.read.return_value = raw
-    return resp
+def _response(payload: object) -> io.BytesIO:
+    """A urllib response: a context manager whose `read` gives the body."""
+    return io.BytesIO(payload if isinstance(payload, bytes) else json.dumps(payload).encode())
+
+
+def _raises(error: BaseException) -> Callable[..., Any]:
+    """An opener that fails every request with `error`."""
+
+    def opener(*_: object, **__: object) -> Any:
+        raise error
+
+    return opener
 
 
 def _http_error(status: int) -> urllib.error.HTTPError:
@@ -56,7 +67,7 @@ class Broker:
         self.routes = routes
         self.sent: list[tuple[str, str, object]] = []
 
-    def __call__(self, req: Any, timeout: float | None = None) -> MagicMock:
+    def __call__(self, req: Any, timeout: float | None = None) -> io.BytesIO:
         path = req.full_url.split("/api/", 1)[1]
         body = json.loads(req.data.decode()) if req.data else None
         self.sent.append((req.get_method(), path, body))
@@ -88,17 +99,17 @@ def _inspector(
 def test_the_inspector_and_the_client_satisfy_their_seams() -> None:
     inspector = _inspector(Broker({}))
     assert isinstance(inspector, RabbitMqBusInspectorInterface)
-    assert isinstance(inspector, BusInspectorPort)
+    assert isinstance(inspector, BusInspectorPortInterface)
     api = RabbitMqManagementApi(url="http://bus", username="u", password="p", vhost="a b")
     assert isinstance(api, RabbitMqManagementApiInterface)
     assert api.vhost == "a%20b"
     assert api.name("vibey.jobs/x") == "vibey.jobs%2Fx"
-    assert isinstance(RabbitMqApiError(404, "gone"), RabbitMqApiErrorInterface)
+    assert isinstance(RabbitMqApiError(404, "gone"), RabbitMqApiError)
 
 
 def test_an_http_error_carries_its_status() -> None:
     api = RabbitMqManagementApi(
-        url="http://bus", username="u", password="p", opener=MagicMock(side_effect=_http_error(403))
+        url="http://bus", username="u", password="p", opener=_raises(_http_error(403))
     )
     with pytest.raises(RabbitMqApiError, match="RabbitMQ API error 403") as caught:
         api.request("GET", "overview")
@@ -195,7 +206,7 @@ async def test_a_peek_reads_the_head_and_returns_every_message_to_its_place() ->
             "count": 3,
             "ackmode": "ack_requeue_true",
             "encoding": "auto",
-            "truncate": PEEK_TRUNCATE_BYTES,
+            "truncate": RabbitMqBusInspector.PEEK_TRUNCATE_BYTES,
         },
     )
     assert (peek.depth, peek.complete) == (5, False)
@@ -239,9 +250,10 @@ async def test_a_peek_trusts_what_it_read_over_a_stale_count() -> None:
     assert peek.items[0].origin_queue == "q"
 
 
-QUORUM, CLASSIC = POLICY.documents()
+QUORUM, CLASSIC, DEAD = POLICY.documents()
 QUORUM_PATH = "policies/%2F/vibey-reap"
 CLASSIC_PATH = "policies/%2F/vibey-reap-classic"
+DEAD_PATH = "policies/%2F/vibey-reap-dead"
 ATTACH_PATH = "queues/%2F?columns=name,type,policy,effective_policy_definition"
 IN_FORCE = [
     {
@@ -265,12 +277,13 @@ async def test_policies_already_in_force_are_not_written_again() -> None:
         {
             ("GET", QUORUM_PATH): lambda _: QUORUM.body(),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: IN_FORCE,
         }
     )
     outcome = await _inspector(broker).apply_policy(POLICY)
     assert outcome.verified and outcome.detail == "in force on every owned queue"
-    assert [method for method, _, _ in broker.sent] == ["GET", "GET", "GET"]
+    assert [method for method, _, _ in broker.sent] == ["GET", "GET", "GET", "GET"]
 
 
 async def test_missing_policies_are_written_read_back_and_checked_on_the_queues() -> None:
@@ -281,6 +294,7 @@ async def test_missing_policies_are_written_read_back_and_checked_on_the_queues(
             ("GET", QUORUM_PATH): lambda _: next(quorum_reads),
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: next(classic_reads),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("PUT", CLASSIC_PATH): lambda body: None,
             ("GET", ATTACH_PATH): lambda _: IN_FORCE,
         }
@@ -308,6 +322,7 @@ async def test_a_policy_read_back_but_on_no_queue_is_not_verified() -> None:
             ("GET", QUORUM_PATH): lambda _: next(reads),
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: next(classic_reads),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("PUT", CLASSIC_PATH): lambda body: None,
             ("GET", ATTACH_PATH): lambda _: unattached,
         }
@@ -330,6 +345,7 @@ async def test_a_write_that_settles_within_the_window_is_verified() -> None:
             ("GET", QUORUM_PATH): lambda _: next(reads),
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: next(views),
         }
     )
@@ -344,6 +360,7 @@ async def test_an_unwritten_policy_with_a_gap_is_reported_without_waiting() -> N
         {
             ("GET", QUORUM_PATH): lambda _: QUORUM.body(),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: [
                 {
                     "name": "vibey.jobs.p",
@@ -367,6 +384,7 @@ async def test_a_policy_that_reads_back_wrong_is_not_verified() -> None:
             ("GET", QUORUM_PATH): lambda _: drifted,
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
         }
     )
     outcome = await _inspector(broker).apply_policy(POLICY)
@@ -380,6 +398,7 @@ async def test_a_refused_policy_write_is_reported_not_raised() -> None:
             ("GET", QUORUM_PATH): lambda _: _http_error(404),
             ("PUT", QUORUM_PATH): lambda body: _http_error(401),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
         }
     )
     outcome = await _inspector(broker).apply_policy(POLICY)
@@ -398,6 +417,7 @@ async def test_an_empty_queue_list_leaves_nothing_to_judge() -> None:
         {
             ("GET", QUORUM_PATH): lambda _: QUORUM.body(),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: None,
         }
     )
@@ -431,7 +451,7 @@ def test_an_unreachable_broker_is_named_without_the_password(error: BaseExceptio
         url="http://bus:15672",
         username="vibey",
         password="s3cretpw",
-        opener=MagicMock(side_effect=error),
+        opener=_raises(error),
     )
     with pytest.raises(
         RabbitMqUnreachable, match="cannot reach the RabbitMQ management API"
@@ -440,7 +460,7 @@ def test_an_unreachable_broker_is_named_without_the_password(error: BaseExceptio
     assert "s3cretpw" not in str(caught.value)
     assert "***" in str(caught.value)
     assert caught.value.__cause__ is None and caught.value.__suppress_context__
-    assert isinstance(caught.value, RabbitMqUnreachableInterface)
+    assert isinstance(caught.value, RabbitMqUnreachable)
 
 
 def test_an_http_error_reason_is_scrubbed_too() -> None:
@@ -449,7 +469,7 @@ def test_an_http_error_reason_is_scrubbed_too() -> None:
         url="http://bus:15672",
         username="u",
         password="s3cretpw",
-        opener=MagicMock(side_effect=error),
+        opener=_raises(error),
     )
     with pytest.raises(RabbitMqApiError) as caught:
         api.request("GET", "overview")
@@ -461,7 +481,7 @@ def test_an_empty_password_scrubs_nothing() -> None:
         url="http://bus:15672",
         username="u",
         password="",
-        opener=MagicMock(side_effect=OSError("x")),
+        opener=_raises(OSError("x")),
     )
     with pytest.raises(RabbitMqUnreachable, match="OSError: x$"):
         api.request("GET", "overview")

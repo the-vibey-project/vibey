@@ -1,7 +1,7 @@
 ---
 id: skill-6-motivation-cba20938fb
 purpose: 6 motivation
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
 requires: ["skill-5-prior-knowledge-schemas-and-expertise-8795b765ee"]
 links: ["skill-7-metacognition-and-the-illusion-of-fluency-239220dfc8"]
 ---

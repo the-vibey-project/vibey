@@ -1,7 +1,7 @@
 ---
 id: skill-2-speech-anxiety-c0115a7225
 purpose: 2 speech anxiety
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
 requires: ["skill-1-what-this-field-actually-knows-87c4c237cf"]
 links: ["skill-3-audience-and-purpose-22542757b3"]
 ---

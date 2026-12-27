@@ -1,7 +1,7 @@
 ---
 id: skill-core-principle-3aa446b8c0
 purpose: core principle
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: []
 links: ["skill-compute-decision-ladder-2026-default-fe76b03cac"]
 ---

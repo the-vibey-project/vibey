@@ -1,7 +1,7 @@
 ---
 id: skill-6-instruments-70534dcea5
 purpose: 6 instruments
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
 requires: ["skill-5-the-capital-ladder-48f616fc50"]
 links: ["skill-7-dilution-and-cap-table-math-68de035488"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-14-engineering-practice-inside-low-code-0dc3dc6b0c
 purpose: 14 engineering practice inside low code
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-lock-in-and-engineering-practice/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-lock-in-and-engineering-practice/SKILL.md
 requires: ["skill-13-escape-hatches-and-lock-in-ec9dfa5390"]
 links: []
 ---

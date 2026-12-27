@@ -1,7 +1,7 @@
 ---
 id: skill-ci-cd-010861d9fe
 purpose: ci cd
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-zero-downtime-database-migrations-expand-contract-0fdb3b3664"]
 links: ["skill-process-and-people-74f890c97f"]
 ---

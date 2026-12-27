@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-22718ea1bb
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
 requires: ["skill-29-books-and-sources-e95724d972"]
 links: ["skill-31-method-daca87aa7d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-25-self-criticism-and-self-compassion-7c67e1879a
 purpose: 25 self criticism and self compassion
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
 requires: ["skill-24-burnout-9b08a55532"]
 links: ["skill-26-the-limits-a1cb1ed957"]
 ---

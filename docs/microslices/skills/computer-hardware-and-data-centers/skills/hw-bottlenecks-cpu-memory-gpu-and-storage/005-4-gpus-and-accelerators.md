@@ -1,7 +1,7 @@
 ---
 id: skill-4-gpus-and-accelerators-74f38901dd
 purpose: 4 gpus and accelerators
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
 requires: ["skill-3-the-memory-hierarchy-acc9d0e180"]
 links: ["skill-5-storage-eb804f9ff8"]
 ---

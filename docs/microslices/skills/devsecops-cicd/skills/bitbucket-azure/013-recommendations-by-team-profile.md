@@ -1,7 +1,7 @@
 ---
 id: skill-recommendations-by-team-profile-36d40bd4e5
 purpose: recommendations by team profile
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-security-scanning-integration-3b88587eb7"]
 links: []
 ---

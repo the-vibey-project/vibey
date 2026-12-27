@@ -1,7 +1,7 @@
 ---
 id: skill-14-resources-28d16d3257
 purpose: 14 resources
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
+source: plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
 requires: ["skill-13-biogeochemical-cycles-c516fd24b8"]
 links: ["skill-15-natural-hazards-a28d07a39d"]
 ---

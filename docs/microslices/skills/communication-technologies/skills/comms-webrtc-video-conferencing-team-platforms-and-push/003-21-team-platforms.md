@@ -1,7 +1,7 @@
 ---
 id: skill-21-team-platforms-bca5806717
 purpose: 21 team platforms
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
+source: plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
 requires: ["skill-20-video-conferencing-architecture-11aa124103"]
 links: ["skill-22-push-and-notifications-5819ff9e11"]
 ---

@@ -2,19 +2,21 @@
 # The design system
 
 > [!IMPORTANT]
-> **Work in progress — not a final product:** The `vibey` and `krypton` design system is in active development and not yet a final product. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
+> **Bottom Line Up Front (BLUF):** For anyone changing how a vibey surface looks or sounds: the
+> values live in `design/tokens/`, and the docs sites and paper read forms generated from them.
 
 Every colour, face, size, space, radius, shadow, curve and sound cue that a vibey surface
-uses comes from one place: `design/tokens/`. The docs sites, the paper, the VS Code
-extension and every krypton app read generated forms of those tokens and add no colour of
+uses comes from one place: `design/tokens/`. The docs sites, the paper
+and the surfaces that remain read generated forms of those tokens and add no colour of
 their own. The decision is [ADR-0066](../architecture/decisions/0066-one-design-system-for-every-surface.md).
 
 ## Two names, one atom
 
 - **vibey** is the project, the engine and its documentation. Its wordmark is `vibey` in a
   monoline stroke, with the atom as the dot on the i.
-- **krypton** is every app and UI: the desktop app, the mobile and web app, and the editor.
-  Its wordmark is `krypton`, with the atom inside the o, and the app icons are krypton's.
+- **krypton** was the name of the retired apps and UIs (the desktop app, the mobile and web
+  app, and the editor; ADR-0108). Its wordmark is `krypton`, with the atom inside the o, and the
+  app icons are krypton's; they stay in the design system as identity assets.
 
 ## The tokens
 
@@ -62,15 +64,12 @@ Code blocks on the docs site stay dark in both themes, by design.
 
 ## Three theme modes
 
-Every GUI offers **Light**, **Dark** and **System**. System is the default: it follows the
+Every GUI the project ships offers **Light**, **Dark** and **System**. System is the default: it follows the
 operating system and switches live, and a choice persists per device.
 
 | Surface | How it switches |
 |---|---|
-| CSS (docs, webviews) | `prefers-color-scheme` by default; `data-theme="light"` or `"dark"` on the root element overrides it |
-| TypeScript | `ThemeMode = "light" \| "dark" \| "system"`, `resolveTheme()`, `coloursFor()` |
-| GTK 4 / libadwaita | `AdwStyleManager`: system is `ADW_COLOR_SCHEME_DEFAULT`, light `FORCE_LIGHT`, dark `FORCE_DARK` |
-| C | `VibeyThemeMode`, default `VIBEY_THEME_MODE_SYSTEM` |
+| CSS (docs) | `prefers-color-scheme` by default; `data-theme="light"` or `"dark"` on the root element overrides it |
 
 The docs site has a three-way switch in its navigation bar.
 
@@ -120,14 +119,9 @@ python3 scripts/design/generate.py --rasters  # ...and every PNG, in about a min
 | `design/dist/css/tokens.css` | Any web surface: custom properties and the three theme modes |
 | `docs/stylesheets/vibey.css` and every docs site's copy | The documentation sites, from `design/web/vibey.css`; the targets are in `design/design.json` |
 | `docs/javascripts/channel.js` and every docs site's copy | Compiled from `design/web/channel.ts` by `scripts/typescript_artifacts.py` (sub-doctrine 9.f); the targets are in `scripts/typescript_artifacts.toml` |
-| `design/dist/ts/tokens.ts` | `@vibey/core`, the React Native app, webviews |
-| `design/dist/gtk/vibey.css`, `vibey-dark.css` | The desktop app's libadwaita styles |
-| `design/dist/c/vibey_tokens.h` | `libvibeydesktop` |
 | `design/dist/tex/vibey-colours.tex`, `vibey_gh/paper_palette.py` | The research paper |
 | `design/identity/*.svg` | Mark, atom, both wordmarks and lockups, in dark and light, with animated versions; the app-icon tiers; Android adaptive layers; the social image |
-| `design/dist/icons/` | PNGs: freedesktop hicolor, a macOS `vibey.iconset` (`iconutil -c icns` makes the `.icns`), iOS 1024 opaque, Android, favicons, a 1200×630 social preview |
-| `clients/vscode/media/krypton.svg` | The editor's activity-bar glyph: the krypton atom, in the theme's own colour |
-| `clients/vscode/media/krypton.png` | The extension's marketplace icon, 256×256 (a PNG: `vsce` refuses an SVG there), drawn with `--rasters` |
+| `design/dist/icons/` | PNGs for the web: favicons, the apple-touch and PWA icons, a 1200×630 social preview (the hicolor, macOS, iOS and Android app icons went with the retired apps, ADR-0108) |
 
 The PNGs are drawn by a signed-distance renderer written in the standard library, so no
 imaging dependency is needed and the output is the same to the byte on every machine.

@@ -1,7 +1,7 @@
 ---
 id: skill-11-variability-between-people-0a719be5b7
 purpose: 11 variability between people
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
 requires: ["skill-10-drug-interactions-eee800f7a2"]
 links: ["skill-12-adverse-effects-e18f230a36"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-how-to-read-a-pointer-cebb306e31
 purpose: how to read a pointer
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-reference/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-reference/SKILL.md
 requires: []
 links: ["skill-39-the-glossary-2d6896b621"]
 ---

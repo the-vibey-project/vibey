@@ -1,7 +1,7 @@
 ---
 id: skill-9-practical-implementation-sequence-096ea32246
 purpose: 9 practical implementation sequence
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-8-integrated-failure-analysis-f6e79329b6"]
 links: ["skill-10-common-mistakes-and-myths-12449a1e4b"]
 ---

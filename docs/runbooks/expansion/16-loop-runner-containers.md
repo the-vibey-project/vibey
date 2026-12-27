@@ -12,8 +12,9 @@
 > `vibey-engines` image this runbook designed is therefore moot. What is
 > left is **Phase 0**: proving each runner completes a session headless in
 > that image. No spike is recorded for any runner, and two gaps are already
-> known — codexloop drives an external `codex` binary the image does not
-> carry, and claudeloop runs through the Claude CLI bundled inside
+> known — the image ships a pinned `codex` binary for codexloop
+> (`deploy/docker/Dockerfile`, `CODEX_VERSION`, checked by the `image` job; the earlier
+> gap that it carried none is closed), and claudeloop runs through the Claude CLI bundled inside
 > `claude-agent-sdk` while `claudeloop doctor` checks `PATH` only, so it
 > reports the CLI missing in-image. The runners are workspace members under
 > `src/vibey_runners/` (ADR-0021); read "repo" below as "runner package in
@@ -40,9 +41,9 @@ session on Kubernetes. Two consumers:
 
 | Package | Path | Version | Python | Console script | Vendor binary |
 |---|---|---|---|---|---|
-| `claudeloop` | `src/vibey_runners/claude` | 0.8.0 | >=3.12 | `claudeloop` | `claude` |
-| `codexloop` | `src/vibey_runners/codex` | 0.4.0 | >=3.12 | `codexloop` | `codex` |
-| `qwenloop` | `src/vibey_runners/qwen` | 0.3.0 | >=3.12 | `gptossloop`, `qwenloop` | none (local Ollama / llama.cpp / vLLM model) |
+| `claudeloop` | `src/vibey/domain/claudeloop` | 0.8.0 | >=3.12 | `claudeloop` | `claude` |
+| `codexloop` | `src/vibey/domain/codexloop` | 0.4.0 | >=3.12 | `codexloop` | `codex` |
+| `qwenloop` | `src/vibey/domain/qwenloop` | 0.3.0 | >=3.12 | `gptossloop`, `qwenloop` | none (local Ollama / llama.cpp / vLLM model) |
 
 - All three are workspace members of this repository, share vibey's onion
   layout (`domain/application/infrastructure/cli`), and ship inside the one
@@ -100,8 +101,8 @@ What the vibey image holds for each, measured against the tree on
   reports `claude-cli` failed in the image. vibey's preflight takes an
   engine's auth verdict from that doctor.
 - **codexloop** — drives an external `codex` binary (`codex exec`,
-  `codex app-server --stdio`). It is not in any wheel, so the image does
-  not have it.
+  `codex app-server --stdio`). It is not in any wheel, so the image ships a
+  pinned, checksummed build of it (`CODEX_VERSION` in `deploy/docker/Dockerfile`).
 - **cursorloop, agyloop** — retired by ADR-0078; no longer in the image.
 
 gptossloop and qwenloop need no vendor binary or API key, but they need
@@ -175,8 +176,8 @@ multi-arch by the `image` job. So:
   - **Workspace.** A PVC for the repo under work, cloned via a deploy key
     mounted as a Secret. Reuse vibey's worktree PVC conventions.
 
-What Phase 0 finds may still put something into the image — `codex` most
-likely. That goes into
+What Phase 0 finds may still put something into the image (`codex` already
+ships, pinned). Anything further goes into
 `deploy/docker/Dockerfile`'s runtime stage, bound by the same contract as
 the rest of it (no compiler, no package manager, uid 10001), and only
 after the redistribution question below is answered.

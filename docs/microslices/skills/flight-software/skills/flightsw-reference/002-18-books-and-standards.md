@@ -1,7 +1,7 @@
 ---
 id: skill-18-books-and-standards-a3163010e8
 purpose: 18 books and standards
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-reference/SKILL.md
+source: plugins/flight-software/skills/flightsw-reference/SKILL.md
 requires: ["skill-17-currency-and-contested-44cf86234f"]
 links: ["skill-19-quick-reference-399a294531"]
 ---

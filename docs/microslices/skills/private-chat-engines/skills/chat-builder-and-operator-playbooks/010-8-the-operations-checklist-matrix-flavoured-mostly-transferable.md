@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-operations-checklist-matrix-flavoured-mostly-transferable-40fbd873bc
 purpose: 8 the operations checklist matrix flavoured mostly transferable
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-7-pick-the-architecture-by-what-you-re-willing-to-be-responsible-for-6a0db3a1e9"]
 links: ["skill-9-operating-communities-on-other-people-s-platforms-9db839c422"]
 ---

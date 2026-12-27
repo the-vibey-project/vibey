@@ -1,14 +1,14 @@
 ---
 id: skill-29-method-f4e1cc7f32
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: ["skill-28-quick-reference-29fa2d1eba"]
 links: []
 ---
 
 ## §29. Method
 
-**§1–§23 → `building-disciplines-site-brief-planning-and-design`, `building-structure-foundations-envelope-services-and-fire`, `building-accessibility-energy-drawings-bim-and-codes`, `building-procurement-cost-sequencing-materials-and-quality`, `building-site-safety-commissioning-retrofit-and-why-projects-fail` rests on established professional practice and settled engineering** — **load
+**§1–§23 → `building-disciplines-site-brief-planning-and-design`, `building-structure-foundations-envelope-services-and-fire`, `building-accessibility-energy-drawings-bim-and-codes`, `building-procurement-cost-sequencing-materials-and-quality`, `building-site-safety-commissioning-retrofit-and-project-failure` rests on established professional practice and settled engineering** — **load
 paths and lateral systems, foundation selection, building physics, fire strategy, the
 documentation and procurement apparatus, and construction sequencing.** ⚠️ **None of it
 needed verification.**
@@ -53,7 +53,7 @@ $10–20k WBLCA cost are single-source and marked as reported.**
 have — EPBD, RE2020, RICS, London Plan, Caltrans and jurisdiction counts are named as
 unverified in-section.**
 
-**⚠️ The general lesson, which belongs in a document about buildings**: ⚠️ **§23 → `building-site-safety-commissioning-retrofit-and-why-projects-fail` lists the
+**⚠️ The general lesson, which belongs in a document about buildings**: ⚠️ **§23 → `building-site-safety-commissioning-retrofit-and-project-failure` lists the
 Hyatt Regency pattern — a change that looks like a detail silently invalidates the
 original analysis and nobody re-derives it.** **⚠️ Writing a currency section on top of
 failed searches is the same failure mode in a different medium, and the fix is the same:

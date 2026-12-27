@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-cdc85a380f
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
 requires: []
 links: ["skill-1-transforms-and-projective-geometry-13dcf23f1f"]
 ---

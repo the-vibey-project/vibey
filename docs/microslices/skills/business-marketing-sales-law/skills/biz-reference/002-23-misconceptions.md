@@ -1,7 +1,7 @@
 ---
 id: skill-23-misconceptions-0ff23a684e
 purpose: 23 misconceptions
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
 requires: ["skill-22-what-moved-verified-august-2026-de74086968"]
 links: ["skill-24-books-9ad28d0c00"]
 ---

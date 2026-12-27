@@ -1,7 +1,7 @@
 ---
 id: skill-14-bureaucracy-and-public-administration-27686fe974
 purpose: 14 bureaucracy and public administration
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
 requires: []
 links: ["skill-15-parties-and-party-systems-a90e910e1c"]
 ---

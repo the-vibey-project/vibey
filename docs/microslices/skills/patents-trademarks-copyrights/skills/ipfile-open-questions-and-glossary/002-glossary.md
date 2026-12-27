@@ -1,7 +1,7 @@
 ---
 id: skill-glossary-2c5797ac56
 purpose: glossary
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-open-questions-and-glossary/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-open-questions-and-glossary/SKILL.md
 requires: ["skill-part-6-open-questions-and-unverified-items-80ef02d860"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-misconceptions-e3de5f1b25
 purpose: 23 misconceptions
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-reference/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-reference/SKILL.md
 requires: ["skill-22-what-s-live-verified-august-2026-628df8ca92"]
 links: ["skill-24-books-7b99eea08f"]
 ---

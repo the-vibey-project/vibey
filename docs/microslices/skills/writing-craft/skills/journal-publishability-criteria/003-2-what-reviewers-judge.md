@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-reviewers-judge-01545aa956
 purpose: 2 what reviewers judge
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-1-the-editor-s-first-screen-desk-rejection-5a2ebc8108"]
 links: ["skill-3-reporting-guidelines-4a0dd706e2"]
 ---

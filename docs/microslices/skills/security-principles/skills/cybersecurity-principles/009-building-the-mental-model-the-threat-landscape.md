@@ -1,7 +1,7 @@
 ---
 id: skill-building-the-mental-model-the-threat-landscape-b0d2fc1d3e
 purpose: building the mental model the threat landscape
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-financial-context-why-principles-violations-are-expensive-8a52bf8367"]
 links: ["skill-ai-era-relevance-bb9f736e95"]
 ---

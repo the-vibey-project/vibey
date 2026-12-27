@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-96247ab6bf
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
 requires: ["skill-27-misconceptions-8676a99ab6"]
 links: ["skill-29-sources-caeee3115c"]
 ---

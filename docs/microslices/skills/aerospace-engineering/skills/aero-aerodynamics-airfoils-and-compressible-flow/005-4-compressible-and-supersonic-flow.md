@@ -1,7 +1,7 @@
 ---
 id: skill-4-compressible-and-supersonic-flow-3c4282e70a
 purpose: 4 compressible and supersonic flow
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
 requires: ["skill-3-drag-18130cc648"]
 links: []
 ---

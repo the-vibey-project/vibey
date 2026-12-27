@@ -1,7 +1,7 @@
 ---
 id: skill-3-intermolecular-forces-phases-solutions-a57b46e7de
 purpose: 3 intermolecular forces phases solutions
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-atoms-bonding-and-intermolecular-forces/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-atoms-bonding-and-intermolecular-forces/SKILL.md
 requires: ["skill-2-bonding-and-geometry-76db2be63f"]
 links: []
 ---

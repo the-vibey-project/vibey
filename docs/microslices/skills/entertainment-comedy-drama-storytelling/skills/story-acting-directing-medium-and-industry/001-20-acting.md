@@ -1,7 +1,7 @@
 ---
 id: skill-20-acting-46f22b566d
 purpose: 20 acting
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
 requires: []
 links: ["skill-21-directing-0c0299b506"]
 ---

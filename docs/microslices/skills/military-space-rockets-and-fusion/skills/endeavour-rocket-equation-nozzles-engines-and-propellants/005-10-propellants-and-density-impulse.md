@@ -1,7 +1,7 @@
 ---
 id: skill-10-propellants-and-density-impulse-5ffc757a7d
 purpose: 10 propellants and density impulse
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
 requires: ["skill-9-turbomachinery-engine-cycles-and-cooling-ca34e541a4"]
 links: ["skill-quick-reference-45bf6d3664"]
 ---

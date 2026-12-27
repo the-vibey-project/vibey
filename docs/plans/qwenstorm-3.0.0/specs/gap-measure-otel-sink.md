@@ -2,11 +2,11 @@
 feat(measure): measurements also reach the family's telemetry, composed beside the ledger sink
 
 ## Why
-Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`): "if a capability exists inside
+Sub-doctrine 10.e (`docs/governance/doctrines.md:417`): "if a capability exists inside
 this family, the family's is used". vibey's own "OpenTelemetry" module is five in-process
 dictionaries (`src/vibey/infrastructure/otel.py:170-218`) that no exporter ever reads. The family
 already ships what a live operator reads: `vibey_bootstrap.tracing.latency` (per-operation
-latency histograms, `_record_latency`, `src/vibey_tools/bootstrap/vibey_bootstrap/tracing/latency.py:42-61`,
+latency histograms, `_record_latency`, `src/vibey/infrastructure/bootstrap/tracing/latency.py:42-61`,
 exported from `vibey_bootstrap.tracing` `__all__`), `vibey_bootstrap.counters.bump_counter`
 (`counters/__init__.py:19-27`), both surfaced by `vibey_bootstrap.metrics.build_metrics_snapshot`
 (`metrics/__init__.py:16-40`), and OpenTelemetry spans through `TelemetryManager.create_span`

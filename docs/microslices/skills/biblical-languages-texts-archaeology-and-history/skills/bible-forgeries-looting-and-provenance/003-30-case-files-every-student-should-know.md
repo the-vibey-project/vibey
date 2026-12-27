@@ -1,7 +1,7 @@
 ---
 id: skill-30-case-files-every-student-should-know-1f7ad2cdc7
 purpose: 30 case files every student should know
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-forgeries-looting-and-provenance/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-forgeries-looting-and-provenance/SKILL.md
 requires: ["skill-29-why-provenance-matters-0c1624164f"]
 links: ["skill-31-archaeology-and-politics-in-the-holy-land-cb702fb665"]
 ---

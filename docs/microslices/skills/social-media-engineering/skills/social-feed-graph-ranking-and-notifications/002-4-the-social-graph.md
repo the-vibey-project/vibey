@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-social-graph-6ddbd4cf5b
 purpose: 4 the social graph
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-feed-graph-ranking-and-notifications/SKILL.md
+source: plugins/social-media-engineering/skills/social-feed-graph-ranking-and-notifications/SKILL.md
 requires: ["skill-3-feed-and-timeline-architecture-a2b42050b1"]
 links: ["skill-5-ranking-and-recommendation-b0c477387c"]
 ---

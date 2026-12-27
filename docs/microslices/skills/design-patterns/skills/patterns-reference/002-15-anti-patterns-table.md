@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-table-34e43a81d7
 purpose: 15 anti patterns table
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-reference/SKILL.md
+source: plugins/design-patterns/skills/patterns-reference/SKILL.md
 requires: ["skill-14-anti-patterns-d930c26b28"]
 links: ["skill-16-contested-questions-c66c5dfb07"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-choosing-5f980e6671
 purpose: 23 choosing
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-official-position-qrng-quantum-threat-and-choosing/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-official-position-qrng-quantum-threat-and-choosing/SKILL.md
 requires: ["skill-22-the-quantum-computing-threat-2efe278e36"]
 links: []
 ---

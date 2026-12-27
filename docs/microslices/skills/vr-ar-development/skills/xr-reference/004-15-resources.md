@@ -1,7 +1,7 @@
 ---
 id: skill-15-resources-30822dfa67
 purpose: 15 resources
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-reference/SKILL.md
+source: plugins/vr-ar-development/skills/xr-reference/SKILL.md
 requires: ["skill-14-the-platform-landscape-verified-august-2026-540cff073f"]
 links: ["skill-16-quick-reference-8f4dd9400c"]
 ---

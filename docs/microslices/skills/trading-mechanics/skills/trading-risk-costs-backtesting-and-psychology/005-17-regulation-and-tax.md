@@ -1,7 +1,7 @@
 ---
 id: skill-17-regulation-and-tax-3fab45ab5e
 purpose: 17 regulation and tax
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-risk-costs-backtesting-and-psychology/SKILL.md
+source: plugins/trading-mechanics/skills/trading-risk-costs-backtesting-and-psychology/SKILL.md
 requires: ["skill-16-psychology-and-harm-ca059d859f"]
 links: []
 ---

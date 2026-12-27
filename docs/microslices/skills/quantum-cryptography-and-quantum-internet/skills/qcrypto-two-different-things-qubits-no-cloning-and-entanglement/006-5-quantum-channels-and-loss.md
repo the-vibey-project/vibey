@@ -1,7 +1,7 @@
 ---
 id: skill-5-quantum-channels-and-loss-bf582fda4a
 purpose: 5 quantum channels and loss
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
 requires: ["skill-4-entanglement-and-bell-inequalities-d2d1b3367f"]
 links: []
 ---

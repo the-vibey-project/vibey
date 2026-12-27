@@ -1,7 +1,7 @@
 ---
 id: skill-24-testing-4a9c8cddf0
 purpose: 24 testing
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-live-evidence-injury-and-testing/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-live-evidence-injury-and-testing/SKILL.md
 requires: ["skill-23-injury-and-load-management-b271d2191b"]
 links: []
 ---

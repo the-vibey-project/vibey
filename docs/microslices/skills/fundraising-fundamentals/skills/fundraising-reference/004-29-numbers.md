@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-56a89673cb
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
 requires: ["skill-28-misconceptions-55fb168a44"]
 links: ["skill-30-books-fdf6c17c91"]
 ---

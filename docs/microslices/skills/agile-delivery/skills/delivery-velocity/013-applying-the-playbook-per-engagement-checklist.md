@@ -1,7 +1,7 @@
 ---
 id: skill-applying-the-playbook-per-engagement-checklist-e74ecb3263
 purpose: applying the playbook per engagement checklist
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-the-delivery-first-operating-model-seven-principles-1eca58a55c"]
 links: []
 ---

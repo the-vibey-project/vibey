@@ -1,7 +1,7 @@
 ---
 id: skill-4-force-structure-logistics-doctrine-intelligence-and-procurement-643383e258
 purpose: 4 force structure logistics doctrine intelligence and procurement
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
 requires: []
 links: ["skill-5-modern-conflict-6924d12566"]
 ---

@@ -12,7 +12,7 @@ segment*, one verified copy of a contiguous run of one project's events, as stor
 tier store port trades bare `bytes` per seq (`src/vibey/infrastructure/ledger/interfaces/tier_store_interface.py:28-32`),
 so range, codec and integrity live nowhere. The value is pure — `hashlib` is already how the
 domain digests (`src/vibey/domain/ledger.py:209-224`) — so it lives in `domain/`, with its
-interface beside it (sub-doctrine 9.b, `src/vibey_tools/gh/docs/doctrines.md:349`; ADR-0016).
+interface beside it (sub-doctrine 9.b, `docs/governance/doctrines.md:349`; ADR-0016).
 Sub-doctrine 7.c (`doctrines.md:82-91`) is why a segment is never replaced: "completeness grows
 by new events, never by rewriting old ones".
 

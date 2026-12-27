@@ -1,7 +1,7 @@
 ---
 id: skill-12-generator-theory-fa328f21c3
 purpose: 12 generator theory
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md
 requires: []
 links: ["skill-13-generator-types-and-ac-vs-dc-generation-f459a291ca"]
 ---

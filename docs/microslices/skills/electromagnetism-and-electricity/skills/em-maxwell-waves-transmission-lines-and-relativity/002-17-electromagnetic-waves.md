@@ -1,7 +1,7 @@
 ---
 id: skill-17-electromagnetic-waves-97210391d8
 purpose: 17 electromagnetic waves
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-maxwell-waves-transmission-lines-and-relativity/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-maxwell-waves-transmission-lines-and-relativity/SKILL.md
 requires: ["skill-16-maxwell-s-equations-f9dfa06e3f"]
 links: ["skill-18-transmission-lines-35c11fc111"]
 ---

@@ -10,7 +10,7 @@ Nothing else is inherited, notably no `GIT_*` (a hook's `GIT_DIR` would re-point
 tests, `.githooks/framework-hook.sh:35-53`).
 
 A private `COVERAGE_FILE` removes the second piece of 8.e's evidence
-(`src/vibey_tools/gh/docs/doctrines.md:290-292`): two coverage runs in one directory merged each
+(`docs/governance/doctrines.md:290-292`): two coverage runs in one directory merged each
 other's `.coverage.*` shards (`[tool.coverage.run] parallel = true`, `pyproject.toml:304-307`).
 The group kill is the family's `ProcessReaper` (`src/vibey/infrastructure/process/reaper.py:45-100`,
 interface `src/vibey/infrastructure/process/interfaces/reaper_interface.py:13-26`), not a new one
@@ -75,7 +75,7 @@ Create `src/vibey/infrastructure/test_harness/executor.py`:
 - [ ] A descriptor in `pass_fds` is valid in the child.
 - [ ] The child's environment is exactly the built one: no `GIT_*`, no name outside `base_env` or the request.
 - [ ] pytest-cov honours `COVERAGE_FILE` under xdist with `parallel = true` (ADR-0045 *Verification owed*): in a scratch project with `[tool.coverage.run] parallel = true`, run `(sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-n", "2", "--cov=pkg")` with the built environment; the combined data file exists at `COVERAGE_FILE`, and the scratch directory holds no `.coverage*` file.
-- [ ] `uv run --no-sync python -c "import sys; print(sys.prefix)"`, run in `src/vibey_runners/qwen`, prints the repository's `.venv` (ADR-0045 *Verification owed*). This test skips when `shutil.which("uv")` is `None` or `<repo>/.venv` is absent.
+- [ ] `uv run --no-sync python -c "import sys; print(sys.prefix)"`, run in `src/vibey/domain/qwenloop`, prints the repository's `.venv` (ADR-0045 *Verification owed*). This test skips when `shutil.which("uv")` is `None` or `<repo>/.venv` is absent.
 - [ ] 100% coverage of `src/vibey/infrastructure/`.
 
 ## Tests to write first (TDD)

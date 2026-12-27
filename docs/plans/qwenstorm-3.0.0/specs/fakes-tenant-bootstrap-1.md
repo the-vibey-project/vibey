@@ -2,7 +2,7 @@
 test(vibey-bootstrap): Key Vault and App Configuration clients come from injected factories, in-memory Azure fakes stand behind them, and the default run needs no emulator
 
 ## Why
-vibey-bootstrap (`src/vibey_tools/bootstrap`) uses patching and mocks more than any other package:
+vibey-bootstrap (`src/vibey/infrastructure/bootstrap`) uses patching and mocks more than any other package:
 - `patch` about 198 times, `Mock`/`MagicMock` about 414 times, `monkeypatch.setattr` about 122 times;
 - the top two files are its repositories:
   - `test/repositories/test_enhanced_config_repository.py`: 50, patching
@@ -58,8 +58,8 @@ be opt-in by default.
 - `test/repositories/test_secrets_repository.py`, `test/repositories/test_enhanced_config_repository.py`, `pyproject.toml` (`addopts`).
 
 ## Acceptance criteria
-- [ ] `grep -c 'patch("azure' src/vibey_tools/bootstrap/test/repositories/*.py` prints `0` for both files.
-- [ ] `(cd src/vibey_tools/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ --cov=vibey_bootstrap)` passes with no Azurite running, and deselects `integration` without a flag.
+- [ ] `grep -c 'patch("azure' tests/infrastructure/bootstrap/repositories/*.py` prints `0` for both files.
+- [ ] `(cd src/vibey/infrastructure/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ --cov=vibey_bootstrap)` passes with no Azurite running, and deselects `integration` without a flag.
 - [ ] The tenant's own floor and gates, as its CI row runs them, pass.
 
 ## Tests to write first (TDD)
@@ -70,8 +70,8 @@ be opt-in by default.
 - `test_app_configuration_refresh_picks_up_changes`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/bootstrap && pytest test/ --cov=vibey_bootstrap --cov-report=term
-    cd src/vibey_tools/bootstrap && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term
+    cd src/vibey/infrastructure/bootstrap && pytest test/ --cov=vibey_bootstrap --cov-report=term
+    cd src/vibey/infrastructure/bootstrap && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta
 
@@ -85,7 +85,7 @@ Do not push. Commit locally with the Title as the subject.
 ## Lane card
 - **Depends on:** `fakes-registry` (the pattern).
 - **Files touched:** see *Where to change*.
-- **Shares a file with:** `src/vibey_tools/bootstrap/pyproject.toml` (R03 and R04 add the AMQP
+- **Shares a file with:** `pyproject.toml` (R03 and R04 add the AMQP
   extra; this lane changes `addopts` only).
 - **Must keep passing unchanged:** `vibey_bootstrap.gh` re-export tests, the `integration` tier (opt-in), and the protected root tests.
 - **Standing constraints (every tenant lane):**

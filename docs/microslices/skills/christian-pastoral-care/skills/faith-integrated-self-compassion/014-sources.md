@@ -1,7 +1,7 @@
 ---
 id: skill-sources-a360a1fd8a
 purpose: sources
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-12-quick-reference-8084b532c6"]
 links: []
 ---

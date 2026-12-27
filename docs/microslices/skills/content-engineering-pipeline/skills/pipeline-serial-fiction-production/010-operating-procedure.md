@@ -1,7 +1,7 @@
 ---
 id: skill-operating-procedure-e187a550f6
 purpose: operating procedure
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-retrospective-lessons-made-executable-da1e7b396b"]
 links: ["skill-references-0457168b07"]
 ---

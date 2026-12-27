@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-4e43d3db5c
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
 requires: []
 links: ["skill-1-the-honest-framing-2a24e726cf"]
 ---

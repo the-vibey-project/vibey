@@ -1,7 +1,7 @@
 ---
 id: skill-mutations-server-actions-70ef777b38
 purpose: mutations server actions
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-data-fetching-patterns-1434db77f6"]
 links: ["skill-state-management-581ec0a9f1"]
 ---

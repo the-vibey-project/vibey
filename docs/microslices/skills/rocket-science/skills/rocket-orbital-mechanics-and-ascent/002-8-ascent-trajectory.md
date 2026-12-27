@@ -1,7 +1,7 @@
 ---
 id: skill-8-ascent-trajectory-e0899e4ffb
 purpose: 8 ascent trajectory
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-orbital-mechanics-and-ascent/SKILL.md
+source: plugins/rocket-science/skills/rocket-orbital-mechanics-and-ascent/SKILL.md
 requires: ["skill-7-orbital-mechanics-3109771761"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-core-principle-1af8bb4b9f
 purpose: core principle
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: []
 links: ["skill-version-reality-as-of-june-2026-f687461bba"]
 ---

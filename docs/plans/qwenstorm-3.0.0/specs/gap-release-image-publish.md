@@ -2,7 +2,7 @@
 ci(release): every release pushes the contract-tested multi-arch runnable image to ghcr.io
 
 ## Why
-Sub-doctrine 2.b (`src/vibey_tools/gh/docs/doctrines.md:30`): "a release is not finished when
+Sub-doctrine 2.b (`docs/governance/doctrines.md:30`): "a release is not finished when
 the canonical index has the artifact; it is finished when every channel that carries the
 project has it." ADR-0019's first consequence (`docs/architecture/decisions/0019-installable-wherever-its-users-are.md:112-113`)
 is "OCI image to `ghcr.io`. Already built and contract-tested; only publishing is missing."

@@ -1,7 +1,7 @@
 ---
 id: skill-7-cache-coherence-d30980d133
 purpose: 7 cache coherence
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
 requires: ["skill-6-cache-organization-373d70d3a8"]
 links: ["skill-8-memory-consistency-models-70d54fc854"]
 ---

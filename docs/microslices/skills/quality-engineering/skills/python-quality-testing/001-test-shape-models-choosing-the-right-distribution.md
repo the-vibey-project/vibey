@@ -1,7 +1,7 @@
 ---
 id: skill-test-shape-models-choosing-the-right-distribution-8c550ebcea
 purpose: test shape models choosing the right distribution
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: []
 links: ["skill-smurf-evaluating-test-portfolio-health-e5e2ac8235"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-sprs-score-system-2a42f8675e
 purpose: sprs score system
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-the-14-control-families-ad18b18d3c"]
 links: ["skill-self-assessment-methodology-8c70848f7c"]
 ---

@@ -2,10 +2,10 @@
 feat(vibey-gh): the merge train, the review commands and promotion record their duration and outcome
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) measures every lane; the merge
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) measures every lane; the merge
 train, the review gate and promotion are the delivery lanes vibey-gh runs, and today they record
 nothing. Every vibey-gh command is dispatched at one line, `return int(args.func(args))`
-(`src/vibey_tools/gh/vibey_gh/cli.py:1882-1883`), after `parse_args` has set `args.cmd`
+(`src/vibey/cli/gh/cli.py:1882-1883`), after `parse_args` has set `args.cmd`
 (`:1247`) and, for `pr-automation`, `args.action` (`:1313`). Timing the measured commands there,
 and appending each measurement to the log of lane `gap-measure-gh-1`, measures them all without
 touching `merge_train`, `pr_automation`, `local_review` or `promote`. #134's feasibility probes
@@ -16,13 +16,13 @@ Where the log lives is a declared key (12.c, `:455`): `[measure] log` in `.vibey
 default `.vibey/measurements.jsonl`, overridden by `VIBEY_MEASURE_LOG`.
 
 ## Required behaviour
-1. `src/vibey_tools/gh/vibey_gh/config.py`: `GhConfig` gains, after `estimate` (`:1511`), with a
+1. `src/vibey/infrastructure/gh/config.py`: `GhConfig` gains, after `estimate` (`:1511`), with a
    one-line comment "where `vibey-gh` appends its measurements (8.g); repository-relative",
    `measurement_log: str = ".vibey/measurements.jsonl"`; `load_config`'s `GhConfig(...)` call
    (ends `:1958`) passes `measurement_log=str(data.get("measure", {}).get("log",
    ".vibey/measurements.jsonl"))`. `GhConfig.__post_init__` (`config.py:1546`) raises
    `ValueError("measure.log must be a non-empty path")` when it is empty or only whitespace.
-2. New `src/vibey_tools/gh/vibey_gh/command_meter.py`:
+2. New `src/vibey/infrastructure/gh/command_meter.py`:
    - `MEASURED_COMMANDS: Final = frozenset({"merge-train", "local-review", "pr-automation", "promote"})`,
      `MEASURE_LOG_ENV: Final = "VIBEY_MEASURE_LOG"`.
    - `class CommandMeter(CommandMeterInterface)`: `__init__(self, *, path: Path, log:
@@ -51,7 +51,7 @@ default `.vibey/measurements.jsonl`, overridden by `VIBEY_MEASURE_LOG`.
      `f"vibey-gh: measurement not recorded: {exc}\n"` to `stderr` and never changes the
      command's result — a delivery command does not fail because its log could not be written,
      and the omission is still said aloud (7.c).
-3. New `src/vibey_tools/gh/vibey_gh/interfaces/command_meter_interface.py`:
+3. New `src/vibey/infrastructure/gh/interfaces/command_meter_interface.py`:
    `CommandMeterInterface` (`run`).
 4. `cli.py` `main` (`:1882-1883`) becomes:
    ```python
@@ -61,7 +61,7 @@ default `.vibey/measurements.jsonl`, overridden by `VIBEY_MEASURE_LOG`.
        return meter.run(args.cmd, getattr(args, "action", None), lambda: int(args.func(args)))
    return int(args.func(args))
    ```
-5. `src/vibey_tools/gh/test/conftest.py`: a second autouse fixture beside
+5. `tests/infrastructure/gh/conftest.py`: a second autouse fixture beside
    `_no_ambient_actions_env` (`:43-48`), `_measurements_stay_in_tmp(monkeypatch, tmp_path)`,
    which does `monkeypatch.setenv("VIBEY_MEASURE_LOG", str(tmp_path / "measurements.jsonl"))`,
    so no test ever writes a log into the working tree.
@@ -69,7 +69,7 @@ default `.vibey/measurements.jsonl`, overridden by `VIBEY_MEASURE_LOG`.
 ## Where to change
 - `vibey_gh/config.py`, `vibey_gh/cli.py` (both `edit_file`), `test/conftest.py`.
 - New `vibey_gh/command_meter.py`, `vibey_gh/interfaces/command_meter_interface.py`.
-- New `test/test_command_meter.py` (all under `src/vibey_tools/gh/`). Its log is a plain class
+- New `test/test_command_meter.py` (all under `src/vibey/infrastructure/gh/`). Its log is a plain class
   implementing `MeasurementLogInterface` that keeps payloads in a list (or raises on demand).
 
 ## Acceptance criteria
@@ -87,7 +87,7 @@ default `.vibey/measurements.jsonl`, overridden by `VIBEY_MEASURE_LOG`.
       `.vibey/measurements.jsonl` after the suite runs.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_command_meter.py`:
+`tests/infrastructure/gh/test_command_meter.py`:
 - `test_a_successful_command_is_measured_ok`
 - `test_a_nonzero_exit_is_measured_failed_with_its_action`
 - `test_exceptions_interrupts_and_exits_are_measured_and_reraised` (parametrized)
@@ -98,8 +98,8 @@ default `.vibey/measurements.jsonl`, overridden by `VIBEY_MEASURE_LOG`.
 - `test_the_meter_satisfies_its_interface`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git status --porcelain | grep -c "measurements.jsonl" | grep -qx 0

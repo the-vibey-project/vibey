@@ -19,14 +19,14 @@ shorthand; `--sparse` narrows the checkout, it does not move the manifest.
 
 ADR-0021 absorbed `vibey-skills` (127 plugins, 644 skills) and `vibey-gh` (four plugins)
 into this tree as workspace members, and each kept its manifest where its own PyPI package
-expects it: `src/vibey_tools/skills/.claude-plugin/marketplace.json` and
-`src/vibey_tools/gh/.claude-plugin/marketplace.json`. The root had nothing, so the
+expects it: `src/vibey/infrastructure/skills/.claude-plugin/marketplace.json` and
+`src/vibey/infrastructure/gh/.claude-plugin/marketplace.json`. The root had nothing, so the
 shorthand failed with `the-vibey-project/vibey: no readable .claude-plugin/marketplace.json`,
 and the documented workaround (`uvx vibey-skills marketplace`, then adding the printed path)
 reached only the skills half.
 
 Two facts of the consumer shape the answer. Relative plugin sources resolve against the
-marketplace root — the directory holding `.claude-plugin/` — so `./src/vibey_tools/skills/plugins/x`
+marketplace root — the directory holding `.claude-plugin/` — so `./plugins/x`
 is a valid source from the repository root, and `../` is refused. And Claude Code registers
 **one marketplace per name per user**: a root manifest named `vibey-skills` would collide,
 for anyone who had already registered the packaged one, with the manifest PyPI still ships.
@@ -58,8 +58,13 @@ not a root-level script's.
 
 **A name of its own.** The one-per-name rule makes `vibey` the only name that lets the
 repository marketplace and the packaged `vibey-skills` marketplace be registered side by
-side. `<plugin>@vibey` is what the README teaches; `<plugin>@vibey-skills` remains the
-packaged route.
+side. `<plugin>@vibey` is what the README teaches. *Amended by SP-LOOPS Phase 3c (operator
+ruling OR-4, 2026-11-23):* the wheel no longer ships the skills tenant's own `vibey-skills`
+manifest. It ships `[marketplace] packaged`, a second rendering of this root manifest with every
+source flattened to `./plugins/<folder>`, under the root's name `vibey` and with all of the
+root's plugins (157 then, including the four `vibey-gh-*` ones). So `<plugin>@vibey` is the
+route from an install too, and `<plugin>@vibey-skills` resolves only for a marketplace added
+from the skills tenant's own folder in a checkout, whose manifest is unchanged.
 
 **Containment is checked, not assumed.** Every rewritten source must start with `./`, carry
 no `..` and no backslash, and resolve to a directory holding `.claude-plugin/plugin.json`

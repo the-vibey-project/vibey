@@ -1,7 +1,7 @@
 ---
 id: skill-1-sampling-and-quantization-cb9dfd8f79
 purpose: 1 sampling and quantization
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
+source: plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
 requires: ["skill-0-routing-91d6f0b8db"]
 links: ["skill-2-the-frequency-domain-8aebb3502f"]
 ---

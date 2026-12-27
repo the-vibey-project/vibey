@@ -1,7 +1,7 @@
 ---
 id: skill-overview-what-these-four-phases-accomplish-49c8e87060
 purpose: overview what these four phases accomplish
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
 requires: []
 links: ["skill-phase-10-hub-architecture-4ca884051a"]
 ---

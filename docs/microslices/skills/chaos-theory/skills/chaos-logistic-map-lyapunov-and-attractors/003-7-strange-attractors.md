@@ -1,7 +1,7 @@
 ---
 id: skill-7-strange-attractors-4af5da0741
 purpose: 7 strange attractors
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
+source: plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
 requires: ["skill-6-lyapunov-exponents-adba4fd18f"]
 links: ["skill-8-routes-to-chaos-d4c54ac808"]
 ---

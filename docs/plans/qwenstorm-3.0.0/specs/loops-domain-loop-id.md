@@ -4,7 +4,7 @@ feat(domain): the two loops as a vocabulary, and loop membership derived from th
 ADR-0046 lane L01 (slug `loops-domain-loop-id`).
 
 ## Why
-- **The law.** Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) says the family
+- **The law.** Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) says the family
   runs **exactly two loops**, `sovereignloop` and `paidloop`, and that the outer rotation layer
   chooses `sovereignloop` by default, always (8.a, `:99-118`). 8.b (`:127-134`) makes `claudeloop`
   paidloop's default adapter.

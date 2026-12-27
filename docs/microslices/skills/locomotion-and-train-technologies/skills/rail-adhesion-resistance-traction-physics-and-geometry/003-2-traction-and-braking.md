@@ -1,7 +1,7 @@
 ---
 id: skill-2-traction-and-braking-6cc50082ed
 purpose: 2 traction and braking
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
 requires: ["skill-1-adhesion-and-resistance-c0a0e6d6f5"]
 links: ["skill-3-the-wheel-rail-interface-2b8fe97ba9"]
 ---

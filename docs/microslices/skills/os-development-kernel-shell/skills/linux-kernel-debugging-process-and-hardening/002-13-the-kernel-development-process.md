@@ -1,7 +1,7 @@
 ---
 id: skill-13-the-kernel-development-process-bdd52622a5
 purpose: 13 the kernel development process
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-debugging-process-and-hardening/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-debugging-process-and-hardening/SKILL.md
 requires: ["skill-12-debugging-and-observability-65da5206a8"]
 links: ["skill-14-security-and-hardening-434cf64a8e"]
 ---

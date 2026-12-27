@@ -1,7 +1,7 @@
 ---
 id: skill-3-consensus-mechanisms-how-the-network-agrees-8f3dd61f03
 purpose: 3 consensus mechanisms how the network agrees
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-consensus-and-finality/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-consensus-and-finality/SKILL.md
 requires: []
 links: []
 ---

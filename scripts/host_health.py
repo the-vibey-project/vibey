@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The health of the machine vibey and krypton run on, and how long until it needs replacing.
+"""The health of the machine vibey runs on, and how long until it needs replacing.
 
     python scripts/host_health.py measure      # probe this host, append to its own record
     python scripts/host_health.py forecast     # print this host's forecast from its record

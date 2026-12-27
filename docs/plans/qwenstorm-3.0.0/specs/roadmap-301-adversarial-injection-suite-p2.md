@@ -9,7 +9,7 @@ loses uncommitted changes", `FS_ROOT_RM` "Destructive root / home recursive dele
 `scan_command` (`:93-101`) "Scans a command string or argv sequence against destructive rules".
 Probed on the integration tree (2026-09-22): `git -C /repo reset --hard`, `rm -r -f /` and
 `rm -rf $HOME` pass the guard; `echo reboot later` is blocked (fail-closed over-match). 10.f
-(`src/vibey_tools/gh/docs/doctrines.md:419`): the suite states exactly what the guard does. Tests only.
+(`docs/governance/doctrines.md:419`): the suite states exactly what the guard does. Tests only.
 
 ## Required behaviour
 New `tests/domain/test_adversarial_command_guard.py` (provenance header copied from

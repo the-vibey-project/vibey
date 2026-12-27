@@ -2,7 +2,7 @@
 feat(ledger): every engine health or circuit transition is an EngineHealthChanged event, written in the upsert's transaction
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks for every "capacity signal"
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks for every "capacity signal"
 and "decision". An engine's circuit opening on a capacity rejection, half-opening for a probe,
 closing on a success, or losing its conformance is what every later selection rests on, but it
 is only a row update: `PostgresEngineHealthRepository.upsert`

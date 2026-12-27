@@ -1,7 +1,7 @@
 ---
 id: skill-2-choosing-a-destination-6c7e29717a
 purpose: 2 choosing a destination
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
 requires: ["skill-1-what-kind-of-trip-54deda4169"]
 links: ["skill-3-constraints-first-planning-62ac586a8d"]
 ---

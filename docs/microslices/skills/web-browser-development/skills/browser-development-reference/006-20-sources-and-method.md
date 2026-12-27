@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-451c88ada2
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-development-reference/SKILL.md
+source: plugins/web-browser-development/skills/browser-development-reference/SKILL.md
 requires: ["skill-19-quick-reference-184e7caa88"]
 links: []
 ---

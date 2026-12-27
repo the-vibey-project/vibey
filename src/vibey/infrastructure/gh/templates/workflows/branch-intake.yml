@@ -1,0 +1,87 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+name: Branch intake
+
+# A published topic branch without an open PR gets one draft PR. This intentionally runs
+# on every push: a branch name may be reused after its previous PR was merged, and a
+# historical closed PR must never suppress intake for the new exact-head lineage.
+on:
+  push:
+    branches-ignore:
+      - __VIBEY_GH_INTEGRATION_BRANCH__
+      - __VIBEY_GH_RELEASE_BRANCH__
+      - "vibey-gh/repair/**"
+      # Issue automation opens its own linked pull request; intake must not race it.
+      - "__VIBEY_GH_ISSUE_BRANCH_PREFIX__/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: branch-intake-${{ github.repository }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Open draft pull request
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The pushed branch is never checked out or installed: this job holds a token that
+      # writes pull requests, so its tooling comes from the default branch.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install the tooling
+        run: |
+          set -euo pipefail
+          # Where this repository keeps its own copy of the tooling, from
+          # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
+          self="__VIBEY_GH_SELF_SOURCE__"
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
+          if [ -n "$self" ]; then
+            python -m pip install --quiet -e "$self"
+          else
+            python -m pip install --quiet vibey-engine
+          fi
+      - name: Create exactly one draft PR
+        env:
+          # GitHub commonly disables "Allow Actions to create pull requests". The
+          # existing automation token is the trusted fallback in that configuration.
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.ref_name }}
+          BASE_REF: __VIBEY_GH_INTEGRATION_BRANCH__
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          title=${HEAD_MESSAGE%%$'\n'*}
+          body=$'Automatically opened as a draft for the new branch.\n\nVibey GH will mark this PR ready only after all configured scans pass for its exact current head.'
+          # A released vibey-gh may predate the `forge` verbs (#2641). Calling them there
+          # would keep this job red until a promotion, so it asks first (#2710).
+          if vibey-gh forge change-request create --help >/dev/null 2>&1; then
+            existing=$(vibey-gh forge change-request find --repo "$REPO" --head "$HEAD_REF" \
+              --limit 1000)
+            if [ -n "$existing" ]; then
+              echo "PR #${existing} already tracks ${HEAD_REF}; no-op"
+              exit 0
+            fi
+            vibey-gh forge change-request create --repo "$REPO" --draft --base "$BASE_REF" \
+              --head "$HEAD_REF" --title "$title" --body "$body"
+          else
+            # bootstrap-fallback: begin
+            existing=$(gh pr list --repo "$REPO" --state open --head "$HEAD_REF" \
+              --json number,headRefOid --jq '.[0].number // empty')
+            if [ -n "$existing" ]; then
+              echo "PR #${existing} already tracks ${HEAD_REF}; no-op"
+              exit 0
+            fi
+            gh pr create --repo "$REPO" --draft --base "$BASE_REF" --head "$HEAD_REF" \
+              --title "$title" --body "$body"
+            # bootstrap-fallback: end
+          fi

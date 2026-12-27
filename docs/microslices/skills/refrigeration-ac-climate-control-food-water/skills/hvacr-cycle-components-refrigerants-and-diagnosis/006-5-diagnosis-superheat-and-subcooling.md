@@ -1,7 +1,7 @@
 ---
 id: skill-5-diagnosis-superheat-and-subcooling-d3c61b8593
 purpose: 5 diagnosis superheat and subcooling
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
 requires: ["skill-4-charge-evacuation-and-leaks-3e9e5ac36a"]
 links: ["skill-6-other-cooling-approaches-7918990085"]
 ---

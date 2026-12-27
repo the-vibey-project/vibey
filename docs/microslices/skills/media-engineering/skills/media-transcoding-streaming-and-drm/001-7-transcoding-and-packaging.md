@@ -1,7 +1,7 @@
 ---
 id: skill-7-transcoding-and-packaging-e3585de057
 purpose: 7 transcoding and packaging
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-transcoding-streaming-and-drm/SKILL.md
+source: plugins/media-engineering/skills/media-transcoding-streaming-and-drm/SKILL.md
 requires: []
 links: ["skill-8-streaming-delivery-2380b0317f"]
 ---

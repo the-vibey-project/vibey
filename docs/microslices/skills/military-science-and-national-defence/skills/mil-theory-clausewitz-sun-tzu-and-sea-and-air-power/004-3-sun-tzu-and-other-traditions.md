@@ -1,7 +1,7 @@
 ---
 id: skill-3-sun-tzu-and-other-traditions-8c14602d3e
 purpose: 3 sun tzu and other traditions
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-theory-clausewitz-sun-tzu-and-sea-and-air-power/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-theory-clausewitz-sun-tzu-and-sea-and-air-power/SKILL.md
 requires: ["skill-2-clausewitz-fdfc7d179d"]
 links: ["skill-4-sea-and-air-power-b5f87ad32b"]
 ---

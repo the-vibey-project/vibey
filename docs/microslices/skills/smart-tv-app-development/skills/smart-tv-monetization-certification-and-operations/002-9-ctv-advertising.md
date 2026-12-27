@@ -1,7 +1,7 @@
 ---
 id: skill-9-ctv-advertising-3d5d66ee1f
 purpose: 9 ctv advertising
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
 requires: ["skill-8-monetization-942c9328b2"]
 links: ["skill-10-certification-and-submission-ef44880496"]
 ---

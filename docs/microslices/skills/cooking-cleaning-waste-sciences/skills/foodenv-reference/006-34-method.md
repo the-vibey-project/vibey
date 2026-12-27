@@ -1,7 +1,7 @@
 ---
 id: skill-34-method-28a2fd4aa5
 purpose: 34 method
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
 requires: ["skill-33-quick-reference-1a4bbd8c19"]
 links: []
 ---

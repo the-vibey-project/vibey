@@ -117,6 +117,11 @@ Run these from a checkout of this repository on `develop`, so `vibey-gh` reads i
    `uv run vibey-gh runner install --load` does steps 4 and 6 together, and exits non-zero
    if launchd refuses to load the agent.
 
+   On Linux, `runner install` writes a systemd user service to `[runners] systemd_user_dir`
+   instead, and step 6 is the printed `systemctl --user daemon-reload` and `enable --now`
+   commands. Run `loginctl enable-linger "$USER"` too, or the service stops at logout.
+   `runner cleanup` does not look for stray systemd units.
+
    The two manual commands above race: `bootout` returns while launchd is still stopping the
    old supervisor (it removes the egress gate and reaps its runners), and a `bootstrap` in that
    window fails with exit 5, "Input/output error". `--load` waits for the label to disappear and
@@ -321,4 +326,4 @@ three files `install` wrote; it also unloads the heartbeat timer and moves its p
 Edit `[runners]` (or `[pr_automation.fallback]`) in a pull request, then after it merges
 repeat steps 4 and 6. `uv run vibey-gh runner check` reports a host that has not caught up
 as `drift:`. The supervisor, Dockerfile and entrypoint templates live in
-`src/vibey_tools/gh/vibey_gh/templates/runner/`. Do not edit the installed copies.
+`src/vibey/infrastructure/gh/templates/runner/`. Do not edit the installed copies.

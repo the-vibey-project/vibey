@@ -1,7 +1,7 @@
 ---
 id: skill-key-caveats-0f4a556dfd
 purpose: key caveats
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-workflow-inception-to-publication-1dc1d45a13"]
 links: []
 ---

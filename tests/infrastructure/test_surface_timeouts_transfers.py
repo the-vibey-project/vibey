@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 
 from tests.fakes.recording_opener import RecordingOpener
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.files.nextcloud import NextcloudFilesAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.garage_blob_adapter import GarageBlobAdapter
+from vibey.infrastructure.engine.services.nextcloud_files_adapter import NextcloudFilesAdapter
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
 
 
 async def _nextcloud(adapter: NextcloudFilesAdapter) -> None:
@@ -74,4 +74,4 @@ def test_each_adapter_defaults_to_the_surface_timeout(name: str) -> None:
     adapter_type, args, replies, exercise = CASES[name]
     opener = RecordingOpener(*replies)
     asyncio.run(exercise(adapter_type(**args, opener=opener)))
-    assert opener.timeouts == [DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS] * len(replies)
+    assert opener.timeouts == [Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS] * len(replies)

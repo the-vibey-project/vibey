@@ -1,7 +1,7 @@
 ---
 id: skill-30a-deal-stress-template-5-minutes-6c5f398d7c
 purpose: 30a deal stress template 5 minutes
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
+source: plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
 requires: ["skill-30-fraud-scams-bias-and-ethics-f04fc56bf6"]
 links: []
 ---

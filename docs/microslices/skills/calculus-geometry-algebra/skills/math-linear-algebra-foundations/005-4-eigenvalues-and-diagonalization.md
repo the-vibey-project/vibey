@@ -1,7 +1,7 @@
 ---
 id: skill-4-eigenvalues-and-diagonalization-4c3694220f
 purpose: 4 eigenvalues and diagonalization
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
 requires: ["skill-3-determinants-9ef9f4bda0"]
 links: []
 ---

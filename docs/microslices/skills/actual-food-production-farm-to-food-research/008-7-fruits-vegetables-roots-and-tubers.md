@@ -1,7 +1,7 @@
 ---
 id: skill-7-fruits-vegetables-roots-and-tubers-c0d252fc64
 purpose: 7 fruits vegetables roots and tubers
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-6-oilseeds-pulses-and-plant-proteins-a233e98c31"]
 links: ["skill-8-dairy-production-and-processing-7131b35660"]
 ---

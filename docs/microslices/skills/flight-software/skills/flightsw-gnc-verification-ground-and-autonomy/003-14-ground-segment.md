@@ -1,7 +1,7 @@
 ---
 id: skill-14-ground-segment-6abbbf1445
 purpose: 14 ground segment
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
+source: plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
 requires: ["skill-13-verification-and-validation-d6a52a674f"]
 links: ["skill-15-autonomy-and-onboard-ai-86c34ad723"]
 ---

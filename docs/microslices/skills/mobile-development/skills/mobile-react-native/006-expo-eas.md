@@ -1,7 +1,7 @@
 ---
 id: skill-expo-eas-69db33dbb0
 purpose: expo eas
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-testing-edea250b0b"]
 links: ["skill-azure-integration-auth-d34b7603cd"]
 ---

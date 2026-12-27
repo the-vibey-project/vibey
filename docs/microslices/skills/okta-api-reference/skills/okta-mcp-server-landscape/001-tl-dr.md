@@ -1,7 +1,7 @@
 ---
 id: skill-tl-dr-00d59351ef
 purpose: tl dr
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
+source: plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
 requires: []
 links: ["skill-official-server-okta-okta-mcp-server-6770c465f6"]
 ---

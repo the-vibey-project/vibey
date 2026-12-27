@@ -1,7 +1,7 @@
 ---
 id: skill-2-firmware-programming-models-8ca77c9d31
 purpose: 2 firmware programming models
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-silicon-and-firmware-models/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-silicon-and-firmware-models/SKILL.md
 requires: ["skill-1-silicon-memory-and-peripherals-73dbb370c6"]
 links: []
 ---

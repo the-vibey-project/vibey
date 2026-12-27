@@ -1,7 +1,7 @@
 ---
 id: skill-16-active-learning-and-the-dmta-loop-fe0fe4522c
 purpose: 16 active learning and the dmta loop
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
 requires: ["skill-15-generative-models-52158818bf"]
 links: ["skill-17-benchmarks-91610af8a3"]
 ---

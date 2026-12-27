@@ -7,7 +7,7 @@ Issue #136 (rewrite: `issue-audit/updates/136.md`, "Proposed child issues" 3, sl
 the head SHAs of captured change requests, so the walk stays proportional". Today both are
 excluded: `("check-run", "Check runs belong to commits.")` and
 `("commit-status", "Commit statuses belong to commits.")`
-(`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:149-150` at integration `4317cff6`).
+(`src/vibey/infrastructure/gh/forge_snapshot.py:149-150` at integration `4317cff6`).
 
 The pattern to copy already exists: reviews are listed once per change request, from the one
 cached walk of change requests (`_reviews`, `forge_snapshot.py:281-309`, reusing
@@ -18,12 +18,12 @@ page objects, which `_listing` (`:241-250`) refuses; a small wrapped-listing rea
 `filter=all` is passed because the endpoint's default returns only the latest run per name.
 
 Ratified law: 7.c, the ledger holds "as much of what happened as can be recorded"
-(`src/vibey_tools/gh/docs/doctrines.md:82-91`); 10.f, "could not look" is never "nothing
+(`docs/governance/doctrines.md:82-91`); 10.f, "could not look" is never "nothing
 there" (`doctrines.md:419`); 9.b (`doctrines.md:349`). No host-specific code: the suite runs
 unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
 
 ## Required behaviour
-All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise. This lane runs
+All in `src/vibey/infrastructure/gh/forge_snapshot.py` unless named otherwise. This lane runs
 after `roadmap-136-capture-repo-metadata`; every anchor below is text, not a line number.
 1. After `_MAX_PER_PAGE = 100` add `_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")`.
 2. `CLASSES`: replace the three lines `)\n\nEXCLUDED: tuple[tuple[str, str], ...] = (` with
@@ -119,7 +119,7 @@ after `roadmap-136-capture-repo-metadata`; every anchor below is text, not a lin
                items.extend(found)
            return self._observed(spec, items, pulls.high_water)
    ```
-6. `src/vibey_tools/gh/docs/forge-snapshot.md` (rows only; the schema-document test,
+6. `docs/gh/forge-snapshot.md` (rows only; the schema-document test,
    `test/test_forge_snapshot.py:1143-1153`, owns them):
    - replace `\n\nA few things about GitHub that the files keep rather than hide:` with a
      newline, these two rows, and the same text:
@@ -132,9 +132,9 @@ after `roadmap-136-capture-repo-metadata`; every anchor below is text, not a lin
      and `| `commit-status` | Commit statuses belong to commits, and are listed one commit at a time. |`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 1-5).
-- `src/vibey_tools/gh/docs/forge-snapshot.md` (behaviour 6, four rows only).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py` — fixture edits, then append the tests.
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 1-5).
+- `docs/gh/forge-snapshot.md` (behaviour 6, four rows only).
+- `tests/infrastructure/gh/test_forge_snapshot.py` — fixture edits, then append the tests.
   Each anchor is unique; use `edit_file`:
   1. `World` fields: directly above `\n    @classmethod\n    def seeded(cls, per_page: int = 100) -> World:` insert
      `    check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)` and
@@ -204,7 +204,7 @@ after `roadmap-136-capture-repo-metadata`; every anchor below is text, not a lin
      `    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")` with
      `        "check-run": (1, 0, 1),\n        "commit-status": (1, 0, 1),\n    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")`.
   Change no other existing test.
-- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey_tools/gh`.
+- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey/infrastructure/gh`.
 
 ## Acceptance criteria
 - [ ] `check-run` and `commit-status` are captured classes, gone from `EXCLUDED`, and in the
@@ -215,12 +215,12 @@ after `roadmap-136-capture-repo-metadata`; every anchor below is text, not a lin
 - [ ] One walk of the change requests serves change-request, review, check-run and commit-status.
 - [ ] A missing head sha, an unlistable change request walk, and a failed or malformed listing
       are each `could-not-look` with the exact message, and nothing is written.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`, after `HEAD = "a" * 40`:
+Append to `tests/infrastructure/gh/test_forge_snapshot.py`, after `HEAD = "a" * 40`:
 - `test_check_runs_and_statuses_are_read_for_each_change_request_head` —
   `capture(classes=["check-run", "commit-status"])`: the payloads of `check-run.jsonl` equal
   `world.check_runs[HEAD]`, those of `commit-status.jsonl` equal `world.statuses[HEAD]`, and
@@ -252,7 +252,7 @@ Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`, after `HEAD = "a" * 
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

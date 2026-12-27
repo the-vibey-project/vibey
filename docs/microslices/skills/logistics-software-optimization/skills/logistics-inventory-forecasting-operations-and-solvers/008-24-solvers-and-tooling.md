@@ -1,7 +1,7 @@
 ---
 id: skill-24-solvers-and-tooling-4da5bc1f83
 purpose: 24 solvers and tooling
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
 requires: ["skill-23-dynamic-and-stochastic-605f48defd"]
 links: []
 ---

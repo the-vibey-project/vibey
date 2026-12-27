@@ -1,7 +1,7 @@
 ---
 id: skill-5-automation-and-robotics-013410ef18
 purpose: 5 automation and robotics
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-4-precision-agriculture-76418eaf47"]
 links: ["skill-6-artificial-intelligence-and-farm-software-fa7de20650"]
 ---

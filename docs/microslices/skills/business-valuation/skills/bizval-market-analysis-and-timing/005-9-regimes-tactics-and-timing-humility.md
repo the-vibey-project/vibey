@@ -1,7 +1,7 @@
 ---
 id: skill-9-regimes-tactics-and-timing-humility-08601a3a20
 purpose: 9 regimes tactics and timing humility
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
+source: plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
 requires: ["skill-8-segmentation-never-average-across-segments-c107d92e44"]
 links: ["skill-9a-market-diagnosis-template-one-paragraph-272f4401da"]
 ---

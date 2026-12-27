@@ -13,25 +13,21 @@ NO_PLURAL_SELF = "for yourself alone"
 THINKING_CHANNEL = "hidden thinking and reasoning channel"
 RUNTIME_BOUNDARIES = (
     "scripts/continuation_prompts.py",
-    "src/vibey/infrastructure/engines/ollama_chat.py",
-    "src/vibey/infrastructure/engines/loop_process_adapter.py",
-    "src/vibey_runners/claude/src/claudeloop/infrastructure/agent/options.py",
-    "src/vibey_runners/codex/src/codexloop/application/runner.py",
-    "src/vibey_runners/qwen/src/qwenloop/application/runner.py",
-    "src/vibey_tools/gh/vibey_gh/local_review.py",
+    "src/vibey/infrastructure/engine/services/ollama_chat.py",
+    "src/vibey/infrastructure/engine/services/loop_process_adapter.py",
+    "src/vibey/infrastructure/claudeloop/services/options.py",
+    "src/vibey/application/codexloop/services/runner_support.py",
+    "src/vibey/application/qwenloop/services/autonomous_runner.py",
+    "src/vibey/infrastructure/gh/services/local_review.py",
 )
 WORKFLOW_PROMPTS = (
     ".github/workflows/pr-review.yml",
-    "src/vibey_tools/gh/.github/workflows/conversation.yml",
-    "src/vibey_tools/gh/.github/workflows/documentation.yml",
-    "src/vibey_tools/gh/.github/workflows/issue-automation.yml",
-    "src/vibey_tools/gh/.github/workflows/pr-review.yml",
-    "src/vibey_tools/gh/.github/workflows/release-repair.yml",
-    "src/vibey_tools/gh/vibey_gh/templates/workflows/conversation.yml",
-    "src/vibey_tools/gh/vibey_gh/templates/workflows/documentation.yml",
-    "src/vibey_tools/gh/vibey_gh/templates/workflows/issue-automation.yml",
-    "src/vibey_tools/gh/vibey_gh/templates/workflows/pr-review.yml",
-    "src/vibey_tools/gh/vibey_gh/templates/workflows/release-repair.yml",
+    ".github/workflows/pr-review.yml",
+    "src/vibey/infrastructure/gh/templates/workflows/conversation.yml",
+    "src/vibey/infrastructure/gh/templates/workflows/documentation.yml",
+    "src/vibey/infrastructure/gh/templates/workflows/issue-automation.yml",
+    "src/vibey/infrastructure/gh/templates/workflows/pr-review.yml",
+    "src/vibey/infrastructure/gh/templates/workflows/release-repair.yml",
 )
 
 

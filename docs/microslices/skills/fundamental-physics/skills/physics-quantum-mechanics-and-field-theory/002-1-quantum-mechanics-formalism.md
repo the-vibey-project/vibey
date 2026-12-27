@@ -1,7 +1,7 @@
 ---
 id: skill-1-quantum-mechanics-formalism-224b6e7506
 purpose: 1 quantum mechanics formalism
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
+source: plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
 requires: ["skill-0-routing-6f61860dc1"]
 links: ["skill-2-solved-systems-and-structure-1c9821f41d"]
 ---

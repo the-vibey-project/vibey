@@ -11,13 +11,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.state_sync import StateRemote
-from vibey.domain.errors import VibeyError
-from vibey.domain.state_sync import RemoteHead, RemoteMoved
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.state.gh_state_remote import MESSAGE, GhStateError, GhStateRemote
-from vibey.infrastructure.state.settings import StateSyncSettings
-from vibey.infrastructure.workflows.gh_workflows import GhCliSubprocessExecutor
+from vibey.application.engine.services.interfaces.state_remote_interface import StateRemoteInterface
+from vibey.domain.engine.models.remote_head import RemoteHead
+from vibey.domain.engine.models.remote_moved import RemoteMoved
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.gh_state_error import GhStateError
+from vibey.infrastructure.engine.models.state_sync_settings import StateSyncSettings
+from vibey.infrastructure.engine.services.gh_cli_subprocess_executor import GhCliSubprocessExecutor
+from vibey.infrastructure.engine.services.gh_state_remote import GhStateRemote
 
 SETTINGS = StateSyncSettings(repository="o/r")
 DATA = b"VBYSTAT1 sealed bytes \x00\xff"
@@ -106,7 +108,7 @@ def writes() -> dict[tuple[str, str], CommandResult]:
 
 
 def test_the_remote_satisfies_its_interface() -> None:
-    assert isinstance(remote(FakeGh()), StateRemote)
+    assert isinstance(remote(FakeGh()), StateRemoteInterface)
     assert issubclass(GhStateError, VibeyError)
     assert isinstance(GhStateRemote(SETTINGS, "o/r")._executor, GhCliSubprocessExecutor)
 
@@ -265,7 +267,11 @@ async def test_the_first_push_makes_blob_tree_commit_and_branch() -> None:
     assert fake.body("POST", "git/trees") == {
         "tree": [{"path": "state.vibey", "mode": "100644", "type": "blob", "sha": "b9"}]
     }
-    assert fake.body("POST", "git/commits") == {"message": MESSAGE, "tree": "t9", "parents": []}
+    assert fake.body("POST", "git/commits") == {
+        "message": GhStateRemote.MESSAGE,
+        "tree": "t9",
+        "parents": [],
+    }
     assert fake.body("POST", "git/refs") == {"ref": "refs/heads/vibey-state", "sha": "c9"}
     # Every body went through a file that no longer exists.
     assert len(fake.inputs) == 4
@@ -280,7 +286,11 @@ async def test_a_push_onto_a_parent_moves_the_branch_without_force() -> None:
     fake = FakeGh(answers)
     assert await remote(fake, settings).push(DATA, "c1") == "c9"
     assert [(m, p) for m, p, _ in fake.calls][-1] == ("PATCH", "git/refs/heads/state")
-    assert fake.body("POST", "git/commits") == {"message": MESSAGE, "tree": "t9", "parents": ["c1"]}
+    assert fake.body("POST", "git/commits") == {
+        "message": GhStateRemote.MESSAGE,
+        "tree": "t9",
+        "parents": ["c1"],
+    }
     assert fake.body("POST", "git/trees") == {
         "tree": [{"path": "db.sealed", "mode": "100644", "type": "blob", "sha": "b9"}]
     }

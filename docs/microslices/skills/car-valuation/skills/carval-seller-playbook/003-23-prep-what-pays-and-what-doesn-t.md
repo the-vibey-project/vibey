@@ -1,7 +1,7 @@
 ---
 id: skill-23-prep-what-pays-and-what-doesn-t-68545df732
 purpose: 23 prep what pays and what doesn t
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
 requires: ["skill-22-choosing-the-channel-and-setting-the-price-0cbed304af"]
 links: ["skill-24-the-sale-process-safety-and-paperwork-d568632b0a"]
 ---

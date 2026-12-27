@@ -1,7 +1,7 @@
 ---
 id: skill-13-multiple-access-cff0c792f0
 purpose: 13 multiple access
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
 requires: ["skill-12-coding-and-retransmission-1bc572f0c9"]
 links: ["skill-14-sdr-and-iq-sampling-6577dfeb0e"]
 ---

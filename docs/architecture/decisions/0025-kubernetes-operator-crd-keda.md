@@ -1,6 +1,6 @@
 # 0025 — Kubernetes: a chart, KEDA on claimable work, and an operator that never grows its own logic
 
-**Status:** accepted; one Consequences clause outdated by ADR-0037 · **Date:** 2026-08-21 (PRs #73 and #76; recorded 2026-09-15) · **Extends:** ADR-0002, ADR-0009
+**Status:** accepted; one Consequences clause outdated by ADR-0037 · **Date:** 2026-08-21 (PRs #73 and #76; recorded 2026-09-15) · **Extends:** ADR-0002, ADR-0009 · **Amended by:** ADR-0044 §12 (the autoscaling trigger; ADR-0044 is itself still proposed)
 
 > Status note (2026-09-18): the decision stands in full. One sentence of
 > *Consequences* no longer holds — "Engines do not ship in the image".

@@ -1,7 +1,7 @@
 ---
 id: skill-3-using-bitcoin-well-aae06dc179
 purpose: 3 using bitcoin well
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: ["skill-2-protocol-mechanics-that-matter-5a07c6ec5c"]
 links: ["skill-4-the-lightning-network-payments-layer-2d4ceb5891"]
 ---

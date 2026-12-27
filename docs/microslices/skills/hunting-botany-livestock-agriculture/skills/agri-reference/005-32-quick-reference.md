@@ -1,7 +1,7 @@
 ---
 id: skill-32-quick-reference-ac578f28ee
 purpose: 32 quick reference
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
 requires: ["skill-31-books-a239dab2f4"]
 links: ["skill-33-method-a31837ea6b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-key-research-citations-f0447d1805
 purpose: key research citations
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-the-roi-calculation-both-sides-7a1b4d60f4"]
 links: ["skill-quick-reference-the-knowledge-first-principle-4c577155e8"]
 ---

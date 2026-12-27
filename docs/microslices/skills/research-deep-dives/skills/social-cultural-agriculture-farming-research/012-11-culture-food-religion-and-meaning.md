@@ -1,7 +1,7 @@
 ---
 id: skill-11-culture-food-religion-and-meaning-34ee4f8765
 purpose: 11 culture food religion and meaning
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-10-rural-community-systems-7e2cab2ff6"]
 links: ["skill-12-markets-institutions-and-value-chains-ab95ba90a7"]
 ---

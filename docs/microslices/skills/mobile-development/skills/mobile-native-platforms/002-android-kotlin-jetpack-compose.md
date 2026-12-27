@@ -1,7 +1,7 @@
 ---
 id: skill-android-kotlin-jetpack-compose-34507e7782
 purpose: android kotlin jetpack compose
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-native-platforms/SKILL.md
+source: plugins/mobile-development/skills/mobile-native-platforms/SKILL.md
 requires: ["skill-ios-swift-swiftui-555b4d2b3d"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-56841de476
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-platforms-and-10-foot-ui/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-platforms-and-10-foot-ui/SKILL.md
 requires: []
 links: ["skill-1-the-platform-landscape-775d8a4035"]
 ---

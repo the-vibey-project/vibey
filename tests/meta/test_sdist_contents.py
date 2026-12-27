@@ -1,9 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The source distribution ships what a source build needs, and stays inside a budget.
+"""The source distribution ships what a source build needs, and both files stay inside a budget.
 
-Each push to develop uploads the wheel and the sdist to TestPyPI, which refused uploads at
-its 10 GB project limit once the sdist had grown to 31 MB of documentation, generated
-slices, research corpora and tests. The budget and the forbidden trees live in
+TestPyPI refused uploads at its 10 GB project limit once the sdist had grown to 31 MB of documentation, generated
+slices, research corpora and tests. PyPI receives both files and keeps every release, so the
+size of each counts. The budgets and the forbidden trees live in
 ``sdist_budget.toml``; this module builds the real sdist and checks it against them.
 """
 
@@ -53,8 +53,8 @@ def sdist(sdist_archive: Path) -> tuple[dict[str, int], int]:
 
 
 @pytest.fixture(scope="module")
-def wheel_names(sdist_archive: Path, tmp_path_factory: pytest.TempPathFactory) -> list[str]:
-    """The names inside the wheel built FROM the sdist, as the release workflows build it
+def wheel_archive(sdist_archive: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The wheel built FROM the sdist, as the release workflows build it
     (`python -m build` makes the sdist, then the wheel from that sdist): a build hook that
     reads a file the sdist dropped fails here and not in Release."""
     out = tmp_path_factory.mktemp("wheel")
@@ -64,7 +64,13 @@ def wheel_names(sdist_archive: Path, tmp_path_factory: pytest.TempPathFactory) -
         capture_output=True,
     )
     (wheel,) = out.glob("*.whl")
-    with zipfile.ZipFile(wheel) as archive:
+    return wheel
+
+
+@pytest.fixture(scope="module")
+def wheel_names(wheel_archive: Path) -> list[str]:
+    """The names inside that wheel."""
+    with zipfile.ZipFile(wheel_archive) as archive:
         return archive.namelist()
 
 
@@ -86,9 +92,10 @@ def test_sdist_ships_no_forbidden_tree(sdist: tuple[dict[str, int], int]) -> Non
 
 
 def _tree(path: str) -> str:
-    """The tree a file counts toward: three segments under src/, else the first segment."""
+    """The tree a file counts toward: a layer's context under src/ (`src/vibey/<layer>/<context>`,
+    four segments), else the first segment."""
     parts = path.split("/")
-    depth = 3 if parts[0] == "src" else 1
+    depth = 4 if parts[0] == "src" else 1
     return "/".join(parts[:depth]) if len(parts) > depth else path
 
 
@@ -111,16 +118,32 @@ def test_sdist_is_within_budget(sdist: tuple[dict[str, int], int]) -> None:
     assert archive_size / MIB <= BUDGET["max_total_mib"], _budget_message(sdist_files, archive_size)
 
 
+def test_wheel_is_within_budget(wheel_archive: Path) -> None:
+    size = wheel_archive.stat().st_size / MIB
+    budget = BUDGET["max_wheel_mib"]
+    assert size <= budget, f"the wheel is {size:.1f} MiB against a budget of {budget} MiB"
+
+
+def test_the_sdist_carries_only_the_scripts_the_wheel_takes(
+    sdist: tuple[dict[str, int], int],
+) -> None:
+    sdist_files, _ = sdist
+    wheel = PYPROJECT["tool"]["hatch"]["build"]["targets"]["wheel"]
+    taken = {src for src in wheel["force-include"] if src.startswith("docs/javascripts/")}
+    shipped = {path for path in sdist_files if path.startswith("docs/javascripts/")}
+    assert shipped == taken
+
+
 def test_budget_failure_names_the_nested_tree() -> None:
     synthetic = {
         "pyproject.toml": 2_000,
         "src/vibey/cli/main.py": 1 * MIB,
-        "src/vibey_tools/gh/assets/blob.bin": 20 * MIB,
-        "src/vibey_tools/skills/plugins/x.md": 2 * MIB,
+        "src/vibey/infrastructure/gh/assets/blob.bin": 20 * MIB,
+        "plugins/x.md": 2 * MIB,
     }
     message = _budget_message(synthetic, 30 * MIB)
-    assert "src/vibey_tools/gh 20.0 MiB" in message
-    assert message.index("src/vibey_tools/gh") < message.index("src/vibey_tools/skills")
+    assert "src/vibey/infrastructure/gh 20.0 MiB" in message
+    assert message.index("src/vibey/infrastructure/gh") < message.index("plugins")
     assert "src 2" not in message  # never the bare `src` bucket
 
 
@@ -139,4 +162,5 @@ def test_the_budget_has_no_unused_prefix() -> None:
 
 def test_a_wheel_builds_from_the_sdist_and_carries_the_packages(wheel_names: list[str]) -> None:
     assert "vibey/__init__.py" in wheel_names
-    assert "vibey_gh/__init__.py" in wheel_names
+    assert "vibey/infrastructure/gh/__init__.py" in wheel_names
+    assert "vibey/infrastructure/claudeloop/__init__.py" in wheel_names

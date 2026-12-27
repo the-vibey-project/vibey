@@ -1,7 +1,7 @@
 ---
 id: skill-13-digital-tools-and-new-science-6d5a071b64
 purpose: 13 digital tools and new science
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
 requires: ["skill-12-hebrew-bible-textual-criticism-cb29afce5e"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-384e62ebb5"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-31-quick-reference-606fbc344a
 purpose: 31 quick reference
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
 requires: ["skill-30-books-fdf6c17c91"]
 links: ["skill-32-method-5de015e469"]
 ---

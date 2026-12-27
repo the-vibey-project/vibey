@@ -1,7 +1,7 @@
 ---
 id: skill-7-sequential-games-08712c42d0
 purpose: 7 sequential games
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-zero-sum-sequential-repeated-and-information/SKILL.md
+source: plugins/game-theory/skills/gametheory-zero-sum-sequential-repeated-and-information/SKILL.md
 requires: ["skill-6-zero-sum-and-minimax-f1c4ecfd6d"]
 links: ["skill-8-repeated-games-d5454f07a3"]
 ---

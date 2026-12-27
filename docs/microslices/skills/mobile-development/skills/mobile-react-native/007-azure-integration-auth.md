@@ -1,7 +1,7 @@
 ---
 id: skill-azure-integration-auth-d34b7603cd
 purpose: azure integration auth
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-expo-eas-69db33dbb0"]
 links: ["skill-crash-observability-7be21867b0"]
 ---

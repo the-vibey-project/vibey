@@ -1,7 +1,7 @@
 ---
 id: skill-19-production-and-decline-1d0c3f0afb
 purpose: 19 production and decline
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
 requires: []
 links: ["skill-20-offshore-1adb1c53f1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-implementation-bcd0d69bff
 purpose: 11 implementation
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-implementation-tools-and-testing/SKILL.md
+source: plugins/signal-processing/skills/dsp-implementation-tools-and-testing/SKILL.md
 requires: []
 links: ["skill-12-tools-1df57576ad"]
 ---

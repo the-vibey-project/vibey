@@ -10,7 +10,7 @@ applies that answer. The changelog is written as fragments, one file per change,
 and the release commit folds them in.
 
 Every workflow on the release path installs the tree's own `vibey-gh` from the
-declared `[install] self_source = "src/vibey_tools/gh"`, and falls back to
+declared `[install] self_source = "src/vibey/infrastructure/gh"`, and falls back to
 installing `vibey-engine` from PyPI -- which carries `vibey-gh` (ADR-0037) -- only when
 that path does not hold the package. A change to `vibey-gh` therefore changes the
 release path on the next push.
@@ -33,9 +33,9 @@ this repository publishes today are:
 
 - `vibey-engine` on PyPI (from `main`) and on TestPyPI (from `develop`) — `vibey-engine.yml`.
   It carries the whole engine family (ADR-0037, renamed by ADR-0069)
-- `krypton-app`, the apps and the `krypton` command, on the same two channels —
-  `krypton-app.yml`. Exactly these two packages publish (sub-doctrine 9.e, ADR-0069);
-  no `vibey` package does
+- Exactly this one package publishes (sub-doctrine 9.e, ADR-0069); no `vibey` package
+  does. `krypton-app` was retired (ADR-0108): its last release stays on PyPI, and nothing
+  new is published under that name
 - An OCI release bundle of the exact wheel and sdist at
   `ghcr.io/<owner>/<repo>/python` — `release-surfaces.yml`
 - The documentation site, book and paper — `release-surfaces.yml` (below)
@@ -51,13 +51,13 @@ repository already builds. npm, Maven, Cargo and the rest cannot carry a Python
 library at all -- only a wrapper that fetches the CLI, which is a different
 promise and has to say so. See ADR-0019 for the grouping and the order.
 
-The workspace tenants (`claudeloop`, `codexloop`,
+The former tenants (`claudeloop`, `codexloop`,
 `qwenloop` — which ships the `gptossloop` and `qwenloop` scripts — `vibey-gh`,
 `vibey-skills`, `vibey-bootstrap`) are no longer separate
-PyPI distributions. Their source lives in this repository (ADR-0021) and they ship
+PyPI distributions. They are contexts of the one `vibey` package (ADR-0115) and they ship
 inside the `vibey-engine` wheel (ADR-0037, ADR-0069), so `vibey-engine.yml` publishes
-`vibey-engine` and that one package is the whole engine family. A tenant's own version in its
-`pyproject.toml` is an in-tree marker, not a release.
+`vibey-engine` and that one package is the whole engine family. There is one version, held in
+`vibey.domain.engine.models.vibey_version.VibeyVersion`; no context carries a version of its own.
 
 ## Conventional Commits (enforced)
 
@@ -104,8 +104,8 @@ the answer is still derived from *which paths changed*.
 
 While `[version] max_major` is set in `.vibey-gh.toml`, a break that would carry the
 major past it is a **minor** instead, and the reason says "capped". This repository
-sets `max_major = 0`, so it stays pre-1.0: `0.3.0` plus a break is `0.4.0`, never
-`1.0.0`. Nothing is derived from or raised to a version above the cap: a version
+sets `max_major = 1`, so it stays on 1.x: `1.3.0` plus a break is `1.4.0`, never
+`2.0.0`. Nothing is derived from or raised to a version above the cap: a version
 already over it is refused (renumber it, or raise the cap), a staged version at or
 under it beside a released one over it is kept as a renumber, and `promote` and the
 merge train refuse a promotion that would publish a version over it. Lifting the cap
@@ -130,12 +130,12 @@ break is a promise about an interface somebody installed and a range that ships
 nothing has no interface to break.
 
 Since the whole tree ships as one package, `vibey-engine` (ADR-0037, ADR-0069), `content_paths` must
-cover every prefix whose content reaches an installed user: `src/vibey/`, each
-runner's and tool's package root, and the skills marketplace tree. It deliberately
-does *not* cover a tenant's `docs/` or `tests/`, which change nothing a user
+cover every prefix whose content reaches an installed user: `src/vibey/` (every
+context is under it) and the skills marketplace tree. It deliberately
+does *not* cover `docs/` or `tests/`, which change nothing a user
 installs. `code_paths` must include `pyproject.toml`, because the root manifest now
-decides what ships, and `clients/`, because every release attaches the clients'
-builds, so a change to the clients alone derives a patch (#1348). Left narrower than that, a release that touches only tenants
+decides what ships (`clients/` was listed while the krypton clients shipped binaries with
+every release; they are retired, ADR-0108). Left narrower than that, a release that touches only a shipped context
 classifies as "nothing to release" and republishes the current version into
 `skip-existing` — a green run that publishes nothing. The literal prefixes are in
 `.vibey-gh.toml`; read them there rather than from memory, because `startswith`
@@ -162,8 +162,7 @@ derivation leaves it alone.
    project is named `vibey-engine` (pyproject.toml says so itself; nothing is renamed
    in the runner), publishes to TestPyPI via OIDC trusted publishing (environment
    `testpypi`), and `verify-testpypi` installs that exact version and runs
-   `vibey --version`. `krypton-app.yml` does the same for `clients/krypton-app`
-   whenever that tree changes, and its verify job runs `krypton --help`.
+   `vibey --version`.
 3. **Promotion is automatic.** `promote-to-main.yml` runs after the merge train
    completes (weekly Monday cron backstop; manual dispatch with `dry_run`). It runs
    `vibey-gh promote`, which:
@@ -181,8 +180,7 @@ derivation leaves it alone.
    its commits are rewritten copies with new SHAs.
 4. **Every push to `main` publishes to PyPI.** `vibey-engine.yml` builds the wheel
    and sdist and publishes `vibey-engine` to PyPI via OIDC trusted publishing
-   (environment `pypi`, `skip-existing: true`); `krypton-app.yml` publishes
-   `krypton-app` the same way.
+   (environment `pypi`, `skip-existing: true`).
 5. **`main` realigns `develop`.** The `realign` job runs `vibey-gh realign`, which
    converges `develop` onto `main` only when the two trees are identical. It skips
    with a notice when `AUTOMERGE_TOKEN` is not set — harmless, since promotion
@@ -197,19 +195,30 @@ derivation leaves it alone.
    `release-surfaces.yml` publishes the documentation surfaces and the OCI bundle
    (see "The workflows").
 8. **After a successful Release run on `main`**, `release-binaries.yml` builds every
-   client target `scripts/release_binaries.toml` declares, writes `SHA256SUMS`,
+   target `scripts/release_binaries.toml` declares (today the `vibey-engine` wheel and sdist), writes `SHA256SUMS`,
    attests each file's build provenance and attaches them to that GitHub Release
-   (`docs/guides/downloads.md` lists them); `openvsx.yml` publishes the VS Code
-   extension to Open VSX. Both are workflows of their own, so neither can fail the
-   release.
+   (`docs/guides/downloads.md` lists them). It is a workflow of its own, so it
+   cannot fail the release.
 
 To preview what the next promotion will do, run
 `uv run vibey-gh version --since origin/main --explain`, or dispatch
 `promote-to-main.yml` with `dry_run`.
 
 A ratified change to the doctrine canon is also a release event: Article V.4 of
-the constitution (`src/vibey_tools/gh/docs/constitution.md`) requires every prior
+the constitution (`docs/governance/constitution.md`) requires every prior
 release to be yanked. See the `vibey-architecture` skill.
+
+After each publish, the `superseded-testpypi` (on `develop`) and `superseded-pypi`
+(on `main`) jobs of `vibey-engine.yml` run `vibey-gh report-superseded
+--project vibey-engine --governance-since <the head before the push> --checklist-out
+yank.md`. When the pushed range carries a governance change, the job opens one issue
+per index and version, labelled `article-v4-yank`, whose body is the checklist of
+releases to yank. The indexes offer no yank API, so the maintainer yanks each release
+by hand and ticks the list. An ordinary release only logs its retention housekeeping
+and opens no issue. A dispatched run has no pushed range, so it warns that Article V.4
+was not evaluated and someone must check by hand. Both jobs are `continue-on-error`: a
+failed report never withholds the tag or the documentation, so read them after a
+canon change.
 
 ## The changelog
 
@@ -219,7 +228,7 @@ release to be yanked. See the `vibey-architecture` skill.
 it. The changelog is written as fragments instead (`[changelog]` in
 `.vibey-gh.toml`): the PR that lands a user-visible change adds one new file,
 `changelog.d/<slug>.<type>.md` beside the changelog it belongs to
-(`src/vibey_tools/gh/changelog.d/` for vibey-gh's own), holding the entry exactly
+(`changelog.d/` for vibey-gh's own), holding the entry exactly
 as it should read, bullet included:
 
 ```markdown
@@ -231,6 +240,10 @@ The slug is letters, digits, `-` and `_` (the PR number or a short name); the
 type is one of `breaking`, `feature`, `fix`, `perf`, `refactor`, `removed`,
 `docs`, `chore`, which files it under `### BREAKING CHANGES`, `### Features`,
 `### Bug Fixes` and so on. No heading inside a fragment.
+
+A change with a `!` subject or a `BREAKING CHANGE:` footer gets a `breaking` fragment
+of its own saying what breaks and what to do about it. If an upgrade can lose data,
+say that first.
 
 `vibey-gh promote` folds every fragment into `## [Unreleased]` under its heading
 in the release commit, deletes it, and cuts the section to `## [x.y.z] (date)`
@@ -308,8 +321,8 @@ can reproduce.
 After `main` builds:
 
 1. Check the `Release` run in GitHub Actions, then `GitHub Release`,
-   `Release surfaces`, `Release binaries` and `Open VSX`.
-2. Verify PyPI: https://pypi.org/project/vibey-engine/ and https://pypi.org/project/krypton-app/
+   `Release surfaces` and `Release binaries`.
+2. Verify PyPI: https://pypi.org/project/vibey-engine/
 3. Install and test:
 
 ```bash
@@ -343,11 +356,10 @@ for f in $(awk '{print $2}' SHA256SUMS); do
 done
 ```
 
-   The attestation is per listed file, not on `SHA256SUMS` itself. Then check that
-   Open VSX lists `the-vibey-project.krypton` at the extension's version.
+   The attestation is per listed file, not on `SHA256SUMS` itself.
 
 For a `develop` push, the `verify-testpypi` job already installs the dev build.
-On TestPyPI, read the release history of `vibey-engine` and `krypton-app`, not
+On TestPyPI, read the release history of `vibey-engine`, not
 their "latest" version: dev builds (`x.y.z.devN`) are pre-releases, so a project
 page shows the last final version uploaded there while dev builds keep landing.
 (`vibey-dev` is the retired TestPyPI name of the builds before ADR-0069.)
@@ -359,7 +371,7 @@ skip marker (a bracketed skip-ci spelling, or a skip-checks trailer) makes GitHu
 no push workflow for it -- no CI, no publish, no tag, no documentation, and nothing red.
 3.0.0 hit this when #1244 was squashed by hand and GitHub's default body concatenated
 old estimate subjects that quoted the marker. Recover by dispatching `vibey-engine.yml`
-and `krypton-app.yml` on `main` (every publishing job is gated on `github.ref`, so a
+on `main` (every publishing job is gated on `github.ref`, so a
 dispatch publishes exactly what the push would have). Three things now keep it from
 recurring: `main` accepts rebase merges only (`[rulesets.release]
 allowed_merge_methods`), a squash proposes the pull request's own title and body
@@ -370,12 +382,8 @@ markers") refuses a marker in any commit, title or body on its way into `develop
 **The PyPI publish succeeded but there is no tag, GitHub Release or docs:**
 `github-release.yml` and `release-surfaces.yml` follow only a *successful* `Release`
 run, so any failing job of `vibey-engine.yml` withholds all three. Optional channels
-therefore live in workflows of their own: the Open VSX publish is `openvsx.yml`, run
-after a successful Release on `main`; without `OVSX_PAT` it warns and keeps one
-tracking issue open rather than failing anything. With the token it first creates the
-publisher's Open VSX namespace (`the-vibey-project`) when it is missing, treating only
-"already exists" as success, so the first publish of `the-vibey-project.krypton` needed no
-hand step (0.2.0, with 3.3.0).
+therefore live in workflows of their own (`release-binaries.yml` is one). The Open VSX
+publish of the retired VS Code extension was another; it is gone (ADR-0108).
 
 **`develop` is red:** `branch-health.yml` keeps one issue per permanent branch open
 while a CI push run fails one of its required checks, and closes it when the tip is
@@ -418,8 +426,6 @@ the next version's section (see "The changelog").
 - `.github/workflows/promote-to-main.yml` — `vibey-gh promote`.
 - `.github/workflows/vibey-engine.yml` — `build` on every push to `develop`/`main`;
   `testpypi`/`verify-testpypi` on `develop`; `pypi` and `realign` on `main`.
-- `.github/workflows/krypton-app.yml` — `build` (tests and wheel) for
-  `clients/krypton-app`; `testpypi`/`verify-testpypi` on `develop`, `pypi` on `main`.
 - `.github/workflows/github-release.yml` — tag and GitHub Release after a
   successful `Release` on `main`.
 - `.github/workflows/release-surfaces.yml` — after a successful `Release` on
@@ -437,15 +443,13 @@ the next version's section (see "The changelog").
   push and PR.
 - `.github/workflows/automation-bootstrap.yml` — the admin-only recovery path for a
   PR that repairs a broken privileged gate.
-- `.github/workflows/openvsx.yml` — the VS Code extension to Open VSX, after a
-  successful `Release` on `main`; outside `Release` so it can never fail the tag.
-- `.github/workflows/release-binaries.yml` — every client's build for the release,
+- `.github/workflows/release-binaries.yml` — the release's distributions (the wheel and sdist),
   after a successful `Release` on `main`: the targets in `scripts/release_binaries.toml`,
   `SHA256SUMS`, a provenance attestation per file, attached to the GitHub Release;
   `python scripts/release_binaries.py check` holds the workflow and the downloads page
   to that file.
-- `.github/workflows/skip-markers.yml` — `No skip markers`, on every pull request and
-  merge-queue group into `develop` or `main`.
+- `.github/workflows/skip-markers.yml` — `No skip markers`, on every pull request into
+  `develop` or `main` (develop has no merge queue; the workflow's `merge_group` trigger is inert).
 - `.github/workflows/changelog.yml` — `Changelog fragment`, `vibey-gh changelog check`
   on every pull request into `develop`.
 - `.github/workflows/branch-health.yml` — one tracking issue per red permanent branch.
@@ -454,5 +458,5 @@ the next version's section (see "The changelog").
 
 All but `automation-bootstrap.yml` (manual dispatch only) are triggered by pushes,
 pull requests, workflow completions or schedules. Dispatch one by hand only to
-recover or debug -- `vibey-engine.yml` and `krypton-app.yml` accept a dispatch for
+recover or debug -- `vibey-engine.yml` accepts a dispatch for
 exactly that.

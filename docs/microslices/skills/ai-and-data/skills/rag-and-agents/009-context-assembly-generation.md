@@ -1,7 +1,7 @@
 ---
 id: skill-context-assembly-generation-21b8339a4d
 purpose: context assembly generation
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-reranking-e2ac188267"]
 links: ["skill-advanced-rag-patterns-35d40777d0"]
 ---

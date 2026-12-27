@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-design-spiral-f100f616f8
 purpose: 1 the design spiral
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
 requires: ["skill-0-routing-569c346beb"]
 links: ["skill-2-buoyancy-and-hydrostatics-8e7d75234a"]
 ---

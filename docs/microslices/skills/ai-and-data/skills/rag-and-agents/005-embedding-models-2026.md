@@ -1,7 +1,7 @@
 ---
 id: skill-embedding-models-2026-fe4d373f9b
 purpose: embedding models 2026
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-chunking-the-highest-roi-lever-ce059dcf62"]
 links: ["skill-vector-databases-honest-selection-guide-c0719ac20d"]
 ---

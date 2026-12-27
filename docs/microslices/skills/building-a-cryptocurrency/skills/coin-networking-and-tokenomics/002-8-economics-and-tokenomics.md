@@ -1,7 +1,7 @@
 ---
 id: skill-8-economics-and-tokenomics-9d091dddba
 purpose: 8 economics and tokenomics
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-networking-and-tokenomics/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-networking-and-tokenomics/SKILL.md
 requires: ["skill-7-the-networking-layer-c4802ba0de"]
 links: ["skill-where-the-rest-of-the-reference-is-f75b18e9f6"]
 ---

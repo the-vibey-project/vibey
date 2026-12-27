@@ -1,7 +1,7 @@
 ---
 id: skill-13-trusted-nodes-a9e4b11045
 purpose: 13 trusted nodes
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-security-claims-attacks-and-trusted-nodes/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-security-claims-attacks-and-trusted-nodes/SKILL.md
 requires: ["skill-12-closing-the-device-gap-60a5d6a970"]
 links: []
 ---

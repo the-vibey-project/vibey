@@ -1,7 +1,7 @@
 ---
 id: skill-10-generative-design-and-lattices-e6c3d068a1
 purpose: 10 generative design and lattices
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-generative-automation-and-scanning/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-generative-automation-and-scanning/SKILL.md
 requires: []
 links: ["skill-11-automation-pipelines-465dce7a9b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-neurodiversity-905b4c5024
 purpose: 15 neurodiversity
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: ["skill-14-intelligence-c6df317518"]
 links: []
 ---

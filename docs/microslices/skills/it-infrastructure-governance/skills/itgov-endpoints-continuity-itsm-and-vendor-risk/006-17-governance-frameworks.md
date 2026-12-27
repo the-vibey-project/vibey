@@ -1,7 +1,7 @@
 ---
 id: skill-17-governance-frameworks-f2cbd96993
 purpose: 17 governance frameworks
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
 requires: ["skill-16-asset-and-configuration-management-2929ce0bb0"]
 links: ["skill-18-capacity-and-lifecycle-8074d2ddd7"]
 ---

@@ -10,7 +10,7 @@ commit restores the `locked` behaviour exactly: CDD's bounded divergence (sub-do
 
 The ADR made this lane wait for the ratification of 8.e with the reuse-window amendment. That is
 done: 8.e is ratified on the integration branch with "while that result is still valid" and "a
-request may always ask for a fresh run" (`src/vibey_tools/gh/docs/doctrines.md:271-292`).
+request may always ask for a fresh run" (`docs/governance/doctrines.md:271-292`).
 
 Amendment A6 (`specs/ADR-test-harness-fakes-amendment.md:161-181`): `pytest` in a fresh clone with
 nothing running must still pass. So this lane also waits for lane fakes-ci-no-services (the default

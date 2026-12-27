@@ -2,7 +2,7 @@
 feat(test-harness): resolve the harness's keys without a vibey.toml, environment first
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) makes every tunable a key, and
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`) makes every tunable a key, and
 draft ADR-0045 §14 lists the harness's. harness-T05a declared them in `[test_harness]`
 (`TestHarnessConfig`, `src/vibey/domain/config.py`). The harness must also run where no
 `vibey.toml` exists, which includes this repository's own root: a push hook has no project
@@ -134,6 +134,14 @@ Do not push, open a pull request or change remotes. Commit locally with the Titl
   - Never `monkeypatch.setattr`, `mock.patch` or `MagicMock`; pass `environ` dicts and `hostname=` explicitly. Default-tier tests need nothing outside the process (ADR-0045 amendment A1; lane fakes-isolation-guard's audit hook fails a default-tier test that reaches out).
   - Never touch the real machine lock: every settings object a test builds gets `HOME` and `VIBEY_HARNESS_STATE_DIR` under `tmp_path` (or explicit fake paths it never opens).
   - Edit existing files with `edit_file`, never rewrite a test file (`EDITING-RULES.md`).
+
+## Where it landed
+
+Issue #449. `TestHarnessSettings` and `InstanceName` are in
+`src/vibey/infrastructure/engine/services/` and `TestHarnessNotConfigured` (E0120) is in
+`infrastructure/engine/models/`, under the layers-first tree, so no new package and no
+`.importlinter` edit were needed. The interface types `route_engines` as `str`, which
+`TestRouteMode` is.
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

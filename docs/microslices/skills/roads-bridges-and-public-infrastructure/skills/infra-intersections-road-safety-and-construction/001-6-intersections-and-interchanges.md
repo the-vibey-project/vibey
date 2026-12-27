@@ -1,7 +1,7 @@
 ---
 id: skill-6-intersections-and-interchanges-e056dea88f
 purpose: 6 intersections and interchanges
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-intersections-road-safety-and-construction/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-intersections-road-safety-and-construction/SKILL.md
 requires: []
 links: ["skill-7-road-safety-74a3cae6a4"]
 ---

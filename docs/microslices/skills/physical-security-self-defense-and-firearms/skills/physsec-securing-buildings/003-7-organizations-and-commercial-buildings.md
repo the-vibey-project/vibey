@@ -1,7 +1,7 @@
 ---
 id: skill-7-organizations-and-commercial-buildings-4c9b2e23f9
 purpose: 7 organizations and commercial buildings
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
 requires: ["skill-6-home-hardening-prioritized-by-cost-effectiveness-14e4a31162"]
 links: ["skill-8-targeted-violence-and-active-assailants-a48c387564"]
 ---

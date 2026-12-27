@@ -1,7 +1,7 @@
 ---
 id: skill-3-systems-thinking-d0d0c809cf
 purpose: 3 systems thinking
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-2-critical-thinking-61dbfe5525"]
 links: ["skill-4-intelligence-high-ability-and-genius-ac8ef39652"]
 ---

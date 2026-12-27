@@ -1,7 +1,7 @@
 ---
 id: skill-handling-limited-data-what-to-do-when-you-cannot-build-a-comprehensive-knowledge-base-f8181e7122
 purpose: handling limited data what to do when you cannot build a comprehensive knowledge base
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-the-five-phase-discovery-to-deployment-process-b5a12cc265"]
 links: ["skill-investment-decision-questions-for-engineering-partners-bf82c82b2b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-aging-and-sarcopenia-12124f7d7c
 purpose: 18 aging and sarcopenia
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
 requires: ["skill-17-concurrent-training-88c81524c7"]
 links: []
 ---

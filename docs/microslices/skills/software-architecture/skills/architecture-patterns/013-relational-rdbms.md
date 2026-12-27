@@ -1,7 +1,7 @@
 ---
 id: skill-relational-rdbms-b5902985cf
 purpose: relational rdbms
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-event-streaming-kafka-pattern-e7ec7e8967"]
 links: ["skill-document-cosmos-db-for-nosql-4cac6b32b5"]
 ---

@@ -1,0 +1,2 @@
+MCP server command: /opt/vibey/bin/vibey mcp
+  [create   ] gemini_cli      (mcp) <HOME>/.gemini/settings.json

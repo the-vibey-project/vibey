@@ -1,7 +1,7 @@
 ---
 id: skill-8-edl-and-surface-operations-f75329a97a
 purpose: 8 edl and surface operations
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-attitude-propulsion-and-edl/SKILL.md
+source: plugins/space-exploration/skills/space-attitude-propulsion-and-edl/SKILL.md
 requires: ["skill-7-attitude-control-and-in-space-propulsion-f21a28680f"]
 links: []
 ---

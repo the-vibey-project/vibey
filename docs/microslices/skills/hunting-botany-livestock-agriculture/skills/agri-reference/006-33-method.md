@@ -1,7 +1,7 @@
 ---
 id: skill-33-method-a31837ea6b
 purpose: 33 method
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
 requires: ["skill-32-quick-reference-ac578f28ee"]
 links: []
 ---

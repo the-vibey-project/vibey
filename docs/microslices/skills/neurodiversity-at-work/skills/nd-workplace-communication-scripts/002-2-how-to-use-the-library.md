@@ -1,7 +1,7 @@
 ---
 id: skill-2-how-to-use-the-library-c900e6cd79
 purpose: 2 how to use the library
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-1-why-this-works-the-evidence-in-brief-3c2fe3ff1c"]
 links: ["skill-3-stating-your-own-preferences-50b6cf1002"]
 ---

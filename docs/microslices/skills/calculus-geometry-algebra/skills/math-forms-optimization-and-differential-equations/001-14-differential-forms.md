@@ -1,7 +1,7 @@
 ---
 id: skill-14-differential-forms-9e8062eada
 purpose: 14 differential forms
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-forms-optimization-and-differential-equations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-forms-optimization-and-differential-equations/SKILL.md
 requires: []
 links: ["skill-15-constrained-optimization-b8623736d5"]
 ---

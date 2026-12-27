@@ -1,7 +1,7 @@
 ---
 id: skill-28-sources-c0f0633936
 purpose: 28 sources
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
 requires: ["skill-27-numbers-1a08afdf1b"]
 links: ["skill-29-quick-reference-325ac9af9f"]
 ---

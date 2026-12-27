@@ -2,7 +2,7 @@
 fix(surfaces): the Plane, BookStack, OpenBao and Infisical adapters bound every call with a timeout
 
 ## Why
-Doctrine 10 (`src/vibey_tools/gh/docs/doctrines.md:366-369`) says a dependency is never
+Doctrine 10 (`docs/governance/doctrines.md:366-369`) says a dependency is never
 assumed and always self-healed around. These four adapters call their opener with no timeout,
 so a server that accepts the connection and never answers blocks the calling thread forever
 (gap K3; ADR-0047 `specs/ADR-surface-lanes.md:562` names this "a follow-up defect fix"):

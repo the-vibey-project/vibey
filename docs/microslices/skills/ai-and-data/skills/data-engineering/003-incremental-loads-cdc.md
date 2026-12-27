@@ -1,7 +1,7 @@
 ---
 id: skill-incremental-loads-cdc-b74db18ed6
 purpose: incremental loads cdc
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-pipeline-design-principles-9989b94a83"]
 links: ["skill-scd2-implementation-e91c9192e2"]
 ---

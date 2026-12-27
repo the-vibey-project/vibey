@@ -2,11 +2,11 @@
 feat(gh)!: the sovereign review and triage go through sovereignloop when a broker is configured, and a direct Ollama call says so on the verdict
 
 ## Why
-Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:204`): vibey's workers, storms and
+Sub-doctrine 8.c (`docs/governance/doctrines.md:204`): vibey's workers, storms and
 command line put work on the loop's queue, and nothing spawns a loop directly. Lanes
 `gap-gh-review-transport` and `gap-gh-review-via-sovereignloop-1` gave `local_review` two
 transports behind one interface; `review()` and `triage()` still always build the direct one
-(`src/vibey_tools/gh/vibey_gh/local_review.py:204`, `:345`).
+(`src/vibey/infrastructure/gh/local_review.py:204`, `:345`).
 
 This lane chooses. When a broker is configured -- `VIBEY_BUS_AMQP_URL`, the setting lane
 `rmq-r01-queue-config` declares for vibey (`[bus] amqp_url`) -- the question goes through
@@ -16,7 +16,7 @@ verdict says so, because a direct call is the exception 8.c tolerates, not a sil
 override (12.c, `doctrines.md:455`).
 
 ## Required behaviour
-1. `PrAutomationFallbackConfig` (`src/vibey_tools/gh/vibey_gh/config.py:480-535`) gains two
+1. `PrAutomationFallbackConfig` (`src/vibey/infrastructure/gh/config.py:480-535`) gains two
    fields after `heartbeat_max_age_minutes` (`:508`):
    - `route: str = "auto"`. In `__post_init__`, inside the `enabled` branch:
      `if self.route not in ("auto", "loop", "direct"): raise ValueError("pr_automation.fallback.route must be auto, loop or direct")`.
@@ -59,10 +59,10 @@ override (12.c, `doctrines.md:455`).
    own broker setting never leaks into the offline suite.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/config.py` (edit_file: the dataclass and the loader).
-- `src/vibey_tools/gh/vibey_gh/local_review.py`, `vibey_gh/interfaces/local_review_interface.py` (edit_file).
-- `src/vibey_tools/gh/test/conftest.py` (one tuple, edit_file).
-- New `src/vibey_tools/gh/test/test_review_route.py`, using `ScriptedReviewTransport`
+- `src/vibey/infrastructure/gh/config.py` (edit_file: the dataclass and the loader).
+- `src/vibey/infrastructure/gh/local_review.py`, `vibey_gh/interfaces/local_review_interface.py` (edit_file).
+- `tests/infrastructure/gh/conftest.py` (one tuple, edit_file).
+- New `tests/infrastructure/gh/test_review_route.py`, using `ScriptedReviewTransport`
   (`test/fakes.py`) through the chooser's `direct`/`loop` factories, and
   `monkeypatch.setenv`/`delenv` for the broker variable.
 
@@ -76,7 +76,7 @@ override (12.c, `doctrines.md:455`).
 - [ ] vibey-gh's suite passes at its floor; black, isort, mypy pass; the ratchet is not raised.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_review_route.py`:
+`tests/infrastructure/gh/test_review_route.py`:
 - `test_auto_without_a_broker_goes_direct_and_says_so`
 - `test_auto_with_a_broker_goes_through_the_loop` -- `VIBEY_BUS_AMQP_URL=amqp://h/`; the loop factory received `("vibey", "loop", "ask")`.
 - `test_declared_direct_and_loop_ignore_the_environment` -- parametrized over both routes and both env states.
@@ -87,8 +87,8 @@ override (12.c, `doctrines.md:455`).
 - `test_config_reads_route_and_loop_command_from_toml` -- a `.vibey-gh.toml` with `[pr_automation.fallback] route = "loop"` and `loop_command = ["vibey", "loop", "ask", "--loop", "sovereignloop"]`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

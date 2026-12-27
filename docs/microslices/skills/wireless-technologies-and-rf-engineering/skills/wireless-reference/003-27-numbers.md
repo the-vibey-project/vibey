@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-ed94d2cd18
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
 requires: ["skill-26-misconceptions-600f2d2076"]
 links: ["skill-28-sources-fa77be9993"]
 ---

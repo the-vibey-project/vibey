@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-54841105ff
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-reference/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-reference/SKILL.md
 requires: ["skill-24-further-reading-89eaa6d370"]
 links: []
 ---

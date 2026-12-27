@@ -1,7 +1,7 @@
 ---
 id: skill-how-to-read-a-pointer-929c4122be
 purpose: how to read a pointer
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
 requires: []
 links: ["skill-27-free-low-cost-training-and-references-42f5342144"]
 ---

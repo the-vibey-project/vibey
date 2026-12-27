@@ -1,7 +1,7 @@
 ---
 id: skill-22-push-and-notifications-5819ff9e11
 purpose: 22 push and notifications
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
+source: plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
 requires: ["skill-21-team-platforms-bca5806717"]
 links: []
 ---

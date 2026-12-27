@@ -1,7 +1,7 @@
 ---
 id: skill-10-packaging-and-distribution-85a52656fc
 purpose: 10 packaging and distribution
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-packaging-security-and-testing/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-packaging-security-and-testing/SKILL.md
 requires: []
 links: ["skill-11-auto-update-5e76479800"]
 ---

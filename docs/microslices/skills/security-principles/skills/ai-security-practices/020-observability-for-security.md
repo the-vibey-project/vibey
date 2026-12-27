@@ -1,7 +1,7 @@
 ---
 id: skill-observability-for-security-90d8f12867
 purpose: observability for security
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-container-and-kubernetes-security-c9f74b3f20"]
 links: ["skill-staged-implementation-roadmap-19c96234f0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-sheet-metal-b3605ceb2a
 purpose: 15 sheet metal
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
 requires: ["skill-14-injection-moulding-f1de7646f9"]
 links: ["skill-16-surface-treatment-c91fc12a41"]
 ---

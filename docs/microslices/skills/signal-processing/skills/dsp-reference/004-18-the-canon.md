@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-ce48fe0a1b
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-reference/SKILL.md
+source: plugins/signal-processing/skills/dsp-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-65cc48ff8c"]
 links: ["skill-19-quick-reference-7f9cab3790"]
 ---

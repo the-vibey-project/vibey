@@ -1,7 +1,7 @@
 ---
 id: skill-11-what-the-evidence-says-about-training-ed0489a964
 purpose: 11 what the evidence says about training
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
 requires: ["skill-10-the-hierarchy-c28c6a0c23"]
 links: ["skill-12-less-lethal-tools-0a13f90f6f"]
 ---

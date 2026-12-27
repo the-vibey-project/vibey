@@ -3,7 +3,7 @@ feat(domain): what a test run is, how it is keyed, and how its outcome is classi
 
 ## Why
 Sub-doctrine 8.e is ratified on the integration branch
-(`src/vibey_tools/gh/docs/doctrines.md:271-292`): the test harness runs one test run at a time
+(`docs/governance/doctrines.md:271-292`): the test harness runs one test run at a time
 per machine, fed by a queue, and "a run is identified by what it tests — the tree, the
 selection of tests and the environment — so the same run asked for twice is answered once".
 Draft ADR-0045 (`specs/ADR-test-harness-queue.md`) §5 defines that key exactly, and §6 defines

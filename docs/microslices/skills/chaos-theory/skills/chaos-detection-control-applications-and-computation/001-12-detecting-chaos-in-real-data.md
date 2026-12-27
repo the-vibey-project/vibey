@@ -1,7 +1,7 @@
 ---
 id: skill-12-detecting-chaos-in-real-data-b46fb36918
 purpose: 12 detecting chaos in real data
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-detection-control-applications-and-computation/SKILL.md
+source: plugins/chaos-theory/skills/chaos-detection-control-applications-and-computation/SKILL.md
 requires: []
 links: ["skill-13-control-and-synchronization-9e43eb95e7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-fermentation-preservation-and-cooking-c023b076e3
 purpose: 9 fermentation preservation and cooking
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-8-dairy-production-and-processing-7131b35660"]
 links: ["skill-10-packaging-traceability-and-cold-chains-0a6dff16dc"]
 ---

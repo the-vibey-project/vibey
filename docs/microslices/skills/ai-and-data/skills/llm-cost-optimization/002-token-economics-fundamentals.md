@@ -1,7 +1,7 @@
 ---
 id: skill-token-economics-fundamentals-84afd10b30
 purpose: token economics fundamentals
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-the-three-core-levers-in-roi-order-1637123157"]
 links: ["skill-azure-pricing-models-ecbfa2d9cf"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-architecture-fundamentals-stable-39bb4ac43b
 purpose: 1 the architecture fundamentals stable
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: []
 links: ["skill-2-the-durov-prosecution-and-the-compliance-turn-verified-6541fdef7e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-28-method-a5817d7bf5
 purpose: 28 method
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
 requires: ["skill-27-quick-reference-ea0f9e658f"]
 links: []
 ---

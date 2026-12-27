@@ -1,7 +1,7 @@
 ---
 id: skill-credit-scores-modest-dents-from-consolidation-long-shadows-from-default-d30d54febd
 purpose: credit scores modest dents from consolidation long shadows from default
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-what-the-research-says-happens-after-consolidation-48eefaa90f"]
 links: []
 ---

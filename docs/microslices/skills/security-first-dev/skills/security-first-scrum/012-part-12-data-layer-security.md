@@ -1,7 +1,7 @@
 ---
 id: skill-part-12-data-layer-security-984d1a5813
 purpose: part 12 data layer security
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-11-frontend-security-3693f41d54"]
 links: ["skill-part-13-infrastructure-security-and-devsecops-a83108d32e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-finitude-a35b5792b4
 purpose: 22 finitude
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
 requires: ["skill-21-adversity-and-growth-9c59b0cdb3"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-gender-and-social-norms-48910beade
 purpose: 4 gender and social norms
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-3-household-and-family-farming-4de6b9a5ff"]
 links: ["skill-5-youth-aging-and-generational-renewal-4128a4d46e"]
 ---

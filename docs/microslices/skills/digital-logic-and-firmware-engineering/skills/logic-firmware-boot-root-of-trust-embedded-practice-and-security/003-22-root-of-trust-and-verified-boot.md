@@ -1,7 +1,7 @@
 ---
 id: skill-22-root-of-trust-and-verified-boot-1e35a0ada5
 purpose: 22 root of trust and verified boot
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-firmware-boot-root-of-trust-embedded-practice-and-security/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-firmware-boot-root-of-trust-embedded-practice-and-security/SKILL.md
 requires: ["skill-21-the-boot-sequence-883be5cb1d"]
 links: ["skill-23-acpi-and-platform-interfaces-9c9d2cc3c8"]
 ---

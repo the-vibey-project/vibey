@@ -2,7 +2,7 @@
 feat(deploy)!: the forge surface runs Forgejo; surfaces.gitea is now surfaces.forgejo
 
 ## Why
-Ratified sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:122`) says: "**Forge**
+Ratified sub-doctrine 8.b (`docs/governance/doctrines.md:122`) says: "**Forge**
 defaults to **self-hosted Forgejo**". The chart installs Gitea instead. It sets
 `image: gitea/gitea:latest@sha256:87a6…` at `deploy/helm/vibey/values.yaml:517-534`
 (`surfaces.gitea`), and `templates/surfaces.yaml:818-937` renders a Gitea Secret, PVC,

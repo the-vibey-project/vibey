@@ -1,7 +1,7 @@
 ---
 id: skill-13-drawings-specifications-and-bim-9a1948e01d
 purpose: 13 drawings specifications and bim
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
 requires: ["skill-12-energy-and-comfort-eb0e263733"]
 links: ["skill-14-codes-and-permitting-0a5cfb291c"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-numbers-and-limits-1898cb6bf7
 purpose: 16 numbers and limits
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
 requires: ["skill-15-anti-patterns-b9b816ab4e"]
 links: ["skill-17-lifecycle-dates-verified-august-2026-0f96ff4415"]
 ---

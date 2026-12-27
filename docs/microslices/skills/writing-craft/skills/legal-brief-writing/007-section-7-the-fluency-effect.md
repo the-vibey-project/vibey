@@ -1,7 +1,7 @@
 ---
 id: skill-section-7-the-fluency-effect-a398be378c
 purpose: section 7 the fluency effect
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-6-judicial-cognition-research-e072ea9c28"]
 links: ["skill-section-8-practical-brief-writing-checklist-41091ff466"]
 ---

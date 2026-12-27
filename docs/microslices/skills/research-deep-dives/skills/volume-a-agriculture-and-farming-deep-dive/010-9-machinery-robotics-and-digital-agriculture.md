@@ -1,7 +1,7 @@
 ---
 id: skill-9-machinery-robotics-and-digital-agriculture-c8bc9ec698
 purpose: 9 machinery robotics and digital agriculture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-8-energy-and-infrastructure-f0119fe72a"]
 links: ["skill-10-finance-insurance-business-and-markets-cd7db53ec6"]
 ---

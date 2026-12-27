@@ -1,7 +1,7 @@
 ---
 id: skill-14-what-changes-when-you-work-metal-9fb6ca7cbc
 purpose: 14 what changes when you work metal
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
 requires: ["skill-13-metal-in-the-shop-4597a2795d"]
 links: ["skill-15-marking-out-24c22356c3"]
 ---

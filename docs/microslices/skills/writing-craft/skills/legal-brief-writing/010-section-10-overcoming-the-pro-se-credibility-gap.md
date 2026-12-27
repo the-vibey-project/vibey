@@ -1,7 +1,7 @@
 ---
 id: skill-section-10-overcoming-the-pro-se-credibility-gap-b478814cc0
 purpose: section 10 overcoming the pro se credibility gap
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-9-oral-argument-the-conversation-model-dbf32e3428"]
 links: ["skill-brief-structure-template-16e3ef75e0"]
 ---

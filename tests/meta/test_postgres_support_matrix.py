@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from vibey.infrastructure.postgres import POSTGRES_SUPPORTED_MAJORS
+from vibey.infrastructure.engine.services.postgres import Postgres
 
 from .ci_matrix_rows import CiMatrixRows
 
@@ -22,5 +22,5 @@ def test_ci_exercises_every_currently_supported_postgres_major() -> None:
         "${{ fromJSON(needs.plan.outputs.postgres_matrix || '"
     )
     full = tuple(row["postgres"] for row in CiMatrixRows.full("postgres-compatibility"))
-    assert full == POSTGRES_SUPPORTED_MAJORS
+    assert full == Postgres.POSTGRES_SUPPORTED_MAJORS
     assert job["services"]["postgres"]["image"] == "postgres:${{ matrix.postgres }}"

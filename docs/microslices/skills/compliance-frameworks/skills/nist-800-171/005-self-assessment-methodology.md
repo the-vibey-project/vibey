@@ -1,7 +1,7 @@
 ---
 id: skill-self-assessment-methodology-8c70848f7c
 purpose: self assessment methodology
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-sprs-score-system-2a42f8675e"]
 links: ["skill-poa-m-structure-33060b98cc"]
 ---

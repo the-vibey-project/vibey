@@ -3,7 +3,7 @@ fix(gh): the exact-head gate reads every page of check runs on GitHub
 
 ## Why
 Constitution Article V.1 requires the merge train to judge the **exact** head, and 10.f
-(`src/vibey_tools/gh/docs/doctrines.md:419`) forbids a verdict wider than its evidence. The
+(`docs/governance/doctrines.md:419`) forbids a verdict wider than its evidence. The
 gate read calls `repos/{R}/commits/{sha}/check-runs` once:
 - `vibey_gh/merge_train.py:290-313`, `_include_exact_head_gate`;
 - after forge-0b and forge-1, `GitHubForge.get_check_results` (`vibey_gh/forge_github.py:199-219` today).
@@ -39,11 +39,11 @@ The Forgejo and GitLab adapters page with declared `page_size` and `max_pages` f
    on forge-1 exists to prevent that.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_github.py` (edit_file).
-- Tests: append to `src/vibey_tools/gh/test/test_forge_github.py`, with a transport double
+- `src/vibey/infrastructure/gh/forge_github.py` (edit_file).
+- Tests: append to `tests/infrastructure/gh/test_forge_github.py`, with a transport double
   implementing `GhTransportInterface` (`vibey_gh/interfaces/gh_transport_interface.py`) that
   answers per argv. Use the routed double from `split-332-2-adapter-paging` if it exists
-  (`grep -rn "class .*Routed" src/vibey_tools/gh/test`). No patching.
+  (`grep -rn "class .*Routed" tests/infrastructure/gh`). No patching.
 - No new interface. `get_check_results` is already on `ForgeAdapterInterface`, and the new
   fields are configuration of an existing class.
 
@@ -60,7 +60,7 @@ The Forgejo and GitLab adapters page with declared `page_size` and `max_pages` f
 - [ ] vibey-gh's gates pass.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_forge_github.py`:
+Append to `tests/infrastructure/gh/test_forge_github.py`:
 - `test_check_results_read_every_page`
 - `test_a_gate_on_page_two_is_seen`
 - `test_total_count_ends_the_listing`
@@ -68,8 +68,8 @@ Append to `src/vibey_tools/gh/test/test_forge_github.py`:
 - `test_a_malformed_later_page_is_a_problem`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

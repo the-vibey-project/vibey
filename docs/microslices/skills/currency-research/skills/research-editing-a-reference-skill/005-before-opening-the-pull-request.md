@@ -1,7 +1,7 @@
 ---
 id: skill-before-opening-the-pull-request-d1efbe0a47
 purpose: before opening the pull request
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
+source: plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
 requires: ["skill-what-else-must-change-when-you-edit-a5ea2fb306"]
 links: []
 ---

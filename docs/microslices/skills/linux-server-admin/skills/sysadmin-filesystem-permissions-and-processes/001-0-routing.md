@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-b40ef2d208
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-filesystem-permissions-and-processes/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-filesystem-permissions-and-processes/SKILL.md
 requires: []
 links: ["skill-1-filesystem-and-files-ef1b0786c7"]
 ---

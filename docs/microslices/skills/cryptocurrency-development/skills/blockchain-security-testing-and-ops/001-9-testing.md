@@ -1,7 +1,7 @@
 ---
 id: skill-9-testing-f19c0c6124
 purpose: 9 testing
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-security-testing-and-ops/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-security-testing-and-ops/SKILL.md
 requires: []
 links: ["skill-10-security-804287b292"]
 ---

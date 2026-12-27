@@ -1,7 +1,7 @@
 ---
 id: skill-modern-product-and-delivery-frameworks-b5a6772f04
 purpose: modern product and delivery frameworks
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-lean-six-sigma-and-continuous-improvement-09d687cb3b"]
 links: ["skill-flow-engineering-and-delivery-metrics-a9b03e6530"]
 ---

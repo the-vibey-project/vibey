@@ -1,7 +1,7 @@
 ---
 id: skill-20-the-aftermarket-07a4850ce8
 purpose: 20 the aftermarket
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
 requires: ["skill-19-domain-security-c29727734e"]
 links: []
 ---

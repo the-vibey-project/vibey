@@ -1,7 +1,7 @@
 ---
 id: skill-when-the-evidence-is-thin-e9be9ae4b1
 purpose: when the evidence is thin
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
+source: plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
 requires: ["skill-recording-provenance-3e26945010"]
 links: []
 ---

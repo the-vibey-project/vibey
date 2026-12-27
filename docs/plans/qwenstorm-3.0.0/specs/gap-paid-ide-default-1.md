@@ -2,7 +2,7 @@
 feat(config): a paid IDE declared without a name resolves to `vscode-paid`, 8.b's paid-default IDE
 
 ## Why
-Sub-doctrine 8.b's paid defaults (`src/vibey_tools/gh/docs/doctrines.md:188-194`): "Where a
+Sub-doctrine 8.b's paid defaults (`docs/governance/doctrines.md:188-194`): "Where a
 human declares a paid counterparty without naming which, the default is fixed ... **VS Code**
 is the default IDE for paid loops". ADR-0046 §8 (`specs/ADR-two-loops.md`) adds the adapter,
 `vscode-paid`, declared-only (lane `loops-vscode-paid`), and §1 gives the pattern for an

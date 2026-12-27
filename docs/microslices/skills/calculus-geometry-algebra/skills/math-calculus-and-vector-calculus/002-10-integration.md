@@ -1,7 +1,7 @@
 ---
 id: skill-10-integration-78fd6c9f2f
 purpose: 10 integration
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
 requires: ["skill-9-the-derivative-27dad5bf72"]
 links: ["skill-11-series-and-taylor-approximation-64c180bbe8"]
 ---

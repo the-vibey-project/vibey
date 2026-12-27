@@ -1,7 +1,7 @@
 ---
 id: skill-2-regular-expressions-in-practice-f334609083
 purpose: 2 regular expressions in practice
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-automata-regex-and-parsing/SKILL.md
+source: plugins/theory-of-computation/skills/toc-automata-regex-and-parsing/SKILL.md
 requires: ["skill-1-automata-and-the-chomsky-hierarchy-64c9561cd6"]
 links: ["skill-3-parsing-and-grammars-c027eb0969"]
 ---

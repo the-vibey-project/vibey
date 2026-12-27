@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-b4a4d73e5f
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
 requires: []
 links: ["skill-1-architecture-versus-microarchitecture-72f3eeb537"]
 ---

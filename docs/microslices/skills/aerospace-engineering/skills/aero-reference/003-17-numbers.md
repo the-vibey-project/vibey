@@ -1,7 +1,7 @@
 ---
 id: skill-17-numbers-87f8215675
 purpose: 17 numbers
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-reference/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-reference/SKILL.md
 requires: ["skill-16-what-moved-verified-august-2026-ef39e0a7a4"]
 links: ["skill-18-books-7f8d2270b9"]
 ---

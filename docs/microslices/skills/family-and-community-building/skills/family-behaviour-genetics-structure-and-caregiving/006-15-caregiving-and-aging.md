@@ -1,7 +1,7 @@
 ---
 id: skill-15-caregiving-and-aging-b2ac4059b7
 purpose: 15 caregiving and aging
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
+source: plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
 requires: ["skill-14-adversity-and-resilience-3ecf39487e"]
 links: []
 ---

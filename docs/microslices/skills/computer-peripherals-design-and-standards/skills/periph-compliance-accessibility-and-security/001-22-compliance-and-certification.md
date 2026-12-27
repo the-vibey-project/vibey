@@ -1,7 +1,7 @@
 ---
 id: skill-22-compliance-and-certification-682b0aeae9
 purpose: 22 compliance and certification
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-compliance-accessibility-and-security/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-compliance-accessibility-and-security/SKILL.md
 requires: []
 links: ["skill-23-accessibility-3b77d53865"]
 ---

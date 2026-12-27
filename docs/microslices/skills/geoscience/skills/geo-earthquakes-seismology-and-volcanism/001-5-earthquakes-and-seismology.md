@@ -1,7 +1,7 @@
 ---
 id: skill-5-earthquakes-and-seismology-cb36c1659e
 purpose: 5 earthquakes and seismology
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-earthquakes-seismology-and-volcanism/SKILL.md
+source: plugins/geoscience/skills/geo-earthquakes-seismology-and-volcanism/SKILL.md
 requires: []
 links: ["skill-6-volcanism-32f2ab7080"]
 ---

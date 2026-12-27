@@ -1,7 +1,7 @@
 ---
 id: skill-14-anti-patterns-d03ebea940
 purpose: 14 anti patterns
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
 requires: []
 links: ["skill-15-contested-questions-9ccfe96fc7"]
 ---

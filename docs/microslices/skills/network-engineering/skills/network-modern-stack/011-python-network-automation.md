@@ -1,7 +1,7 @@
 ---
 id: skill-python-network-automation-379d08f99d
 purpose: python network automation
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-chaos-engineering-for-networks-7918e2f652"]
 links: ["skill-the-five-convergent-gold-standards-for-2026-26a4a36d16"]
 ---

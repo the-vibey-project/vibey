@@ -1,7 +1,7 @@
 ---
 id: skill-feature-to-surface-matrix-4f63950f04
 purpose: feature to surface matrix
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-surface-placement/SKILL.md
+source: plugins/developer-experience/skills/devex-surface-placement/SKILL.md
 requires: []
 links: []
 ---

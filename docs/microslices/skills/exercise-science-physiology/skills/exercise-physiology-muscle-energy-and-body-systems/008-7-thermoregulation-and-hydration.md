@@ -1,7 +1,7 @@
 ---
 id: skill-7-thermoregulation-and-hydration-20ddc6b947
 purpose: 7 thermoregulation and hydration
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
 requires: ["skill-6-neural-adaptation-and-motor-control-5429bb88c6"]
 links: []
 ---

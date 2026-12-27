@@ -1,7 +1,7 @@
 ---
 id: skill-7-nanomaterials-7a28b3b587
 purpose: 7 nanomaterials
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
+source: plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
 requires: ["skill-6-characterization-7661f2935c"]
 links: ["skill-8-dna-nanotechnology-fd933de860"]
 ---

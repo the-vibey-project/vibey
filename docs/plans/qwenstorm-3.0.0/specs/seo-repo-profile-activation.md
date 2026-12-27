@@ -4,16 +4,16 @@ fix(gh): turn on `repository-profile.yml` — the repo-topics/description reconc
 ## Why
 `.vibey-gh.toml`'s `[repository_profile]` table already declares this repository's
 description and a 15-term topics list (its `enabled` field defaults to `True` —
-`src/vibey_tools/gh/vibey_gh/config.py:1034-1055`, `RepositoryProfileConfig`). vibey-gh
+`src/vibey/infrastructure/gh/config.py:1034-1055`, `RepositoryProfileConfig`). vibey-gh
 already ships a complete, tested GitHub Actions workflow template that reconciles
 exactly that data against the live repository —
-`src/vibey_tools/gh/vibey_gh/templates/workflows/repository-profile.yml` — which, on
+`src/vibey/infrastructure/gh/templates/workflows/repository-profile.yml` — which, on
 every successful `release-surfaces.yml` run (or manual dispatch), `gh api PATCH
 repos/${REPO}` the description and Pages homepage, `gh api PUT repos/${REPO}/topics`
 the topics list, sets vulnerability-alert/security-fix flags, reconciles branch
 rulesets, and then verifies the live repository actually matches. It is covered by
-`src/vibey_tools/gh/test/test_repository_profile.py` and
-`src/vibey_tools/gh/test/test_templates.py:2225-2227`. This is precisely "GitHub repo
+`tests/infrastructure/gh/test_repository_profile.py` and
+`tests/infrastructure/gh/test_templates.py:2225-2227`. This is precisely "GitHub repo
 metadata as code" (sub-doctrine 12.c) — already built, already tested, and simply never
 switched on for its own home repository.
 
@@ -44,15 +44,15 @@ were last set by hand, not the ones this repository actually declares.
    - `.github/workflows/repository-profile.yml` exists and its content equals
      `vibey_gh.install.render_workflow(WORKFLOWS / "repository-profile.yml", load_config())`
      called against this repository's own root — i.e. the installed copy is not stale.
-     Import `vibey_gh` the same way `src/vibey_tools/gh/test/test_repository_profile.py`
+     Import `vibey_gh` the same way `tests/infrastructure/gh/test_repository_profile.py`
      does (`from vibey_gh import install`, `from vibey_gh.config import load_config`);
-     this repository already has `src/vibey_tools/gh` on the path it uses for its own
+     this repository already has `src/vibey/infrastructure/gh` on the path it uses for its own
      `vibey-gh` console script (`pyproject.toml`'s `[tool.hatch.build.targets.wheel]`
-     entry `"src/vibey_tools/gh/vibey_gh" = "vibey_gh"`), so the import works the same
+     entry `"src/vibey/infrastructure/gh" = "vibey_gh"`), so the import works the same
      way `tests/meta/test_adr_counts.py`-style meta-tests already reach into other
      tenants' code when needed — check for an existing precedent of a root `tests/meta`
      test importing `vibey_gh` before assuming the import path; if none exists, add
-     `src/vibey_tools/gh` to that one test module's own `sys.path` rather than changing
+     `src/vibey/infrastructure/gh` to that one test module's own `sys.path` rather than changing
      any shared configuration.
 
 ## Where to change
@@ -66,7 +66,7 @@ were last set by hand, not the ones this repository actually declares.
 - [ ] `.github/workflows/repository-profile.yml` exists.
 - [ ] `uv run vibey-gh install` run a second time in a row produces no further diff
       (the render is idempotent and already matches what is committed).
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q test/test_repository_profile.py test/test_templates.py -k repository_profile` still passes unmodified — this lane does not touch the template or its own tests, only the consuming repository's config.
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q test/test_repository_profile.py test/test_templates.py -k repository_profile` still passes unmodified — this lane does not touch the template or its own tests, only the consuming repository's config.
 - [ ] `uv run pytest -q -p no:cacheprovider tests/meta/test_repository_profile_is_installed.py` passes.
 - [ ] `git diff --stat` touches exactly `.vibey-gh.toml`, the new
       `.github/workflows/repository-profile.yml`, and the new test file.
@@ -92,10 +92,10 @@ were last set by hand, not the ones this repository actually declares.
     uv run vibey-gh install
     git status --porcelain .github/workflows/repository-profile.yml
     uv run pytest -q -p no:cacheprovider tests/meta/test_repository_profile_is_installed.py
-    (cd src/vibey_tools/gh && python -m pytest -q test/test_repository_profile.py)
+    (cd src/vibey/infrastructure/gh && python -m pytest -q test/test_repository_profile.py)
 
 ## Out of scope
-- The template itself (`src/vibey_tools/gh/vibey_gh/templates/workflows/repository-profile.yml`)
+- The template itself (`src/vibey/infrastructure/gh/templates/workflows/repository-profile.yml`)
   and its own package's tests — both are already correct and untouched by this lane.
 - Changing `.vibey-gh.toml`'s `[repository_profile] description`/`topics` values — this
   lane only turns on the reconciler; `seo-pypi-metadata` is the lane that reads (not

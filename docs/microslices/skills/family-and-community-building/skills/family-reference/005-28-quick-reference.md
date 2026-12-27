@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-1536489730
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reference/SKILL.md
+source: plugins/family-and-community-building/skills/family-reference/SKILL.md
 requires: ["skill-27-books-a2e3846d5d"]
 links: ["skill-29-method-a15f8a78af"]
 ---

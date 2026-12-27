@@ -1,7 +1,7 @@
 ---
 id: skill-13-contribution-points-and-activation-409a216508
 purpose: 13 contribution points and activation
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
 requires: ["skill-12-anatomy-of-a-vs-code-extension-aa2f33b204"]
 links: ["skill-14-api-surfaces-9a67059403"]
 ---

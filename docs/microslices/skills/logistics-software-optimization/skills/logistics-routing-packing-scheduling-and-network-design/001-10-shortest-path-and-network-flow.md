@@ -1,7 +1,7 @@
 ---
 id: skill-10-shortest-path-and-network-flow-8893b5918a
 purpose: 10 shortest path and network flow
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-routing-packing-scheduling-and-network-design/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-routing-packing-scheduling-and-network-design/SKILL.md
 requires: []
 links: ["skill-11-tsp-2318b51a3f"]
 ---

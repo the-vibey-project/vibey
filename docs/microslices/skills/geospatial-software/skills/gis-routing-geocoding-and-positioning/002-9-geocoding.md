@@ -1,7 +1,7 @@
 ---
 id: skill-9-geocoding-7d5fa67ffd
 purpose: 9 geocoding
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-routing-geocoding-and-positioning/SKILL.md
+source: plugins/geospatial-software/skills/gis-routing-geocoding-and-positioning/SKILL.md
 requires: ["skill-8-routing-b4fb25541a"]
 links: ["skill-10-gnss-and-positioning-cf02ec6513"]
 ---

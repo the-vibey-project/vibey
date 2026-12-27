@@ -21,7 +21,7 @@ PR #1867. Baseline: `docs/architecture/evidence/` from PR #1869 (SP0 Task 5).
 - Work only in the worktree. Do not push, merge, or change any GitHub setting, branch protection,
   ruleset or required check. Do not trigger workflows.
 - `ci.yml` is hand-written (not template-rendered); another workflow under
-  `src/vibey_tools/gh/vibey_gh/templates/workflows/` changes only at its template, and this plan
+  `src/vibey/infrastructure/gh/templates/workflows/` changes only at its template, and this plan
   touches none.
 - No job is removed, renamed, or has its steps changed, except `gates` losing the steps that move to
   `lint`. Existing check NAMES stay exactly as they are (`gates`, `No-loss property suite (10,000

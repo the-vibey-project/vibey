@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-the-evidence-says-5adba7bd14
 purpose: 1 what the evidence says
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: []
 links: ["skill-2-the-jan-accommodation-menu-ec883b97ea"]
 ---

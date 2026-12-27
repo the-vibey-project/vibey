@@ -1,7 +1,7 @@
 ---
 id: skill-19-kit-that-earns-its-weight-502d0befbb
 purpose: 19 kit that earns its weight
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
+source: plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
 requires: ["skill-18-preventive-planning-23cfa3c78b"]
 links: ["skill-20-vehicle-and-home-a0c7412e26"]
 ---

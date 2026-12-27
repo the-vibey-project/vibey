@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-31f48abeba
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-reference/SKILL.md
+source: plugins/quantum-computing/skills/quantum-reference/SKILL.md
 requires: ["skill-18-the-canon-d4393d5958"]
 links: ["skill-20-sources-and-method-bf462cdfbe"]
 ---

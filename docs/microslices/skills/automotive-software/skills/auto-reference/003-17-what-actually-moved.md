@@ -1,7 +1,7 @@
 ---
 id: skill-17-what-actually-moved-051ec7bf0c
 purpose: 17 what actually moved
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-reference/SKILL.md
+source: plugins/automotive-software/skills/auto-reference/SKILL.md
 requires: ["skill-16-numbers-58df2dbc77"]
 links: ["skill-18-books-and-resources-090f94313f"]
 ---

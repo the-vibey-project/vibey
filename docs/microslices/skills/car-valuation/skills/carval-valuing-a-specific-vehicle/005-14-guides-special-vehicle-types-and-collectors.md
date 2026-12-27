@@ -1,7 +1,7 @@
 ---
 id: skill-14-guides-special-vehicle-types-and-collectors-f4d4228a4b
 purpose: 14 guides special vehicle types and collectors
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
+source: plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
 requires: ["skill-13-statistical-hedonic-cross-check-08977b682c"]
 links: ["skill-15-worked-example-sandbox-verified-and-the-recipe-071ecc3c4e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-anti-patterns-c6010a71e2
 purpose: anti patterns
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-staged-implementation-roadmap-3f5b006a23"]
 links: []
 ---

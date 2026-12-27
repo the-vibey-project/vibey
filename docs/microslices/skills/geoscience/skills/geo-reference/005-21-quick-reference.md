@@ -1,7 +1,7 @@
 ---
 id: skill-21-quick-reference-5a14a278be
 purpose: 21 quick reference
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-reference/SKILL.md
+source: plugins/geoscience/skills/geo-reference/SKILL.md
 requires: ["skill-20-books-4f792c0a66"]
 links: ["skill-22-method-497f86744c"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-what-s-live-verified-august-2026-87b97912c0
 purpose: 23 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-reference/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-reference/SKILL.md
 requires: []
 links: ["skill-24-misconceptions-901f94fd93"]
 ---

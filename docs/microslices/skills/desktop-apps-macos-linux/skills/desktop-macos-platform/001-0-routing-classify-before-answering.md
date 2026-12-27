@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-classify-before-answering-34aa1abfb9
 purpose: 0 routing classify before answering
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-macos-platform/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-macos-platform/SKILL.md
 requires: []
 links: ["skill-1-macos-platform-architecture-720e7ce771"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-power-and-governance-abbcb2d683
 purpose: 4 power and governance
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-3-information-and-knowledge-358987f586"]
 links: ["skill-5-resilience-and-risk-f05e6b8c69"]
 ---

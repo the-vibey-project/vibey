@@ -103,6 +103,15 @@ SQL is the bare 32 hex digits, which PostgreSQL's uuid input reads as-is.
 {{- end -}}
 
 {{/*
+The same project as a canonical dashed UUID, which is how vibey spells it in a
+queue name (QueueNames.project_queue).
+*/}}
+{{- define "vibey.workerProjectUuid" -}}
+{{- $hex := include "vibey.workerProjectHex" . -}}
+{{- printf "%s-%s-%s-%s-%s" (substr 0 8 $hex) (substr 8 12 $hex) (substr 12 16 $hex) (substr 16 20 $hex) (substr 20 32 $hex) -}}
+{{- end -}}
+
+{{/*
 The in-cluster Ollama endpoint, fully qualified for the same reason the DSN
 is: a bare Service name resolves only inside this namespace, and nothing
 guarantees every reader lives here. Root form, no path -- vibey's own
@@ -225,4 +234,309 @@ must be set: a surface without one would have no role but the owner to use.
 {{- fail (printf "postgres.additionalDatabasePasswords.%s must be set: each surface database has a role of its own (ADR-0055)" .name) -}}
 {{- end -}}
 {{- $password -}}
+{{- end -}}
+
+{{/*
+The surface environment of a vibey process: the URL and credential variables of every enabled
+surface (ADR-0047 §14, lane S29). Called as `include "vibey.surfaceEnv" (dict "root" $ "only" "")`.
+`only` is "" for every surface, which is what the worker renders, or one surface's name
+(tracker, docs, secrets, files, email, sms, messaging, configuration, cache, bus, blob, siem),
+which renders just that surface. Any other value fails the render. The queue reaper's variables
+belong to the worker, not to a surface, so only the all-surfaces render carries them, and a
+narrowed render that passes "reaper" true (the worker's, when the surfaces run in lanes).
+Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
+*/}}
+{{- define "vibey.surfaceEnv" -}}
+{{- $root := .root -}}
+{{- $only := .only | default "" -}}
+{{- $fullName := include "vibey.fullname" $root -}}
+{{- if not (has $only (list "" "tracker" "docs" "secrets" "files" "email" "sms" "messaging" "configuration" "cache" "bus" "blob" "siem")) -}}
+{{- fail (printf "vibey.surfaceEnv: unknown surface %q" $only) -}}
+{{- end -}}
+            {{- if and $root.Values.surfaces $root.Values.surfaces.enabled }}
+            {{- if and (or (eq $only "") (eq $only "tracker")) $root.Values.surfaces.plane.enabled }}
+            - name: VIBEY_TRACKER_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "plane-api" "port" 8000) | quote }}
+            - name: VIBEY_TRACKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-plane-token
+                  key: token
+                  optional: true
+            - name: VIBEY_TRACKER_WORKSPACE_SLUG
+              value: {{ $root.Values.surfaces.plane.workspaceSlug | quote }}
+            - name: VIBEY_TRACKER_PROJECT_ID
+              value: {{ $root.Values.surfaces.plane.projectId | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "docs")) $root.Values.surfaces.bookstack.enabled }}
+            - name: VIBEY_DOCS_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "bookstack" "port" 80) | quote }}
+            - name: VIBEY_DOCS_TOKEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-bookstack-token
+                  key: token-id
+                  optional: true
+            - name: VIBEY_DOCS_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-bookstack-token
+                  key: token-secret
+                  optional: true
+            - name: VIBEY_DOCS_BOOK_ID
+              value: {{ $root.Values.surfaces.bookstack.bookId | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "secrets")) $root.Values.surfaces.openbao.enabled }}
+            - name: VIBEY_SECRETS_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "openbao" "port" 8200) | quote }}
+            - name: VIBEY_SECRETS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-openbao
+                  key: root-token
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "files")) $root.Values.surfaces.nextcloud.enabled }}
+            - name: VIBEY_FILES_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "nextcloud" "port" 80) | quote }}
+            - name: VIBEY_FILES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-nextcloud
+                  key: username
+            - name: VIBEY_FILES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-nextcloud
+                  key: password
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "email")) $root.Values.surfaces.postfix.enabled }}
+            - name: VIBEY_EMAIL_SMTP_HOST
+              value: {{ printf "%s-postfix.%s.svc.%s" $fullName $root.Release.Namespace $root.Values.clusterDomain | quote }}
+            - name: VIBEY_EMAIL_SMTP_PORT
+              value: "587"
+            - name: VIBEY_EMAIL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-postfix
+                  key: username
+            - name: VIBEY_EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-postfix
+                  key: password
+            - name: VIBEY_EMAIL_FROM
+              value: {{ printf "vibey@%s" $root.Values.surfaces.postfix.domain | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "sms")) $root.Values.surfaces.kannel.enabled }}
+            - name: VIBEY_SMS_URL
+              value: {{ printf "%s/cgi-bin/sendsms" (include "vibey.surfaceURL" (dict "root" $root "name" "kannel" "port" 13013)) | quote }}
+            - name: VIBEY_SMS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-kannel
+                  key: username
+            - name: VIBEY_SMS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-kannel
+                  key: password
+            - name: VIBEY_SMS_SENDER
+              value: {{ $root.Values.surfaces.kannel.sender | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "messaging")) $root.Values.surfaces.synapse.enabled }}
+            - name: VIBEY_MESSAGING_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "synapse" "port" 8008) | quote }}
+            - name: VIBEY_MESSAGING_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-synapse
+                  key: access-token
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: {{ $root.Values.surfaces.synapse.roomId | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "configuration")) $root.Values.surfaces.infisical.enabled }}
+            - name: VIBEY_CONFIG_STORE_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "infisical" "port" 8080) | quote }}
+            - name: VIBEY_CONFIG_STORE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-infisical-token
+                  key: machine-token
+                  optional: true
+            - name: VIBEY_CONFIG_STORE_PROJECT_ID
+              value: {{ $root.Values.surfaces.infisical.projectId | quote }}
+            - name: VIBEY_CONFIG_STORE_ENVIRONMENT
+              value: {{ $root.Values.surfaces.infisical.environment | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "cache")) $root.Values.surfaces.redis.enabled }}
+            - name: VIBEY_CACHE_URL
+              value: {{ printf "redis://%s-redis.%s.svc.%s:6379/0" $fullName $root.Release.Namespace $root.Values.clusterDomain | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "bus")) $root.Values.surfaces.rabbitmq.enabled }}
+            {{- if include "vibey.brokerEnabled" $root }}
+            - name: VIBEY_BUS_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "rabbitmq" "port" 15672) | quote }}
+            - name: VIBEY_BUS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-rabbitmq
+                  key: username
+            - name: VIBEY_BUS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-rabbitmq
+                  key: password
+            {{- end }}
+            {{- end }}
+            {{- if or (eq $only "") .reaper }}
+            {{- /* The queue reaper's thresholds, as code (ADR-0056). The same ones judge the
+                   PostgreSQL job queue, so they are set with or without a broker. */}}
+            {{- with $root.Values.worker.queueReap }}
+            - name: VIBEY_QUEUE_REAP_ENABLED
+              value: {{ .enabled | quote }}
+            - name: VIBEY_QUEUE_REAP_INTERVAL_SECONDS
+              value: {{ .intervalSeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_LEASE_GRACE_SECONDS
+              value: {{ .leaseGraceSeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_STALE_READY_SECONDS
+              value: {{ .staleReadySeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_MIN_DEPTH
+              value: {{ .deadLetterMinDepth | int | quote }}
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_PEEK_LIMIT
+              value: {{ .deadLetterPeekLimit | int | quote }}
+            - name: VIBEY_QUEUE_REAP_OWNED_QUEUE_PATTERN
+              value: {{ .ownedQueuePattern | quote }}
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_QUEUE_PATTERN
+              value: {{ .deadLetterQueuePattern | quote }}
+            - name: VIBEY_QUEUE_REAP_POLICY_NAME
+              value: {{ .policyName | quote }}
+            - name: VIBEY_QUEUE_REAP_POLICY_PRIORITY
+              value: {{ .policyPriority | int | quote }}
+            - name: VIBEY_QUEUE_REAP_CONSUMER_TIMEOUT_SECONDS
+              value: {{ .consumerTimeoutSeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_DELIVERY_LIMIT
+              value: {{ .deliveryLimit | int | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "blob")) $root.Values.surfaces.garage.enabled }}
+            - name: VIBEY_BLOB_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "garage" "port" 3900) | quote }}
+            - name: VIBEY_BLOB_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-garage
+                  key: access-key
+            - name: VIBEY_BLOB_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-garage
+                  key: secret-key
+            - name: VIBEY_BLOB_REGION
+              value: {{ $root.Values.surfaces.garage.region | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "siem")) $root.Values.surfaces.wazuh.enabled }}
+            - name: VIBEY_SIEM_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "wazuh-indexer" "port" 9200) | quote }}
+            - name: VIBEY_SIEM_INDEX
+              value: "vibey-audit"
+            {{- end }}
+            {{- end }}
+{{- end -}}
+
+{{/*
+Whether the chart runs the broker itself: "true", or empty. Both switches must be on:
+broker.enabled, and surfaces.rabbitmq.enabled, which switched it off before broker.* existed.
+*/}}
+{{- define "vibey.brokerEnabled" -}}
+{{- if and .Values.broker.enabled .Values.surfaces.rabbitmq.enabled }}true{{ end -}}
+{{- end -}}
+
+{{/* A string safe in a URL's userinfo or path segment. urlquery writes a space as "+",
+which a URL reads as a plus sign there. */}}
+{{- define "vibey.urlescape" -}}
+{{- . | toString | urlquery | replace "+" "%20" -}}
+{{- end -}}
+
+{{- define "vibey.brokerUserinfo" -}}
+{{- printf "%s:%s" (include "vibey.urlescape" .Values.surfaces.rabbitmq.username) (include "vibey.urlescape" .Values.surfaces.rabbitmq.password) -}}
+{{- end -}}
+
+{{/*
+The Secret and key holding the broker's AMQP URL, as a secretKeyRef body: the chart's own
+broker, else broker.existingSecret. Empty when there is neither.
+*/}}
+{{- define "vibey.brokerAmqpSecretRef" -}}
+{{- if include "vibey.brokerEnabled" . -}}
+name: {{ include "vibey.fullname" . }}-rabbitmq
+key: amqp-url
+{{- else if .Values.broker.existingSecret -}}
+name: {{ .Values.broker.existingSecret }}
+key: {{ .Values.broker.existingSecretUrlKey }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The operator's rules on the resources it serves, in one place so the
+namespaced Role and the cluster-wide ClusterRole can never disagree.
+kopf's own bookkeeping first (events so parks and surface changes show up
+in `kubectl describe`), then the two custom resources and the Deployments a
+VibeySurface names. Deliberately read, create and update only: the operator
+reconciles, it does not remove.
+*/}}
+{{- define "vibey.operatorRules" -}}
+- apiGroups: [""]
+  resources: [events]
+  verbs: [create]
+- apiGroups: [vibey.dev]
+  resources: [vibeyprojects, vibeyprojects/status, vibeysurfaces, vibeysurfaces/status]
+  verbs: [list, watch, get, patch, update]
+- apiGroups: [apps]
+  resources: [deployments, deployments/status]
+  verbs: [get, list, watch]
+{{- end -}}
+
+{{/*
+The pods that mount the ReadWriteOnce worktrees volume must share a node. Each carries this
+label and requires a pod carrying it on its node; the first matches its own term. The
+operator's other affinity keys render beside it.
+*/}}
+{{- define "vibey.worktreesLabel" -}}
+vibey.dev/worktrees: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "vibey.worktreesAffinity" -}}
+{{- if .Values.affinity.podAffinity }}
+{{- fail "affinity.podAffinity cannot be combined with testHarness or loopServices: the pods sharing the worktrees volume already require one another" }}
+{{- end }}
+{{- $term := dict "labelSelector" (dict "matchLabels" (dict "vibey.dev/worktrees" .Release.Name)) "topologyKey" "kubernetes.io/hostname" }}
+{{- $affinity := deepCopy .Values.affinity }}
+{{- $_ := set $affinity "podAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list $term)) }}
+{{- toYaml $affinity }}
+{{- end -}}
+
+{{/*
+Non-empty when this loop's pods render. `enabled` is true or false; the sovereign loop also
+takes `auto`, on exactly when engines run in service mode against the release's own Ollama
+(8.a). The paid loop is declared-only (8.b), so it has no `auto`.
+*/}}
+{{- define "vibey.loopEnabled" -}}
+{{- $enabled := toString (index .root.Values.loopServices .name "enabled") }}
+{{- if eq $enabled "auto" }}
+{{- if ne .name "sovereignloop" }}
+{{- fail (printf "loopServices.%s.enabled is declared-only (8.b): true or false" .name) }}
+{{- end }}
+{{- if and (eq .root.Values.engines.invocation "service") .root.Values.ollama.enabled }}true{{ end }}
+{{- else if eq $enabled "true" }}true
+{{- else if ne $enabled "false" }}
+{{- fail (printf "loopServices.%s.enabled must be true, false or (sovereignloop only) auto, not %q" .name $enabled) }}
+{{- end }}
+{{- end -}}
+
+{{- define "vibey.loopsEnabled" -}}
+{{- if or (include "vibey.loopEnabled" (dict "root" . "name" "sovereignloop")) (include "vibey.loopEnabled" (dict "root" . "name" "paidloop")) }}true{{ end }}
+{{- end -}}
+
+{{/* Non-empty when the worker must share a node with other pods mounting its worktrees. */}}
+{{- define "vibey.workerSharesWorktrees" -}}
+{{- if and (eq .Values.worker.worktrees.accessMode "ReadWriteOnce") (or .Values.testHarness.enabled (include "vibey.loopsEnabled" .)) }}true{{ end }}
 {{- end -}}

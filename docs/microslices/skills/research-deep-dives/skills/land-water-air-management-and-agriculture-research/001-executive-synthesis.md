@@ -1,7 +1,7 @@
 ---
 id: skill-executive-synthesis-3b435ae26d
 purpose: executive synthesis
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: []
 links: ["skill-1-land-and-soil-management-8a0d56ff2d"]
 ---

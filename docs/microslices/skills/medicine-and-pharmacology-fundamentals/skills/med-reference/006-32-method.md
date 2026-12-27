@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-9f9e63486f
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
 requires: ["skill-31-quick-reference-38a6d632ea"]
 links: []
 ---

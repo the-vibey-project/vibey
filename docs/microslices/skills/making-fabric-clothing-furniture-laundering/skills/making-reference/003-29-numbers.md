@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-adba1ed7e0
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
 requires: ["skill-28-misconceptions-82a10919e9"]
 links: ["skill-30-books-and-resources-737aa4e4f2"]
 ---

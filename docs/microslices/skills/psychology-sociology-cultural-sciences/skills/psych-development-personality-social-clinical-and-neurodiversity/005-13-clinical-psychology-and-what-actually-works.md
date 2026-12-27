@@ -1,7 +1,7 @@
 ---
 id: skill-13-clinical-psychology-and-what-actually-works-179e431370
 purpose: 13 clinical psychology and what actually works
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: ["skill-12-social-psychology-73dfdb52dc"]
 links: ["skill-14-intelligence-c6df317518"]
 ---

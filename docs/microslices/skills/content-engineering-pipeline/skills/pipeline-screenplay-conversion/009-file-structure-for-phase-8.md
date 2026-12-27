@@ -1,7 +1,7 @@
 ---
 id: skill-file-structure-for-phase-8-070872278c
 purpose: file structure for phase 8
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-phase-8-quality-gate-9799467e0c"]
 links: ["skill-your-governing-postulates-4881d5bf99"]
 ---

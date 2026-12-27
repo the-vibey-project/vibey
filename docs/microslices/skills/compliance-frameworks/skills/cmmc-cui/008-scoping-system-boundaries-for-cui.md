@@ -1,7 +1,7 @@
 ---
 id: skill-scoping-system-boundaries-for-cui-149f73e955
 purpose: scoping system boundaries for cui
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-cybersecurity-incident-disclosure-framework-674b15fdab"]
 links: ["skill-assessment-types-in-detail-fa308c70e4"]
 ---

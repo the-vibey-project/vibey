@@ -4,7 +4,7 @@
 
 **Owes:** the advertised ADR count in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md`
 and `docs/index.md`; a `properdocs.yml` nav entry; `docs/llms.txt` regenerated from that
-nav; the canon's entry in `src/vibey_tools/gh/docs/doctrines.md` and its regenerated
+nav; the canon's entry in `docs/governance/doctrines.md` and its regenerated
 `corpus-index.json`. All are in the change that carries this record.
 
 ## Context
@@ -90,5 +90,5 @@ the check does not grant it.
 Conduct that binds future decisions, survives a rewrite and is not mechanism, so under 12.b
 it is a sub-doctrine and then ratified: filed as **9.f** under doctrine 9, beside the
 declared seam (9.b). The record argues it; only
-`src/vibey_tools/gh/docs/doctrines.md` states it. Until the operator's merge ratifies it, it
+`docs/governance/doctrines.md` states it. Until the operator's merge ratifies it, it
 is a proposal.

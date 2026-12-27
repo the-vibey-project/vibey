@@ -1,7 +1,7 @@
 ---
 id: skill-10-non-inertial-frames-2f0c09b6d0
 purpose: 10 non inertial frames
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
 requires: ["skill-9-central-forces-and-orbits-ef54974c4f"]
 links: ["skill-11-lagrangian-and-hamiltonian-mechanics-b2f24e954f"]
 ---

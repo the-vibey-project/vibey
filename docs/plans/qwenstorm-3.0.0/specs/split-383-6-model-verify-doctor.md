@@ -4,11 +4,11 @@
 feat(qwenloop): `qwenloop model verify <entry>` and `qwenloop doctor` report the selected model, its backend and its state
 
 ## Why
-Sub-doctrine 8.d (`src/vibey_tools/gh/docs/doctrines.md:236-257`) pins each supported model's
+Sub-doctrine 8.d (`docs/governance/doctrines.md:236-257`) pins each supported model's
 weights (source, revision, digest), and 10.f (`doctrines.md:419`) bounds every claim by evidence:
 an operator must be able to prove that the artifact on disk is the pinned one, and see which model
 a run will use and why. Today `qwenloop model verify` takes only a `PROFILES` name
-(`src/vibey_runners/qwen/src/qwenloop/cli/app.py:488-494`), and `ModelCache.verify`
+(`src/vibey/cli/qwenloop/app.py:488-494`), and `ModelCache.verify`
 (`src/qwenloop/infrastructure/model_cache.py:75-88`) compares the file with its own
 `installed.json`, never with the pin. `qwenloop doctor` (`cli/app.py:523-556`) reports the backend
 and model only for an attached endpoint; for the managed llama.cpp server it prints binaries only,
@@ -16,7 +16,7 @@ never the model, whether it is installed, or the fix. The catalogue (split-383-1
 with its reason (split-383-4) now exist to report.
 
 ## Required behaviour
-All paths are under `src/vibey_runners/qwen/`.
+All paths are under `src/vibey/domain/qwenloop/`.
 
 1. **The cache checks the pin** (`src/qwenloop/infrastructure/model_cache.py`). In `verify`, the
    last check (`:86-88`) becomes:
@@ -198,7 +198,7 @@ Appended to `tests/test_cli.py` (helpers called directly with their seams: `cach
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_runners/qwen
+cd src/vibey/domain/qwenloop
 python -c "import qwenloop, vibey_runners.common.infrastructure.memory_probe" || { python -m pip install -e ../common && python -m pip install -e ".[dev]"; }
 python -m pytest -q -p no:cacheprovider --no-cov tests/test_model_cache.py tests/test_cli.py
 python -m pytest -q -p no:cacheprovider          # whole suite, 100% branch floor from addopts

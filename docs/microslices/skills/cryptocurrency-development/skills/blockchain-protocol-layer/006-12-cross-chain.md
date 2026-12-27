@@ -1,7 +1,7 @@
 ---
 id: skill-12-cross-chain-a5e9cc9aa6
 purpose: 12 cross chain
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
 requires: ["skill-11-layer-2-and-building-a-chain-54ab40b2d8"]
 links: []
 ---

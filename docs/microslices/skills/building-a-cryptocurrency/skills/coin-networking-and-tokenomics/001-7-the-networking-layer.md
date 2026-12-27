@@ -1,7 +1,7 @@
 ---
 id: skill-7-the-networking-layer-c4802ba0de
 purpose: 7 the networking layer
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-networking-and-tokenomics/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-networking-and-tokenomics/SKILL.md
 requires: []
 links: ["skill-8-economics-and-tokenomics-9d091dddba"]
 ---

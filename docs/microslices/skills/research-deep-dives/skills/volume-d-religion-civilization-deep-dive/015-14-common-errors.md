@@ -1,7 +1,7 @@
 ---
 id: skill-14-common-errors-89efb92b20
 purpose: 14 common errors
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-13-comparative-analytical-framework-f8c4c3fc32"]
 links: ["skill-15-core-source-set-1beb2b6e15"]
 ---

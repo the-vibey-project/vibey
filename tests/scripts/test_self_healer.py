@@ -228,7 +228,7 @@ def test_the_declared_settings_are_sound() -> None:
     assert all(isinstance(a, str) for r in config["repair"] for a in r["argv"])
     forge = FakeForge([])
     real = sh.SelfHealer(forge, FakeRunner(), config, Path("/repo"))
-    for allowed in ("uv.lock", "package-lock.json", "clients/app/package-lock.json"):
+    for allowed in ("uv.lock", "package-lock.json"):
         assert real.refused([("M", allowed)]) == []
     for refused in (
         ".github/workflows/ci.yml",
@@ -243,20 +243,23 @@ def test_the_documentation_lane_is_the_same_runner_with_its_own_table() -> None:
     config = sh.settings(Path(__file__).resolve().parents[2], "docs_updater")
     assert config["prompt"] == "docs"
     names = [r["name"] for r in config["repair"]]
-    assert names[0].startswith("paper figures")
-    assert any("{integration_sha}" in part for part in config["repair"][0]["argv"])
+    # The release ledger is synced first, so the figures are drawn from a ledger that is current.
+    assert names[0].startswith("paper release ledger")
+    assert names[1].startswith("paper figures")
+    assert any("{integration_sha}" in part for part in config["repair"][1]["argv"])
     docs = sh.SelfHealer(FakeForge([]), FakeRunner(), config, Path("/repo"))
     for allowed in (
         "docs/paper.md",
+        "docs/paper_releases.toml",
         "docs/llms.txt",
         "README.md",
-        "src/vibey_tools/gh/docs/cli.md",
+        "docs/gh/cli.md",
     ):
         assert docs.refused([("M", allowed)]) == []
     for refused in (
         "uv.lock",
         "properdocs.yml",
-        "src/vibey_tools/gh/corpus-index.json",
+        "docs/governance/corpus-index.json",
         "docs/x.py",
     ):
         assert docs.refused([("M", refused)]) == [refused]
@@ -362,7 +365,7 @@ def test_repair_prints_each_result_and_the_tail_of_a_failure(monkeypatch, capsys
     monkeypatch.setattr(sh, "SubprocessArgvRunner", lambda: FakeRunner({"npm": (1, "ERESOLVE")}))
     assert sh.main(["repair"]) == 0
     out = capsys.readouterr().out
-    assert "| npm advisories (krypton app) | 1 |" in out
+    assert "| npm advisories (repository root workspace) | 1 |" in out
     assert "ERESOLVE" in out
 
 

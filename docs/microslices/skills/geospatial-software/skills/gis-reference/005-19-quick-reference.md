@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-8a8f7dff43
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-reference/SKILL.md
+source: plugins/geospatial-software/skills/gis-reference/SKILL.md
 requires: ["skill-18-books-and-tools-ed79645aac"]
 links: ["skill-20-method-2c703cdce7"]
 ---

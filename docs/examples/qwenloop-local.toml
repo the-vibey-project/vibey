@@ -22,11 +22,6 @@ idle_timeout_seconds = 900
 startup_timeout_seconds = 180
 endpoint_timeout_seconds = 5
 
-# Lifecycle desktop notifications are enabled by default by qwenloop. On macOS
-# they use the Ping sound; keep the explicit flag in storm commands for clarity:
-#
-#   qwenloop run --storm --desktop-notifications
-#
 # A short repair can override the checked-in budget without changing this file:
 #
-#   qwenloop run PLAN.md --desktop-notifications --max-turns 10
+#   qwenloop run PLAN.md --max-turns 10

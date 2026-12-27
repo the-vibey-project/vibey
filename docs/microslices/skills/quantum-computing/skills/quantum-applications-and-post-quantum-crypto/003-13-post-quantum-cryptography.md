@@ -1,7 +1,7 @@
 ---
 id: skill-13-post-quantum-cryptography-246c9f6706
 purpose: 13 post quantum cryptography
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-applications-and-post-quantum-crypto/SKILL.md
+source: plugins/quantum-computing/skills/quantum-applications-and-post-quantum-crypto/SKILL.md
 requires: ["skill-12-quantum-networking-and-sensing-dce2c7ef2e"]
 links: []
 ---

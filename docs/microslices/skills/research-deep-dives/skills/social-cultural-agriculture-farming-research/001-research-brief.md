@@ -1,7 +1,7 @@
 ---
 id: skill-research-brief-19066529e7
 purpose: research brief
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: []
 links: ["skill-1-a-multi-level-map-9407543261"]
 ---

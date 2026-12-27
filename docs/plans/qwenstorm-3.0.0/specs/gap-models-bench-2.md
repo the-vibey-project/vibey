@@ -3,7 +3,7 @@ feat(qwenloop): `qwenloop model bench <entry>` runs the bench and appends dated 
 
 ## Why
 8.d's catalogue must name "the evidence behind [each choice] and the date"
-(`src/vibey_tools/gh/docs/doctrines.md:236-269`), and 10.f and 12.c require that evidence to be
+(`docs/governance/doctrines.md:236-269`), and 10.f and 12.c require that evidence to be
 reproducible from the repository. The measurement behind the GPT-OSS 20B default (85.6 s for
 ten turns at 17,122 context tokens on Ollama, against 212–220 s for Qwen2.5-Coder-14B on
 llama.cpp, measured 2026-09-22) exists only in
@@ -17,7 +17,7 @@ llama.cpp, measured 2026-09-22) exists only in
 Paths are qwenloop's. If `loops-rename` landed first, use the renamed tenant.
 
 ## Required behaviour
-1. `src/vibey_runners/qwen/src/qwenloop/cli/app.py` gains `@model_app.command("bench")`
+1. `src/vibey/cli/qwenloop/app.py` gains `@model_app.command("bench")`
    `model_bench(...)`, beside `model_list` (`:476-481`). Use edit_file only; the file is 761
    lines. Its arguments:
    - `entry: str`, a catalogue entry name such as `gpt-oss-20b`;
@@ -34,7 +34,7 @@ Paths are qwenloop's. If `loops-rename` landed first, use the renamed tenant.
    - It checks the endpoint first with `server.check()`. A failure exits 1, printing the
      check's message.
    - It builds the `BenchScript` with a new small class `BenchScriptLoader` in
-     `src/vibey_runners/qwen/src/qwenloop/infrastructure/bench_script.py`, with interface
+     `src/vibey/infrastructure/qwenloop/bench_script.py`, with interface
      `infrastructure/interfaces/bench_script_interface.py`. `load(repo: Path) -> BenchScript`
      reads, relative to `repo`:
      - `system` = `"You are a careful software engineer working in a git worktree."`;
@@ -58,7 +58,7 @@ Paths are qwenloop's. If `loops-rename` landed first, use the renamed tenant.
      is the stripped output of `git -C <repo> rev-parse HEAD`, run through the tenant's
      subprocess seam if one exists. Otherwise it goes through a `HeadReader` class beside
      `BenchScriptLoader` whose runner is injected. Never patch `subprocess`.
-3. A new data file `src/vibey_runners/qwen/model-evidence.jsonl` (at the tenant root, not in the
+3. A new data file `src/vibey/domain/qwenloop/model-evidence.jsonl` (at the tenant root, not in the
    package) is seeded with five lines, one per recorded 2026-09-22 summary. Each line has:
    - `"method": "bench.py-replay-v1"`;
    - `"recorded": "2026-09-22"`;
@@ -77,16 +77,16 @@ Paths are qwenloop's. If `loops-rename` landed first, use the renamed tenant.
    `method`.
 
 ## Where to change
-- `src/vibey_runners/qwen/src/qwenloop/cli/app.py`: edit_file only.
-- New: `src/vibey_runners/qwen/src/qwenloop/infrastructure/bench_script.py` and
-  `src/vibey_runners/qwen/src/qwenloop/infrastructure/interfaces/bench_script_interface.py`
+- `src/vibey/cli/qwenloop/app.py`: edit_file only.
+- New: `src/vibey/infrastructure/qwenloop/bench_script.py` and
+  `src/vibey/infrastructure/qwenloop/interfaces/bench_script_interface.py`
   (export it from `infrastructure/interfaces/__init__.py`).
-- New: `src/vibey_runners/qwen/model-evidence.jsonl`.
-- Tests: append to `src/vibey_runners/qwen/tests/test_cli.py` for the command, using its
+- New: `src/vibey/domain/qwenloop/model-evidence.jsonl`.
+- Tests: append to `tests/qwenloop/test_cli.py` for the command, using its
   existing `CliRunner` pattern and a scripted endpoint through the command's declared seams.
   If the command cannot be reached without patching, add a module-level
   `BENCH_FACTORY` seam object that the command reads, and document it. Put the loader,
-  head-reader and evidence-file tests in the new file `src/vibey_runners/qwen/tests/test_bench_script.py`.
+  head-reader and evidence-file tests in the new file `tests/qwenloop/test_bench_script.py`.
 
 ## Acceptance criteria
 - [ ] `qwenloop model bench nope` exits 2 and lists the known entry names.
@@ -107,7 +107,7 @@ Paths are qwenloop's. If `loops-rename` landed first, use the renamed tenant.
   `test_model_bench_entry_without_ollama_tag_exits_2`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && python -m pytest -q -p no:cacheprovider && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q -p no:cacheprovider && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
     cd ../../.. && uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

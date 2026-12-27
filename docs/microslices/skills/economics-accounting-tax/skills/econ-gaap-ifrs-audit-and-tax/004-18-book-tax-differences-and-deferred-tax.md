@@ -1,7 +1,7 @@
 ---
 id: skill-18-book-tax-differences-and-deferred-tax-0a7794e5cc
 purpose: 18 book tax differences and deferred tax
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
 requires: ["skill-17-tax-fundamentals-and-why-this-section-is-deliberately-general-f4b9d40e63"]
 links: ["skill-19-entity-choice-76eacf7c91"]
 ---

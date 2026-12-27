@@ -1,7 +1,7 @@
 ---
 id: skill-part-6-hallucination-causes-mechanisms-and-mitigation-084bdb4174
 purpose: part 6 hallucination causes mechanisms and mitigation
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-5-the-cost-spectrum-cfc70eccde"]
 links: ["skill-part-7-the-three-layer-guardrail-framework-7e9be6e42f"]
 ---

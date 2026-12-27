@@ -1,7 +1,7 @@
 ---
 id: skill-the-five-phase-discovery-to-deployment-process-b5a12cc265
 purpose: the five phase discovery to deployment process
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-defining-organizational-goals-the-smart-framework-applied-703dd41cf0"]
 links: ["skill-handling-limited-data-what-to-do-when-you-cannot-build-a-comprehensive-knowledge-base-f8181e7122"]
 ---

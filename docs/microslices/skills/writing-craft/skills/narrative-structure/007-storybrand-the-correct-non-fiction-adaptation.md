@@ -1,7 +1,7 @@
 ---
 id: skill-storybrand-the-correct-non-fiction-adaptation-7397a88945
 purpose: storybrand the correct non fiction adaptation
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-comparative-framework-analysis-804abd53c3"]
 links: ["skill-application-to-white-papers-and-thought-leadership-1ae928b26f"]
 ---

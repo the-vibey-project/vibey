@@ -1,7 +1,7 @@
 ---
 id: skill-section-3-ai-security-frameworks-2024-2026-canon-d88b25468b
 purpose: section 3 ai security frameworks 2024 2026 canon
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-2-ai-threat-landscape-aabc5d33bb"]
 links: ["skill-section-4-owasp-agentic-top-10-december-2025-f698dac083"]
 ---

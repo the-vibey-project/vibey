@@ -6,7 +6,7 @@ Issue #87 (rewrite: `issue-audit/updates/87.md`, Scope 2 "Each candidate records
 source URL, what it asks, and what it pays (and in what asset)", "Proposed child issues" 2 "with a
 `Candidate` value type and interface"). Runbook 21 (`docs/runbooks/expansion/21-vibey-explorer.md`,
 "Design" 1): each source "yields candidates with a source link so provenance is never lost".
-Sub-doctrine 9.b (`src/vibey_tools/gh/docs/doctrines.md:349`): a class with its interface beside it.
+Sub-doctrine 9.b (`docs/governance/doctrines.md:349`): a class with its interface beside it.
 The intake records the same facts through `vibey new --source-url --source-kind --offer`
 (`roadmap-87-intake-provenance`, `vibey.domain.intake_source.IntakeSourceKind`); the explorer cannot
 import `vibey` (it has third-party dependencies, and the explorer is stdlib-only), so the explorer

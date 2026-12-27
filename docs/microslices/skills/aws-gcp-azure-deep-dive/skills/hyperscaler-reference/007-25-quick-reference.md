@@ -1,7 +1,7 @@
 ---
 id: skill-25-quick-reference-e7e814c791
 purpose: 25 quick reference
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: ["skill-24-resources-4326d8d739"]
 links: ["skill-26-method-f82251813d"]
 ---

@@ -5,12 +5,11 @@ from datetime import timedelta
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.gate_timeout import (
-    DEFAULT_ANSWER_KEYS,
-    GateTimeoutPolicy,
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.gate_timeout_policy import GateTimeoutPolicy
+from vibey.domain.engine.services.interfaces.gate_timeout_policy_interface import (
+    GateTimeoutPolicyInterface,
 )
-from vibey.domain.interfaces import GateTimeoutPolicyInterface
 
 
 def _policy(**waits: object) -> GateTimeoutPolicy:
@@ -25,7 +24,7 @@ def test_nothing_times_out_unless_declared() -> None:
     """Silence is not consent: with no declaration every gate waits for a person."""
     for config in ({}, {"human_gates": {}}, {"human_gates": {"timeout_defaults": {}}}):
         policy = GateTimeoutPolicy.from_config(config)
-        for kind in DEFAULT_ANSWER_KEYS:
+        for kind in GateTimeoutPolicy.DEFAULT_ANSWER_KEYS:
             assert policy.resolution(kind=kind, default_answer="x", waited_seconds=10**9) is None
 
 
@@ -41,7 +40,7 @@ def test_a_declared_kind_resolves_to_its_default_once_it_has_waited() -> None:
 
 
 def test_each_kind_answers_under_the_key_its_handler_reads() -> None:
-    policy = _policy(**{kind: 1 for kind in DEFAULT_ANSWER_KEYS})
+    policy = _policy(**{kind: 1 for kind in GateTimeoutPolicy.DEFAULT_ANSWER_KEYS})
     assert policy.resolution(
         kind="deploy_demo_review", default_answer="approve", waited_seconds=60
     ) == {"verdict": "approve"}

@@ -1,7 +1,7 @@
 ---
 id: skill-secrets-management-for-ai-services-7902448662
 purpose: secrets management for ai services
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-mcp-security-new-under-secured-layer-baec8d2947"]
 links: ["skill-denial-of-wallet-llm10-2025-unbounded-consumption-0370c770f1"]
 ---

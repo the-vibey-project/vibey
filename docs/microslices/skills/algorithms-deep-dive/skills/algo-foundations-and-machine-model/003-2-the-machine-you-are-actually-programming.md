@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-machine-you-are-actually-programming-5042ea6ca7
 purpose: 2 the machine you are actually programming
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-foundations-and-machine-model/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-foundations-and-machine-model/SKILL.md
 requires: ["skill-1-choosing-b2a655545d"]
 links: []
 ---

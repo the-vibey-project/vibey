@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-8c1bd8af1c
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-reference/SKILL.md
+source: plugins/media-engineering/skills/media-reference/SKILL.md
 requires: ["skill-19-quick-reference-de9d9140b5"]
 links: []
 ---

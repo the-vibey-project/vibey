@@ -2,7 +2,7 @@
 feat(domain): the evidence-bounded status vocabulary — a claim names its object, source, scope and cutoff
 
 ## Why
-10.f (`src/vibey_tools/gh/docs/doctrines.md:419` at integration HEAD `4317cff6`): "every claim
+10.f (`docs/governance/doctrines.md:419` at integration HEAD `4317cff6`): "every claim
 about implementation, completion, failure, research or live operation is tied to observable …
 evidence whose scope and cutoff are stated … When evidence is missing, stale, contradictory or
 outside the stated scope, the state is unknown or blocked". ADR-0040

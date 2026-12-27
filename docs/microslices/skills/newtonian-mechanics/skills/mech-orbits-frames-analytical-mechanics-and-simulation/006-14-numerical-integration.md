@@ -1,7 +1,7 @@
 ---
 id: skill-14-numerical-integration-b2f76e3ef8
 purpose: 14 numerical integration
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
 requires: ["skill-13-chaos-and-the-limits-of-prediction-7cad17b655"]
 links: []
 ---

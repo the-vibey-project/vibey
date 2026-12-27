@@ -3,13 +3,14 @@
 
 from uuid import uuid4
 
-from vibey.application.dto import AutoAnsweredGate, GateAutoAnswerReport
-from vibey.cli.gate_auto_answer import auto_answer_lines, auto_answer_startup_line
-from vibey.domain.gate_auto_answer import GateAutoAnswerPolicy
+from vibey.application.engine.contracts.auto_answered_gate import AutoAnsweredGate
+from vibey.application.engine.contracts.gate_auto_answer_report import GateAutoAnswerReport
+from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
+from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
 
 
 def test_an_empty_sweep_says_nothing() -> None:
-    assert auto_answer_lines(GateAutoAnswerReport(project_id=None), limit=30) == []
+    assert GateAutoAnswer.auto_answer_lines(GateAutoAnswerReport(project_id=None), limit=30) == []
 
 
 def test_each_answer_failure_and_refusal_is_a_line_and_the_limit_is_said_last() -> None:
@@ -29,7 +30,7 @@ def test_each_answer_failure_and_refusal_is_a_line_and_the_limit_is_said_last() 
         refused=("open gates: down",),
         limit_reached=True,
     )
-    lines = auto_answer_lines(report, limit=2)
+    lines = GateAutoAnswer.auto_answer_lines(report, limit=2)
     assert lines[0] == (
         f"auto-answer: answered escalation_exhausted gate {gate} with {{'max_attempts': 10}}"
     )
@@ -40,19 +41,19 @@ def test_each_answer_failure_and_refusal_is_a_line_and_the_limit_is_said_last() 
 
 
 def test_the_original_flag_alone_keeps_its_original_startup_line() -> None:
-    assert auto_answer_startup_line(GateAutoAnswerPolicy(limit=3)) == (
+    assert GateAutoAnswer.auto_answer_startup_line(GateAutoAnswerPolicy(limit=3)) == (
         "auto-answer: on, up to 3 answers; spending gates, approvals and reviews still wait for you"
     )
 
 
 def test_the_startup_line_names_each_acceptance_and_what_never_gets_answered() -> None:
-    both = auto_answer_startup_line(
+    both = GateAutoAnswer.auto_answer_startup_line(
         GateAutoAnswerPolicy(answer_retries=False, accept_review=True, finish_local=True)
     )
-    review = auto_answer_startup_line(
+    review = GateAutoAnswer.auto_answer_startup_line(
         GateAutoAnswerPolicy(answer_retries=False, accept_review=True)
     )
-    everything = auto_answer_startup_line(
+    everything = GateAutoAnswer.auto_answer_startup_line(
         GateAutoAnswerPolicy(accept_review=True, finish_local=True)
     )
 
@@ -65,28 +66,32 @@ def test_the_startup_line_names_each_acceptance_and_what_never_gets_answered() -
 
 
 def test_finishing_local_alone_names_only_the_deployment_choice() -> None:
-    line = auto_answer_startup_line(GateAutoAnswerPolicy(answer_retries=False, finish_local=True))
+    line = GateAutoAnswer.auto_answer_startup_line(
+        GateAutoAnswerPolicy(answer_retries=False, finish_local=True)
+    )
 
     assert "the deployment choice (local_only, never deploy)" in line
     assert "REVIEW approvals" not in line and "interview" not in line
 
 
 def test_publishing_is_named_loudly_because_it_pushes_the_work_to_github() -> None:
-    line = auto_answer_startup_line(GateAutoAnswerPolicy(answer_retries=False, publish=True))
+    line = GateAutoAnswer.auto_answer_startup_line(
+        GateAutoAnswerPolicy(answer_retries=False, publish=True)
+    )
 
     assert "the publish interview as proposed (this PUSHES the finished work to GitHub)" in line
     assert "spending gates and every deployment gate still wait for you" in line
 
 
 def test_publishing_with_the_retry_flag_is_not_the_original_line() -> None:
-    line = auto_answer_startup_line(GateAutoAnswerPolicy(publish=True))
+    line = GateAutoAnswer.auto_answer_startup_line(GateAutoAnswerPolicy(publish=True))
 
     assert line.startswith("auto-answer: on, up to 30 answers: the interview and retry gates, ")
     assert "PUSHES" in line
 
 
 def test_recording_research_gaps_is_named_and_leaves_the_original_wording_behind() -> None:
-    line = auto_answer_startup_line(GateAutoAnswerPolicy(record_research_gaps=True))
+    line = GateAutoAnswer.auto_answer_startup_line(GateAutoAnswerPolicy(record_research_gaps=True))
 
     assert "DESIGN research gaps (the topic is recorded as not researched)" in line
     assert "the interview and retry gates" in line

@@ -3,24 +3,34 @@ from datetime import UTC, datetime, timedelta
 
 import asyncpg
 
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.design_research_handler import DesignResearchHandler
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import EnqueueRequest
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.worker import WorkerLoop
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.job_dispatcher import JobDispatcher
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.file_design_spec_repository import (
+    FileDesignSpecRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 
 
 class FixedClock:
@@ -45,7 +55,7 @@ async def test_real_queue_runs_and_resumes_all_seven_interview_stages(
             cycle=1,
             phase=Phase.DESIGN,
             kind="design.interview",
-            idempotency_key=idempotency_key(project_id, 1, "design.interview", "integration"),
+            idempotency_key=Job.idempotency_key(project_id, 1, "design.interview", "integration"),
         )
     )
     provider = ScriptedDesignProvider()
@@ -93,7 +103,20 @@ async def test_real_queue_runs_and_resumes_all_seven_interview_stages(
     # the deterministic reference is the row rather than the FixedClock.
     # GateAnswered is the same: written in the answer's own transaction, stamped with the
     # `answered_at` the compare-and-set wrote. One per interview stage answered.
-    database_stamped = {EventKind.PHASE_TRANSITIONED, EventKind.GATE_ANSWERED}
+    # The job events are stamped by the statement that moved the job row, so they carry
+    # database time too.
+    database_stamped = {
+        EventKind.PHASE_TRANSITIONED,
+        EventKind.GATE_ANSWERED,
+        EventKind.JOB_ENQUEUED,
+        EventKind.JOB_CLAIMED,
+        EventKind.JOB_SUCCEEDED,
+        EventKind.JOB_PARKED,
+        EventKind.JOB_ATTEMPT_FAILED,
+        EventKind.JOB_DEFERRED,
+        EventKind.JOB_LEASE_RENEWED,
+        EventKind.JOB_RELEASED,
+    }
     assert all(
         event.produced_at == datetime(2026, 8, 14, tzinfo=UTC)
         for event in events

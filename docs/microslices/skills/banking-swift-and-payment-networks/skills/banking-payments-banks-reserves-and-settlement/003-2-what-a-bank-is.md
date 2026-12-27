@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-a-bank-is-88a8678db6
 purpose: 2 what a bank is
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
 requires: ["skill-1-what-a-payment-actually-is-69adcd480e"]
 links: ["skill-3-central-banks-and-reserves-93cdef7644"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-sentence-types-and-their-effects-1a9d204909
 purpose: sentence types and their effects
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-sentence-mechanics-the-stress-position-e4a606674f"]
 links: ["skill-punctuation-as-craft-d23e0baa6c"]
 ---

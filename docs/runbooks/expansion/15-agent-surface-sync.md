@@ -3,7 +3,7 @@
 > **Status (2026-09-15):** not started — no `vibey surface` command, no
 > `infrastructure/surface/`. Design note added since drafting: the `skills/`
 > half of the canonical store must build on `vibey-skills` (in-tree at
-> `src/vibey_tools/skills`) per ADR-0017, not a second skills store.
+> `src/vibey/infrastructure/skills`) per ADR-0017, not a second skills store.
 
 ## Goal
 
@@ -48,7 +48,7 @@ reconcile.
 A git repository (default `~/.vibey/surface-store`, operator-overridable)
 is the source of truth. Its skills half is not a new format: it reuses the
 `vibey-skills` marketplace layout and its index/packet contract
-(`src/vibey_tools/skills`, ADR-0017, ADR-0031). Every customization is one canonical item:
+(`src/vibey/infrastructure/skills`, ADR-0017, ADR-0031). Every customization is one canonical item:
 
 ```
 store/

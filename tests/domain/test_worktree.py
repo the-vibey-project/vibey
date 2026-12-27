@@ -3,31 +3,31 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.domain.interfaces.worktree_interface import (
+from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.services.branch_ownership import BranchOwnership
+from vibey.domain.engine.services.interfaces.branch_ownership_interface import (
     BranchOwnershipInterface,
+)
+from vibey.domain.engine.services.interfaces.worktree_naming_interface import (
     WorktreeNamingInterface,
 )
-from vibey.domain.worktree import (
-    BranchOwnership,
-    WorktreeNaming,
-    validate_item_id,
-)
+from vibey.domain.engine.services.worktree import Worktree
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
 PROJECT = UUID("893c4fc1-542e-411e-a10a-3aef784b1540")
 OTHER = UUID("11111111-2222-3333-4444-555555555555")
 
 
 def test_validate_item_id_accepts_lowercase_alphanumeric_and_hyphens() -> None:
-    assert validate_item_id("item-014") is None
-    assert validate_item_id("a") is None
-    assert validate_item_id("skeleton") is None
+    assert Worktree.validate_item_id("item-014") is None
+    assert Worktree.validate_item_id("a") is None
+    assert Worktree.validate_item_id("skeleton") is None
 
 
 @pytest.mark.parametrize("bad", ["", "Item-1", "item_1", "-item", "it/em", "a" * 65])
 def test_validate_item_id_rejects_invalid_ids(bad: str) -> None:
     with pytest.raises(ValueError, match="invalid work item id"):
-        validate_item_id(bad)
+        Worktree.validate_item_id(bad)
 
 
 def test_names_carry_the_project_scope_and_the_cycle() -> None:

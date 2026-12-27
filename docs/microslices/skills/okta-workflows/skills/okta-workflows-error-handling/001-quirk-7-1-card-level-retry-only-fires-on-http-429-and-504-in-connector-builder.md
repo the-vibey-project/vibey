@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-7-1-card-level-retry-only-fires-on-http-429-and-504-in-connector-builder-3e0d3ea23f
 purpose: quirk 7 1 card level retry only fires on http 429 and 504 in connector builder
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-error-handling/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-error-handling/SKILL.md
 requires: []
 links: ["skill-quirk-7-2-custom-retry-status-codes-via-list-construct-19da3d36fb"]
 ---

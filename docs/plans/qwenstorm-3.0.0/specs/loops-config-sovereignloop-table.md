@@ -7,7 +7,7 @@ ADR-0046 lane L08b (slug `loops-config-sovereignloop-table`).
 Draft ADR-0046's *Migration* table (`specs/ADR-two-loops.md`, row "`[qwenloop]` table") says:
 `[qwenloop]` becomes `[sovereignloop]`; the old table is "read when `[sovereignloop]` is
 absent; both present is an error", through 3.x. Sub-doctrine 8.c names the loop
-`sovereignloop`, "what `qwenloop` becomes" (`src/vibey_tools/gh/docs/doctrines.md:196-199`),
+`sovereignloop`, "what `qwenloop` becomes" (`docs/governance/doctrines.md:196-199`),
 and 12.c forbids making the key less configurable (`doctrines.md:455`): the same six keys keep
 working under the new name.
 

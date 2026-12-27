@@ -1,7 +1,7 @@
 ---
 id: skill-blake-snyder-s-save-the-cat-15-beats-00313e6d6d
 purpose: blake snyder s save the cat 15 beats
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-vogler-s-12-stages-and-8-archetypes-the-working-version-ceb3c90054"]
 links: ["skill-comparative-framework-analysis-804abd53c3"]
 ---

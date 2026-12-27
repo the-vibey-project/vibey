@@ -1,7 +1,7 @@
 ---
 id: skill-3-processes-services-and-ipc-e1d6858daf
 purpose: 3 processes services and ipc
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-2-linux-kernel-e506b9d569"]
 links: ["skill-4-networking-and-security-d52cd9dfc8"]
 ---

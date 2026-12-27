@@ -1,7 +1,7 @@
 ---
 id: skill-performance-optimization-1cca419b17
 purpose: performance optimization
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-styling-39ddb79577"]
 links: ["skill-security-b1e2d1e835"]
 ---

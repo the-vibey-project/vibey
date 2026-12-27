@@ -1,7 +1,7 @@
 ---
 id: skill-the-most-common-mistakes-7a1f624036
 purpose: the most common mistakes
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-narrative-arc-the-story-beneath-the-structure-82b472e476"]
 links: ["skill-formatting-and-length-specifications-c21b42a022"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-youth-aging-and-generational-renewal-4128a4d46e
 purpose: 5 youth aging and generational renewal
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-4-gender-and-social-norms-48910beade"]
 links: ["skill-6-labor-migration-and-employment-relations-4c3942cb55"]
 ---

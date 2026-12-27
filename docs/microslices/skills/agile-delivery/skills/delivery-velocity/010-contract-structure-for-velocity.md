@@ -1,7 +1,7 @@
 ---
 id: skill-contract-structure-for-velocity-06707ba4b7
 purpose: contract structure for velocity
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-what-to-eliminate-41a9561f7f"]
 links: ["skill-dora-elite-benchmarks-b632e5b0cf"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-if-you-run-a-site-1039b90528
 purpose: 13 if you run a site
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-ethics-ai-corpora-and-site-defense/SKILL.md
+source: plugins/web-scraping/skills/scraping-ethics-ai-corpora-and-site-defense/SKILL.md
 requires: ["skill-12-scraping-for-ai-and-rag-235af83a87"]
 links: []
 ---

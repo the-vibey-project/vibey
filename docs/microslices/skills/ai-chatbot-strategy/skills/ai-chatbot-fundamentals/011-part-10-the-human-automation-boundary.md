@@ -1,7 +1,7 @@
 ---
 id: skill-part-10-the-human-automation-boundary-0b663b69be
 purpose: part 10 the human automation boundary
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-9-business-value-of-chatbots-2010309458"]
 links: ["skill-strategic-summary-what-separates-a-35-chatbot-from-an-85-chatbot-978b766882"]
 ---

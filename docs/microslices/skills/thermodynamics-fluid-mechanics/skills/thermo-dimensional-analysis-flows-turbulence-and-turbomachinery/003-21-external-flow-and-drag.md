@@ -1,7 +1,7 @@
 ---
 id: skill-21-external-flow-and-drag-ab5dfc5de8
 purpose: 21 external flow and drag
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
 requires: ["skill-20-internal-flow-1c776573e2"]
 links: ["skill-22-turbulence-294ce32103"]
 ---

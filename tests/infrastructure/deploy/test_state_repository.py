@@ -2,21 +2,24 @@
 """FileDeploymentStateRepository: spec/consent round-trips and the
 consent-is-never-silently-reused digest invariant."""
 
+import hashlib
+import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from vibey.domain.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
+    FileDeploymentStateRepository,
 )
-from vibey.infrastructure.deploy.state_repository import FileDeploymentStateRepository
 
 
 def _spec(resource_group: str = "rg-one") -> DeploymentSpec:
@@ -101,3 +104,32 @@ async def test_consent_never_silently_reused_after_a_spec_change(tmp_path: Path)
     reloaded_spec = repo.load_spec(project_id)
     assert reloaded_spec is not None
     assert loaded_consent.matches_spec(reloaded_spec) is False
+
+
+async def test_the_provider_round_trips(tmp_path: Path) -> None:
+    repo = FileDeploymentStateRepository(tmp_path)
+    azure = replace(_spec(), target_scope=replace(_spec().target_scope, provider="azure"))
+
+    await repo.save_spec(uuid4(), azure)
+
+    assert repo.load_spec(uuid4()) == azure
+
+
+async def test_a_spec_written_before_the_provider_field_loads_as_azure(tmp_path: Path) -> None:
+    repo = FileDeploymentStateRepository(tmp_path)
+    await repo.save_spec(uuid4(), _spec())
+    raw = json.loads(repo.spec_path.read_text())
+    del raw["target_scope"]["provider"]
+    repo.spec_path.write_text(json.dumps(raw))
+
+    loaded = repo.load_spec(uuid4())
+
+    assert loaded is not None
+    assert loaded.target_scope.provider == "azure"
+    consent = DeploymentConsent(
+        consent_id="c-legacy",
+        target_scope_digest=hashlib.sha256(b"t-1:s-1:rg-one:dev").hexdigest(),
+        granted_by="user",
+        granted_at=datetime(2026, 8, 19, 12, 0, tzinfo=UTC),
+    )
+    assert consent.matches_spec(loaded) is True

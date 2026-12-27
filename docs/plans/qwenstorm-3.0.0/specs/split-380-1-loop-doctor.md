@@ -10,7 +10,7 @@ Once #381 flips the defaults, two failures are silent without this check:
 
 `vibey doctor` (`src/vibey/cli/main.py:1185-1391` at integration `4317cff6`) checks only PostgreSQL (the line printed at `:1341`) and the engines.
 
-**The install half of #380 is gone.** The draft installer ADR (`STORM/specs/ADR-installer.md:257-260`) drops `RabbitMqLocalService` and `install --rabbitmq` from #380: RabbitMQ is catalogue data on Arch Linux and macOS, lane `installer-broker-cache` declares it and lane `installer-cli` owns `vibey install --rabbitmq` (sub-doctrine 8.h, `src/vibey_tools/gh/docs/doctrines.md:326-333`; 10.e, `:417`).
+**The install half of #380 is gone.** The draft installer ADR (`STORM/specs/ADR-installer.md:257-260`) drops `RabbitMqLocalService` and `install --rabbitmq` from #380: RabbitMQ is catalogue data on Arch Linux and macOS, lane `installer-broker-cache` declares it and lane `installer-cli` owns `vibey install --rabbitmq` (sub-doctrine 8.h, `docs/governance/doctrines.md:326-333`; 10.e, `:417`).
 
 **The doctor follows draft ADR-0046** (`STORM/specs/ADR-two-loops.md`), not ADR-0044's service per engine:
 - there are exactly two loops (8.c, `doctrines.md:196-234`);
@@ -123,9 +123,9 @@ The full-suite coverage run needs PostgreSQL today (the root `tests/conftest.py`
 ## Conventions this lane relies on (everything needed is here)
 None of these exists on the integration branch at `4317cff6`; each comes from a lane this one depends on. The names and signatures below are the ones this lane assumes. **Preflight** (run from the repository root; each command must print at least one line, and what it prints must match the signature given below):
 ```bash
-grep -n "class InMemoryAmqpClient" src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory.py
-grep -n "async def connect\|async def close\|async def consume\|async def queue_depth\|async def consumer_count" src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py
-grep -n "AmqpClientInterface\|AmqpError\|AmqpNotConnected\|AmqpPublishError\|AmqpProperties\|InMemoryAmqpClient\|AmqpDeliveryInterface" src/vibey_tools/bootstrap/vibey_bootstrap/amqp/__init__.py
+grep -n "class InMemoryAmqpClient" src/vibey/infrastructure/bootstrap/amqp/memory.py
+grep -n "async def connect\|async def close\|async def consume\|async def queue_depth\|async def consumer_count" src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py
+grep -n "AmqpClientInterface\|AmqpError\|AmqpNotConnected\|AmqpPublishError\|AmqpProperties\|InMemoryAmqpClient\|AmqpDeliveryInterface" src/vibey/infrastructure/bootstrap/amqp/__init__.py
 grep -n "class LoopId\|SOVEREIGNLOOP\|PAIDLOOP" src/vibey/domain/loop.py
 grep -n "class SeatSlug\|def of" src/vibey/domain/residency.py
 grep -n "class LoopQueueNames\|def seat\|class RunResult\|stdout\|cached_at" src/vibey/domain/run_protocol.py

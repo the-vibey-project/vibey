@@ -1,7 +1,7 @@
 ---
 id: skill-where-rag-systems-fail-in-production-e86853f889
 purpose: where rag systems fail in production
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-the-competitive-moat-rag-creates-09b19a8fe5"]
 links: ["skill-the-nine-decisions-that-determine-rag-chatbot-performance-fa1293d194"]
 ---

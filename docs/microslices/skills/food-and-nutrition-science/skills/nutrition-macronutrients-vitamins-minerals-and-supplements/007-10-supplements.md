@@ -1,7 +1,7 @@
 ---
 id: skill-10-supplements-2c7279620a
 purpose: 10 supplements
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: ["skill-9-minerals-45c6a59761"]
 links: []
 ---

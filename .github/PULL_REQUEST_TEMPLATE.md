@@ -10,7 +10,7 @@
 - [ ] Commits (or the squash-merge title) follow [Conventional Commits](https://www.conventionalcommits.org/)
 - [ ] `uv run vibey-gh check` passes (file headers and `Made-With:` trailers)
 - [ ] `uv run pre-commit run --all-files --hook-stage pre-push` passes
-- [ ] If a tenant under `src/vibey_runners/` or `src/vibey_tools/` changed, its own checks pass (CONTRIBUTING → The workspace tenants)
+- [ ] If a context under `src/vibey/` changed, `uv run python scripts/source_shape.py` shows no new departures (CONTRIBUTING)
 - [ ] New or changed classes have an interface beside them (ADR-0016)
 - [ ] All four 100% branch-coverage gates pass (`domain`, `application`, `infrastructure`, `cli`)
 - [ ] Protected tests untouched (or maintainer sign-off noted here)

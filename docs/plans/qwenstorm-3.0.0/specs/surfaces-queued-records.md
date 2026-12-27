@@ -84,3 +84,12 @@ In the new `src/vibey/infrastructure/surface_lanes/queued_records.py`, three cla
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #973. `QueuedTracker`, `QueuedDocs` and `QueuedConfigStore` are one module each under
+`src/vibey/infrastructure/engine/services/` (ADR-0117), with an interface each.
+
+- The ports are `IssueTrackerPortInterface`, `DocsPortInterface` and `ConfigStorePortInterface`.
+- The "not a `str`" error is `SurfaceTextAnswer`, one class the three share.
+- Nothing chooses these adapters yet (`surfaces-transport-selection`, `surfaces-composition`).

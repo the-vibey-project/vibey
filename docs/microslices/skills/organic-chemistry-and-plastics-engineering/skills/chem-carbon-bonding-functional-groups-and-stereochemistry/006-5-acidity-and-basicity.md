@@ -1,7 +1,7 @@
 ---
 id: skill-5-acidity-and-basicity-9acdfdb5a1
 purpose: 5 acidity and basicity
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
 requires: ["skill-4-stereochemistry-2f2e7b518b"]
 links: []
 ---

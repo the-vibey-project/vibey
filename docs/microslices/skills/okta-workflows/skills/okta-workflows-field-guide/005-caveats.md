@@ -1,7 +1,7 @@
 ---
 id: skill-caveats-b51642095f
 purpose: caveats
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
 requires: ["skill-recent-platform-changes-2025-2026-d2c6e03cc2"]
 links: []
 ---

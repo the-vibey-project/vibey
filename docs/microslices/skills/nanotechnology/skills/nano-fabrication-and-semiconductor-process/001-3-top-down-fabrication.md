@@ -1,7 +1,7 @@
 ---
 id: skill-3-top-down-fabrication-134e2643bb
 purpose: 3 top down fabrication
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-fabrication-and-semiconductor-process/SKILL.md
+source: plugins/nanotechnology/skills/nano-fabrication-and-semiconductor-process/SKILL.md
 requires: []
 links: ["skill-4-bottom-up-synthesis-and-self-assembly-42e4a1d919"]
 ---

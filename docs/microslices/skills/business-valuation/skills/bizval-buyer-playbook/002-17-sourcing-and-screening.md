@@ -1,7 +1,7 @@
 ---
 id: skill-17-sourcing-and-screening-db9c2cc561
 purpose: 17 sourcing and screening
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
 requires: ["skill-16-thesis-budget-and-affordability-f3306bca05"]
 links: ["skill-18-value-offer-and-loi-658c714f8e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-01afc4696e
 purpose: 26 numbers
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: ["skill-25-misconceptions-d2d869c60a"]
 links: ["skill-27-sources-040e124670"]
 ---

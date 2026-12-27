@@ -1,7 +1,7 @@
 ---
 id: skill-24-design-flow-f1f08e3935
 purpose: 24 design flow
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
 requires: ["skill-23-reliability-ddf00744e0"]
 links: ["skill-25-economics-7d519aa5d1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-fuel-and-injection-e84038ff19
 purpose: 4 fuel and injection
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-3-the-air-path-480cb94fee"]
 links: ["skill-5-ignition-and-knock-d8530843eb"]
 ---

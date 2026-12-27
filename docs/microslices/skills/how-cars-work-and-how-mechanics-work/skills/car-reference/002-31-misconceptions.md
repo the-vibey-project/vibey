@@ -1,7 +1,7 @@
 ---
 id: skill-31-misconceptions-d6fd96247a
 purpose: 31 misconceptions
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
 requires: ["skill-30-what-s-live-verified-august-2026-1944fa6ed6"]
 links: ["skill-32-numbers-8fae6db136"]
 ---

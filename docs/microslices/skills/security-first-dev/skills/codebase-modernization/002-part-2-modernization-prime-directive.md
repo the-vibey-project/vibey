@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-modernization-prime-directive-1f99f5803e
 purpose: part 2 modernization prime directive
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-1-three-laws-unchanged-always-in-this-order-25a5e3a1fc"]
 links: ["skill-part-3-triage-priority-system-e89e7ec4d1"]
 ---

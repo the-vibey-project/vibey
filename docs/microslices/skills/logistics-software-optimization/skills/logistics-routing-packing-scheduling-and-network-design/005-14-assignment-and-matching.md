@@ -1,7 +1,7 @@
 ---
 id: skill-14-assignment-and-matching-065baa1dc2
 purpose: 14 assignment and matching
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-routing-packing-scheduling-and-network-design/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-routing-packing-scheduling-and-network-design/SKILL.md
 requires: ["skill-13-packing-and-loading-2605610209"]
 links: ["skill-15-scheduling-4d6c60f463"]
 ---

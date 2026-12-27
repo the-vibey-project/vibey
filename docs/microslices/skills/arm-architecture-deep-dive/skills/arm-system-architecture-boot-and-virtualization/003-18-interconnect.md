@@ -1,7 +1,7 @@
 ---
 id: skill-18-interconnect-57bd56eacf
 purpose: 18 interconnect
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
 requires: ["skill-17-interrupts-and-timers-031b369577"]
 links: ["skill-19-boot-and-firmware-on-arm-5425cd273b"]
 ---

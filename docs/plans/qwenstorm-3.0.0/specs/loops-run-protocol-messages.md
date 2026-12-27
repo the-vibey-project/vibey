@@ -4,7 +4,7 @@ feat(domain): the two-loop run protocol's messages and queue names
 ADR-0046 lane L04a (slug `loops-run-protocol-messages`).
 
 ## Why
-- **The law.** Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) says both
+- **The law.** Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) says both
   rotation layers run on the bus, "with dead-letter queues and idempotency". The outer layer goes
   from vibey to a loop, and the inner from a loop to its adapters. Non-negotiables 2 and 3
   (CLAUDE.md) forbid a capacity field and a completion claim on anything that crosses a process

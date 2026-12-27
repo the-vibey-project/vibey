@@ -1,7 +1,7 @@
 ---
 id: skill-17-the-stack-f8c2a6f061
 purpose: 17 the stack
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-protocol-stacks-wifi-ble-lpwan-and-gnss/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-protocol-stacks-wifi-ble-lpwan-and-gnss/SKILL.md
 requires: []
 links: ["skill-18-wi-fi-802-11-7b131e45bf"]
 ---

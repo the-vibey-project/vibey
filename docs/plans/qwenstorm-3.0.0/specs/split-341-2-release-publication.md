@@ -4,7 +4,7 @@
 feat(gh): release publication reaches the forge only through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, with GitHub and GitLab declared-only, and `[platform] kind` defaults to `forgejo`
 (`vibey_gh/config.py:288`). `vibey_gh/github_release.py` tags and publishes through a private
 runner: `_run` (`github_release.py:22-23`, `subprocess.run` with `cwd=None`) and `_repository`
@@ -17,7 +17,7 @@ which reaches `publish` through `cli.py:397-405`. 8.b routes every forge call th
 the `_run` monkeypatch onto the `forge=` seam.
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`).
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`).
 
 1. Delete `_run` and `_repository` (`github_release.py:22-30`) and the imports that become
    unused, `import json` and `import subprocess` (6-7). Add
@@ -112,14 +112,14 @@ Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `v
   `if forge is None` test.
 - Tests: `test/test_github_release.py` (169 lines: change it with `edit_file`, never
   `write_file`).
-- Once the edits are in, format the touched files once from `src/vibey_tools/gh`:
+- Once the edits are in, format the touched files once from `src/vibey/infrastructure/gh`:
   `python -m black --line-length 100 vibey_gh/github_release.py test/test_github_release.py` then
   `isort vibey_gh/github_release.py test/test_github_release.py`; then run the check block. If `ruff format --check` still
   disagrees on a line, restructure that line (C8); never alternate formatters.
 - No new class, so no new interface.
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -nE '"gh"|subprocess|json|github_state' vibey_gh/github_release.py`
+- [ ] `cd src/vibey/infrastructure/gh && grep -nE '"gh"|subprocess|json|github_state' vibey_gh/github_release.py`
   prints nothing.
 - [ ] `grep -c 'monkeypatch.setattr' test/test_github_release.py` prints `0` (3 at `4317cff6`).
 - [ ] `test_publication_on_github_is_todays_argv` pins all five GitHub argv and their `cwd`.
@@ -296,7 +296,7 @@ def test_publication_on_github_is_todays_argv(monkeypatch, tmp_path, fake_gh):
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_github_release.py test/test_gh_cli.py
 python -c "import vibey_gh.github_release, vibey_gh.cli, vibey_gh.forge_selector"
 python -m pytest -q
@@ -304,14 +304,14 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole suite at 100% line and branch coverage of
 `vibey_gh` (`pyproject.toml:64-71`). `git diff --stat` must list only
-`src/vibey_tools/gh/vibey_gh/github_release.py` and
-`src/vibey_tools/gh/test/test_github_release.py`. Nothing here is platform-specific: run the same
+`src/vibey/infrastructure/gh/github_release.py` and
+`tests/infrastructure/gh/test_github_release.py`. Nothing here is platform-specific: run the same
 block on macOS and on Arch Linux (8.h); CI's `tools` job reruns it on Linux.
 
 ## Out of scope
@@ -394,7 +394,7 @@ problem (10.f), never special-cases a forge, and never skips silently.
   bool = False)`, frozen.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`).
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`).
   Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never `monkeypatch.setattr` a module or
   class attribute (`subprocess.run`, `github_release._run`, a module function), never

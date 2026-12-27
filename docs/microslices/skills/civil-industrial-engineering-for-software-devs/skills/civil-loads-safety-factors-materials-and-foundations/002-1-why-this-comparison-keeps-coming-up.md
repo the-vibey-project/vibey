@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-this-comparison-keeps-coming-up-be5e9d2c72
 purpose: 1 why this comparison keeps coming up
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
 requires: ["skill-0-routing-6dcb9f3fd7"]
 links: ["skill-2-loads-and-structure-67d50f0643"]
 ---

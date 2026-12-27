@@ -1,7 +1,7 @@
 ---
 id: skill-14-codes-and-permitting-0a5cfb291c
 purpose: 14 codes and permitting
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
 requires: ["skill-13-drawings-specifications-and-bim-9a1948e01d"]
 links: []
 ---

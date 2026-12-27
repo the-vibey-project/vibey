@@ -1,7 +1,7 @@
 ---
 id: skill-9-structure-prediction-235c3dc197
 purpose: 9 structure prediction
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
 requires: ["skill-8-protein-structure-c7160378f2"]
 links: ["skill-10-docking-e5b9961981"]
 ---

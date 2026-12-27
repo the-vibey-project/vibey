@@ -1,7 +1,7 @@
 ---
 id: skill-26-books-and-references-6f1311003e
 purpose: 26 books and references
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
 requires: ["skill-25-numbers-b90dd5f1d6"]
 links: ["skill-27-quick-reference-ea0f9e658f"]
 ---

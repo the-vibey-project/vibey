@@ -1,7 +1,7 @@
 ---
 id: skill-9-performance-9943efcadf
 purpose: 9 performance
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
+source: plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
 requires: ["skill-8-reading-disassembly-d0b146299d"]
 links: ["skill-10-simd-and-vector-47c839c4b7"]
 ---

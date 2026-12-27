@@ -12,7 +12,7 @@ at every worker start (`src/vibey/cli/main.py:1666-1694` prints the verdict).
 The probe needs two things:
 - the list of secrets a project's work needs. Nothing declares one:
   `SecretsConfig` has only `url` and `token` (`src/vibey/domain/config.py:226-231`, parsed at
-  `:556-561`). Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) makes it a key,
+  `:556-561`). Sub-doctrine 12.c (`docs/governance/doctrines.md:455`) makes it a key,
   not a constant. The default is empty, which states "none declared" and invents no decision.
 - the secrets port. `build_app` builds `secrets_port` only after the preflight
   (`bootstrap.py:782-788`), so the preflight's construction moves below it.

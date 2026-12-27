@@ -1,7 +1,7 @@
 ---
 id: skill-25-maglev-and-hyperloop-03bc82e00a
 purpose: 25 maglev and hyperloop
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
 requires: ["skill-24-urban-rail-f5df14b4e9"]
 links: []
 ---

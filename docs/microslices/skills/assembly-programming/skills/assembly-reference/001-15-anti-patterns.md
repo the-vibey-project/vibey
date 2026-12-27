@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-d7d96fdbe5
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-reference/SKILL.md
+source: plugins/assembly-programming/skills/assembly-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-45d015266e"]
 ---

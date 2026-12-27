@@ -1,7 +1,7 @@
 ---
 id: skill-10-life-support-and-isru-31aaac84dd
 purpose: 10 life support and isru
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
+source: plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
 requires: ["skill-9-human-physiology-the-hard-limits-953745206e"]
 links: ["skill-11-radiation-environments-and-shielding-36c93afb91"]
 ---

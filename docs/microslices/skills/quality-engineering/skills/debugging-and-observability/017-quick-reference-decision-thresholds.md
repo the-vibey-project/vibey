@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-decision-thresholds-1b12b8a372
 purpose: quick reference decision thresholds
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-15-observability-2-0-23a0133a38"]
 links: ["skill-caveats-on-sources-4a67fc72c3"]
 ---

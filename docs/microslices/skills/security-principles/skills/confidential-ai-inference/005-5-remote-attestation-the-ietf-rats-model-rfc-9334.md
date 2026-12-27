@@ -1,7 +1,7 @@
 ---
 id: skill-5-remote-attestation-the-ietf-rats-model-rfc-9334-9d53a24197
 purpose: 5 remote attestation the ietf rats model rfc 9334
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-4-gpu-confidential-computing-and-the-cpu-gpu-path-40ad89339f"]
 links: ["skill-6-binding-attestation-to-the-channel-and-what-the-client-must-check-9930a43cf7"]
 ---

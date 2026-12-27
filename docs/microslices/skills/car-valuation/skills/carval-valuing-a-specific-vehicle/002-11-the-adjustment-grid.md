@@ -1,7 +1,7 @@
 ---
 id: skill-11-the-adjustment-grid-3f81a46a6c
 purpose: 11 the adjustment grid
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
+source: plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
 requires: ["skill-10-selecting-comparable-cars-b96b3bf475"]
 links: ["skill-12-time-season-and-the-asking-to-sale-gap-0a97015647"]
 ---

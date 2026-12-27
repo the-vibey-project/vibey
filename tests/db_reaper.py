@@ -54,6 +54,8 @@ from urllib.parse import quote, unquote
 
 import asyncpg
 
+from tests.support.server_dsn import ServerDsn
+
 #: Every mark starts with this; a comment that does not is no mark.
 MARK_PREFIX = "vibey-test-hold:"
 #: The first mark, written by harnesses between #1132 and the v2 mark. It names no process.
@@ -73,7 +75,7 @@ LOCK_NAMESPACE = 0x76746462  # "vtdb"
 #: ``<pid>_<8 hex>``.
 WORKER_DB = re.compile(r"^vibey_test_(?:gw\d+|main)_(?:[0-9a-f]{32}|(?P<pid>\d+)_[0-9a-f]{8})$")
 #: The hold's poll, bound once, at import. A test may patch ``asyncio.sleep`` for its own
-#: module -- the worker's ``--wait-for-project`` test does, through ``vibey.cli.main.asyncio``,
+#: module -- the worker's ``--wait-for-project`` test does, through ``vibey.cli.engine.main.asyncio``,
 #: which is this very module -- and the hold, in its own thread, must never call the patched
 #: one: its side effect would run here, and one that raised would end the hold and free the
 #: lock that keeps the reaper away from this session's database.
@@ -86,8 +88,7 @@ def admin_dsn(dsn: str) -> str:
     Module-level (ADR-0016's written reason): a pure string transform that both classes
     below, and conftest.py, need.
     """
-    base, _ = dsn.rsplit("/", 1)
-    return f"{base}/postgres"
+    return ServerDsn.with_database(dsn, "postgres")
 
 
 class TestDatabaseHold:

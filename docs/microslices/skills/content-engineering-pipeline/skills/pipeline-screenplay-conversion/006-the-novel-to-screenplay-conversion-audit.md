@@ -1,7 +1,7 @@
 ---
 id: skill-the-novel-to-screenplay-conversion-audit-3a516d853c
 purpose: the novel to screenplay conversion audit
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-before-you-design-a-single-scene-92e97eceb8"]
 links: ["skill-architecture-documents-required-before-drafting-7642475e22"]
 ---

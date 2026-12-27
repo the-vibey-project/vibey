@@ -1,7 +1,7 @@
 ---
 id: skill-9-lsp-the-change-that-mattered-7f98230fe6
 purpose: 9 lsp the change that mattered
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
 requires: ["skill-8-remote-development-a120d18a0e"]
 links: ["skill-10-dap-3e74b8b457"]
 ---

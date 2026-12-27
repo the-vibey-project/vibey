@@ -1,7 +1,7 @@
 ---
 id: skill-21-practising-c56bc065ee
 purpose: 21 practising
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
+source: plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
 requires: ["skill-20-vehicle-and-home-a0c7412e26"]
 links: ["skill-22-myths-that-kill-8bc5ee17ed"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-value-the-target-and-build-the-offer-8d2662ece0
 purpose: 18 value the target and build the offer
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
 requires: ["skill-17-search-and-shortlist-02946a8f73"]
 links: ["skill-19-under-contract-the-due-diligence-timeline-7a1dd26ae0"]
 ---

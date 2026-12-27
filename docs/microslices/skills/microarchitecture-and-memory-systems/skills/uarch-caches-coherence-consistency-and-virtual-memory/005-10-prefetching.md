@@ -1,7 +1,7 @@
 ---
 id: skill-10-prefetching-f2d157a49c
 purpose: 10 prefetching
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
 requires: ["skill-9-virtual-memory-and-translation-e74ba766dd"]
 links: []
 ---

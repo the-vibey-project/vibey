@@ -1,7 +1,7 @@
 ---
 id: skill-17-urban-and-disaster-742698cae9
 purpose: 17 urban and disaster
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
+source: plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
 requires: ["skill-16-water-and-maritime-c2cc932c7d"]
 links: []
 ---

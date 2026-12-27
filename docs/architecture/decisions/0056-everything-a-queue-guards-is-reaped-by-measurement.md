@@ -312,3 +312,17 @@ in the pull request that amends this record.
 - **Change the broker-wide `consumer_timeout`.** Plane's Celery workers share the broker.
   The broker-wide value stays the image default, declared, and vibey's own queues get
   theirs by policy.
+
+## Amendment 2026-12-24: dead-letter queues carry no delivery limit
+
+Observed on the pinned image (RabbitMQ 4.3.6):
+
+- A `basic.nack` requeue does not count toward a quorum queue's delivery limit. A
+  `basic.reject` requeue and a closed channel do. `AmqpDelivery.abandon()` therefore rejects.
+- A quorum queue with no `x-delivery-limit` removes a message after 20 counted returns, and a
+  policy's `delivery-limit` overrides a queue's own `-1`.
+
+A dead-letter queue has nowhere to send what it gives up on, so a limit on it deletes
+evidence. The reaper now reconciles a third policy, `<name>-dead`, on quorum dead-letter
+queues: `consumer-timeout` alone, one priority above `<name>`. A queue that must never drop
+also declares `x-delivery-limit: -1`, as the surface dead queues do.

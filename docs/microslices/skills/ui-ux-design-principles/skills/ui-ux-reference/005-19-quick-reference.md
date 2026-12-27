@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-ccc69a2397
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
 requires: ["skill-18-the-canon-0e73b8c214"]
 links: ["skill-20-sources-and-method-36449183b0"]
 ---

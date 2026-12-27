@@ -1,7 +1,7 @@
 ---
 id: skill-8-conditioning-and-numerical-reality-7426d5ead6
 purpose: 8 conditioning and numerical reality
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-inner-products-svd-and-numerical-reality/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-inner-products-svd-and-numerical-reality/SKILL.md
 requires: ["skill-7-matrix-factorizations-2f0e33a861"]
 links: []
 ---

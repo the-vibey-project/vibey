@@ -1,7 +1,7 @@
 ---
 id: skill-11-the-attack-literature-what-actually-threatens-tor-users-82a1ccb752
 purpose: 11 the attack literature what actually threatens tor users
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-attack-literature-and-threat-model/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-attack-literature-and-threat-model/SKILL.md
 requires: []
 links: ["skill-where-to-go-next-1e618529c2"]
 ---

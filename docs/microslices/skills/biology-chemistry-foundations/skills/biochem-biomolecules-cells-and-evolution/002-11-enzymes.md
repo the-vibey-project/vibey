@@ -1,7 +1,7 @@
 ---
 id: skill-11-enzymes-687f0788cc
 purpose: 11 enzymes
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
 requires: ["skill-10-biomolecules-4b1d8c57b8"]
 links: ["skill-12-bioenergetics-and-metabolism-c28340dba3"]
 ---

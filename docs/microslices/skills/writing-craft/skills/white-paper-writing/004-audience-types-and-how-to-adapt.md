@@ -1,7 +1,7 @@
 ---
 id: skill-audience-types-and-how-to-adapt-57903469e0
 purpose: audience types and how to adapt
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-the-three-rhetorical-foundations-a5ea70abbb"]
 links: ["skill-classic-structure-for-the-corporate-white-paper-problem-solution-format-04b4a6047c"]
 ---

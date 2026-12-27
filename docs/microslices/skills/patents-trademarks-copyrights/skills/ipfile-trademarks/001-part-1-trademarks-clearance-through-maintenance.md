@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-trademarks-clearance-through-maintenance-ffd27daed5
 purpose: part 1 trademarks clearance through maintenance
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-trademarks/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-trademarks/SKILL.md
 requires: []
 links: []
 ---

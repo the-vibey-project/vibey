@@ -3,11 +3,10 @@
 
 Every strategy here draws values PostgreSQL's jsonb can hold (no U+0000, no lone
 surrogate, no NaN or infinity), so an event built from them is one a real append could
-store. Floats are finite and otherwise unrestricted because the properties that use
-them run on the in-memory ledger or on no ledger at all: jsonb rewrites a float of
-magnitude 1e16 and up, and -0.0, on read-back, which breaks digest verification against
-PostgreSQL (vibey#1883). A property that goes through the real repository must narrow
-the floats itself and cite that issue.
+store. jsonb rewrites a float of magnitude 1e16 and up, and -0.0, on read-back; the
+repository digests the rewritten value (vibey#1883), so an event built here directly,
+digest over the Python float, is what the in-memory properties use and not what a real
+append writes.
 """
 
 from datetime import UTC, datetime, timedelta, timezone
@@ -15,16 +14,16 @@ from uuid import UUID
 
 from hypothesis import strategies as st
 
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    UnrecognizedProvenance,
-    digest_event,
-)
-from vibey.domain.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.domain.engine.services.ledger import Ledger
 
 JSON_TEXT = st.text(
     alphabet=st.characters(blacklist_characters="\x00", blacklist_categories=("Cs",)), max_size=12
@@ -124,5 +123,5 @@ def ledger_events(
         provenance=provenance,
         produced_at=draw(_INSTANTS),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )

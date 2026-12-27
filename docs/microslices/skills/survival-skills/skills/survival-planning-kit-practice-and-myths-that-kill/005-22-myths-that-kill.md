@@ -1,7 +1,7 @@
 ---
 id: skill-22-myths-that-kill-8bc5ee17ed
 purpose: 22 myths that kill
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
+source: plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
 requires: ["skill-21-practising-c56bc065ee"]
 links: []
 ---

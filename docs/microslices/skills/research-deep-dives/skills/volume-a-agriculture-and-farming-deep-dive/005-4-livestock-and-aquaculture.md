@@ -1,7 +1,7 @@
 ---
 id: skill-4-livestock-and-aquaculture-8e41ebdede
 purpose: 4 livestock and aquaculture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-3-crops-and-plant-production-4f5a72513a"]
 links: ["skill-5-pest-disease-and-weed-management-426ab7caab"]
 ---

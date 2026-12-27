@@ -1,7 +1,7 @@
 ---
 id: skill-10-flight-controls-and-avionics-67c05081db
 purpose: 10 flight controls and avionics
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-structures-aeroelasticity-and-avionics/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-structures-aeroelasticity-and-avionics/SKILL.md
 requires: ["skill-9-aeroelasticity-2131fc5f83"]
 links: []
 ---

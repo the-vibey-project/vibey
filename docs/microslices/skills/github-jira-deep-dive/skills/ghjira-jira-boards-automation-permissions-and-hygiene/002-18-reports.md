@@ -1,7 +1,7 @@
 ---
 id: skill-18-reports-a698f7b73c
 purpose: 18 reports
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
 requires: ["skill-17-boards-sprints-estimation-95a81ad3bc"]
 links: ["skill-19-automation-09e62e97a3"]
 ---

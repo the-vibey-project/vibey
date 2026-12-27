@@ -1,7 +1,7 @@
 ---
 id: skill-6-calling-conventions-and-abis-8daa8eea89
 purpose: 6 calling conventions and abis
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
+source: plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
 requires: []
 links: ["skill-7-assemblers-and-toolchain-ac83728c71"]
 ---

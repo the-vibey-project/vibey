@@ -1,7 +1,7 @@
 ---
 id: skill-24-resources-4326d8d739
 purpose: 24 resources
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: ["skill-23-numbers-09cc6570a0"]
 links: ["skill-25-quick-reference-e7e814c791"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-high-availability-b781d238b7
 purpose: high availability
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-catalog-azure-architecture-center-791795e9f3"]
 links: ["skill-three-pillars-one-05092001b0"]
 ---

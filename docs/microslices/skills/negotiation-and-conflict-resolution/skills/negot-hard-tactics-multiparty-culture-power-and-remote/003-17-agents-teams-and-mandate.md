@@ -1,7 +1,7 @@
 ---
 id: skill-17-agents-teams-and-mandate-e32f9ba84f
 purpose: 17 agents teams and mandate
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
 requires: ["skill-16-multiparty-negotiation-818a60f57b"]
 links: ["skill-18-culture-ad085ec49b"]
 ---

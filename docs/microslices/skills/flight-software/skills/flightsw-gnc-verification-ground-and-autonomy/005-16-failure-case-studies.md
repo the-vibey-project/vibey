@@ -1,7 +1,7 @@
 ---
 id: skill-16-failure-case-studies-ea6529494f
 purpose: 16 failure case studies
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
+source: plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
 requires: ["skill-15-autonomy-and-onboard-ai-86c34ad723"]
 links: []
 ---

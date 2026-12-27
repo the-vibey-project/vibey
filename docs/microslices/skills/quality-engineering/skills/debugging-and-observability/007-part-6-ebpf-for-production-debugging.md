@@ -1,7 +1,7 @@
 ---
 id: skill-part-6-ebpf-for-production-debugging-02daf74bfc
 purpose: part 6 ebpf for production debugging
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-5-the-four-observability-signals-cd3a363134"]
 links: ["skill-part-7-slo-based-burn-rate-alerting-040b76deff"]
 ---

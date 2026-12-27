@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-two-materials-compared-04aad9eaa4
 purpose: 1 the two materials compared
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
 requires: ["skill-0-routing-f1ea3d11ba"]
 links: ["skill-2-shop-safety-3acaef77d1"]
 ---

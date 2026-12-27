@@ -1,7 +1,7 @@
 ---
 id: skill-part-6-onion-architecture-strict-layer-rules-d550544859
 purpose: part 6 onion architecture strict layer rules
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-5-project-anatomy-c6ec05eefa"]
 links: ["skill-part-7-tdd-the-only-acceptable-workflow-6b511246bb"]
 ---

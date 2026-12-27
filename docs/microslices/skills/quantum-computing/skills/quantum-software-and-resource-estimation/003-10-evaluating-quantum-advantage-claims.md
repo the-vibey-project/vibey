@@ -1,7 +1,7 @@
 ---
 id: skill-10-evaluating-quantum-advantage-claims-4efbd999e4
 purpose: 10 evaluating quantum advantage claims
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-software-and-resource-estimation/SKILL.md
+source: plugins/quantum-computing/skills/quantum-software-and-resource-estimation/SKILL.md
 requires: ["skill-9-resource-estimation-70f570ca43"]
 links: []
 ---

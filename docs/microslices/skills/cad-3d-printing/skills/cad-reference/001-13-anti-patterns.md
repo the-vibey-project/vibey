@@ -1,7 +1,7 @@
 ---
 id: skill-13-anti-patterns-21e072011a
 purpose: 13 anti patterns
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-reference/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-reference/SKILL.md
 requires: []
 links: ["skill-14-numbers-fb12d9e49e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-practical-steam-design-dd2ecac840
 purpose: 6 practical steam design
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md
 requires: ["skill-5-steam-engines-in-detail-5df95aaa2e"]
 links: []
 ---

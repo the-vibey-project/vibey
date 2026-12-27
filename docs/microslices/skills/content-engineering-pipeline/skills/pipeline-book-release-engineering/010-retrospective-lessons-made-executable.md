@@ -1,7 +1,7 @@
 ---
 id: skill-retrospective-lessons-made-executable-d2068f6822
 purpose: retrospective lessons made executable
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-gate-5-release-manifest-4be09ecb53"]
 links: ["skill-operating-procedure-96e9c803c0"]
 ---

@@ -2,7 +2,7 @@
   {
     "id": "skill-22-reading-education-research-8eddfa3d76",
     "purpose": "22 reading education research",
-    "source": "src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md",
+    "source": "plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md",
     "output": "docs/microslices/skills/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/001-22-reading-education-research.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-23-zombie-ideas-1cd2d56eec",
     "purpose": "23 zombie ideas",
-    "source": "src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md",
+    "source": "plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md",
     "output": "docs/microslices/skills/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/002-23-zombie-ideas.md",
     "requires": [
       "skill-22-reading-education-research-8eddfa3d76"
@@ -24,7 +24,7 @@
   {
     "id": "skill-24-teacher-expertise-190acbfd98",
     "purpose": "24 teacher expertise",
-    "source": "src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md",
+    "source": "plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md",
     "output": "docs/microslices/skills/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/003-24-teacher-expertise.md",
     "requires": [
       "skill-23-zombie-ideas-1cd2d56eec"

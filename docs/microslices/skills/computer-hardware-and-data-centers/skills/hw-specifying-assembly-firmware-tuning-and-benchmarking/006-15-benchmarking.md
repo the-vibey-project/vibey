@@ -1,7 +1,7 @@
 ---
 id: skill-15-benchmarking-89834430a7
 purpose: 15 benchmarking
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
 requires: ["skill-14-troubleshooting-ad1ed73cf4"]
 links: []
 ---

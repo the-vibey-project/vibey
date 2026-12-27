@@ -1,7 +1,7 @@
 ---
 id: skill-agentic-system-design-security-a3eeb4b322
 purpose: agentic system design security
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-multi-agent-systems-b0ac2ceacf"]
 links: ["skill-emerging-patterns-893d12ab17"]
 ---

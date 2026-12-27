@@ -1,7 +1,7 @@
 ---
 id: skill-limits-a0cea4bbb4
 purpose: limits
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-13-final-synthesis-9b3e859b4d"]
 links: []
 ---

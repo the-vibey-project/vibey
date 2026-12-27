@@ -1,7 +1,7 @@
 ---
 id: skill-7-pharmacokinetics-f236801b0a
 purpose: 7 pharmacokinetics
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
 requires: []
 links: ["skill-8-pharmacodynamics-1abc8a014b"]
 ---

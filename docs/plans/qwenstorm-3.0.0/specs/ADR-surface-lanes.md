@@ -12,7 +12,7 @@ The operator's decision of 2026-09-22, final, to be ratified as sub-doctrine 8.f
 
 > Every sovereign surface runs in a single lane, driven by RabbitMQ.
 
-It names the surfaces of 8.b's list (`src/vibey_tools/gh/docs/doctrines.md:125-151`) and explicitly includes the Redis cache: tracker (Plane), docs (BookStack), secrets (OpenBao), files (Nextcloud), email (SMTP/Postfix), SMS (Kannel), messaging (Matrix/Synapse), configuration (Infisical), cache (Redis), blob storage (Garage) and security events (Wazuh). "Single lane" means one consumer instance per surface per deployment, as 8.c holds for loops (`doctrines.md:173-198`). "Driven by RabbitMQ" means every operation on the surface is a message on its queue, with dead-letter queues and idempotency, as 8.e holds for the test harness (`doctrines.md:222-242`).
+It names the surfaces of 8.b's list (`docs/governance/doctrines.md:125-151`) and explicitly includes the Redis cache: tracker (Plane), docs (BookStack), secrets (OpenBao), files (Nextcloud), email (SMTP/Postfix), SMS (Kannel), messaging (Matrix/Synapse), configuration (Infisical), cache (Redis), blob storage (Garage) and security events (Wazuh). "Single lane" means one consumer instance per surface per deployment, as 8.c holds for loops (`doctrines.md:173-198`). "Driven by RabbitMQ" means every operation on the surface is a message on its queue, with dead-letter queues and idempotency, as 8.e holds for the test harness (`doctrines.md:222-242`).
 
 ### The surfaces today
 
@@ -530,7 +530,12 @@ The four records share these conventions:
 - **From S33 on:**
   - a deployment that sets nothing runs its surfaces through lanes;
   - a process with surfaces configured and no lanes running fails its first surface call with `SurfaceLaneUnavailable`, naming `vibey surface serve <name>`;
-  - `VIBEY_SURFACES_TRANSPORT=direct` restores today's behaviour, with a warning that 8.f is not held.
+  - `VIBEY_SURFACES_TRANSPORT=direct` restores today's behaviour, with a warning that 8.f is not held;
+  - every command that opens the application needs an AMQP URL (`VIBEY_BUS_AMQP_URL` or `[bus] amqp_url`)
+    or fails at start.
+  S33 is written ([#1022](https://github.com/the-vibey-project/vibey/issues/1022)) and awaits the §10
+  measurement, the operator's acceptance and a green cluster smoke. The cost estimate it was written on
+  is in ADR-0133.
 - **No existing caller changes,** because there are none (*Context*).
 - **Schema.** `0015_surface_lanes.sql` adds two tables; nothing is migrated. The number is the next free one at landing time; ADR-0046 may claim 0015 first.
 - **Switching transports needs no data migration.** A cache written in `direct` mode is read by the lane from the same Redis database. The lane's memo starts empty.

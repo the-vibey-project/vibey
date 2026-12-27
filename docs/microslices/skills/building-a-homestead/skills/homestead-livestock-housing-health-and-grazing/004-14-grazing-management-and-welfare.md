@@ -1,7 +1,7 @@
 ---
 id: skill-14-grazing-management-and-welfare-1c44b727af
 purpose: 14 grazing management and welfare
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-livestock-housing-health-and-grazing/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-livestock-housing-health-and-grazing/SKILL.md
 requires: ["skill-13-reproduction-and-breeding-f410b6c197"]
 links: []
 ---

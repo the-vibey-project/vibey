@@ -1,7 +1,7 @@
 ---
 id: skill-secret-management-options-334c62ddae
 purpose: secret management options
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-production-workload-checklist-0c887abb40"]
 links: []
 ---

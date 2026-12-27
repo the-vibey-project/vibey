@@ -1,7 +1,7 @@
 ---
 id: skill-presenting-metrics-to-leadership-90e72d6051
 purpose: presenting metrics to leadership
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-dora-assessment-running-a-team-assessment-ccca5b2a40"]
 links: ["skill-common-metrics-anti-patterns-181b0db09f"]
 ---

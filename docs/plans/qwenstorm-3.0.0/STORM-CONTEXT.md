@@ -21,7 +21,7 @@ interface, and one test file**. Name exact files, classes, signatures, messages 
 A reviewer verifies every result against the spec and the diff. A lane's claim that it is
 complete is never evidence by itself (9.c).
 
-## Ratified law to honour (src/vibey_tools/gh/docs/doctrines.md at integration HEAD)
+## Ratified law to honour (docs/governance/doctrines.md at integration HEAD)
 - **8.a / 8.b:** sovereign first. `sovereignloop` drives this era's default model
   (**gpt-oss:20b on Ollama**, 8.d) and **VS Code** when its provider is local. `paidloop` is
   declared-only and holds `claudeloop` (the default), `codexloop`, `cursorloop`, `agyloop`, and

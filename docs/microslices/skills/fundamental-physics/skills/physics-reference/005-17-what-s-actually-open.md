@@ -1,7 +1,7 @@
 ---
 id: skill-17-what-s-actually-open-82eb340dfd
 purpose: 17 what s actually open
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-16-contested-physics-aa112fab7b"]
 links: ["skill-18-textbooks-9a4b2edbef"]
 ---

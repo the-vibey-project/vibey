@@ -1,21 +1,20 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.design import (
-    DESIGN_STAGES,
-    REENTRANT_DESIGN_STAGES,
-    DesignEvent,
-    DesignQuestion,
-    DesignStage,
-    QuestionBatch,
-    stages_for_cycle,
-)
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.worker import Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
+from tests.fakes.design import ScriptedQuestionProvider
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.models.design_question import DesignQuestion
+from vibey.application.engine.models.design_stage import DesignStage
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.application.engine.services.question_batch import QuestionBatch
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.phase import Phase
 
 
 class FixedClock:
@@ -23,42 +22,34 @@ class FixedClock:
         return datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeDesignLedger:
-    def __init__(self) -> None:
-        self.events: list[DesignEvent] = []
-
-    async def append(
-        self, project_id: UUID, cycle: int, job_id: UUID, engine_id: EngineId, event: DesignEvent
-    ) -> None:
-        self.events.append(event)
-
-    async def all_for_project(self, project_id: UUID) -> tuple[DesignEvent, ...]:
-        return tuple(self.events)
-
-
-class ScriptedQuestionProvider:
-    async def batch(self, stage: DesignStage, prior_events: object) -> QuestionBatch:
-        return QuestionBatch(
-            stage,
-            (
-                DesignQuestion(
-                    f"q-{stage.value}",
-                    f"Question for {stage.value}?",
-                    "default-answer",
-                    blocking=False,
+def _questions() -> ScriptedQuestionProvider:
+    """One non-blocking question per stage, named for the stage."""
+    return ScriptedQuestionProvider(
+        {
+            stage: QuestionBatch(
+                stage,
+                (
+                    DesignQuestion(
+                        f"q-{stage.value}",
+                        f"Question for {stage.value}?",
+                        "default-answer",
+                        blocking=False,
+                    ),
                 ),
-            ),
-        )
+            )
+            for stage in DesignStage
+        }
+    )
 
 
 def test_stages_for_cycle() -> None:
     # Cycle 1: all 7 stages
-    assert stages_for_cycle(1) == DESIGN_STAGES
-    assert len(stages_for_cycle(1)) == 7
+    assert Design.stages_for_cycle(1) == Design.DESIGN_STAGES
+    assert len(Design.stages_for_cycle(1)) == 7
 
     # Cycle 2+ (re-entrant design): scoped stages <= 5 batches
-    reentrant = stages_for_cycle(2)
-    assert reentrant == REENTRANT_DESIGN_STAGES
+    reentrant = Design.stages_for_cycle(2)
+    assert reentrant == Design.REENTRANT_DESIGN_STAGES
     assert len(reentrant) <= 5
     assert len(reentrant) == 4
 
@@ -78,18 +69,18 @@ async def test_reentrant_design_interview_runs_scoped_stages() -> None:
     )
     jobs = FakeJobRepository()
     gates = FakeHumanGateRepository()
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=jobs,
         gates=gates,
-        questions=ScriptedQuestionProvider(),
+        questions=_questions(),
         clock=FixedClock(),
         interviewer=EngineId.CLAUDELOOP,
     )
 
     # Re-entrant cycle 2 only runs the 4 scoped stages (<= 5 question batches)
-    for stage in REENTRANT_DESIGN_STAGES:
+    for stage in Design.REENTRANT_DESIGN_STAGES:
         outcome = await handler.handle(job)
         assert isinstance(outcome, Park)
         assert stage.value in outcome.request.prompt

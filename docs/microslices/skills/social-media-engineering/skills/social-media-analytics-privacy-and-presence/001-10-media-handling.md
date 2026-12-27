@@ -1,7 +1,7 @@
 ---
 id: skill-10-media-handling-909f221321
 purpose: 10 media handling
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
+source: plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
 requires: []
 links: ["skill-11-analytics-and-experimentation-a02ce4fbf8"]
 ---

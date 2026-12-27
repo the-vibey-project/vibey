@@ -2,7 +2,7 @@
 feat(measure): a surface meter wraps any surface port and summarizes each operation's calls per period
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) measures every surface. The
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) measures every surface. The
 twelve sovereign surface ports (`src/vibey/application/interfaces/{blob,bus,cache,config_store,
 docs,email,files,messaging,secrets,siem,sms,tracker}.py`, every member an `async def`) record
 nothing today. Writing one ledger event per call would put a database append on every cache read,

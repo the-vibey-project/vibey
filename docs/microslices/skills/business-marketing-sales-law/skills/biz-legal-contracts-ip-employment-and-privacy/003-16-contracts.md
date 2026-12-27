@@ -1,7 +1,7 @@
 ---
 id: skill-16-contracts-da2c946919
 purpose: 16 contracts
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: ["skill-15-how-legal-risk-actually-materializes-e56e374bb6"]
 links: ["skill-17-intellectual-property-9d2b850195"]
 ---

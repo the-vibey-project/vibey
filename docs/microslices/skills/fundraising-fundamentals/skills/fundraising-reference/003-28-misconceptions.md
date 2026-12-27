@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-55fb168a44
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
 requires: ["skill-27-anti-patterns-975629f82f"]
 links: ["skill-29-numbers-56a89673cb"]
 ---

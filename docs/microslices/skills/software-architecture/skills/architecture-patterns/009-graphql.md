@@ -1,7 +1,7 @@
 ---
 id: skill-graphql-90c2bd8eea
 purpose: graphql
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-grpc-597c16112c"]
 links: ["skill-websockets-real-time-f0b2ac45bc"]
 ---

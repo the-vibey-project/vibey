@@ -1,7 +1,7 @@
 ---
 id: skill-14-sdr-and-iq-sampling-6577dfeb0e
 purpose: 14 sdr and iq sampling
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
 requires: ["skill-13-multiple-access-cff0c792f0"]
 links: ["skill-15-sampling-and-dsp-essentials-c59f03228b"]
 ---

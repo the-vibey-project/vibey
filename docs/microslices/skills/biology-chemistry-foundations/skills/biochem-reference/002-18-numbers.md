@@ -1,7 +1,7 @@
 ---
 id: skill-18-numbers-57b9afd62a
 purpose: 18 numbers
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
 requires: ["skill-17-misconceptions-e2971111de"]
 links: ["skill-19-books-and-quick-reference-fd908333d5"]
 ---

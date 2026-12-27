@@ -1,7 +1,7 @@
 ---
 id: skill-section-1-the-core-strategic-insight-63f3a52c11
 purpose: section 1 the core strategic insight
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: []
 links: ["skill-section-2-bryan-garner-s-framework-d199067045"]
 ---

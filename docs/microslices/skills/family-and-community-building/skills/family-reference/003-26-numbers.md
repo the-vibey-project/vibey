@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-4b91660026
 purpose: 26 numbers
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reference/SKILL.md
+source: plugins/family-and-community-building/skills/family-reference/SKILL.md
 requires: ["skill-25-misconceptions-7437468232"]
 links: ["skill-27-books-a2e3846d5d"]
 ---

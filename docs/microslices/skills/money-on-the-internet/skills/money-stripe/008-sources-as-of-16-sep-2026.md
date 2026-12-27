@@ -1,7 +1,7 @@
 ---
 id: skill-sources-as-of-16-sep-2026-bb8116af29
 purpose: sources as of 16 sep 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: ["skill-7-regulatory-backdrop-that-touches-stripe-builders-as-of-16-sep-2026-979e952651"]
 links: []
 ---

@@ -26,13 +26,32 @@
 **/.coverage
 **/coverage.xml
 **/*.egg-info
-# The VS Code extension (clients/vscode) never enters the image, which carries no Node at
-# all (the image job's "no node/npm" contract). Its dependency and build trees are large,
-# so they stay out of the build context too.
+# The image carries no Node at all (the image job's "no node/npm" contract), so a dependency
+# tree stays out of the build context.
 **/node_modules
-clients/vscode/out
-clients/vscode/.vscode-test
-clients/vscode/.test-scratch
-clients/vscode/*.vsix
 packages/*/dist
 packages/*/coverage
+
+# The image copies only what its Dockerfile names (pyproject, the lock, the package, the plugins,
+# the marketplace manifests and four docs assets). Everything else is context that is sent to the
+# builder and thrown away -- 70 MB and 10,000 files that, through the classic builder into
+# minikube's daemon, are streamed over an ssh pipe that can fail partway.
+# tests/meta/test_container_context.py checks that none of what the Dockerfile copies is dropped.
+/tests
+/research
+/design
+/clients
+/examples
+/scripts
+/changelog.d
+/docs-src
+/docs-theme
+/packages
+/.claude
+/.agent
+/.agents
+/.cursor
+/.github
+/docs/*
+!/docs/stylesheets
+!/docs/javascripts

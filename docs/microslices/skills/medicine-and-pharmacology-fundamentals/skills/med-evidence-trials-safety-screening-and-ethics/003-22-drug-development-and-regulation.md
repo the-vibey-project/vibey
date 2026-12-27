@@ -1,7 +1,7 @@
 ---
 id: skill-22-drug-development-and-regulation-0a76da539a
 purpose: 22 drug development and regulation
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
 requires: ["skill-21-trial-methodology-and-its-pathologies-79630c8a4e"]
 links: ["skill-23-patient-safety-c4495d0061"]
 ---

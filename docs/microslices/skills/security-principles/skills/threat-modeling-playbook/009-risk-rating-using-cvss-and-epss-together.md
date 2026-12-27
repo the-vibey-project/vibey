@@ -1,7 +1,7 @@
 ---
 id: skill-risk-rating-using-cvss-and-epss-together-c875d533c2
 purpose: risk rating using cvss and epss together
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-full-threat-model-document-structure-ce10b37165"]
 links: ["skill-common-threat-modeling-mistakes-293309546c"]
 ---

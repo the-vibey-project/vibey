@@ -1,7 +1,7 @@
 ---
 id: skill-where-phase-8-sits-in-the-pipeline-fd108a43e3
 purpose: where phase 8 sits in the pipeline
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: []
 links: ["skill-why-this-requires-its-own-architecture-phase-7b9f4544e2"]
 ---

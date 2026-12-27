@@ -1,7 +1,7 @@
 ---
 id: skill-22-security-035b18376a
 purpose: 22 security
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-compliance-security-and-remittance-costs/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-compliance-security-and-remittance-costs/SKILL.md
 requires: ["skill-21-compliance-3783762251"]
 links: ["skill-23-costs-and-remittances-1be08ddad3"]
 ---

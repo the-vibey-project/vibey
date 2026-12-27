@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-it-is-93e2a2ccad
 purpose: 1 what it is
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: []
 links: ["skill-2-protocol-mechanics-that-matter-5a07c6ec5c"]
 ---

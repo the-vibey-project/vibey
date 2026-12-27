@@ -3,9 +3,9 @@
 feat(gh): the forge adapter reads one review comment
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). When a mention names a comment ID the thread does not hold, conversation looks it up as a pull-request review comment through raw `gh`: `gh api repos/R/pulls/comments/ID` (`vibey_gh/conversation.py:202-217`), then refuses a comment from another pull request by checking the last path segment of `pull_request_url` (`conversation.py:213-215`), and renders `path`, `line` or `original_line`, and `diff_hunk` (`conversation.py:343-357`). This lane adds the verb and the neutral mapping those lines read, so part 5 (#343) can move conversation off `gh`. vibey-gh ADR 0001: a verb arrives with its first caller and answers `(value, problem)`.
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). When a mention names a comment ID the thread does not hold, conversation looks it up as a pull-request review comment through raw `gh`: `gh api repos/R/pulls/comments/ID` (`vibey_gh/conversation.py:202-217`), then refuses a comment from another pull request by checking the last path segment of `pull_request_url` (`conversation.py:213-215`), and renders `path`, `line` or `original_line`, and `diff_hunk` (`conversation.py:343-357`). This lane adds the verb and the neutral mapping those lines read, so part 5 (#343) can move conversation off `gh`. vibey-gh ADR 0001: a verb arrives with its first caller and answers `(value, problem)`.
 
-This is child lane 3 of 4 of part 0e of the forge-adapter wave. Every path below is relative to `src/vibey_tools/gh/` (package `vibey_gh`) unless it starts with `src/`.
+This is child lane 3 of 4 of part 0e of the forge-adapter wave. Every path below is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`) unless it starts with `src/`.
 
 ## Required behaviour
 1. `vibey_gh/forge.py` gains, after `ISSUE_FACT_KEYS`/`SUBJECT_FACT_KEYS`, and in `__all__` directly after `"ProtectedRef"` (ASCII order, before `"SUBJECT_FACT_KEYS"`):
@@ -61,7 +61,7 @@ Substitute only at declared seams. Never `monkeypatch.setattr` a module or class
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_review_comment.py test/test_forge_facts.py test/test_forge_issue_reads.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh
@@ -95,7 +95,7 @@ Nothing here is platform-specific: the same commands prove the change on macOS (
 
 **Why the review-comments read is one GET, not `_pages`.** Forgejo's `GET /repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments` declares no `page`/`limit` (Forgejo API 16.0.0-dev swagger at codeberg.org) and returns every comment of the review at once. `_pages` stops only at an empty page, so it would re-read the same comments until its 100-page cap and report a problem. `pulls/{index}/reviews` is paginated and is walked with `_pages`.
 
-**C7 — tests.** 100% line and branch coverage of all of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`); focused runs need `--no-cov`; the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
+**C7 — tests.** 100% line and branch coverage of all of `vibey_gh` (`pyproject.toml:64-71`); focused runs need `--no-cov`; the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
 
 **C8 — the formatter trap.** Both `black --line-length 100` + `isort` (profile black, `combine_as_imports`) and the root `ruff format` check the tenant, and they disagree on some wraps. Keep lines at or under 100 columns (95 with nested calls); bind a long expected value to a local before the `assert`; no implicit string concatenation that would fit on one line; multi-line calls take one argument per line with a trailing comma; no backslash continuations. If the formatters fight, restructure the line. `from forge_doubles import RoutedTransport` sits in the third-party block after `import pytest`.
 

@@ -2,7 +2,7 @@
 feat(domain): the record of a test run's attempt, its dead letter and the answer to it
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:283-286`): a run that
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:283-286`): a run that
 crashes the harness, exceeds its bound or cannot be executed "is moved to a dead-letter queue
 with its evidence, where a human or a repair lane can see it — it is never retried forever and
 never silently dropped". Draft ADR-0045 §9 lists that evidence.

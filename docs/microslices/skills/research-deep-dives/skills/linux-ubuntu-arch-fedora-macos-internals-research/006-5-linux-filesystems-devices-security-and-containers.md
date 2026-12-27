@@ -1,7 +1,7 @@
 ---
 id: skill-5-linux-filesystems-devices-security-and-containers-c89caa2e52
 purpose: 5 linux filesystems devices security and containers
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-4-kernel-programming-b1694a8ab6"]
 links: ["skill-6-ubuntu-700fe1b587"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-constructing-the-search-1458ae774e
 purpose: constructing the search
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
+source: plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
 requires: ["skill-the-one-rule-that-matters-most-f75d5c2005"]
 links: ["skill-source-tiers-b4921561f5"]
 ---

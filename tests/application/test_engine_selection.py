@@ -1,10 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Per-job selection inputs, the selecting provider, and outcome recording."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -14,23 +15,48 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import EngineEvent, JobRecord
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selection import (
-    RotationRecordingHandler,
-    SelectingEngineProvider,
-    SpendMeteringLedger,
-    selection_inputs_for_job,
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner, ScriptedGateRunner
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.engine_failover_reaction import EngineFailoverReaction
+from vibey.application.engine.contracts.engine_probe_outcome import EngineProbeOutcome
+from vibey.application.engine.contracts.failover_restriction import FailoverRestriction
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selection import EngineSelection
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.spend_metering_ledger_interface import (
+    SpendMeteringLedgerInterface,
 )
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces import BuildLedger, SpendMeteringLedgerInterface
-from vibey.application.worker import CapacityDeferred, Defer, Failure, Outcome, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.job import FailureClass
-from vibey.domain.phase_timing import PhaseSpend
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.otel import TelemetryMetrics
+from vibey.application.engine.services.rotation_recording_handler import RotationRecordingHandler
+from vibey.application.engine.services.selecting_engine_provider import SelectingEngineProvider
+from vibey.application.engine.services.spend_metering_ledger import SpendMeteringLedger
+from vibey.domain.engine.models.candidate import Candidate
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_capacity import EngineCapacity
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.domain.engine.services.phase_spend import PhaseSpend
+from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -48,7 +74,7 @@ def _implement_job(**overrides: object) -> JobRecord:
 
 
 def test_first_attempt_has_no_affinity_and_no_exclusion() -> None:
-    inputs = selection_inputs_for_job(_implement_job(attempts=1))
+    inputs = EngineSelection.selection_inputs_for_job(_implement_job(attempts=1))
 
     assert inputs.requirement.effort is Effort.LOW
     assert inputs.requirement.excluded == frozenset()
@@ -58,7 +84,7 @@ def test_first_attempt_has_no_affinity_and_no_exclusion() -> None:
 def test_same_tier_retry_sticks_to_the_previous_engine() -> None:
     job = _implement_job(attempts=2, assigned_engine="claudeloop")
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.effort is Effort.LOW
     assert inputs.affinity is EngineId.CLAUDELOOP
@@ -68,7 +94,7 @@ def test_same_tier_retry_sticks_to_the_previous_engine() -> None:
 def test_tier_crossing_forces_rotation_away_from_the_previous_engine() -> None:
     job = _implement_job(attempts=3, assigned_engine="claudeloop")
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.effort is Effort.STANDARD
     assert inputs.requirement.excluded == frozenset({EngineId.CLAUDELOOP})
@@ -78,7 +104,7 @@ def test_tier_crossing_forces_rotation_away_from_the_previous_engine() -> None:
 def test_attempt_four_is_a_same_tier_retry_again() -> None:
     job = _implement_job(attempts=4, assigned_engine="codexloop")
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.effort is Effort.STANDARD
     assert inputs.affinity is EngineId.CODEXLOOP
@@ -87,7 +113,7 @@ def test_attempt_four_is_a_same_tier_retry_again() -> None:
 def test_attempt_five_crosses_to_high_and_rotates() -> None:
     job = _implement_job(attempts=5, assigned_engine="codexloop")
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.effort is Effort.HIGH
     assert inputs.requirement.excluded == frozenset({EngineId.CODEXLOOP})
@@ -98,7 +124,9 @@ def test_attempt_five_crosses_to_high_and_rotates() -> None:
 def test_a_job_last_run_on_a_retired_engine_selects_freely(retired: str, attempts: int) -> None:
     """A job assigned before ADR-0078 retired its engine names an engine this vibey cannot
     run: it gets no affinity and excludes nothing, so it moves to an engine that exists."""
-    inputs = selection_inputs_for_job(_implement_job(attempts=attempts, assigned_engine=retired))
+    inputs = EngineSelection.selection_inputs_for_job(
+        _implement_job(attempts=attempts, assigned_engine=retired)
+    )
 
     assert inputs.affinity is None
     assert inputs.requirement.excluded == frozenset()
@@ -108,13 +136,15 @@ def test_exhausted_ladder_selects_as_high_without_raising() -> None:
     """Attempt 7 is the handler's Park; selection must not preempt it."""
     job = _implement_job(attempts=7, assigned_engine="claudeloop")
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.effort is Effort.HIGH
 
 
 def test_retry_without_a_recorded_previous_engine_has_no_constraints() -> None:
-    inputs = selection_inputs_for_job(_implement_job(attempts=3, assigned_engine=None))
+    inputs = EngineSelection.selection_inputs_for_job(
+        _implement_job(attempts=3, assigned_engine=None)
+    )
 
     assert inputs.requirement.excluded == frozenset()
     assert inputs.affinity is None
@@ -127,7 +157,7 @@ def test_verify_excludes_the_implementer_at_low_effort() -> None:
         requirement={"implementer_engine_id": "codexloop"},
     )
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.effort is Effort.LOW
     assert inputs.requirement.excluded == frozenset({EngineId.CODEXLOOP})
@@ -137,7 +167,7 @@ def test_verify_excludes_the_implementer_at_low_effort() -> None:
 def test_verify_without_an_implementer_excludes_nothing() -> None:
     job = replace(make_job(uuid4(), attempts=1), kind="build.verify", requirement={})
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.excluded == frozenset()
 
@@ -154,14 +184,14 @@ def _verify_job(implementer: str, **overrides: object) -> JobRecord:
 def test_an_unknown_pool_keeps_verify_independence_absolute() -> None:
     """The default: a caller that cannot say what engines exist gets the
     strict rule, exclusion and all."""
-    inputs = selection_inputs_for_job(_verify_job("codexloop"))
+    inputs = EngineSelection.selection_inputs_for_job(_verify_job("codexloop"))
 
     assert inputs.requirement.excluded == frozenset({EngineId.CODEXLOOP})
     assert inputs.independence_waived is False
 
 
 def test_a_pool_with_a_second_engine_still_excludes_the_implementer() -> None:
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         _verify_job("codexloop"),
         pool=frozenset({EngineId.CODEXLOOP, EngineId.CLAUDELOOP}),
     )
@@ -174,7 +204,9 @@ def test_a_one_engine_pool_lets_the_implementer_verify_its_own_work() -> None:
     """The wave-0 blocker: with `--engines qwenloop` the exclusion emptied
     the eligible set, NoEligibleEngine became a CapacityDeferred, and BUILD
     retried forever with no park and nothing in the ledger."""
-    inputs = selection_inputs_for_job(_verify_job("qwenloop"), pool=frozenset({EngineId.QWENLOOP}))
+    inputs = EngineSelection.selection_inputs_for_job(
+        _verify_job("qwenloop"), pool=frozenset({EngineId.QWENLOOP})
+    )
 
     assert inputs.requirement.excluded == frozenset()
     assert inputs.requirement.effort is Effort.LOW
@@ -185,7 +217,7 @@ def test_a_durable_exclusion_that_empties_the_pool_waives_independence_too() -> 
     """The rule is "would this exclusion leave nobody", not "is the pool
     exactly one engine": a wind-down exclusion can take the last reviewer
     just as effectively as a small pool."""
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         _verify_job("claudeloop", excluded_engine_ids=["codexloop"]),
         pool=frozenset({EngineId.CLAUDELOOP, EngineId.CODEXLOOP}),
     )
@@ -197,7 +229,7 @@ def test_a_durable_exclusion_that_empties_the_pool_waives_independence_too() -> 
 def test_a_pool_that_does_not_contain_the_implementer_keeps_the_exclusion() -> None:
     """A stale implementer id (the engine has since been removed from the
     pool) leaves real reviewers available, so nothing is waived."""
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         _verify_job("codexloop"), pool=frozenset({EngineId.CLAUDELOOP})
     )
 
@@ -206,7 +238,7 @@ def test_a_pool_that_does_not_contain_the_implementer_keeps_the_exclusion() -> N
 
 
 def test_implement_jobs_never_waive_verify_independence() -> None:
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         _implement_job(attempts=3, assigned_engine="claudeloop"),
         pool=frozenset({EngineId.CLAUDELOOP}),
     )
@@ -220,7 +252,7 @@ def test_implement_jobs_never_waive_verify_independence() -> None:
 def test_a_one_engine_pool_cannot_rotate_so_the_escalated_retry_stays_on_it() -> None:
     """Excluding the only engine emptied the eligible set, and the job was deferred every
     five minutes for ever (a one-engine local pool, third attempt, effort low -> standard)."""
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         _implement_job(attempts=3, assigned_engine="gptossloop"),
         pool=frozenset({EngineId.GPTOSSLOOP}),
     )
@@ -231,7 +263,7 @@ def test_a_one_engine_pool_cannot_rotate_so_the_escalated_retry_stays_on_it() ->
 
 
 def test_a_pool_with_another_engine_still_rotates_the_escalated_retry() -> None:
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         _implement_job(attempts=3, assigned_engine="claudeloop"),
         pool=frozenset({EngineId.CLAUDELOOP, EngineId.CODEXLOOP}),
     )
@@ -246,7 +278,7 @@ def test_a_durable_exclusion_that_leaves_nobody_to_rotate_to_waives_the_rotation
         assigned_engine="claudeloop",
         requirement={"excluded_engine_ids": ["codexloop"]},
     )
-    inputs = selection_inputs_for_job(
+    inputs = EngineSelection.selection_inputs_for_job(
         job, pool=frozenset({EngineId.CLAUDELOOP, EngineId.CODEXLOOP})
     )
 
@@ -259,19 +291,24 @@ def test_a_durable_exclusion_that_leaves_nobody_to_rotate_to_waives_the_rotation
 
 class _Adapter:
     def __init__(self, engine_id: EngineId) -> None:
-        self.descriptor = BY_ENGINE_ID[engine_id]
+        self.descriptor = ClaudeloopLocalDescriptors.by_engine_id()[engine_id]
 
 
 class _StandbyAdapter(_Adapter):
     async def preflight(self):  # type: ignore[no-untyped-def]
-        from vibey.application.dto import PreflightResult
+        from vibey.application.engine.contracts.preflight_result import PreflightResult
 
         return PreflightResult(installed=True, version="0.1.0", auth_ok=True)
+
+
+def _ledger(repository: InMemoryLedgerRepository | None = None) -> PostgresReviewLedger:
+    return PostgresReviewLedger(repository or InMemoryLedgerRepository(None), phase=Phase.BUILD)
 
 
 async def _provider(
     engines: list[EngineId],
     *,
+    repository: InMemoryLedgerRepository | None = None,
     adapters: dict[EngineId, _Adapter] | None = None,
     allow_list: frozenset[EngineId] | None = None,
     metrics: TelemetryMetrics | None = None,
@@ -284,7 +321,7 @@ async def _provider(
     selector = EngineSelector(
         health_service=health,
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     jobs = FakeJobRepository()
     provider = SelectingEngineProvider(
@@ -294,6 +331,7 @@ async def _provider(
         if adapters is not None
         else {engine_id: _Adapter(engine_id) for engine_id in engines},
         jobs=jobs,
+        ledger=_ledger(repository),
         clock=FixedClock(),
         owner="w1",
         allow_list=allow_list,
@@ -305,7 +343,7 @@ async def _provider(
 async def test_select_for_records_selection_and_assigns_the_engine() -> None:
     provider, health, jobs, project_id = await _provider([EngineId.CLAUDELOOP])
     job = replace(make_job(project_id, attempts=1), project_id=project_id, lease_owner="w1")
-    from vibey.domain.job import JobState
+    from vibey.domain.engine.models.job_state import JobState
 
     job = replace(job, state=JobState.LEASED)
     jobs._jobs[job.id] = job
@@ -323,7 +361,7 @@ async def test_select_for_records_telemetry_when_metrics_are_configured() -> Non
     metrics = TelemetryMetrics()
     provider, _, jobs, project_id = await _provider([EngineId.CLAUDELOOP], metrics=metrics)
     job = replace(make_job(project_id, attempts=1), project_id=project_id, lease_owner="w1")
-    from vibey.domain.job import JobState
+    from vibey.domain.engine.models.job_state import JobState
 
     jobs._jobs[job.id] = replace(job, state=JobState.LEASED)
 
@@ -405,6 +443,7 @@ async def test_selected_engine_without_a_configured_adapter_defers() -> None:
         health=health,
         adapters={EngineId.CLAUDELOOP: _Adapter(EngineId.CLAUDELOOP)},
         jobs=FakeJobRepository(),
+        ledger=_ledger(),
         clock=FixedClock(),
         owner="w1",
     )
@@ -441,7 +480,7 @@ class _LocalAdapter(_Adapter):
         self.preflights = 0
 
     async def preflight(self):  # type: ignore[no-untyped-def]
-        from vibey.application.dto import PreflightResult
+        from vibey.application.engine.contracts.preflight_result import PreflightResult
 
         self.preflights += 1
         return PreflightResult(installed=True, version="0.1.0", auth_ok=self.ready)
@@ -458,11 +497,12 @@ def _local_provider(
         selector=EngineSelector(
             health_service=health,
             cursor_repository=FakeRotationCursorRepository(),
-            descriptors=BY_ENGINE_ID,
+            descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
         ),
         health=health,
         adapters=adapters,
         jobs=FakeJobRepository(),
+        ledger=_ledger(),
         clock=FixedClock(),
         owner="w1",
         allow_list=allow_list,
@@ -561,18 +601,19 @@ async def test_a_local_engine_outside_the_pool_is_neither_preflighted_nor_select
     assert narrowed.preflights == 0
 
 
-async def test_verify_rotates_from_one_local_engine_to_the_other() -> None:
-    """Independence holds inside the local tier: qwenloop implemented, so the review
-    goes to claudeloop-local, not back to qwenloop and not out to a paid engine."""
+async def test_verify_of_a_sovereign_engines_work_goes_paid_side_when_it_is_the_only_one() -> None:
+    """claudeloop-local is paid-side (ADR-0137): it ties with claudeloop in the paid tier,
+    and neither shares qwenloop's local tier."""
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
     await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
     health = EngineHealthService(repo)
     claude_local = _LocalAdapter(EngineId.CLAUDELOOP_LOCAL)
+    paid = _Adapter(EngineId.CLAUDELOOP)
     provider = _local_provider(
         health,
         {
-            EngineId.CLAUDELOOP: _Adapter(EngineId.CLAUDELOOP),
+            EngineId.CLAUDELOOP: paid,
             EngineId.QWENLOOP: _LocalAdapter(EngineId.QWENLOOP),
             EngineId.CLAUDELOOP_LOCAL: claude_local,
         },
@@ -585,7 +626,7 @@ async def test_verify_rotates_from_one_local_engine_to_the_other() -> None:
         requirement={"implementer_engine_id": "qwenloop"},
     )
 
-    assert await provider.select_for(job) is claude_local
+    assert await provider.select_for(job) is paid
 
 
 async def test_verify_falls_back_to_paid_when_the_implementer_is_the_only_local_engine() -> None:
@@ -635,15 +676,15 @@ async def test_a_qwenloop_only_pool_still_verifies_its_own_work() -> None:
 
 
 class _FixedInner:
-    def __init__(self, outcome: Outcome) -> None:
+    def __init__(self, outcome: Queue.Outcome) -> None:
         self._outcome = outcome
 
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         return self._outcome
 
 
 async def _recording(
-    outcome: Outcome,
+    outcome: Queue.Outcome,
 ) -> tuple[RotationRecordingHandler, EngineHealthService, object]:
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -741,7 +782,7 @@ def test_requirement_excluded_engine_ids_are_honored() -> None:
     wound down" constraint rides on the job requirement."""
     job = replace(_implement_job(attempts=1), requirement={"excluded_engine_ids": ["claudeloop"]})
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.excluded == frozenset({EngineId.CLAUDELOOP})
     assert inputs.affinity is None
@@ -753,7 +794,7 @@ def test_requirement_exclusion_suppresses_same_tier_affinity() -> None:
         requirement={"excluded_engine_ids": ("claudeloop",)},
     )
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.excluded == frozenset({EngineId.CLAUDELOOP})
     assert inputs.affinity is None
@@ -769,7 +810,7 @@ def test_requirement_exclusion_composes_with_the_verify_implementer_rule() -> No
         },
     )
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.excluded == frozenset({EngineId.CODEXLOOP, EngineId.CLAUDELOOP})
 
@@ -777,7 +818,7 @@ def test_requirement_exclusion_composes_with_the_verify_implementer_rule() -> No
 def test_non_list_excluded_engine_ids_are_ignored() -> None:
     job = replace(_implement_job(attempts=1), requirement={"excluded_engine_ids": "claudeloop"})
 
-    inputs = selection_inputs_for_job(job)
+    inputs = EngineSelection.selection_inputs_for_job(job)
 
     assert inputs.requirement.excluded == frozenset()
 
@@ -797,6 +838,275 @@ async def test_non_capacity_defer_never_opens_the_circuit() -> None:
     assert record.resets_at is None
 
 
+class _SpySelector(EngineSelector):
+    """The real selector, recording what it was asked."""
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+        self.asked: list[tuple[JobRequirement, frozenset[EngineId] | None]] = []
+
+    async def select_engine(  # type: ignore[no-untyped-def,override]
+        self, project_id, requirement, allow_list=None, **kwargs
+    ):
+        self.asked.append((requirement, allow_list))
+        return await super().select_engine(project_id, requirement, allow_list, **kwargs)
+
+
+class _Guard:
+    def __init__(self, restriction: FailoverRestriction | None) -> None:
+        self.restriction_ = restriction
+        self.asked: list[UUID] = []
+
+    async def restriction(self, project_id: UUID) -> FailoverRestriction | None:
+        self.asked.append(project_id)
+        return self.restriction_
+
+
+class _Prober:
+    def __init__(self) -> None:
+        self.ticks: list[UUID] = []
+
+    async def tick(self, project_id: UUID) -> EngineProbeOutcome:
+        self.ticks.append(project_id)
+        return EngineProbeOutcome("idle")
+
+
+async def _failover_provider(
+    engines: list[EngineId],
+    *,
+    restriction: FailoverRestriction | None,
+    pool: list[EngineId] | None = None,
+    open_circuit: EngineId | None = None,
+    prober: _Prober | None = None,
+) -> tuple[SelectingEngineProvider, _SpySelector, _Guard, FakeJobRepository, UUID]:
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    for engine_id in engines:
+        await repo.upsert(_healthy_record(project_id, engine_id))
+    health = EngineHealthService(repo)
+    if open_circuit is not None:
+        await health.record_capacity_rejection(
+            # The health service reads the real clock, so the window must outlast it.
+            project_id,
+            open_circuit,
+            WindowExhausted(resets_at=datetime(2099, 1, 1, tzinfo=UTC)),
+        )
+    selector = _SpySelector(
+        health_service=health,
+        cursor_repository=FakeRotationCursorRepository(),
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
+    )
+    jobs = FakeJobRepository()
+    guard = _Guard(restriction)
+    provider = SelectingEngineProvider(
+        selector=selector,
+        health=health,
+        adapters={engine_id: _Adapter(engine_id) for engine_id in (pool or engines)},
+        jobs=jobs,
+        ledger=_ledger(),
+        clock=FixedClock(),
+        owner="w1",
+        failover=guard,
+        failover_prober=prober,
+    )
+    return provider, selector, guard, jobs, project_id
+
+
+async def _select_job(
+    provider: SelectingEngineProvider,
+    jobs: FakeJobRepository,
+    project_id: UUID,
+    **overrides: object,
+) -> EngineId:
+    from vibey.domain.engine.models.job_state import JobState
+
+    job = replace(
+        make_job(project_id, attempts=1),
+        project_id=project_id,
+        lease_owner="w1",
+        state=JobState.LEASED,
+        **overrides,  # type: ignore[arg-type]
+    )
+    jobs._jobs[job.id] = job
+    return (await provider.select_for(job)).descriptor.engine_id
+
+
+PAID_PAIR = [EngineId.CLAUDELOOP, EngineId.CODEXLOOP]
+
+
+async def test_an_active_failover_confines_selection_to_its_target_at_its_effort() -> None:
+    restriction = FailoverRestriction(EngineId.CODEXLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=restriction
+    )
+
+    chosen = [await _select_job(provider, jobs, project_id) for _ in range(4)]
+
+    assert chosen == [EngineId.CODEXLOOP] * 4  # unconfined, SWRR alternates between the two
+    for requirement, allow_list in selector.asked:
+        assert requirement.effort is Effort.ULTRA
+        assert allow_list == frozenset({EngineId.CODEXLOOP})
+
+
+async def test_selection_is_untouched_while_no_failover_is_active() -> None:
+    provider, selector, guard, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=None
+    )
+
+    chosen = {await _select_job(provider, jobs, project_id) for _ in range(4)}
+
+    assert chosen == set(PAID_PAIR)
+    assert guard.asked == [project_id] * 4
+    for requirement, allow_list in selector.asked:
+        assert requirement.effort is Effort.LOW and allow_list == frozenset(PAID_PAIR)
+
+
+async def test_a_target_outside_the_pool_is_never_selected_for_a_failover() -> None:
+    restriction = FailoverRestriction(EngineId.GPTOSSLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        [*PAID_PAIR, EngineId.GPTOSSLOOP], restriction=restriction, pool=PAID_PAIR
+    )
+
+    chosen = await _select_job(provider, jobs, project_id)
+
+    assert chosen in PAID_PAIR
+    assert [allow for _, allow in selector.asked] == [frozenset(PAID_PAIR)]
+
+
+async def test_a_failover_never_strands_a_project_whose_target_cannot_take_the_job() -> None:
+    restriction = FailoverRestriction(EngineId.CODEXLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=restriction, open_circuit=EngineId.CODEXLOOP
+    )
+
+    chosen = await _select_job(provider, jobs, project_id)
+
+    assert chosen is EngineId.CLAUDELOOP  # normal rotation, not "No engines meet requirements"
+    assert [allow for _, allow in selector.asked] == [
+        frozenset({EngineId.CODEXLOOP}),
+        frozenset(PAID_PAIR),
+    ]
+
+
+async def test_a_confined_selection_still_honours_the_jobs_own_exclusions() -> None:
+    """A diff review excludes the engine that implemented the item; a failover whose target
+    is that engine gives way to normal rotation rather than review the work by its author."""
+    restriction = FailoverRestriction(EngineId.CODEXLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=restriction
+    )
+
+    chosen = await _select_job(
+        provider,
+        jobs,
+        project_id,
+        kind="build.verify",
+        requirement={"implementer_engine_id": "codexloop"},
+    )
+
+    assert chosen is EngineId.CLAUDELOOP
+    assert selector.asked[0][0].excluded == frozenset({EngineId.CODEXLOOP})
+
+
+async def test_the_failover_is_looked_at_before_each_selection() -> None:
+    prober = _Prober()
+    provider, _, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=None, prober=prober
+    )
+
+    await _select_job(provider, jobs, project_id)
+    await _select_job(provider, jobs, project_id)
+
+    assert prober.ticks == [project_id, project_id]
+
+
+class _Coordinator:
+    """An `EngineFailoverCoordinatorInterface` that answers as scripted and says what it saw."""
+
+    def __init__(self, reaction: EngineFailoverReaction) -> None:
+        self.reaction = reaction
+        self.seen: list[tuple[JobRecord, EngineId, EngineCapacity.CapacityState]] = []
+
+    async def on_capacity_rejection(
+        self, job: JobRecord, *, engine_id: EngineId, capacity: EngineCapacity.CapacityState
+    ) -> EngineFailoverReaction:
+        self.seen.append((job, engine_id, capacity))
+        return self.reaction
+
+
+async def _failing_over(
+    outcome: Queue.Outcome, reaction: EngineFailoverReaction
+) -> tuple[Queue.Outcome, _Coordinator, EngineHealthService, object]:
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
+    health = EngineHealthService(repo)
+    coordinator = _Coordinator(reaction)
+    handler = RotationRecordingHandler(
+        inner=_FixedInner(outcome),
+        health=health,
+        project_id=project_id,
+        engine_id=EngineId.CLAUDELOOP,
+        failover=coordinator,
+    )
+    job = make_job(project_id)
+    return await handle_leased(handler, job), coordinator, health, project_id
+
+
+async def test_a_capacity_defer_is_offered_to_the_failover_and_stays_a_defer_when_it_fails_over() -> (
+    None
+):
+    retry_at = NOW + timedelta(minutes=5)
+    defer = Defer(retry_at, "capacity", capacity=True, capacity_state="credits_exhausted")
+
+    outcome, coordinator, health, project_id = await _failing_over(
+        defer, EngineFailoverReaction("failed_over")
+    )
+
+    assert outcome == defer
+    ((job, engine_id, capacity),) = coordinator.seen
+    assert job.project_id == project_id and engine_id is EngineId.CLAUDELOOP
+    assert capacity == CreditsExhausted()
+    record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)  # type: ignore[arg-type]
+    assert record.circuit == "open"  # the circuit opens first, whatever the failover says
+
+
+@pytest.mark.parametrize("result", ["none", "skipped", "already"])
+async def test_a_failover_that_has_nothing_to_add_leaves_the_defer_alone(result: str) -> None:
+    defer = Defer(NOW + timedelta(minutes=5), "capacity", capacity=True)
+
+    outcome, coordinator, _, _ = await _failing_over(defer, EngineFailoverReaction(result))
+
+    assert outcome == defer and len(coordinator.seen) == 1
+
+
+async def test_a_failover_whose_gate_needs_a_person_parks_the_job_instead_of_deferring() -> None:
+    request = HumanGateRequest(kind="failover_gate_failed", prompt="how should it proceed?")
+    defer = Defer(NOW + timedelta(minutes=5), "capacity", capacity=True)
+
+    outcome, _, health, project_id = await _failing_over(
+        defer, EngineFailoverReaction("parked", gate=request)
+    )
+
+    assert outcome == Park(request)
+    record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)  # type: ignore[arg-type]
+    assert record.circuit == "open"
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        Success(),
+        Defer(NOW + timedelta(minutes=10), "repair in flight"),
+        Failure(FailureClass.ENGINE, "boom"),
+    ],
+)
+async def test_only_a_capacity_defer_is_offered_to_the_failover(outcome: Queue.Outcome) -> None:
+    result, coordinator, _, _ = await _failing_over(outcome, EngineFailoverReaction("parked"))
+
+    assert result == outcome and coordinator.seen == []
+
+
 async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(
     tmp_path: Path,
 ) -> None:
@@ -804,15 +1114,16 @@ async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(
     ran out must have its circuit opened, or the next claim selects the
     same exhausted engine for the same verify job again."""
     from tests.application.test_build_verify_handler import (
-        FakeGateRunner,
-        FakeLedger,
-        FakeWorktrees,
         _capacity_rejected_review,
     )
-    from tests.application.test_build_verify_handler import _job as _verify_job
-    from vibey.application.build_verify_handler import BuildVerifyHandler
-    from vibey.infrastructure.engines.descriptors import CODEXLOOP
-    from vibey.infrastructure.engines.scripted import ScriptedEngine
+    from tests.application.test_build_verify_handler import (
+        _job as _verify_job,
+    )
+    from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
+    from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -820,14 +1131,14 @@ async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(
     health = EngineHealthService(repo)
     handler = RotationRecordingHandler(
         inner=BuildVerifyHandler(
-            worktrees=FakeWorktrees(tmp_path),
-            gates=FakeGateRunner(),
+            worktrees=InMemoryWorktrees(tmp_path),
+            gates=ScriptedGateRunner(),
             reviewer=ScriptedEngine(
-                descriptor=CODEXLOOP,
+                descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
                 base_dir=tmp_path / "engine",
                 script=_capacity_rejected_review(),
             ),
-            ledger=FakeLedger(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
         ),
@@ -856,25 +1167,26 @@ async def test_the_selecting_provider_satisfies_the_engine_provider_protocol() -
     """ADR-0016: `pool` -- the surface `BuildVerifyHandler` reads to apply the
     independence waiver -- is declared on a protocol in
     `application/interfaces/`, not invented by its one implementation."""
-    from vibey.application.interfaces.engines import EngineProvider
+    from vibey.application.engine.services.interfaces.engine_provider_interface import (
+        EngineProviderInterface,
+    )
 
     provider, _, _, _ = await _provider([EngineId.CLAUDELOOP])
 
-    assert isinstance(provider, EngineProvider)
+    assert isinstance(provider, EngineProviderInterface)
     assert provider.pool == frozenset({EngineId.CLAUDELOOP})
 
 
 # ── SpendMeteringLedger: per-job spend, by the brake's own rule (#209) ──────────
 
 
-class _RecordingLedger:
-    def __init__(self, *, fail: bool = False) -> None:
+class _ForwardedCalls:
+    """What the meter passed on, including events the real view would not ledger."""
+
+    def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
-        self._fail = fail
 
     async def record(self, **kwargs: object) -> None:
-        if self._fail:
-            raise RuntimeError("ledger append failed")
         self.calls.append(kwargs)
 
 
@@ -882,7 +1194,7 @@ def _engine_event(kind: str, **payload: object) -> EngineEvent:
     return EngineEvent(kind=kind, at=NOW, payload=payload)
 
 
-async def _record(ledger: BuildLedger, event: EngineEvent, **overrides: object) -> None:
+async def _record(ledger: BuildLedgerInterface, event: EngineEvent, **overrides: object) -> None:
     kwargs: dict[str, object] = {
         "project_id": uuid4(),
         "cycle": 2,
@@ -897,7 +1209,7 @@ async def _record(ledger: BuildLedger, event: EngineEvent, **overrides: object) 
 
 
 async def test_the_meter_forwards_every_event_unchanged_and_in_order() -> None:
-    inner = _RecordingLedger()
+    inner = _ForwardedCalls()
     meter = SpendMeteringLedger(inner)
     events = [
         _engine_event("SessionSeeded", seed_digest="x"),
@@ -941,7 +1253,7 @@ async def test_the_meter_forwards_every_event_unchanged_and_in_order() -> None:
 
 
 async def test_the_meter_sums_spend_by_the_one_ledger_spend_rule() -> None:
-    meter = SpendMeteringLedger(_RecordingLedger())
+    meter = SpendMeteringLedger(LedgerViews.build(InMemoryLedgerRepository(None)))
 
     for event in (
         _engine_event("TurnCompleted", cost_usd=0.25),
@@ -961,7 +1273,7 @@ async def test_the_meter_sums_spend_by_the_one_ledger_spend_rule() -> None:
 async def test_the_meter_records_cost_spend_telemetry() -> None:
     project_id = uuid4()
     metrics = TelemetryMetrics()
-    meter = SpendMeteringLedger(_RecordingLedger(), metrics=metrics)
+    meter = SpendMeteringLedger(LedgerViews.build(InMemoryLedgerRepository(None)), metrics=metrics)
 
     await meter.record(
         project_id=project_id,
@@ -976,7 +1288,9 @@ async def test_the_meter_records_cost_spend_telemetry() -> None:
 
 
 async def test_the_meter_never_counts_an_event_the_ledger_refused() -> None:
-    meter = SpendMeteringLedger(_RecordingLedger(fail=True))
+    ledger = InMemoryLedgerRepository(None)
+    ledger.fail_next_append(RuntimeError("ledger append failed"))
+    meter = SpendMeteringLedger(LedgerViews.build(ledger))
 
     with pytest.raises(RuntimeError, match="append failed"):
         await _record(meter, _engine_event("TurnCompleted", cost_usd=1.0))
@@ -992,7 +1306,9 @@ async def test_the_meters_spend_rule_is_a_constructor_argument() -> None:
         def spend_of_payload(self, kind: str, payload: object) -> PhaseSpend | None:
             return PhaseSpend(dollars=1.5)
 
-    meter = SpendMeteringLedger(_RecordingLedger(), spend_rule=FlatRule())
+    meter = SpendMeteringLedger(
+        LedgerViews.build(InMemoryLedgerRepository(None)), spend_rule=FlatRule()
+    )
 
     await _record(meter, _engine_event("SessionSeeded"))
 
@@ -1012,7 +1328,7 @@ class _Meter:
 
 
 class _RaisingInner:
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         raise RuntimeError("handler blew up")
 
 
@@ -1044,7 +1360,9 @@ async def _metered(
     ],
     ids=["success", "work-failure", "engine-failure", "capacity-defer", "plain-defer"],
 )
-async def test_the_jobs_spend_is_charged_to_the_engine_however_it_ends(outcome: Outcome) -> None:
+async def test_the_jobs_spend_is_charged_to_the_engine_however_it_ends(
+    outcome: Queue.Outcome,
+) -> None:
     handler, health, project_id = await _metered(_FixedInner(outcome), _Meter(0.03))
 
     assert await handle_leased(handler, make_job(uuid4())) == outcome
@@ -1092,27 +1410,28 @@ async def test_a_real_implement_run_charges_its_engine_through_the_meter(
     its TurnCompleted, BuildImplementHandler writes through the meter, and the
     wrapper charges it -- where it used to read $0.00 forever (#209)."""
     from tests.application.test_build_implement_handler import (
-        FakeLedger,
-        FakeProvisioner,
-        FakeWorktrees,
+        _job as _implement_item,
     )
-    from tests.application.test_build_implement_handler import _job as _implement_item
-    from vibey.application.build_implement_handler import BuildImplementHandler
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-    from vibey.infrastructure.engines.scripted import ScriptedEngine
+    from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
+    from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
     await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
     health = EngineHealthService(repo)
-    ledger = FakeLedger()
-    meter = SpendMeteringLedger(ledger)
+    ledger = InMemoryLedgerRepository(None)
+    meter = SpendMeteringLedger(LedgerViews.build(ledger))
     jobs = FakeJobRepository()
     handler = RotationRecordingHandler(
         inner=BuildImplementHandler(
-            worktrees=FakeWorktrees(tmp_path),
-            provisioner=FakeProvisioner(),
-            engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+            worktrees=InMemoryWorktrees(tmp_path),
+            provisioner=RecordingProvisioner(),
+            engine=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+            ),
             ledger=meter,
             jobs=jobs,
             clock=FixedClock(),
@@ -1128,7 +1447,7 @@ async def test_a_real_implement_run_charges_its_engine_through_the_meter(
     outcome = await handler.handle(item)
 
     assert isinstance(outcome, Success)
-    assert any(event.kind == "TurnCompleted" for event in ledger.recorded)
+    assert any(event.kind == "TurnCompleted" for event in ledger.events)
     record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)
     assert record.cost_usd_cycle == pytest.approx(0.01)
 
@@ -1152,7 +1471,7 @@ class _PaidAdapter(_Adapter):
         self.preflights = 0
 
     async def preflight(self):  # type: ignore[no-untyped-def]
-        from vibey.application.dto import PreflightResult
+        from vibey.application.engine.contracts.preflight_result import PreflightResult
 
         self.preflights += 1
         return PreflightResult(installed=True, version="1.0.0", auth_ok=self.auth_ok)
@@ -1175,11 +1494,12 @@ async def _paid_provider(
         selector=EngineSelector(
             health_service=health,
             cursor_repository=FakeRotationCursorRepository(),
-            descriptors=BY_ENGINE_ID,
+            descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
         ),
         health=health,
         adapters=adapters,
         jobs=FakeJobRepository(),
+        ledger=_ledger(),
         clock=_WallClock(),
         owner="w1",
         local_engines=() if local is None else (local.descriptor.engine_id,),
@@ -1254,3 +1574,98 @@ async def test_local_engines_are_not_rechecked_twice() -> None:
     await provider.select_for(_job_for(project_id))
 
     assert local.preflights == 1
+
+
+# ── EngineSelected (vibey#640) ───────────────────────────────────────────────
+
+
+def _selections(repository: InMemoryLedgerRepository) -> list[dict[str, object]]:
+    return [
+        dict(event.payload)
+        for event in repository.events
+        if event.kind is EventKind.ENGINE_SELECTED
+    ]
+
+
+async def test_a_selection_ledgers_its_candidates_weights_and_winner() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, _, project_id = await _provider(
+        [EngineId.CLAUDELOOP, EngineId.CODEXLOOP], repository=ledger
+    )
+
+    adapter = await provider.select_for(_job_for(project_id))
+
+    (payload,) = _selections(ledger)
+    assert payload["outcome"] == "selected"
+    assert payload["winner"] == adapter.descriptor.engine_id.value
+    assert payload["pool"] == ["claudeloop", "codexloop"]
+    candidates = payload["candidates"]
+    assert isinstance(candidates, list)
+    assert sorted(c["engine_id"] for c in candidates) == ["claudeloop", "codexloop"]
+    for candidate in candidates:
+        recomputed = Candidate(
+            engine_id=EngineId(candidate["engine_id"]),
+            base_weight=candidate["base_weight"],
+            current=candidate["current"],
+            order=candidate["order"],
+            health_factor=candidate["health_factor"],
+            fidelity_factor=candidate["fidelity_factor"],
+            cost_factor=candidate["cost_factor"],
+            affinity_factor=candidate["affinity_factor"],
+            tier=EngineTier(candidate["tier"]),
+        )
+        assert candidate["effective_weight"] == recomputed.effective_weight
+
+
+async def test_no_eligible_engine_ledgers_the_refused_selection_then_defers() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, _, project_id = await _provider([], repository=ledger)
+
+    with pytest.raises(CapacityDeferred) as excinfo:
+        await provider.select_for(_job_for(project_id))
+
+    (payload,) = _selections(ledger)
+    assert payload["outcome"] == "no_eligible_engine"
+    assert payload["winner"] is None
+    assert payload["candidates"] == []
+    assert payload["detail"] == excinfo.value.detail
+
+
+async def test_a_winner_without_an_adapter_ledgers_then_defers() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider = SelectingEngineProvider(
+        selector=_SelectsAnEngineWithNoAdapter(),  # type: ignore[arg-type]
+        health=EngineHealthService(FakeEngineHealthRepository()),
+        adapters={EngineId.CLAUDELOOP: _Adapter(EngineId.CLAUDELOOP)},
+        jobs=FakeJobRepository(),
+        ledger=_ledger(ledger),
+        clock=FixedClock(),
+        owner="w1",
+    )
+
+    with pytest.raises(CapacityDeferred):
+        await provider.select_for(_job_for(uuid4()))
+
+    (payload,) = _selections(ledger)
+    assert payload["outcome"] == "no_adapter"
+    assert payload["winner"] == "qwenloop"
+    assert payload["candidates"] == []
+
+
+async def test_a_selection_event_is_vibeys_own_in_the_build_phase_with_no_capacity() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, _, project_id = await _provider([EngineId.CLAUDELOOP], repository=ledger)
+    job = _job_for(project_id)
+
+    await provider.select_for(job)
+
+    (event,) = [e for e in ledger.events if e.kind is EventKind.ENGINE_SELECTED]
+    assert (event.phase, event.cycle, event.job_id, event.engine_id) == (
+        Phase.BUILD,
+        job.cycle,
+        job.id,
+        None,
+    )
+    assert event.payload["attempt"] == job.attempts
+    text = json.dumps(dict(event.payload))
+    assert not any(key in text for key in ("resets_at", "capacity_state", "credits"))

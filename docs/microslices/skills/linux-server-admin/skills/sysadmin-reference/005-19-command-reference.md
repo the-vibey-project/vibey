@@ -1,7 +1,7 @@
 ---
 id: skill-19-command-reference-2bc6732222
 purpose: 19 command reference
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
 requires: ["skill-18-books-59ff0a57ae"]
 links: ["skill-20-method-a71adc6e9a"]
 ---

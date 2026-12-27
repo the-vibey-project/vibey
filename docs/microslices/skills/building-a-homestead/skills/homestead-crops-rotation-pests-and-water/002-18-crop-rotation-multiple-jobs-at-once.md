@@ -1,7 +1,7 @@
 ---
 id: skill-18-crop-rotation-multiple-jobs-at-once-306a4abdd7
 purpose: 18 crop rotation multiple jobs at once
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
 requires: ["skill-17-crop-production-484ca7ec74"]
 links: ["skill-19-integrated-pest-management-ipm-7caf277a98"]
 ---

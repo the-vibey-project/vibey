@@ -23,6 +23,7 @@ __all__ = [
     "AGENT_SURFACE_TREES",
     "SD01_RULE_STEM",
     "STANDING_RULE_STEMS",
+    "NATIVE_EXTRAS",
 ]
 
 
@@ -116,6 +117,27 @@ AGENT_SURFACE_TREES: Final[tuple[SkillTree, ...]] = (
 # SD‑01 rule that is treated as a standing rule.
 SD01_RULE_STEM: Final[str] = "sd-01-counterparties-trust-verification"
 STANDING_RULE_STEMS: Final[frozenset[str]] = frozenset({SD01_RULE_STEM})
+# Entries a mirror tree holds that are not mirrors of a `.claude/skills` skill, declared
+# exactly. The one-package tree absorbed the vibey-gh and claudeloop tenants, whose own
+# agent trees carried these: Codex discovery stubs for the vibey-gh plugin skills (the
+# `plugins/vibey-gh-*` skills Claude loads natively) and the always-on claudeloop Cursor
+# router. A tree may hold these and nothing else beyond the source skills.
+NATIVE_EXTRAS: Final[dict[str, frozenset[str]]] = {
+    ".agents/skills": frozenset(
+        {
+            "architecture",
+            "conflict-resolution",
+            "documentation",
+            "foss-documentation",
+            "llm-discovery",
+            "pr-repair",
+            "release-safety",
+            "testing",
+            "threat-model",
+        }
+    ),
+    ".cursor/rules": frozenset({"claudeloop-router"}),
+}
 """
 End of module ``tests.meta.agent_surfaces``.
 """

@@ -1,7 +1,7 @@
 ---
 id: skill-6-propulsion-f42cf24295
 purpose: 6 propulsion
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-resistance-propulsion-seakeeping-and-manoeuvring/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-resistance-propulsion-seakeeping-and-manoeuvring/SKILL.md
 requires: ["skill-5-resistance-and-powering-1b0c42714d"]
 links: ["skill-7-seakeeping-2c20c4da9c"]
 ---

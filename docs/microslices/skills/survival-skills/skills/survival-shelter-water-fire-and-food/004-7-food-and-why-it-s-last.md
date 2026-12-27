@@ -1,7 +1,7 @@
 ---
 id: skill-7-food-and-why-it-s-last-bebc08fc48
 purpose: 7 food and why it s last
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-shelter-water-fire-and-food/SKILL.md
+source: plugins/survival-skills/skills/survival-shelter-water-fire-and-food/SKILL.md
 requires: ["skill-6-fire-1cf6243b46"]
 links: []
 ---

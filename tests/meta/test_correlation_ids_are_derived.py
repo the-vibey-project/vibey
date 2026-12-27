@@ -12,20 +12,13 @@ from pathlib import Path
 
 SRC_ROOT = Path(__file__).resolve().parents[2] / "src" / "vibey"
 
-# Sites this slice could not reach, as repo-relative path -> how many. `cli/main.py`
-# is held by a concurrent branch; its `_build_spend_recorder` writes a
-# `BUDGET_SPENT` draft and has `project_id` in scope, so the substitution is
-# the same one-liner made everywhere else. Deleting this entry is the whole
-# of that follow-up's test change -- the assertion is equality, so a fixed
-# site that is left listed here fails just as loudly as a new violation.
-#
 # The COUNT is what makes the guard total, and a set of paths would not be.
 # Whitelisting a file rather than a site means a second `uuid4()` added to an
 # already-listed file lands inside the exemption and the assertion still holds:
 # the check would report "every site is derived" while two were not. Counting
 # closes that, so the exemption covers exactly the one occurrence examined here
 # and nothing that arrives beside it later.
-KNOWN_REMAINING = {"cli/main.py": 1}
+KNOWN_REMAINING: dict[str, int] = {}
 
 
 def _mints_a_random_uuid(node: ast.expr | None) -> bool:
@@ -101,7 +94,7 @@ def test_the_checker_would_catch_a_planted_violation() -> None:
 def test_the_exemption_covers_one_site_and_not_the_whole_file() -> None:
     """The hole a set of filenames leaves open, closed and proved shut.
 
-    Whitelisting `cli/main.py` by NAME would forgive whatever else lands in it:
+    Whitelisting `cli/engine/main.py` by NAME would forgive whatever else lands in it:
     a second minted id inside an exempt file keeps `offenders` identical, and a
     guard that claims to check every write site would pass while two were wrong.
     Counting is what makes the exemption cover exactly the occurrence examined.
@@ -112,4 +105,4 @@ def test_the_exemption_covers_one_site_and_not_the_whole_file() -> None:
     # Mixed spellings are counted too -- one shape must not mask another.
     assert _violations_in(ast.parse(one + "\ncorrelation_id = uuid.uuid4()")) == 2
     # And the listed count is the real one, so the exemption cannot drift silently.
-    assert KNOWN_REMAINING == {"cli/main.py": 1}
+    assert KNOWN_REMAINING == {}

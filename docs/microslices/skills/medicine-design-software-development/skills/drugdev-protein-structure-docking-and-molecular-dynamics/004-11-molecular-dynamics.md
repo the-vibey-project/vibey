@@ -1,7 +1,7 @@
 ---
 id: skill-11-molecular-dynamics-705ed12bb0
 purpose: 11 molecular dynamics
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
 requires: ["skill-10-docking-e5b9961981"]
 links: ["skill-12-free-energy-methods-ed4e55e806"]
 ---

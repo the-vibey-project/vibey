@@ -1,7 +1,7 @@
 ---
 id: skill-source-evaluation-f82d189f89
 purpose: source evaluation
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-avoiding-plagiarism-the-patchwriting-trap-ae882a6899"]
 links: ["skill-database-searching-e7e48d444d"]
 ---

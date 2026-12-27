@@ -1,7 +1,7 @@
 ---
 id: skill-16-process-integration-218a8cb63c
 purpose: 16 process integration
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-integration-yield-metrology-test-and-packaging/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-integration-yield-metrology-test-and-packaging/SKILL.md
 requires: []
 links: ["skill-17-yield-eb314ca3c3"]
 ---

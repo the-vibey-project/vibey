@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-91d6f0b8db
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
+source: plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
 requires: []
 links: ["skill-1-sampling-and-quantization-cb9dfd8f79"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-owasp-samm-integration-7057e84fe8
 purpose: owasp samm integration
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-dora-metrics-2024-benchmarks-816dddc4e1"]
 links: ["skill-security-debt-management-d46814b4c3"]
 ---

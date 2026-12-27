@@ -6,10 +6,10 @@ Issue #145 (rewrite: `issue-audit/updates/145.md`, "Proposed child issues" 1) re
 operator's ask of 2026-09-15: "fixing the at vibey-gh command to use at vibey instead". The
 rename has not happened:
 
-- `src/vibey_tools/gh/vibey_gh/config.py:756` `trigger: str = "@vibey-gh"` and `:1809`
+- `src/vibey/infrastructure/gh/config.py:756` `trigger: str = "@vibey-gh"` and `:1809`
   `trigger=talking.get("trigger", "@vibey-gh")`.
-- `src/vibey_tools/gh/.vibey-gh.toml:65-67` sets `[conversation] trigger = "@vibey-gh"`
-  explicitly, and its rendered workflow `src/vibey_tools/gh/.github/workflows/conversation.yml:45`
+- `docs/gh/vibey-gh.self.toml:65-67` sets `[conversation] trigger = "@vibey-gh"`
+  explicitly, and its rendered workflow `.github/workflows/conversation.yml:45`
   filters on `contains(github.event.comment.body, '@vibey-gh')`.
 
 `mentions()` (`vibey_gh/conversation.py:98-108`) matches on a word boundary
@@ -52,7 +52,7 @@ the loop guard is untouched. 12.c: the aliases are declared configuration.
        SKIP results never carry a notice.
    - The loop guard stays the first check, and `_is_own_comment` is unchanged.
    - Update the `mentions` docstring's example to `@vibey` / `@vibey-bot`.
-4. `src/vibey_tools/gh/.vibey-gh.toml:67`: `trigger = "@vibey"`, and add
+4. `docs/gh/vibey-gh.self.toml:67`: `trigger = "@vibey"`, and add
    `aliases = ["@vibey-gh"]` on the next line.
 5. The workflow's cheap pre-filter. The template line is
    `vibey_gh/templates/workflows/conversation.yml:45`
@@ -70,19 +70,19 @@ the loop guard is untouched. 12.c: the aliases are declared configuration.
      `" || ".join(f"contains(github.event.comment.body, '{t}')" for t in talk.triggers)`
      otherwise.
    Every existing rendered output stays byte-identical (the default case renders the same text).
-6. The tenant's rendered copy `src/vibey_tools/gh/.github/workflows/conversation.yml:45`: edit
+6. The tenant's rendered copy `.github/workflows/conversation.yml:45`: edit
    `'@vibey-gh'` to `'@vibey'` by hand (one line), then prove no drift with the tenant check of
    *Checks*. If that check reports any other drift, stop and report it; do not re-render the set.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/config.py` (`ConversationConfig`, the loader at `:1807-1815`).
-- `src/vibey_tools/gh/vibey_gh/conversation.py` (`mentions`, `request_of`, `Evaluation`,
+- `src/vibey/infrastructure/gh/config.py` (`ConversationConfig`, the loader at `:1807-1815`).
+- `src/vibey/infrastructure/gh/conversation.py` (`mentions`, `request_of`, `Evaluation`,
   `evaluate`, the constant).
-- `src/vibey_tools/gh/vibey_gh/install.py` (`:287`, Required behaviour 5) and
-  `src/vibey_tools/gh/vibey_gh/templates/workflows/conversation.yml:45`.
-- `src/vibey_tools/gh/.vibey-gh.toml:67` and the tenant's rendered
-  `src/vibey_tools/gh/.github/workflows/conversation.yml:45` (one line each).
-- `src/vibey_tools/gh/test/test_conversation.py`: append tests. Existing tests stay unchanged:
+- `src/vibey/infrastructure/gh/install.py` (`:287`, Required behaviour 5) and
+  `src/vibey/infrastructure/gh/templates/workflows/conversation.yml:45`.
+- `docs/gh/vibey-gh.self.toml:67` and the tenant's rendered
+  `.github/workflows/conversation.yml:45` (one line each).
+- `tests/infrastructure/gh/test_conversation.py`: append tests. Existing tests stay unchanged:
   their bodies say `@vibey-gh`, which now matches through the default alias, so
   `evaluate` still answers them (they gain only a `notice`, which none of them asserts on).
 - Use `edit_file`; every one of these files is long.
@@ -99,11 +99,11 @@ the loop guard is untouched. 12.c: the aliases are declared configuration.
 - [ ] Invalid aliases (empty, whitespace, duplicate, equal to the trigger) raise the named errors.
 - [ ] The tenant's `.vibey-gh.toml` loads with `trigger == "@vibey"`, and the tenant's managed
       workflow set has no drift.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% branch floor
       (`pyproject.toml:67-70`).
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_conversation.py`:
+Append to `tests/infrastructure/gh/test_conversation.py`:
 - `test_the_default_mention_is_vibey_with_the_old_name_as_an_alias` — the two defaults above.
 - `test_a_mention_of_either_trigger_matches_on_a_word_boundary` — the four `mentions` cases
   above, plus `mentions("(@vibey)", ("@vibey",))` True and `mentions("a@vibeyx.com", ("@vibey",))` False.
@@ -131,11 +131,11 @@ Append to `src/vibey_tools/gh/test/test_conversation.py`:
   exactly once and `'@vibey-gh'` does not appear in that line.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_conversation.py test/test_templates.py test/test_gh_cli.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -c "from vibey_gh.config import load_config; from vibey_gh.install import installed; ok, problems = installed(load_config(), local=False); raise SystemExit('managed automation drift: ' + '; '.join(problems) if not ok else 0)"
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_conversation.py test/test_templates.py test/test_gh_cli.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -c "from vibey_gh.config import load_config; from vibey_gh.install import installed; ok, problems = installed(load_config(), local=False); raise SystemExit('managed automation drift: ' + '; '.join(problems) if not ok else 0)"
     python -c "from vibey_gh.config import load_config; from vibey_gh.install import installed; ok, problems = installed(load_config(), local=False); raise SystemExit('root automation drift: ' + '; '.join(problems) if not ok else 0)"
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

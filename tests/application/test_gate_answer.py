@@ -5,11 +5,16 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import HumanGateRequest
-from vibey.application.gate_answer import GateAnswerService
-from vibey.application.interfaces import GateAnswerServiceInterface
-from vibey.domain.errors import GateAlreadyAnswered, InvalidActorLabel, InvalidAnswer, UnknownGate
-from vibey.domain.queue_priority import Caller
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.services.gate_answer_service import GateAnswerService
+from vibey.application.engine.services.interfaces.gate_answer_service_interface import (
+    GateAnswerServiceInterface,
+)
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.invalid_actor_label import InvalidActorLabel
+from vibey.domain.engine.models.invalid_answer import InvalidAnswer
+from vibey.domain.engine.models.unknown_gate import UnknownGate
 
 from .fakes import FakeHumanGateRepository
 

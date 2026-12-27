@@ -2,7 +2,7 @@
 feat(test-harness): every root pytest run takes the machine's test lock
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:274-277`): "Nothing starts a
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:274-277`): "Nothing starts a
 second test run beside a running one", and its measured cause (`:288-292`): a push-hook suite
 collided with a storm lane, and two coverage runs in one directory consumed each other's
 `.coverage.*` shards (`[tool.coverage.run] parallel = true`, `pyproject.toml:304-307`). The

@@ -1,7 +1,7 @@
 ---
 id: skill-2-two-traditions-9af6f0da25
 purpose: 2 two traditions
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
 requires: ["skill-0-routing-24ee582b65"]
 links: ["skill-3-measurement-afc33103c5"]
 ---

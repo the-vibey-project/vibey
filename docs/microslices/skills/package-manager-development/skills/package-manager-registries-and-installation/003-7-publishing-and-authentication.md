@@ -1,7 +1,7 @@
 ---
 id: skill-7-publishing-and-authentication-40dd8e3b73
 purpose: 7 publishing and authentication
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-registries-and-installation/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-registries-and-installation/SKILL.md
 requires: ["skill-6-cache-layout-and-linking-564535a92a"]
 links: []
 ---

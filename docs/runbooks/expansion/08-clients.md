@@ -1,5 +1,11 @@
 # Runbook: clients — mobile, web, desktop, and a finished TUI
 
+> [!WARNING]
+> **Retired (ADR-0108).** The krypton desktop, mobile and web apps and the VS Code extension
+> (everything this runbook planned under `clients/`) were removed; vibey is driven over ACP and
+> MCP from the editor or chat assistant a person already uses. The text below is the historical
+> plan, kept as a record. Only the TUI bullets still describe a surface that exists.
+
 > **Status (2026-10-02):** device pairing has landed on the hub
 > ([ADR-0071](../../architecture/decisions/0071-hub-pairing-and-trust.md); `vibey hub pair`
 > and `/api/v1/pairing/*`), though neither the app nor the desktop client calls it yet. The

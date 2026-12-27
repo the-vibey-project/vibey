@@ -1,7 +1,7 @@
 ---
 id: skill-quality-metrics-and-anti-patterns-f2e46a0ea3
 purpose: quality metrics and anti patterns
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-legacy-brownfield-design-0fcfd11cf1"]
 links: ["skill-refactoring-and-evolution-63da9eabd9"]
 ---

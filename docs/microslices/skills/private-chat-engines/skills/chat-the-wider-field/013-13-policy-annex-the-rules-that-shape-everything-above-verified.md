@@ -1,7 +1,7 @@
 ---
 id: skill-13-policy-annex-the-rules-that-shape-everything-above-verified-a880f3d028
 purpose: 13 policy annex the rules that shape everything above verified
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-12-the-dead-the-dormant-and-the-niche-8480a4c056"]
 links: ["skill-sources-this-file-8aa87b2f99"]
 ---

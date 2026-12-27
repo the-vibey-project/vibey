@@ -1,7 +1,7 @@
 ---
 id: skill-3-who-produces-value-numbers-and-how-they-differ-07b90e8998
 purpose: 3 who produces value numbers and how they differ
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-2-the-approaches-to-value-ffc7cc6041"]
 links: ["skill-4-market-structure-and-the-rules-of-the-game-us-oct-2026-86615d3242"]
 ---

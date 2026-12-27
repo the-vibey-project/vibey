@@ -1,7 +1,7 @@
 ---
 id: skill-8-targeted-violence-and-active-assailants-a48c387564
 purpose: 8 targeted violence and active assailants
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
 requires: ["skill-7-organizations-and-commercial-buildings-4c9b2e23f9"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-eb5a09d87b"]
 ---

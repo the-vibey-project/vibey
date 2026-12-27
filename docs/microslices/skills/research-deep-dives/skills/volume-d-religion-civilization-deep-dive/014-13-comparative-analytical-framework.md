@@ -1,7 +1,7 @@
 ---
 id: skill-13-comparative-analytical-framework-f8c4c3fc32
 purpose: 13 comparative analytical framework
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-12-aryan-history-and-the-nazi-racial-invention-85adcf0e3d"]
 links: ["skill-14-common-errors-89efb92b20"]
 ---

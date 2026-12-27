@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-3220d08616
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
 requires: []
 links: ["skill-1-what-fundraising-actually-is-19b4cc815e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-04b2c00147
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
 requires: []
 links: ["skill-1-choosing-honestly-d5676f0358"]
 ---

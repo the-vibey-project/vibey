@@ -1,7 +1,7 @@
 ---
 id: skill-cmmc-2-0-model-overview-64693050f9
 purpose: cmmc 2 0 model overview
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-what-this-skill-does-0c1887f94c"]
 links: ["skill-determining-which-level-applies-6f5fabfa5e"]
 ---

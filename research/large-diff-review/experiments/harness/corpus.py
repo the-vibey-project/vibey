@@ -4,7 +4,7 @@ Research code, not shipping code: it lives under research/ and is never imported
 package. Every case is rebuilt from git objects named in the manifest, so the corpus can be
 reconstructed byte for byte from a full clone (see corpus/MANIFEST.md).
 
-Run:  PYTHONPATH=src/vibey_tools/gh python3 research/large-diff-review/experiments/harness/corpus.py <command>
+Run:  PYTHONPATH=src/vibey/infrastructure/gh python3 research/large-diff-review/experiments/harness/corpus.py <command>
 """
 
 from __future__ import annotations
@@ -192,34 +192,37 @@ class Triage:
 
 
 def production_settings() -> dict:
-    from vibey_gh.config import load_config
-    from vibey_gh.review_canary import ReviewCanary
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.review_canary import ReviewCanary
 
-    return ReviewCanary.settings(load_config())
+    return ReviewCanary.settings(InfrastructureGhConfig.load_config())
 
 
 def production_room(documents: dict[str, str], settings: dict) -> int:
     """Characters of diff ONE production request can carry beside the documents."""
-    from vibey_gh import local_review as lr
-    from vibey_gh.fit import ContextSizer
+    from vibey.infrastructure.gh.services.context_sizer import ContextSizer
+    from vibey.infrastructure.gh.services.local_review import LocalReview
+    from vibey.infrastructure.gh.services.sovereign_review import SovereignReview
 
     sizer = ContextSizer(
         ceiling_tokens=settings["context_window"],
         reserve_tokens=settings["reasoning_reserve_tokens"],
         chars_per_token=settings["chars_per_token"],
     )
-    review = lr.SovereignReview(
+    review = SovereignReview(
         "http://x",
         settings["model"],
         settings["max_diff_chars"],
         settings["timeout_seconds"],
         sizer,
         max_chunks=settings["max_chunks"],
-        whole=lr.WHOLE_REVIEW,
+        whole=LocalReview.whole_review(),
         documents=documents,
         max_document_chars=settings["max_document_chars"],
     )
-    declared, _cut, _dropped = lr.WHOLE_REVIEW.trim(documents, settings["max_document_chars"])
+    declared, _cut, _dropped = LocalReview.whole_review().trim(
+        documents, settings["max_document_chars"]
+    )
     return review.room(declared, part=False)
 
 

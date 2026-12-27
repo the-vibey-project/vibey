@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-4124361a26
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
 requires: ["skill-30-quick-reference-dc70ff65d0"]
 links: []
 ---

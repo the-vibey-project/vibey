@@ -1,7 +1,7 @@
 ---
 id: skill-2-writing-kernel-code-edeffd33b4
 purpose: 2 writing kernel code
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
 requires: ["skill-1-kernel-architecture-23112f1bb4"]
 links: ["skill-3-concurrency-in-the-kernel-842823dc4c"]
 ---

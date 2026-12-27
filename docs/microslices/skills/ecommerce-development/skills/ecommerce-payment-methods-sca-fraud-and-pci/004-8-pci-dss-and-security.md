@@ -1,7 +1,7 @@
 ---
 id: skill-8-pci-dss-and-security-da9e3e817b
 purpose: 8 pci dss and security
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payment-methods-sca-fraud-and-pci/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payment-methods-sca-fraud-and-pci/SKILL.md
 requires: ["skill-7-fraud-and-disputes-8301679835"]
 links: []
 ---

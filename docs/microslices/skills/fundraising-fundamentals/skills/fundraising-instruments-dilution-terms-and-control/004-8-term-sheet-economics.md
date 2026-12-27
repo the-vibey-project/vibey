@@ -1,7 +1,7 @@
 ---
 id: skill-8-term-sheet-economics-fbeeecf170
 purpose: 8 term sheet economics
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
 requires: ["skill-7-dilution-and-cap-table-math-68de035488"]
 links: ["skill-9-control-and-governance-bdd3ea8b7b"]
 ---

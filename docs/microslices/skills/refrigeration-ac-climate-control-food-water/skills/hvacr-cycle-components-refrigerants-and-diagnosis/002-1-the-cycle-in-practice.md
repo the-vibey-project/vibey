@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-cycle-in-practice-ebd45501e3
 purpose: 1 the cycle in practice
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
 requires: ["skill-0-routing-edb4b7e311"]
 links: ["skill-2-components-5120f88214"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-attitude-control-in-space-propulsion-and-entry-descent-and-landing-39aad0ce65
 purpose: 20 attitude control in space propulsion and entry descent and landing
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
 requires: ["skill-19-communications-navigation-and-autonomy-bf7f34e526"]
 links: ["skill-21-human-physiology-life-support-and-isru-4840544458"]
 ---

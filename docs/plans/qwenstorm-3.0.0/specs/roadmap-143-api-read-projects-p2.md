@@ -10,7 +10,7 @@ declares `create`, `get`, `get_latest` and `transition`, the exact methods of
 CLI command today reads one project at a time (`get_latest`, `main.py:722`, `:804`, `:845`). Lane
 `orm-project` moves that repository onto the ORM seam; this lane adds the one read the API needs
 on the same seam, with no raw SQL (operator standard, ADR draft `specs/ADR-orm.md`), and teaches
-the in-memory twin the same ordering (sub-doctrine 9.b, `src/vibey_tools/gh/docs/doctrines.md:349`:
+the in-memory twin the same ordering (sub-doctrine 9.b, `docs/governance/doctrines.md:349`:
 "the test double is the second [implementation], and it exists from the first day").
 Lands after `orm-project` and `fakes-projects`.
 

@@ -1,7 +1,7 @@
 ---
 id: skill-prioritization-frameworks-b02a8af4b7
 purpose: prioritization frameworks
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-domain-modeling-6572b20258"]
 links: ["skill-nfr-specification-e5c6c10682"]
 ---

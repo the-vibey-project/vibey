@@ -1,7 +1,7 @@
 ---
 id: skill-2-gene-regulation-and-epigenetics-03563d1278
 purpose: 2 gene regulation and epigenetics
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-molecular-genetics-and-regulation/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-molecular-genetics-and-regulation/SKILL.md
 requires: ["skill-1-molecular-genetics-4d4ead2b57"]
 links: ["skill-3-mutation-variation-inheritance-01609af8b5"]
 ---

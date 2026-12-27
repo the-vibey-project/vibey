@@ -1,7 +1,7 @@
 ---
 id: skill-11-analytics-e379175f99
 purpose: 11 analytics
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
 requires: ["skill-10-databases-1e4a91b933"]
 links: ["skill-12-ai-ml-services-607931e3af"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-where-the-rest-of-part-i-lives-d77ec7ef6d
 purpose: where the rest of part i lives
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-military-theory-levels-of-war-and-deterrence/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-military-theory-levels-of-war-and-deterrence/SKILL.md
 requires: ["skill-3-deterrence-nuclear-strategy-escalation-alliances-and-grand-strategy-34c43a1c99"]
 links: ["skill-quick-reference-da1a401800"]
 ---

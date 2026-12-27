@@ -4,7 +4,7 @@
 This is a silent failure, which is why it is worth a test. `**/build` looks like an
 obviously correct thing to ignore -- until it matches `src/vibey/infrastructure/build/`,
 which is a package. The image then builds perfectly clean and dies at runtime on
-`vibey --version` with `ModuleNotFoundError: No module named 'vibey.infrastructure.build'`,
+`vibey --version` with `ModuleNotFoundError: No module named 'vibey.infrastructure.engine.build'`,
 and nothing between the pattern and the crash mentions the pattern.
 
 Docker resolves these patterns itself, so this re-implements just enough of that matching
@@ -44,17 +44,26 @@ def _copied_prefixes() -> list[str]:
     return prefixes
 
 
+def _matches(path: str, pattern: str) -> bool:
+    if pattern.startswith("**/"):
+        tail = pattern[3:]
+        return any(fnmatch.fnmatch(segment, tail) for segment in path.split("/"))
+    anchored = pattern.lstrip("/")
+    parts = path.split("/")
+    # A pattern names a path or any directory above it, and may carry a glob (`docs/*`).
+    return any(fnmatch.fnmatch("/".join(parts[: n + 1]), anchored) for n in range(len(parts)))
+
+
 def _excluded_by(path: str, patterns: list[str]) -> str | None:
+    """Docker's rule: the last pattern that matches decides, and a leading `!` re-includes."""
+    verdict: str | None = None
     for pattern in patterns:
-        if pattern.startswith("**/"):
-            tail = pattern[3:]
-            if any(fnmatch.fnmatch(segment, tail) for segment in path.split("/")):
-                return pattern
-        else:
-            anchored = pattern.lstrip("/")
-            if path == anchored or path.startswith(anchored + "/"):
-                return pattern
-    return None
+        if pattern.startswith("!"):
+            if _matches(path, pattern[1:]):
+                verdict = None
+        elif _matches(path, pattern):
+            verdict = pattern
+    return verdict
 
 
 def _tracked() -> list[str]:

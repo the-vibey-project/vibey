@@ -1,7 +1,7 @@
 ---
 id: skill-24-wildlife-management-8f725f295c
 purpose: 24 wildlife management
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-wildlife-management-and-hunting/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-wildlife-management-and-hunting/SKILL.md
 requires: []
 links: ["skill-25-hunting-law-ethics-safety-be476ebf06"]
 ---

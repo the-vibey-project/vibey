@@ -1,7 +1,7 @@
 ---
 id: skill-2-usability-heuristics-and-mental-models-7c3aeb1de0
 purpose: 2 usability heuristics and mental models
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-cognition-heuristics-and-navigation/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-cognition-heuristics-and-navigation/SKILL.md
 requires: ["skill-1-the-science-underneath-why-interfaces-work-or-don-t-bfea79d860"]
 links: ["skill-3-information-architecture-and-navigation-5ceb0725db"]
 ---

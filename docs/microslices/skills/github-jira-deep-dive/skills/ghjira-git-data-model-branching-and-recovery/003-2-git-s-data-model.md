@@ -1,7 +1,7 @@
 ---
 id: skill-2-git-s-data-model-5cf78d0cba
 purpose: 2 git s data model
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-git-data-model-branching-and-recovery/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-git-data-model-branching-and-recovery/SKILL.md
 requires: ["skill-1-the-tool-is-not-the-process-4da4e2e372"]
 links: ["skill-3-branching-merging-rebasing-52167c7990"]
 ---

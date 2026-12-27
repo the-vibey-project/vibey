@@ -3,7 +3,7 @@ feat(surfaces): build_app hands `[surfaces] adapter_timeout_seconds` to every re
 
 ## Why
 Gap K3 requires every sovereign adapter to bound each call "with a configured timeout"; 12.c
-(`src/vibey_tools/gh/docs/doctrines.md:455`) requires the bound to be a declared key. Lane
+(`docs/governance/doctrines.md:455`) requires the bound to be a declared key. Lane
 `gap-surface-timeouts-1` declares `[surfaces] adapter_timeout_seconds`
 (`VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, default 10), and lanes `-2` to `-5` give every
 adapter a `timeout=` keyword. Nothing yet passes the configured value: `build_app` builds each

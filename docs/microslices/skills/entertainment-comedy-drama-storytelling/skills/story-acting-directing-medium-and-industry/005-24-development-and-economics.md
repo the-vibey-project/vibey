@@ -1,7 +1,7 @@
 ---
 id: skill-24-development-and-economics-cabb95b24d
 purpose: 24 development and economics
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
 requires: ["skill-23-editing-and-rhythm-34482ca1e0"]
 links: []
 ---

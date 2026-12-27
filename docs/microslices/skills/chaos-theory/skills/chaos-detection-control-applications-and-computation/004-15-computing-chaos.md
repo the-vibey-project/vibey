@@ -1,7 +1,7 @@
 ---
 id: skill-15-computing-chaos-94a83dcd26
 purpose: 15 computing chaos
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-detection-control-applications-and-computation/SKILL.md
+source: plugins/chaos-theory/skills/chaos-detection-control-applications-and-computation/SKILL.md
 requires: ["skill-14-where-it-actually-appears-44778fc561"]
 links: []
 ---

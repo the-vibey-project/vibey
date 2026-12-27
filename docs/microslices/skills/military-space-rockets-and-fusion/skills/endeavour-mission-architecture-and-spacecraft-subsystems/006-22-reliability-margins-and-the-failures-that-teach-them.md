@@ -1,7 +1,7 @@
 ---
 id: skill-22-reliability-margins-and-the-failures-that-teach-them-6b6f5a2952
 purpose: 22 reliability margins and the failures that teach them
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
 requires: ["skill-21-human-physiology-life-support-and-isru-4840544458"]
 links: []
 ---

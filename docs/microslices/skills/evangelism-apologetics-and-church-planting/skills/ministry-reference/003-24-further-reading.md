@@ -1,7 +1,7 @@
 ---
 id: skill-24-further-reading-1138c6d0de
 purpose: 24 further reading
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
 requires: ["skill-23-the-glossary-d52c91b0bc"]
 links: ["skill-where-to-go-next-5d7eb5d549"]
 ---

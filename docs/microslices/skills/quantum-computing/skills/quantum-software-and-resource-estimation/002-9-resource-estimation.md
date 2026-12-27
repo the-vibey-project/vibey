@@ -1,7 +1,7 @@
 ---
 id: skill-9-resource-estimation-70f570ca43
 purpose: 9 resource estimation
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-software-and-resource-estimation/SKILL.md
+source: plugins/quantum-computing/skills/quantum-software-and-resource-estimation/SKILL.md
 requires: ["skill-8-the-software-stack-f9f382acb5"]
 links: ["skill-10-evaluating-quantum-advantage-claims-4efbd999e4"]
 ---

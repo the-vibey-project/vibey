@@ -1,7 +1,7 @@
 ---
 id: skill-34-the-2e-concept-and-the-giftedness-autism-adhd-intersection-3640756a85
 purpose: 34 the 2e concept and the giftedness autism adhd intersection
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-33-the-neuroscience-of-high-ability-what-it-shows-and-how-far-it-reaches-c2425cb7f4"]
 links: ["skill-35-invisibility-masking-compensation-and-missed-diagnosis-b06fd2ff61"]
 ---

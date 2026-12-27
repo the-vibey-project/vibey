@@ -1,7 +1,7 @@
 ---
 id: skill-6-developing-on-bitcoin-89b6bc1d2d
 purpose: 6 developing on bitcoin
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: ["skill-5-mining-economics-in-2026-the-part-nobody-predicts-well-5ab1870986"]
 links: ["skill-7-governance-what-the-v30-fight-taught-2025-contested-ca7068edee"]
 ---

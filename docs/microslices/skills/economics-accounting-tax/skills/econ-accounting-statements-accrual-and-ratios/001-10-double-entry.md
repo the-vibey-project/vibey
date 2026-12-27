@@ -1,7 +1,7 @@
 ---
 id: skill-10-double-entry-e6ba3051e5
 purpose: 10 double entry
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
 requires: []
 links: ["skill-11-the-three-statements-c269b9ce32"]
 ---

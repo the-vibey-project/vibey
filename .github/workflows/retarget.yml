@@ -1,0 +1,38 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+name: Retarget
+
+# Which gate level a pull request earns follows its base branch (`[gates]` in .vibey-gh.toml,
+# ADR-0120). Moving a pull request onto another base starts no `pull_request` run of CI, so the
+# green checks of the lighter level it had would stand for the heavier one. This dispatches CI
+# for the head branch; a dispatch earns the top level, and its checks replace the old ones.
+#
+# A fork's branch cannot be dispatched from here: its next push runs CI at the new base.
+on:
+  pull_request:
+    types: [edited]
+
+permissions:
+  contents: read
+
+# The newest move decides; an older dispatch request is spent (sub-doctrine 12.g).
+concurrency:
+  group: retarget-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rerun-ci:
+    name: Run CI for the new base
+    # `changes.base` exists only when the base moved; a title or body edit has none.
+    if: github.event.changes.base.ref.from && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch CI on the head branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: gh workflow run ci.yml --repo "$REPO" --ref "$HEAD_REF"

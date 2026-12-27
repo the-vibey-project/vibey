@@ -101,3 +101,15 @@ In the new `src/vibey/infrastructure/surface_lanes/direct_factory.py`:
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #1005. `DirectSurfaceFactory` is in
+`src/vibey/infrastructure/engine/services/direct_surface_factory.py`, and `DirectSurfaces` beside it in
+`direct_surfaces.py`, each with an interface (ADR-0117).
+
+- It builds the eleven surfaces that have a lane. The bus is not one of them: `build_app` still
+  chooses it, because that choice reads environment-only `[bus]` settings and owns the weekly
+  recompute task and the queue inspector.
+- `smtp` and `redis_connect` default to `None`, which leaves each adapter its own default.
+

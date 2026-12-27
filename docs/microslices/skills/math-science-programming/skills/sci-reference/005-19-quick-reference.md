@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-3613ba3c78
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-reference/SKILL.md
+source: plugins/math-science-programming/skills/sci-reference/SKILL.md
 requires: ["skill-18-the-canon-e6ede1a78c"]
 links: ["skill-20-sources-and-method-8f64c281a2"]
 ---

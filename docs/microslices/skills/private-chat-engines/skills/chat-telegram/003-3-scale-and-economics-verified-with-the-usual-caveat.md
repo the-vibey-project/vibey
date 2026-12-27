@@ -1,7 +1,7 @@
 ---
 id: skill-3-scale-and-economics-verified-with-the-usual-caveat-5422b4b95f
 purpose: 3 scale and economics verified with the usual caveat
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: ["skill-2-the-durov-prosecution-and-the-compliance-turn-verified-6541fdef7e"]
 links: ["skill-4-geopolitical-squeeze-verified-1964ff8caf"]
 ---

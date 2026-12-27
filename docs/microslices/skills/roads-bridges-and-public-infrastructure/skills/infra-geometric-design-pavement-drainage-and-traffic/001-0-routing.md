@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-daff42d1d5
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
 requires: []
 links: ["skill-1-infrastructure-as-a-system-2ba0653bb1"]
 ---

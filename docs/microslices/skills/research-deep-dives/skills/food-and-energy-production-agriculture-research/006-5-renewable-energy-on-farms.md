@@ -1,7 +1,7 @@
 ---
 id: skill-5-renewable-energy-on-farms-43b030b9dd
 purpose: 5 renewable energy on farms
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-4-farm-energy-efficiency-6ab4988965"]
 links: ["skill-6-biofuels-and-the-food-versus-fuel-question-c4d3f6354a"]
 ---

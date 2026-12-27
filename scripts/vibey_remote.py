@@ -5,7 +5,7 @@
     python scripts/vibey_remote.py sync-back --state FILE             # STATE_KEY, GH_TOKEN from env
 
 It reads the command line the caller dispatched (`ARGV`, a JSON array of strings), holds it to
-the domain's own rules (`vibey.domain.remote_command.RemoteCommand`), points vibey at a
+the domain's own rules (`vibey.domain.engine.services.remote_command.RemoteCommand`), points vibey at a
 database, runs `vibey <argv>` as an argument vector, and writes `DIR/result.json`: the exit
 code and what the command printed. Whatever goes wrong before the command runs is reported the
 same way, with exit code 2 and the reason on stderr, so the caller always reads a report.
@@ -143,7 +143,8 @@ class VibeyRemoteRunner(VibeyRemoteRunnerInterface):
     def run(
         self, raw_argv: str, request: str, out: Path, state_out: Path | None = None
     ) -> dict[str, object]:
-        from vibey.domain.remote_command import RemoteCommand, RemoteCommandRefused
+        from vibey.domain.engine.models.remote_command_refused import RemoteCommandRefused
+        from vibey.domain.engine.services.remote_command import RemoteCommand
 
         report: dict[str, object]
         try:

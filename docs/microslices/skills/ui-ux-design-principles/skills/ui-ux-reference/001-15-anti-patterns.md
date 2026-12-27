@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-987d3017a6
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-4559038877"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-c4cc234a80
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-reference/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-reference/SKILL.md
 requires: ["skill-27-misconceptions-fcbc29e466"]
 links: ["skill-29-method-bd313c886a"]
 ---

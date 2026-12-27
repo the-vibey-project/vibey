@@ -1,7 +1,7 @@
 ---
 id: skill-11-distributed-computing-impossibility-results-9e7cb01903
 purpose: 11 distributed computing impossibility results
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-beyond-np-space-and-distributed-limits/SKILL.md
+source: plugins/theory-of-computation/skills/toc-beyond-np-space-and-distributed-limits/SKILL.md
 requires: ["skill-10-space-and-memory-0e7de93f11"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-semantic-caching-16745e0396
 purpose: semantic caching
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-apim-ai-gateway-reference-architecture-691f919943"]
 links: ["skill-advanced-prompt-engineering-b07ad86f03"]
 ---

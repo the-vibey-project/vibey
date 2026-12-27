@@ -1,7 +1,7 @@
 ---
 id: skill-4-geopolitical-squeeze-verified-1964ff8caf
 purpose: 4 geopolitical squeeze verified
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: ["skill-3-scale-and-economics-verified-with-the-usual-caveat-5422b4b95f"]
 links: ["skill-5-operator-perspective-operating-on-telegram-db76d8b353"]
 ---

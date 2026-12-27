@@ -1,7 +1,7 @@
 ---
 id: skill-ai-s-impact-on-process-engineering-2024-2026-63f1e5949a
 purpose: ai s impact on process engineering 2024 2026
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-team-dynamics-and-organizational-design-fdc7f9a0f0"]
 links: ["skill-recommendations-by-stage-ee178cc65f"]
 ---

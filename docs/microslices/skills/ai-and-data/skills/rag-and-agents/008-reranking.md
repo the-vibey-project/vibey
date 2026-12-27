@@ -1,7 +1,7 @@
 ---
 id: skill-reranking-e2ac188267
 purpose: reranking
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-retrieval-strategies-21e8cb5c41"]
 links: ["skill-context-assembly-generation-21b8339a4d"]
 ---

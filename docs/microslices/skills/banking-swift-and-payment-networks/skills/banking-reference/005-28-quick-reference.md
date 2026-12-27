@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-6a27dffd1f
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
 requires: ["skill-27-sources-2cd2839ae9"]
 links: ["skill-29-method-2cdcbd1d32"]
 ---

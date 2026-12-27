@@ -1,7 +1,7 @@
 ---
 id: skill-35-method-a7dc1d8ac6
 purpose: 35 method
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-reference/SKILL.md
+source: plugins/home-valuation/skills/homeval-reference/SKILL.md
 requires: ["skill-34-quick-reference-cc5b6d3cd9"]
 links: []
 ---

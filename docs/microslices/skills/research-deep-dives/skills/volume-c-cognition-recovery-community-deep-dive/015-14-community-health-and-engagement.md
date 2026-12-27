@@ -1,7 +1,7 @@
 ---
 id: skill-14-community-health-and-engagement-0053b0f6c4
 purpose: 14 community health and engagement
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-13-food-and-mobility-insecurity-a30cd60ebb"]
 links: ["skill-15-cross-cutting-errors-326d64b514"]
 ---

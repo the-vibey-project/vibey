@@ -1,7 +1,7 @@
 ---
 id: skill-7-python-v4-0-0-runtime-modules-opt-in-820fde5df1
 purpose: 7 python v4 0 0 runtime modules opt in
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-subpackages/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-subpackages/SKILL.md
 requires: ["skill-6-python-end-to-end-recipes-10f02ecb06"]
 links: []
 ---

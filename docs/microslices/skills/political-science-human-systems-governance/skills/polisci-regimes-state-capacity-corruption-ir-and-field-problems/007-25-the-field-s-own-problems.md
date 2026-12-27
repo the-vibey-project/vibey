@@ -1,7 +1,7 @@
 ---
 id: skill-25-the-field-s-own-problems-0001350c70
 purpose: 25 the field s own problems
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
 requires: ["skill-24-the-policy-process-6760af0879"]
 links: []
 ---

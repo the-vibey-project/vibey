@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-taxonomy-a1e31d17be
 purpose: 1 the taxonomy
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
 requires: ["skill-0-routing-1696da7603"]
 links: ["skill-2-education-and-block-based-tools-c07a64b434"]
 ---

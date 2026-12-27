@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-a-story-is-d2969c81b6
 purpose: 2 what a story is
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: ["skill-1-rules-heuristics-and-descriptions-4af31ce038"]
 links: ["skill-3-character-and-desire-02bda03997"]
 ---

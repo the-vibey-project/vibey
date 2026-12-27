@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-f1ea3d11ba
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
 requires: []
 links: ["skill-1-the-two-materials-compared-04aad9eaa4"]
 ---

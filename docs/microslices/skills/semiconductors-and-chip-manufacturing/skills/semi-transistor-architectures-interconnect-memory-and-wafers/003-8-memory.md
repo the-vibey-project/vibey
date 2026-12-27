@@ -1,7 +1,7 @@
 ---
 id: skill-8-memory-d71cdea313
 purpose: 8 memory
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-transistor-architectures-interconnect-memory-and-wafers/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-transistor-architectures-interconnect-memory-and-wafers/SKILL.md
 requires: ["skill-7-interconnect-4968b8a435"]
 links: ["skill-9-from-sand-to-wafer-f48c6474cc"]
 ---

@@ -4,7 +4,7 @@ feat(rotation): engine selection multiplies each candidate's weight by its evide
 ## Why
 `gap-rotation-derived-weights-1..3` made the evidence factor, its band and its derivation. The
 selector still builds candidates with health, fidelity, cost and affinity only
-(`src/vibey/application/engine_selector.py:185-205`). 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`)
+(`src/vibey/application/engine_selector.py:185-205`). 8.g (`docs/governance/doctrines.md:316-324`)
 is satisfied only when the factor reaches `select()`. ADR-0038's base weights stay 1, and the
 factor is a multiplier like `health_factor`.
 

@@ -1,7 +1,7 @@
 ---
 id: skill-6-parsing-and-extraction-2d66e58407
 purpose: 6 parsing and extraction
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
+source: plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
 requires: ["skill-5-the-tool-ladder-4f25f53280"]
 links: ["skill-7-why-you-re-getting-blocked-6d0991cc97"]
 ---

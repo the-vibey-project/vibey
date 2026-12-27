@@ -1,7 +1,7 @@
 ---
 id: skill-parataxis-vs-hypotaxis-the-master-distinction-11b33dd276
 purpose: parataxis vs hypotaxis the master distinction
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-the-foundational-insight-e64589c2f6"]
 links: ["skill-the-major-prose-style-families-aad0661317"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-2a0bf50fb4
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-kinematics-newtons-laws-and-forces/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-kinematics-newtons-laws-and-forces/SKILL.md
 requires: []
 links: ["skill-1-kinematics-5c770f960e"]
 ---

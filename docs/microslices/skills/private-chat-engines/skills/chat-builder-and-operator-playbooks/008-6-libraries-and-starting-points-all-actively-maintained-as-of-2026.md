@@ -1,7 +1,7 @@
 ---
 id: skill-6-libraries-and-starting-points-all-actively-maintained-as-of-2026-c6f821b674
 purpose: 6 libraries and starting points all actively maintained as of 2026
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-5-5-voice-video-and-real-time-the-webrtc-layer-you-inherit-fundamentals-stable-6b873310b7"]
 links: ["skill-7-pick-the-architecture-by-what-you-re-willing-to-be-responsible-for-6a0db3a1e9"]
 ---

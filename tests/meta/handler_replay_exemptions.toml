@@ -10,14 +10,14 @@
 # this file cannot move its own limit), is lowered with it; it must equal the number of
 # entries. The census test pins exactly which names may stay and why.
 #
-# Measured 2026-11-11: 23 modules define such a class. SP2-A Task 7 covered five, Task 8 the
+# Measured 2026-12-21 (one class per file, ADR-0117): 33 modules define such a class; on 2026-11-11 there were 23 modules. SP2-A Task 7 covered five, Task 8 the
 # other fourteen; what is left is three wrappers (a job handler that delegates to, or stands
 # in for, another one: the replay that matters is the wrapped handler's, which has its case)
 # and the dead-letter handler, whose contract is deliberately not replay equality.
 
 exempt = [
   "bus_dead_letter",   # a leased job, but its contract is at-least-once: replay re-publishes
-  "build_dependency_wait",  # DeferringHandler: returns a fixed Defer, touches nothing
-  "engine_selection",  # RotationRecordingHandler: wraps a handler, records the engine's health
+  "deferring",        # DeferringHandler: returns a fixed Defer, touches nothing
+  "rotation_recording",  # RotationRecordingHandler: wraps a handler, records the engine's health
   "job_dispatcher",    # JobDispatcher: routes a job to the handler for its kind, no effect of its own
 ]

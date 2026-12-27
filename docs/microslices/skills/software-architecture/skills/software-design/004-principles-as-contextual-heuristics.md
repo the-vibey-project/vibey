@@ -1,7 +1,7 @@
 ---
 id: skill-principles-as-contextual-heuristics-5122902a99
 purpose: principles as contextual heuristics
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-design-process-by-scale-c476d426c3"]
 links: ["skill-architectural-design-patterns-and-styles-02c80a309c"]
 ---

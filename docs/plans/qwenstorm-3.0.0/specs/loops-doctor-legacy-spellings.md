@@ -4,7 +4,7 @@ feat(cli): vibey doctor lists every qwenloop-era legacy spelling still in use
 ADR-0046 lane L07 (slug `loops-doctor-legacy-spellings`).
 
 ## Why
-- **The law.** 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) forbids silently dropping a
+- **The law.** 12.c (`docs/governance/doctrines.md:455`) forbids silently dropping a
   spelling: "Removing a spelling is not 'less configurable' … because the same key exists under
   its new name. Removing one *silently* would break adopters, and that is why every removal waits
   for `vibey doctor` evidence (lane L07 makes it list each legacy spelling in use)" (ADR-0046

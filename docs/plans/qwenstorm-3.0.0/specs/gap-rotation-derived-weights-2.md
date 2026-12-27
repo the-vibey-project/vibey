@@ -4,7 +4,7 @@ feat(config): `[engines.evidence]` declares the band within which measured evide
 ## Why
 `gap-rotation-derived-weights-1` added the pure rule `EvidenceWeighting` and its band
 `EvidenceBand(floor=0.5, ceiling=1.5, min_samples=20, success_share=0.5)`. 12.c
-(`src/vibey_tools/gh/docs/doctrines.md:455`) says a value that could be a key is "a decision
+(`docs/governance/doctrines.md:455`) says a value that could be a key is "a decision
 taken away from the next adopter". So the band, and the window of runs it reads, are declared in
 `vibey.toml`, each with an environment override. 8.g (`:316-324`) requires derivation "from live
 evidence"; the band bounds how far evidence may move a weight.

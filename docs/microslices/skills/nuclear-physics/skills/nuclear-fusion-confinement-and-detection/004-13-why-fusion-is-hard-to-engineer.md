@@ -1,7 +1,7 @@
 ---
 id: skill-13-why-fusion-is-hard-to-engineer-9d2c103dff
 purpose: 13 why fusion is hard to engineer
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
 requires: ["skill-12-inertial-confinement-778170fa92"]
 links: ["skill-14-detection-and-measurement-4e7cd28f47"]
 ---

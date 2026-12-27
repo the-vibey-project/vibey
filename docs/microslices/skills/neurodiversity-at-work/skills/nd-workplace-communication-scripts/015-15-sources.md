@@ -1,7 +1,7 @@
 ---
 id: skill-15-sources-f4ff577eea
 purpose: 15 sources
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-14-limits-and-caveats-23200c6704"]
 links: []
 ---

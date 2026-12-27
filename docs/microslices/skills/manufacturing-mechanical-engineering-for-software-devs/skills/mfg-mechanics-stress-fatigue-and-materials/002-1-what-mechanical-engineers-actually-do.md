@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-mechanical-engineers-actually-do-518a698d4d
 purpose: 1 what mechanical engineers actually do
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
 requires: ["skill-0-routing-8606fab7bb"]
 links: ["skill-2-stress-strain-and-deflection-461c8cf06e"]
 ---

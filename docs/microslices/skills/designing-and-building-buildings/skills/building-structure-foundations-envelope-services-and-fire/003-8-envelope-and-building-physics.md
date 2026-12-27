@@ -1,7 +1,7 @@
 ---
 id: skill-8-envelope-and-building-physics-2c485bd607
 purpose: 8 envelope and building physics
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
 requires: ["skill-7-foundations-922e1aae3b"]
 links: ["skill-9-building-services-a28f047f8d"]
 ---

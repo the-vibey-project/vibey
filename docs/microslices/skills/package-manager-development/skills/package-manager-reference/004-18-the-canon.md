@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-933053fc02
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-reference/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-2433908836"]
 links: ["skill-19-quick-reference-bd73541889"]
 ---

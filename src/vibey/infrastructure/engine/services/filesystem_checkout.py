@@ -1,0 +1,32 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""The project checkout DECOMPOSE judges a plan's file references against.
+
+The checkout is the project's own working tree (`project.repo_path`), read through an
+existence check and nothing else: the plan-reference rule only needs to know whether a
+path is there. The working tree rather than a git ref, deliberately -- a file present
+but untracked counts as present, so the rule can only miss a reference, never invent
+one (`vibey.domain.engine.services.plan_references`).
+"""
+
+from pathlib import Path
+
+from vibey.infrastructure.engine.services.interfaces.filesystem_checkout_interface import (
+    FilesystemCheckoutInterface,
+)
+
+
+class FilesystemCheckout(FilesystemCheckoutInterface):
+    """A checkout on disk, answering whether a checkout-relative path exists in it."""
+
+    def __init__(self, root: Path) -> None:
+        self._root = root.resolve()
+
+    @property
+    def root(self) -> Path:
+        return self._root
+
+    def exists(self, path: str) -> bool:
+        target = (self._root / path).resolve()
+        if target != self._root and self._root not in target.parents:
+            return False
+        return target.exists()

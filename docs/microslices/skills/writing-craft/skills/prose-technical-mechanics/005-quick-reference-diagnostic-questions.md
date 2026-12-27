@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-diagnostic-questions-02c687c129
 purpose: quick reference diagnostic questions
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
 requires: ["skill-part-four-masters-and-their-mechanics-f313e757cb"]
 links: []
 ---

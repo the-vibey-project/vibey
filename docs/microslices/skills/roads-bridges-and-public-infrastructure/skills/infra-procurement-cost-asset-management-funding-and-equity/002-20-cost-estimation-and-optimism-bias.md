@@ -1,7 +1,7 @@
 ---
 id: skill-20-cost-estimation-and-optimism-bias-04627b64ce
 purpose: 20 cost estimation and optimism bias
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
 requires: ["skill-19-procurement-and-delivery-ce5041b536"]
 links: ["skill-21-asset-management-3336020e40"]
 ---

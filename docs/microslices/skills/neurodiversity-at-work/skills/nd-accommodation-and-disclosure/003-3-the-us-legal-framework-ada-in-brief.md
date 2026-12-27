@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-us-legal-framework-ada-in-brief-84df60aeeb
 purpose: 3 the us legal framework ada in brief
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: ["skill-2-the-jan-accommodation-menu-ec883b97ea"]
 links: ["skill-4-scripts-from-no-disclosure-to-soft-disclosure-1d74dce78c"]
 ---

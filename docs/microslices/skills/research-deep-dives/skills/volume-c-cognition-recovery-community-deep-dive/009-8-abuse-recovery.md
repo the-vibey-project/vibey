@@ -1,7 +1,7 @@
 ---
 id: skill-8-abuse-recovery-11f4cc3eeb
 purpose: 8 abuse recovery
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-7-narcissism-and-npd-cf62e16363"]
 links: ["skill-9-alcohol-use-disorder-and-recovery-b8449b0e6e"]
 ---

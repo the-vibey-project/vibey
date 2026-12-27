@@ -1,7 +1,7 @@
 ---
 id: skill-traditional-predictive-project-management-604aefe16b
 purpose: traditional predictive project management
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-scaled-agile-frameworks-edbccdb1f5"]
 links: ["skill-lean-six-sigma-and-continuous-improvement-09d687cb3b"]
 ---

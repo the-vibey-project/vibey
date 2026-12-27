@@ -1,7 +1,7 @@
 ---
 id: skill-6-labor-migration-and-employment-relations-4c3942cb55
 purpose: 6 labor migration and employment relations
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-5-youth-aging-and-generational-renewal-4128a4d46e"]
 links: ["skill-7-cooperation-trust-and-social-capital-df153eaf70"]
 ---

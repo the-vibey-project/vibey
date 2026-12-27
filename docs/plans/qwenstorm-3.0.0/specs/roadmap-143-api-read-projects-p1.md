@@ -11,7 +11,7 @@ FastAPI is not a dependency of the conductor: it appears only in the `bootstrap-
 sse-starlette and httpx are installed, but only transitively (`claude-agent-sdk` -> `mcp`, read from
 `uv.lock`), and a package the code imports must be declared, not borrowed from another package's
 dependency list. Both are already locked: `fastapi 0.141.1` (`uv.lock:1559-1560`) and
-`uvicorn 0.52.4` (`uv.lock:5405-5406`). Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`):
+`uvicorn 0.52.4` (`uv.lock:5405-5406`). Sub-doctrine 12.c (`docs/governance/doctrines.md:455`):
 what the code needs is declared in the repository.
 
 Declaring them changes `uv.lock`'s record of vibey's requirements, so this lane runs `uv lock`,

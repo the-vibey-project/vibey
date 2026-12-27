@@ -8,7 +8,7 @@ Issue #145 (rewrite: `issue-audit/updates/145.md`, "Proposed child issues" 4, an
 among the classes it must capture (`issue-audit/updates/136.md`, the original text). The
 coordinator places every capture of both issues in the snapshot. Today:
 `("workflow-run", "Actions workflow runs are a slice of their own.")`
-(`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:151` at integration `4317cff6`).
+(`src/vibey/infrastructure/gh/forge_snapshot.py:151` at integration `4317cff6`).
 
 Four facts of GitHub's API shape the class:
 - The listing is wrapped (`{"total_count": n, "workflow_runs": [...]}`); `_wrapped`
@@ -22,8 +22,8 @@ Four facts of GitHub's API shape the class:
 - GitHub returns at most 1,000 runs for a `created` filter. A resumed walk that reaches that
   cap may be partial, so it is `could-not-look` with the reason, never a silent truncation.
 - Each run carries `head_commit.author.email` and `head_commit.committer.email`; the class
-  declares both redacted (SD-01 §1, `src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md:26`;
-  7.c, `src/vibey_tools/gh/docs/doctrines.md:82-91`), through the `redact` mechanism of
+  declares both redacted (SD-01 §1, `docs/governance/sd-01-counterparties-trust-verification.md:26`;
+  7.c, `docs/governance/doctrines.md:82-91`), through the `redact` mechanism of
   `roadmap-136-capture-repo-metadata`.
 
 Also 10.f, a partial walk is never reported as complete (`doctrines.md:419`); 8.g, runs are
@@ -32,7 +32,7 @@ unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
 
 ## Required behaviour
 This lane runs after `roadmap-136-capture-timelines`; anchors are text.
-1. `src/vibey_tools/gh/vibey_gh/interfaces/forge_snapshot_interface.py`:
+1. `src/vibey/infrastructure/gh/interfaces/forge_snapshot_interface.py`:
    - `ForgeRead` (`:30-47`) gains a last field `hold: str | None = None`, and its docstring a
      paragraph: "`hold` is the earliest moment a later capture of this class must still walk
      from, because something walked was not finished (a workflow run still in progress);
@@ -42,7 +42,7 @@ This lane runs after `roadmap-136-capture-timelines`; anchors are text.
          @property
          def hold(self) -> str | None: ...
      ```
-2. `src/vibey_tools/gh/vibey_gh/forge_snapshot.py`:
+2. `src/vibey/infrastructure/gh/forge_snapshot.py`:
    - Before `_SHA = re.compile(` add
      `# GitHub lists at most this many workflow runs for a `created` filter (its documented cap).`
      and `_RUN_FILTER_CAP = 1000`.
@@ -138,7 +138,7 @@ This lane runs after `roadmap-136-capture-timelines`; anchors are text.
      ```
      A hold can only pull a cursor back, never push it forward; `resume_since` (the earliest
      cursor) then starts every class of the next resume at the hold.
-3. `src/vibey_tools/gh/docs/forge-snapshot.md` (rows only; the schema-document test
+3. `docs/gh/forge-snapshot.md` (rows only; the schema-document test
    `test/test_forge_snapshot.py:1143-1153` owns them):
    - replace `\n\nA few things about GitHub that the files keep rather than hide:` with a newline,
      this row, and the same text:
@@ -148,10 +148,10 @@ This lane runs after `roadmap-136-capture-timelines`; anchors are text.
    - delete the row `| `workflow-run` | Actions runs, jobs, logs and artifacts: a slice of their own. |`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/interfaces/forge_snapshot_interface.py` (behaviour 1).
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 2).
-- `src/vibey_tools/gh/docs/forge-snapshot.md` (behaviour 3, two rows only).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py` — fixture edits, then append the tests.
+- `src/vibey/infrastructure/gh/interfaces/forge_snapshot_interface.py` (behaviour 1).
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 2).
+- `docs/gh/forge-snapshot.md` (behaviour 3, two rows only).
+- `tests/infrastructure/gh/test_forge_snapshot.py` — fixture edits, then append the tests.
   Use `edit_file`; each anchor is unique:
   1. `World` fields: directly above `\n    @classmethod\n    def seeded(cls, per_page: int = 100) -> World:` insert
      `    workflow_runs: list[dict[str, Any]] = field(default_factory=list)`.
@@ -215,7 +215,7 @@ This lane runs after `roadmap-136-capture-timelines`; anchors are text.
      `        "workflow-run": (0, 0, 0),\n    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")`
      (the seeded run was created before the resume point).
   Change no other existing test.
-- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey_tools/gh`.
+- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey/infrastructure/gh`.
 
 ## Acceptance criteria
 - [ ] `workflow-run` is a captured class, gone from `EXCLUDED`, and in the docs table.
@@ -227,12 +227,12 @@ This lane runs after `roadmap-136-capture-timelines`; anchors are text.
 - [ ] Commit emails in a run are stored as `"[REDACTED]"`.
 - [ ] A filtered walk that reaches 1,000 runs, a failed listing and a malformed one are each
       `could-not-look` with the exact message, and nothing is written.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
+Append to `tests/infrastructure/gh/test_forge_snapshot.py`:
 - `test_workflow_runs_are_captured_with_commit_emails_redacted` — `capture(classes=["workflow-run"])`:
   native id `"2701"`; the payload equals the seeded run with `head_commit.author` and
   `head_commit.committer` both `{"name": "Bo", "email": REDACTED}`.
@@ -273,7 +273,7 @@ Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

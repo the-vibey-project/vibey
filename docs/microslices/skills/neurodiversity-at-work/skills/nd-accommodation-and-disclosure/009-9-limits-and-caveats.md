@@ -1,7 +1,7 @@
 ---
 id: skill-9-limits-and-caveats-ce6c06e01d
 purpose: 9 limits and caveats
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: ["skill-8-for-managers-and-hr-receiving-a-request-ac4ff696e2"]
 links: ["skill-10-sources-4cc9683d7f"]
 ---

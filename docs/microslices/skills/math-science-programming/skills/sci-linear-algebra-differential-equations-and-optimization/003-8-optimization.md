@@ -1,7 +1,7 @@
 ---
 id: skill-8-optimization-f687e43c41
 purpose: 8 optimization
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-linear-algebra-differential-equations-and-optimization/SKILL.md
+source: plugins/math-science-programming/skills/sci-linear-algebra-differential-equations-and-optimization/SKILL.md
 requires: ["skill-7-differential-equations-and-simulation-8466f9074a"]
 links: ["skill-9-interpolation-quadrature-transforms-d4e73a5ed1"]
 ---

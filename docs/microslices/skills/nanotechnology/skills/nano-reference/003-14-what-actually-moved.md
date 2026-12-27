@@ -1,7 +1,7 @@
 ---
 id: skill-14-what-actually-moved-ed57ad3e71
 purpose: 14 what actually moved
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-reference/SKILL.md
+source: plugins/nanotechnology/skills/nano-reference/SKILL.md
 requires: ["skill-13-numbers-87fd847990"]
 links: ["skill-15-books-14755eb162"]
 ---

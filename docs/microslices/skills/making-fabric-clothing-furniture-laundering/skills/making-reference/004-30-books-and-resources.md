@@ -1,7 +1,7 @@
 ---
 id: skill-30-books-and-resources-737aa4e4f2
 purpose: 30 books and resources
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
 requires: ["skill-29-numbers-adba1ed7e0"]
 links: ["skill-31-quick-reference-2cefda69b2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-output-sanitization-llm05-2025-improper-output-handling-dbb59d9f40
 purpose: output sanitization llm05 2025 improper output handling
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-prompt-injection-llm01-2025-the-unfixable-risk-0bac2abfd2"]
 links: ["skill-guardrail-architectures-ddc15ef222"]
 ---

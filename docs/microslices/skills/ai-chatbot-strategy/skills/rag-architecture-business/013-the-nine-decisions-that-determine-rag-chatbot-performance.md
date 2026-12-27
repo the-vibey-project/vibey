@@ -1,7 +1,7 @@
 ---
 id: skill-the-nine-decisions-that-determine-rag-chatbot-performance-fa1293d194
 purpose: the nine decisions that determine rag chatbot performance
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-where-rag-systems-fail-in-production-e86853f889"]
 links: ["skill-the-cost-spectrum-b4e6a208ff"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-continuity-and-change-control-343482d075
 purpose: 12 continuity and change control
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-11-rights-labor-and-business-34e259fb06"]
 links: ["skill-13-audience-and-theme-dfe1d20147"]
 ---

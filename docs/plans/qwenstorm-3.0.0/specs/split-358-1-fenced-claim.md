@@ -14,7 +14,7 @@ The fences stay exactly the PostgreSQL backend's: `ack`, `park`, `heartbeat`, `g
 `assign_engine` are inherited unchanged. Persistence goes through `PostgresOrmInterface` with SQLAlchemy 2
 async Core, reusing `JOB_SQL.deps_unmet`, and every new port method gets matching behaviour in its
 in-memory fake (the operator's ORM and fakes standards; sub-doctrine 9.b,
-`src/vibey_tools/gh/docs/doctrines.md:349`). Verified at integration `4317cff6` (the `job_repository.py`
+`docs/governance/doctrines.md:349`). Verified at integration `4317cff6` (the `job_repository.py`
 lines are today's; the ORM lanes move them); `dispatch_statements.py`, `dispatch_records.py`, their
 interfaces, `tests/fakes/queue.py` and the three test files below do not exist there yet — the
 dependency lanes create them.

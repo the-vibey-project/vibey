@@ -1,7 +1,7 @@
 ---
 id: skill-4-deep-learning-fundamentals-f25f61375d
 purpose: 4 deep learning fundamentals
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
+source: plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
 requires: []
 links: ["skill-5-architectures-fddc6c82c9"]
 ---

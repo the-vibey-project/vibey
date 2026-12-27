@@ -1,7 +1,7 @@
 ---
 id: skill-gate-5-release-manifest-4be09ecb53
 purpose: gate 5 release manifest
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-gate-4-all-page-visual-evidence-835aa8f0f9"]
 links: ["skill-retrospective-lessons-made-executable-d2068f6822"]
 ---

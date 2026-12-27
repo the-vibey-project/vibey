@@ -10,9 +10,11 @@ from uuid import UUID, uuid4
 from tests.application.fakes import FakeHumanGateRepository
 from tests.application.test_gate_notices import NOW, _Clock, _gate, _gates, _Logger
 from tests.application.test_gate_timeouts import _Answers
-from vibey.application.gate_auto_answers import GATE_AUTO_ANSWER_ACTOR, GateAutoAnswerSweep
-from vibey.application.interfaces import GateAutoAnswerSweepInterface
-from vibey.domain.gate_auto_answer import GateAutoAnswerPolicy
+from vibey.application.engine.services.gate_auto_answer_sweep import GateAutoAnswerSweep
+from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interface import (
+    GateAutoAnswerSweepInterface,
+)
+from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
 
 PROJECT = uuid4()
 
@@ -43,7 +45,11 @@ async def test_an_answerable_gate_is_answered_through_the_one_path_and_recorded(
     report = await _sweep(_gates(gate), answers, logger=logger).run(PROJECT)
 
     ((gid, answer, by, request_id),) = answers.calls
-    assert (gid, answer, by) == (gate.gate_id, {"max_attempts": 10}, GATE_AUTO_ANSWER_ACTOR)
+    assert (gid, answer, by) == (
+        gate.gate_id,
+        {"max_attempts": 10},
+        GateAutoAnswerSweep.GATE_AUTO_ANSWER_ACTOR,
+    )
     assert request_id is not None  # derived: a replayed sweep is a no-op
     (done,) = report.answered
     assert (done.gate_id, done.gate_kind, done.answer) == (
@@ -57,7 +63,10 @@ async def test_an_answerable_gate_is_answered_through_the_one_path_and_recorded(
 
 
 async def test_a_spending_gate_and_every_other_kind_are_left_and_named() -> None:
-    spend, approval, question = _kind("budget_exhausted"), _kind("approval"), _kind("question")
+    # Distinct ages: gates raised in the same instant list by id, which is random.
+    spend = _kind("budget_exhausted", waited=timedelta(minutes=7))
+    approval = _kind("approval", waited=timedelta(minutes=6))
+    question = _kind("question")
     answers = _Answers()
 
     report = await _sweep(_gates(spend, approval, question), answers).run(PROJECT)
@@ -166,8 +175,10 @@ def _with_options(gate, *options: str):  # type: ignore[no-untyped-def]
 async def test_a_review_and_the_deployment_choice_are_answered_only_when_their_flags_are_on() -> (
     None
 ):
-    review = _with_options(_kind("approval"), "accept", "changes", "cancel")
-    deploy = _with_options(_kind("choice"), "local_only", "deploy")
+    review = _with_options(
+        _kind("approval", waited=timedelta(minutes=7)), "accept", "changes", "cancel"
+    )
+    deploy = _with_options(_kind("choice", waited=timedelta(minutes=6)), "local_only", "deploy")
     retry = _kind("escalation_exhausted")
     answers = _Answers()
     policy = GateAutoAnswerPolicy(
@@ -193,8 +204,10 @@ async def test_a_review_and_the_deployment_choice_are_answered_only_when_their_f
 
 
 async def test_with_no_acceptance_flag_the_same_gates_wait_for_a_person() -> None:
-    review = _with_options(_kind("approval"), "accept", "changes", "cancel")
-    deploy = _with_options(_kind("choice"), "local_only", "deploy")
+    review = _with_options(
+        _kind("approval", waited=timedelta(minutes=7)), "accept", "changes", "cancel"
+    )
+    deploy = _with_options(_kind("choice", waited=timedelta(minutes=6)), "local_only", "deploy")
     answers = _Answers()
 
     report = await _sweep(_gates(review, deploy), answers).run(PROJECT)

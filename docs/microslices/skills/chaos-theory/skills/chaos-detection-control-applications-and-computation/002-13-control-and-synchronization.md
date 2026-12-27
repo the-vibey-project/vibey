@@ -1,7 +1,7 @@
 ---
 id: skill-13-control-and-synchronization-9e43eb95e7
 purpose: 13 control and synchronization
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-detection-control-applications-and-computation/SKILL.md
+source: plugins/chaos-theory/skills/chaos-detection-control-applications-and-computation/SKILL.md
 requires: ["skill-12-detecting-chaos-in-real-data-b46fb36918"]
 links: ["skill-14-where-it-actually-appears-44778fc561"]
 ---

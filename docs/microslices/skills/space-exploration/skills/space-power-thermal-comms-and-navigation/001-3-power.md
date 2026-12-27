@@ -1,7 +1,7 @@
 ---
 id: skill-3-power-82c4a5fb42
 purpose: 3 power
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-power-thermal-comms-and-navigation/SKILL.md
+source: plugins/space-exploration/skills/space-power-thermal-comms-and-navigation/SKILL.md
 requires: []
 links: ["skill-4-thermal-control-f8b3d24d90"]
 ---

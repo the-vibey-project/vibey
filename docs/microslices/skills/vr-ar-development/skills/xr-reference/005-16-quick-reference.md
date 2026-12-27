@@ -1,7 +1,7 @@
 ---
 id: skill-16-quick-reference-8f4dd9400c
 purpose: 16 quick reference
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-reference/SKILL.md
+source: plugins/vr-ar-development/skills/xr-reference/SKILL.md
 requires: ["skill-15-resources-30822dfa67"]
 links: ["skill-17-method-0540b8bf79"]
 ---

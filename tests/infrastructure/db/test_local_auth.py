@@ -13,11 +13,11 @@ from typing import Any
 import asyncpg
 import pytest
 
-from vibey.infrastructure.db.interfaces import LocalAuthProbeInterface
-from vibey.infrastructure.db.local_auth import (
-    DEFAULT_SOCKET_DIRS,
-    AuthVerdict,
-    LocalAuthProbe,
+from vibey.infrastructure.engine.models.auth_verdict import AuthVerdict
+from vibey.infrastructure.engine.models.local_auth import LocalAuth
+from vibey.infrastructure.engine.repositories.local_auth_probe import LocalAuthProbe
+from vibey.infrastructure.engine.services.interfaces.local_auth_probe_interface import (
+    LocalAuthProbeInterface,
 )
 
 
@@ -88,9 +88,11 @@ def test_a_local_dsn_is_knocked_on_at_its_host_and_every_socket_directory() -> N
     probe = LocalAuthProbe()
     assert probe.endpoints("postgresql://app@localhost:6543/v") == (
         ("localhost", 6543),
-        *((d, 6543) for d in DEFAULT_SOCKET_DIRS),
+        *((d, 6543) for d in LocalAuth.DEFAULT_SOCKET_DIRS),
     )
-    assert probe.endpoints("postgresql:///v") == tuple((d, 5432) for d in DEFAULT_SOCKET_DIRS)
+    assert probe.endpoints("postgresql:///v") == tuple(
+        (d, 5432) for d in LocalAuth.DEFAULT_SOCKET_DIRS
+    )
     assert probe.endpoints("postgresql://app@db.vibey.svc.cluster.local/v") == (
         ("db.vibey.svc.cluster.local", 5432),
     )

@@ -6,7 +6,7 @@
 
 **Architecture:** Three independent pieces. (1) A declared cap in `.vibey-gh.toml` (`[version] max_major = 0`) that `vibey-gh`'s derivation honours, so a breaking change bumps the minor and 1.0.0 is never proposed; (2) the version files set to 0.3.0 and a meta test that no declared version reads 1.0 or above while the cap is set; (3) the `vibey` CLI prints both versions on `--version` and `-v`, and the counted verbose flag moves off `-v`. Tagging, publishing and the old versions' removal stay with the operator (Task 4 is a gate, not work).
 
-**Tech Stack:** Python 3.12, typer, vibey-gh (`src/vibey_tools/gh/vibey_gh/versioning.py`), pytest meta tests.
+**Tech Stack:** Python 3.12, typer, vibey-gh (`src/vibey/infrastructure/gh/versioning.py`), pytest meta tests.
 
 **Spec:** the operator's request of 2026-11-12 and these rulings (same day): `-v` means version and verbose moves; `--version` prints two lines; the pre-1.0 rule is a declared cap in `.vibey-gh.toml`.
 
@@ -31,14 +31,14 @@
 
 ### Task 1: The cap in vibey-gh
 
-**Files:** Modify `src/vibey_tools/gh/vibey_gh/versioning.py` (`bump`, `_staged`, `_classify`, ~lines 146-160, 266-326), `src/vibey_tools/gh/vibey_gh/config.py` (`[version]` loading near `content_paths`, ~3611 and ~4019), `.vibey-gh.toml` (`[version]`), the vibey-gh docs for `[version]` keys and its CHANGELOG convention; tests in `src/vibey_tools/gh/test/` beside the existing versioning tests.
+**Files:** Modify `src/vibey/infrastructure/gh/versioning.py` (`bump`, `_staged`, `_classify`, ~lines 146-160, 266-326), `src/vibey/infrastructure/gh/config.py` (`[version]` loading near `content_paths`, ~3611 and ~4019), `.vibey-gh.toml` (`[version]`), the vibey-gh docs for `[version]` keys and its CHANGELOG convention; tests in `tests/infrastructure/gh/` beside the existing versioning tests.
 
 **Interfaces:** Produces: `VersionConfig`/`GhConfig` field `max_major: int | None = None`; `bump(version, level, max_major=None)` where a `major` level at `max_major` is bumped as `minor` instead; the derivation's reason text says so ("break capped to a minor: [version] max_major = 0").
 
 - [ ] **Step 1 (tests first):** `test_a_breaking_change_under_max_major_zero_bumps_the_minor`, `test_max_major_unset_keeps_a_breaking_change_major`, `test_max_major_is_a_non_negative_int` (a string, a bool or a negative number raises the loader's config error), `test_the_reason_names_the_cap`.
 - [ ] **Step 2:** Implement the key and the cap; every code path that calls `bump(..., "major")` passes the config's value.
 - [ ] **Step 3:** Set `max_major = 0` in `.vibey-gh.toml` `[version]` with a comment saying the operator lifts it by deleting the key.
-- [ ] **Step 4:** Run the vibey_gh suite from `src/vibey_tools/gh` (100% coverage), black, isort, mypy; commit `feat(gh): let [version] cap the major so a project can stay pre-1.0`.
+- [ ] **Step 4:** Run the vibey_gh suite from `src/vibey/infrastructure/gh` (100% coverage), black, isort, mypy; commit `feat(gh): let [version] cap the major so a project can stay pre-1.0`.
 
 ### Task 2: The CLI prints both versions and `-v` is the version flag
 
@@ -69,6 +69,6 @@ This is not implemented here. It lists what only the operator can do and the ord
 - [ ] The operator deletes the old releases, tags (`vibey-v4.x` and the rest) and PyPI versions for `vibey-engine` and `krypton-app`. **Open point 1:** a tag `vibey-v0.3.0` already exists on an old commit, and PyPI refuses to re-upload a filename it has ever held, even a deleted one. If `vibey-engine` 0.3.0 was ever published, 0.3.0 cannot be published again; the operator decides between deleting nothing there and a different number.
 - [ ] **Open point 2:** `release-surfaces.yml` and `skip-markers.yml` install `vibey-engine==4.6.0` from PyPI, and `docs/architecture/evidence/minimum-specs.json` quotes it. Once 4.6.0 is deleted those steps fail until a published version exists to pin. The order must be: publish 0.3.0, then move the pins (they are stamped by the release flow; find where before touching them).
 - [ ] **Open point 3:** `clients/app/package.json` is `1.0.0` and `packages/vibey-core/package.json` is `0.2.0`; the request names only `vibey-engine` and `krypton-app`. The meta test above will fail on `1.0.0`, so either the app moves to 0.3.0 with them or the test's list excludes it with a written reason.
-- [ ] A canon PR (sub-doctrine "the code stays pre-1.0 until the operator says otherwise", filed under the Twelve in `src/vibey_tools/gh/docs/doctrines.md`) and an ADR record the rule; the operator merges the canon PR.
+- [ ] A canon PR (sub-doctrine "the code stays pre-1.0 until the operator says otherwise", filed under the Twelve in `docs/governance/doctrines.md`) and an ADR record the rule; the operator merges the canon PR.
 
 ### Final: whole-branch review on the most capable model, then push (10 to 12 minutes, foreground, log to a file), open the PR with Review Focus 5 and the three open points stated plainly, and wait for the operator.

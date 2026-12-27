@@ -1,7 +1,7 @@
 ---
 id: skill-8-segmentation-never-average-across-segments-c107d92e44
 purpose: 8 segmentation never average across segments
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
+source: plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
 requires: ["skill-7-what-moves-prices-and-deal-volume-041588cb0b"]
 links: ["skill-9-regimes-tactics-and-timing-humility-08601a3a20"]
 ---

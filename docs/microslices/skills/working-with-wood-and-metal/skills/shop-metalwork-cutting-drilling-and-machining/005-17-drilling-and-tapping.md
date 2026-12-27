@@ -1,7 +1,7 @@
 ---
 id: skill-17-drilling-and-tapping-7743c78143
 purpose: 17 drilling and tapping
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
 requires: ["skill-16-cutting-metal-f20523f879"]
 links: ["skill-18-manual-machining-dbe88a70c6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-fuel-categories-aac303d5f4
 purpose: 15 fuel categories
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-fuels-and-combustion/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-fuels-and-combustion/SKILL.md
 requires: []
 links: ["skill-16-the-fuel-comparison-table-1e7ce1d531"]
 ---

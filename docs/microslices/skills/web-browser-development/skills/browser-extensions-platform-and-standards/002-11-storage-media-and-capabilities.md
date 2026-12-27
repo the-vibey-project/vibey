@@ -1,7 +1,7 @@
 ---
 id: skill-11-storage-media-and-capabilities-49308be52b
 purpose: 11 storage media and capabilities
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
+source: plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
 requires: ["skill-10-extensions-f6bd740699"]
 links: ["skill-12-accessibility-5487f3b0ac"]
 ---

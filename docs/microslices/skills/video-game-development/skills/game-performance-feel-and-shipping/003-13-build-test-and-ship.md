@@ -1,7 +1,7 @@
 ---
 id: skill-13-build-test-and-ship-f2064e5dfd
 purpose: 13 build test and ship
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
+source: plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
 requires: ["skill-12-game-feel-988ec6f0e7"]
 links: ["skill-14-production-and-scope-6b5e585b92"]
 ---

@@ -4,7 +4,7 @@ feat(domain): per-phase duration and dollar distributions from the phase timelin
 ## Why
 Issue #88, "Proposed child issues" 2 (rewrite `issue-audit/updates/88.md`). Scope 2 asks for
 per-milestone time and cost predictions "from the conductor's own phase-timing distributions".
-Sub-doctrines 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) and 10.f (`:419`) require
+Sub-doctrines 8.g (`docs/governance/doctrines.md:316-324`) and 10.f (`:419`) require
 predictions to come from measurements, with unknown kept unknown.
 
 Half of this exists and is not duplicated here. `src/vibey/domain/phase_timing.py` projects

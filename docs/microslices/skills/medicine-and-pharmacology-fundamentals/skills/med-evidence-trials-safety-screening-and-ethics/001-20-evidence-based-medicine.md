@@ -1,7 +1,7 @@
 ---
 id: skill-20-evidence-based-medicine-5edb5fe7a7
 purpose: 20 evidence based medicine
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
 requires: []
 links: ["skill-21-trial-methodology-and-its-pathologies-79630c8a4e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-system-1-system-2-and-judgment-40afdaac87
 purpose: 1 system 1 system 2 and judgment
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-safety-and-scope-68f0a3313c"]
 links: ["skill-2-critical-thinking-61dbfe5525"]
 ---

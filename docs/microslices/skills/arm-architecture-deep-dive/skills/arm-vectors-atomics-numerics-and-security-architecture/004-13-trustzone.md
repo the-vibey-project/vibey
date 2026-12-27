@@ -1,7 +1,7 @@
 ---
 id: skill-13-trustzone-ffaeb2124b
 purpose: 13 trustzone
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
 requires: ["skill-12-floating-point-and-numerics-99f75889ce"]
 links: ["skill-14-pointer-authentication-bti-and-mte-06b0de8b99"]
 ---

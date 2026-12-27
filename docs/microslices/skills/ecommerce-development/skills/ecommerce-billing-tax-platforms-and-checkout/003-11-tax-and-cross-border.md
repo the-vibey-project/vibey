@@ -1,7 +1,7 @@
 ---
 id: skill-11-tax-and-cross-border-c9972da7e1
 purpose: 11 tax and cross border
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
 requires: ["skill-10-marketplaces-and-multi-party-payments-da2bffdb03"]
 links: ["skill-12-the-platform-layer-ad4c530a06"]
 ---

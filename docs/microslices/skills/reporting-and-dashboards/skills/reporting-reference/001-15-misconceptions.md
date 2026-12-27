@@ -1,7 +1,7 @@
 ---
 id: skill-15-misconceptions-9950dc90c3
 purpose: 15 misconceptions
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
 requires: []
 links: ["skill-16-what-moved-verified-august-2026-b3232ed4e3"]
 ---

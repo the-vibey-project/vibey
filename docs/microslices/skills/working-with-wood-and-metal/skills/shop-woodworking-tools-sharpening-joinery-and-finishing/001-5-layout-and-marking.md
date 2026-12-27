@@ -1,7 +1,7 @@
 ---
 id: skill-5-layout-and-marking-7d34d95d76
 purpose: 5 layout and marking
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: []
 links: ["skill-6-hand-tools-a1970ef55a"]
 ---

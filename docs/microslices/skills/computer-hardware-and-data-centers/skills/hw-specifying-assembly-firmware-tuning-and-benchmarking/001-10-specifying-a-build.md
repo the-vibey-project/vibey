@@ -1,7 +1,7 @@
 ---
 id: skill-10-specifying-a-build-f9e914e585
 purpose: 10 specifying a build
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
 requires: []
 links: ["skill-11-assembly-3a83a71026"]
 ---

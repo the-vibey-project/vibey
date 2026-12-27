@@ -2,7 +2,7 @@
 feat(ledger): the ledger search port can search every project a deployment holds, in one statement
 
 ## Why
-Sub-doctrine 7.a (`src/vibey_tools/gh/docs/doctrines.md:72-78`): "the ledger always has a way for
+Sub-doctrine 7.a (`docs/governance/doctrines.md:72-78`): "the ledger always has a way for
 anyone … to search it: the full public ledger where a deployment holds it". The search port
 searches one project only: `LedgerSearch.search(project_id, query)`
 (`src/vibey/application/interfaces/ledger.py:131-145`); its compiler always adds

@@ -1,7 +1,7 @@
 ---
 id: skill-performance-testing-strategy-5501763d28
 purpose: performance testing strategy
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-test-data-management-fa76c76ab6"]
 links: ["skill-security-testing-integration-a3cc83ba37"]
 ---

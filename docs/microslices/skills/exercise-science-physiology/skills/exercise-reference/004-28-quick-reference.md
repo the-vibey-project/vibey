@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-d824120962
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
 requires: ["skill-27-books-5dcafa93ea"]
 links: ["skill-29-method-90a72b885f"]
 ---

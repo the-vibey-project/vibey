@@ -1,7 +1,7 @@
 ---
 id: skill-5-payment-methods-and-rails-0e05aab9fc
 purpose: 5 payment methods and rails
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payment-methods-sca-fraud-and-pci/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payment-methods-sca-fraud-and-pci/SKILL.md
 requires: []
 links: ["skill-6-sca-3-d-secure-and-authorization-rates-aec0629dff"]
 ---

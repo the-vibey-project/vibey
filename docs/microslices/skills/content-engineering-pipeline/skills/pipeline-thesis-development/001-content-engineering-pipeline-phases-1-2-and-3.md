@@ -1,7 +1,7 @@
 ---
 id: skill-content-engineering-pipeline-phases-1-2-and-3-05c928fbdf
 purpose: content engineering pipeline phases 1 2 and 3
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
 requires: []
 links: ["skill-before-phase-1-state-your-governing-postulates-9b908c2b10"]
 ---

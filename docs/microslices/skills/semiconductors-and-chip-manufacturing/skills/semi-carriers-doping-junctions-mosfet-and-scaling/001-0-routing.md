@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-b06595423a
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
 requires: []
 links: ["skill-1-the-abstraction-stack-85e546c595"]
 ---

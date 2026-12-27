@@ -1,7 +1,7 @@
 ---
 id: skill-37-glossary-72272baabd
 purpose: 37 glossary
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
 requires: ["skill-36-free-and-digital-tools-c14a01fb76"]
 links: ["skill-38-what-remains-genuinely-open-as-of-2026-35c3f7c16a"]
 ---

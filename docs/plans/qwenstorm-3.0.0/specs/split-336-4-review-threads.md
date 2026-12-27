@@ -3,9 +3,9 @@
 feat(gh): the forge adapter pages a branch's review threads
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Before a flatten orphans review comments, `Flattener._review_threads` (`vibey_gh/flatten.py:609-752`) asks GitHub's GraphQL API for the unresolved threads on the branch's open pull request through raw `gh`: it resolves the repository with `github_state.repository()` on the first page (`flatten.py:659`), sends `gh api graphql --raw-field query=<_THREADS_QUERY> --raw-field owner= --raw-field name= --raw-field branch= [--raw-field after=]` (`flatten.py:657-671`, query at `flatten.py:131,152-169`), and walks the answer's envelope (`flatten.py:691-736`). This lane adds the page verb every forge can answer in that same envelope, so part 6 (`split-344-2-flatten`) can move flatten off `gh` without touching its walk. vibey-gh ADR 0001: a verb arrives with its first caller and answers `(value, problem)`.
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Before a flatten orphans review comments, `Flattener._review_threads` (`vibey_gh/flatten.py:609-752`) asks GitHub's GraphQL API for the unresolved threads on the branch's open pull request through raw `gh`: it resolves the repository with `github_state.repository()` on the first page (`flatten.py:659`), sends `gh api graphql --raw-field query=<_THREADS_QUERY> --raw-field owner= --raw-field name= --raw-field branch= [--raw-field after=]` (`flatten.py:657-671`, query at `flatten.py:131,152-169`), and walks the answer's envelope (`flatten.py:691-736`). This lane adds the page verb every forge can answer in that same envelope, so part 6 (`split-344-2-flatten`) can move flatten off `gh` without touching its walk. vibey-gh ADR 0001: a verb arrives with its first caller and answers `(value, problem)`.
 
-This is child lane 4 of 4 of part 0e of the forge-adapter wave. Every path below is relative to `src/vibey_tools/gh/` (package `vibey_gh`) unless it starts with `src/`.
+This is child lane 4 of 4 of part 0e of the forge-adapter wave. Every path below is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`) unless it starts with `src/`.
 
 ## Required behaviour
 1. `vibey_gh/interfaces/forge_adapter_interface.py` gains, at the end of the `# --- Issues ---` block, `review_thread_page(self, head_ref: str, cursor: str) -> tuple[dict[str, Any], str]` — "One page of the review threads on the open change requests whose head is `head_ref`, as the GitHub GraphQL envelope, and a problem." The answer is the envelope flatten walks:
@@ -95,7 +95,7 @@ Substitute only at declared seams. Never `monkeypatch.setattr` a module or class
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_review_threads.py test/test_forge_review_comment.py test/test_forge_facts.py test/test_flatten.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh
@@ -125,7 +125,7 @@ Nothing here is platform-specific: the same commands prove the change on macOS (
 
 **Helpers already on the branch (from the lanes this one depends on):** `repository_name()` on every adapter; `ForgejoForge._pages` / `GitLabForge._pages(path, *, most: int | None = None) -> tuple[list[dict[str, Any]], str]` (`([], problem)` when a page cannot be read); `ForgejoForge._review_comments(number) -> tuple[list[dict[str, Any]], str]` (every review comment on the pull, one GET per review, from `split-336-3-review-comment`); Forgejo `{R}` = `self._repository()`, GitLab `{P}` = `self._project()`; `ForgejoFacts` / `GitLabFacts` are pure classes subclassing their `@runtime_checkable` Protocol interfaces, so a new method must be declared on the interface in the same change.
 
-**C7 — tests.** 100% line and branch coverage of all of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`); focused runs need `--no-cov`; the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
+**C7 — tests.** 100% line and branch coverage of all of `vibey_gh` (`pyproject.toml:64-71`); focused runs need `--no-cov`; the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
 
 **C8 — the formatter trap.** Both `black --line-length 100` + `isort` (profile black, `combine_as_imports`) and the root `ruff format` check the tenant, and they disagree on some wraps. Keep lines at or under 100 columns (95 with nested calls); bind a long expected value (the envelopes) to a local before the `assert`; no implicit string concatenation that would fit on one line; multi-line calls take one argument per line with a trailing comma; no backslash continuations. If the formatters fight, restructure the line. `from forge_doubles import RoutedTransport` sits in the third-party block after `import pytest`.
 

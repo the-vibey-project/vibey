@@ -1,7 +1,7 @@
 ---
 id: skill-role-definition-structure-c18b99e499
 purpose: role definition structure
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-built-in-role-catalog-key-roles-1b7de826d2"]
 links: ["skill-managed-identity-patterns-zero-credential-architecture-dea0a5c6f9"]
 ---

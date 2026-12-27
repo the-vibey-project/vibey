@@ -1,7 +1,7 @@
 ---
 id: skill-17-numbers-035eaa586b
 purpose: 17 numbers
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
 requires: ["skill-16-misconceptions-f30e0c365e"]
 links: ["skill-18-books-c523e824dc"]
 ---

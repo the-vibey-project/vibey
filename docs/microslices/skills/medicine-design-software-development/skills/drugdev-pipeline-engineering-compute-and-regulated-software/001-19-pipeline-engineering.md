@@ -1,7 +1,7 @@
 ---
 id: skill-19-pipeline-engineering-06c46e5e37
 purpose: 19 pipeline engineering
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
 requires: []
 links: ["skill-20-compute-9980680245"]
 ---

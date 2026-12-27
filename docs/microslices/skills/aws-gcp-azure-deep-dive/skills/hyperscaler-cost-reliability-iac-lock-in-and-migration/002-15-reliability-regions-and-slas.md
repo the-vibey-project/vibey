@@ -1,7 +1,7 @@
 ---
 id: skill-15-reliability-regions-and-slas-c10ecd7848
 purpose: 15 reliability regions and slas
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
 requires: ["skill-14-cost-mechanics-a7cbc3e929"]
 links: ["skill-16-infrastructure-as-code-4224de5a41"]
 ---

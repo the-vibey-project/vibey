@@ -1,7 +1,7 @@
 ---
 id: skill-11-guidance-and-control-dec9815c71
 purpose: 11 guidance and control
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
+source: plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
 requires: ["skill-10-structures-df4fb486f4"]
 links: ["skill-12-reentry-physics-cc017e9e2d"]
 ---

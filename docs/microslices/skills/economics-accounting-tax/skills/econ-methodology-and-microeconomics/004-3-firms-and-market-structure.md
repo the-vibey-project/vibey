@@ -1,7 +1,7 @@
 ---
 id: skill-3-firms-and-market-structure-895c15fa68
 purpose: 3 firms and market structure
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
 requires: ["skill-2-microeconomics-a0081cbea1"]
 links: ["skill-4-market-failure-e9be1b69d2"]
 ---

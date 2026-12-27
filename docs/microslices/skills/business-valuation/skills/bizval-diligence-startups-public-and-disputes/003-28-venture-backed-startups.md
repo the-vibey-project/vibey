@@ -1,7 +1,7 @@
 ---
 id: skill-28-venture-backed-startups-a92bbae328
 purpose: 28 venture backed startups
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
+source: plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
 requires: ["skill-27-fraud-misrepresentation-and-protections-1d3084acaa"]
 links: ["skill-29-public-companies-financial-reporting-and-esops-6c110a98f0"]
 ---

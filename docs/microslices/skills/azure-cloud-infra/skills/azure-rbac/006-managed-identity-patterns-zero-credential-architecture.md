@@ -1,7 +1,7 @@
 ---
 id: skill-managed-identity-patterns-zero-credential-architecture-dea0a5c6f9
 purpose: managed identity patterns zero credential architecture
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-role-definition-structure-c18b99e499"]
 links: ["skill-github-actions-oidc-federation-recommended-no-stored-secrets-f82faa6f29"]
 ---

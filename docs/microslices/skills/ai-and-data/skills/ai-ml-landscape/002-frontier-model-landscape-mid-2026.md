@@ -1,7 +1,7 @@
 ---
 id: skill-frontier-model-landscape-mid-2026-e6270fd91a
 purpose: frontier model landscape mid 2026
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-the-three-layer-structure-of-ai-in-2026-275d9b5482"]
 links: ["skill-hosted-apis-vs-open-weights-decision-rule-1034e4ac4c"]
 ---

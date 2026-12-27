@@ -1,7 +1,7 @@
 ---
 id: skill-common-pci-dss-gaps-and-remediation-675dfd7df5
 purpose: common pci dss gaps and remediation
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-compensating-controls-31e133e42d"]
 links: ["skill-conversation-starters-for-pci-assessments-36f48359f8"]
 ---

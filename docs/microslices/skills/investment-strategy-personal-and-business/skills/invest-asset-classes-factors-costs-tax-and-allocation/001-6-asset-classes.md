@@ -1,7 +1,7 @@
 ---
 id: skill-6-asset-classes-01365b528f
 purpose: 6 asset classes
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-asset-classes-factors-costs-tax-and-allocation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-asset-classes-factors-costs-tax-and-allocation/SKILL.md
 requires: []
 links: ["skill-7-factors-7b2fd7e08c"]
 ---

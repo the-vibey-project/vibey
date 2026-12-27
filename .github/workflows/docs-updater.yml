@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install the repository-owned tooling
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e .
       - name: Run every declared generator
         run: |
           set -euo pipefail
@@ -61,13 +61,14 @@ jobs:
       - name: Prove the pages still hold
         run: |
           set -euo pipefail
+          python scripts/paper_releases.py check
           python scripts/paper_figures.py --check
           python scripts/llms_txt.py --check
           python scripts/continuation_prompts.py check
       # upload-artifact stores files relative to the paths' deepest common directory, so the
       # download in `act` goes to the same place it came from (tests/meta/test_workflow_artifacts.py).
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: docs-updater
           path: ${{ runner.temp }}/out/
@@ -83,7 +84,7 @@ jobs:
       actions: write
     steps:
       - name: Take the patch
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: docs-updater
           path: ${{ runner.temp }}/out/

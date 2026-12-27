@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-065e09cd61
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
 requires: ["skill-25-what-s-live-checked-august-2026-95cd586982"]
 links: ["skill-27-numbers-b27dd0ed80"]
 ---

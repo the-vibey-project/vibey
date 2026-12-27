@@ -1,7 +1,7 @@
 ---
 id: skill-part-15-agentic-execution-protocol-9-steps-ae97cf7181
 purpose: part 15 agentic execution protocol 9 steps
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-14-ai-self-governance-89f0b0cc43"]
 links: ["skill-part-16-definition-of-done-d3955a0697"]
 ---

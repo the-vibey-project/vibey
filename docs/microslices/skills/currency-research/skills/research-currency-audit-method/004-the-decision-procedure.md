@@ -1,7 +1,7 @@
 ---
 id: skill-the-decision-procedure-9c3879bc89
 purpose: the decision procedure
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-currency-audit-method/SKILL.md
+source: plugins/currency-research/skills/research-currency-audit-method/SKILL.md
 requires: ["skill-what-counts-as-a-finding-e29459d6e8"]
 links: ["skill-scoping-a-run-50588e8e57"]
 ---

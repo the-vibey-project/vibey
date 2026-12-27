@@ -1,7 +1,7 @@
 ---
 id: skill-2-soil-land-and-fertility-8bdc0b15c9
 purpose: 2 soil land and fertility
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-1-the-farm-as-an-agroecosystem-52904814d6"]
 links: ["skill-3-crops-and-plant-production-4f5a72513a"]
 ---

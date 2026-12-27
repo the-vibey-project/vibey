@@ -1,7 +1,7 @@
 ---
 id: skill-9-classical-computer-vision-35e5debbe6
 purpose: 9 classical computer vision
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-image-formation-classical-vision-and-geometry/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-image-formation-classical-vision-and-geometry/SKILL.md
 requires: ["skill-8-image-formation-and-calibration-ea1be9776e"]
 links: ["skill-10-multiple-view-geometry-e360b169a5"]
 ---

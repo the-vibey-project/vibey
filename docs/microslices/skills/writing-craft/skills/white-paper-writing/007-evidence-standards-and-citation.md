@@ -1,7 +1,7 @@
 ---
 id: skill-evidence-standards-and-citation-538cc9f4dc
 purpose: evidence standards and citation
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-academic-white-paper-structure-working-paper-technical-report-3b402eda96"]
 links: ["skill-narrative-arc-the-story-beneath-the-structure-82b472e476"]
 ---

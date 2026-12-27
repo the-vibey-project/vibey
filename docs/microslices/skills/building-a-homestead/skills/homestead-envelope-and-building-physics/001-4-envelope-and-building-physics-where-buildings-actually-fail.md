@@ -1,7 +1,7 @@
 ---
 id: skill-4-envelope-and-building-physics-where-buildings-actually-fail-9c2c5ee806
 purpose: 4 envelope and building physics where buildings actually fail
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-envelope-and-building-physics/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-envelope-and-building-physics/SKILL.md
 requires: []
 links: ["skill-5-materials-in-construction-7b804cad89"]
 ---

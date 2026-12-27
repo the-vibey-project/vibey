@@ -1,7 +1,7 @@
 ---
 id: skill-17-quick-reference-a25bd2d8a3
 purpose: 17 quick reference
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-reference/SKILL.md
+source: plugins/power-engineering/skills/power-reference/SKILL.md
 requires: ["skill-16-books-f91124d028"]
 links: ["skill-18-method-ee087900f4"]
 ---

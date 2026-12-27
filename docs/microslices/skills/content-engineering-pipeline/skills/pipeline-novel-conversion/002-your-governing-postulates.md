@@ -1,7 +1,7 @@
 ---
 id: skill-your-governing-postulates-13259e927b
 purpose: your governing postulates
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-content-engineering-pipeline-phases-6-and-7-62ebf60632"]
 links: ["skill-the-conversion-rationale-87a6fb48dc"]
 ---

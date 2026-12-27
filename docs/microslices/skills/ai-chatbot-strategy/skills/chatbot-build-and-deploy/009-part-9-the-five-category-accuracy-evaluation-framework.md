@@ -1,7 +1,7 @@
 ---
 id: skill-part-9-the-five-category-accuracy-evaluation-framework-1374ec35bb
 purpose: part 9 the five category accuracy evaluation framework
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-8-data-privacy-and-security-architecture-632bc63def"]
 links: ["skill-part-10-organizational-readiness-0e3b24512c"]
 ---

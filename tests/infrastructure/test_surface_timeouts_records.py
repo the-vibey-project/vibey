@@ -15,11 +15,13 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
-from vibey.infrastructure.docs.bookstack import BookStackDocsAdapter
-from vibey.infrastructure.secrets.openbao import OpenBaoSecretsAdapter
-from vibey.infrastructure.tracker.plane import PlaneTrackerAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
+from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
+    InfisicalConfigStoreAdapter,
+)
+from vibey.infrastructure.engine.services.open_bao_secrets_adapter import OpenBaoSecretsAdapter
+from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
 
 
 class _Response:
@@ -112,8 +114,8 @@ def test_each_adapter_defaults_to_the_surface_timeout(name: str) -> None:
     adapter_type, args, bodies, exercise = CASES[name]
     opener = _RecordingOpener(*bodies)
     asyncio.run(exercise(adapter_type(**args, opener=opener)))
-    assert opener.timeouts == [DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS] * 2
+    assert opener.timeouts == [Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS] * 2
 
 
 def test_the_default_bound_is_finite_and_positive() -> None:
-    assert 0 < DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS < float("inf")
+    assert 0 < Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS < float("inf")

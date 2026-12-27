@@ -4,7 +4,7 @@ feat(config): [loop_services] declares the two loops, their seats and their capa
 ADR-0046 lane L10 (slug `loops-config-loop-services`).
 
 ## Why
-Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) runs **exactly two loops**,
+Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) runs **exactly two loops**,
 "a single instance per model", and "Throughput is raised by giving the one instance more
 capacity, never by starting another". 12.c (`doctrines.md:455`) makes every tunable a key.
 Draft ADR-0046 §3, §4, §6 and §11 (`specs/ADR-two-loops.md`) name those keys: capacity,

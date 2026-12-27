@@ -1,7 +1,7 @@
 ---
 id: skill-19-jet-lag-f5fd37ad8a
 purpose: 19 jet lag
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
 requires: ["skill-18-packing-2e3ca28ccb"]
 links: ["skill-20-connectivity-and-navigation-a4674b7231"]
 ---

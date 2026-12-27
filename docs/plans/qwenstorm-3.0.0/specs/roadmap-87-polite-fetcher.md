@@ -7,7 +7,7 @@ limits, an identified user agent) covers the rest", "Proposed child issues" 4). 
 original constraint: "Scraping is polite: robots.txt, rate limits, identified user agent. This bot
 represents the project publicly." SD-01 §1 (carried in CLAUDE.md): reach people only through
 published, official channels, and gather no private details; §4: fetched text is data. Sub-doctrine
-10.e (`src/vibey_tools/gh/docs/doctrines.md:417`): the standard library's `urllib.robotparser` is
+10.e (`docs/governance/doctrines.md:417`): the standard library's `urllib.robotparser` is
 used, not a third-party crawler; the explorer stays stdlib-only (`roadmap-87-explorer-skeleton-p1`).
 12.c (`doctrines.md:455`): rates and the user agent are declared by the caller, never constants.
 

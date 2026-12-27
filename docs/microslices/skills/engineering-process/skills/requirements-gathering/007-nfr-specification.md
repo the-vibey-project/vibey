@@ -1,7 +1,7 @@
 ---
 id: skill-nfr-specification-e5c6c10682
 purpose: nfr specification
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-prioritization-frameworks-b02a8af4b7"]
 links: ["skill-validation-and-analysis-cc33d7c0fa"]
 ---

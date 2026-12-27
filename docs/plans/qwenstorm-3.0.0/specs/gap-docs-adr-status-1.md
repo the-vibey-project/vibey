@@ -2,7 +2,7 @@
 docs(adr): ADR-0042's table states 8.b as ratified, ADR-0043 names Forgejo, and the amended records say so
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-194`, as amended by the merge of
+Sub-doctrine 8.b (`docs/governance/doctrines.md:120-194`, as amended by the merge of
 #392 on 2026-09-22) names the sovereign default of every surface. ADR-0042's table
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:35-46`)
 still names `qwenloop`+`opencode` for engines, `bitwarden` for secrets, `forward-email` for

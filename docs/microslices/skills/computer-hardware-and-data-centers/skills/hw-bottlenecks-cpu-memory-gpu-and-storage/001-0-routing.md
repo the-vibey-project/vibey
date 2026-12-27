@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-da43b3b0b4
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
 requires: []
 links: ["skill-1-where-the-bottleneck-actually-lives-99d9be43b9"]
 ---

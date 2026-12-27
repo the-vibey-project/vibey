@@ -160,12 +160,14 @@ class ReviewedGrant:
             root = Path(tmp)
             config = self._load_at(sha, root)
             approval = config.unattended_approval
-            from vibey_gh.config import expand_authors
+            from vibey.infrastructure.gh.services.infrastructure_gh_config import (
+                InfrastructureGhConfig,
+            )
 
             # Read whether or not the approver's grant is `enabled`: that switch arms a
             # delegated APPROVER, and the storm is a different actor asking the same question
             # -- whose words may direct an unattended run. An empty list admits nobody.
-            authors = tuple(expand_authors(tuple(approval.authors), root))
+            authors = tuple(InfrastructureGhConfig.expand_authors(tuple(approval.authors), root))
         owner = (config.owner,) if config.owner else ()
         curators = tuple(dict.fromkeys((*config.trusted_authors, *owner)))
         return Grant(f"{ref}@{sha[:12]}", authors, tuple(approval.forbidden_paths), curators)
@@ -173,7 +175,7 @@ class ReviewedGrant:
     def forbidden_touched(self, paths: Iterable[str]) -> tuple[str, ...]:
         """Matched by vibey-gh's own `ProtectedPathsGuard`, not a second matcher (10.e)."""
         patterns = self.read().forbidden_paths
-        from vibey_gh.protected_paths import ProtectedPathsGuard
+        from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
 
         return ProtectedPathsGuard().touched(patterns, paths)
 
@@ -201,13 +203,14 @@ class ReviewedGrant:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(self._git("show", f"{ref}:{name}"), encoding="utf-8")
         # The repository's own vibey-gh, stdlib-only as it is (ADR-0017): the parser that
-        # ships beside the configuration it parses, as qwenlane reads qwenloop from the tree.
-        source = self.repo / "src/vibey_tools/gh"
+        # ships beside the configuration it parses, as qwenlane reads qwenloop from the tree
+        # (the one `vibey` package under src/).
+        source = self.repo / "src"
         if source.is_dir() and str(source) not in sys.path:
             sys.path.insert(0, str(source))
-        from vibey_gh.config import load_config
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-        return load_config(scratch)
+        return InfrastructureGhConfig.load_config(scratch)
 
 
 class GhForge:
@@ -402,9 +405,9 @@ class IssueGate:
             if not isinstance(name, str):
                 return "a label event names no label", ()
             applied[name] = self._login(node.get("actor"))
-        from vibey_gh.config import normalise_actor
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-        trusted = {normalise_actor(login) for login in allowed}
+        trusted = {InfrastructureGhConfig.normalise_actor(login) for login in allowed}
         actors: list[str] = []
         for name in labels:
             if name not in applied:
@@ -413,7 +416,7 @@ class IssueGate:
             if who is None:
                 return f"{name} was applied by an account the forge could not name", tuple(actors)
             actors.append(who)
-            if normalise_actor(who) not in trusted:
+            if InfrastructureGhConfig.normalise_actor(who) not in trusted:
                 return (
                     f"{name} was applied by {who}, who is not a curator "
                     "([merge_train] trusted_authors or owner)",

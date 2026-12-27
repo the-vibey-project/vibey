@@ -1,7 +1,7 @@
 ---
 id: skill-9-chords-5e915b6380
 purpose: 9 chords
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-pitch-scales-rhythm-timbre-and-chords/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-pitch-scales-rhythm-timbre-and-chords/SKILL.md
 requires: ["skill-8-timbre-07feac625e"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-aerodynamic-loads-and-thin-walled-structures-06799f35c8
 purpose: 13 aerodynamic loads and thin walled structures
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
 requires: ["skill-12-the-ascent-trajectory-and-the-v-budget-eadd2b2c32"]
 links: ["skill-14-guidance-and-control-c3e724f2f2"]
 ---

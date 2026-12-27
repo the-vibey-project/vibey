@@ -1,7 +1,7 @@
 ---
 id: skill-5-scaling-and-what-ended-507ff30d91
 purpose: 5 scaling and what ended
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
 requires: ["skill-4-the-mosfet-f091f95f35"]
 links: []
 ---

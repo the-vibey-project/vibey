@@ -1,7 +1,7 @@
 ---
 id: skill-12-privacy-and-data-ed5850248d
 purpose: 12 privacy and data
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
+source: plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
 requires: ["skill-11-analytics-and-experimentation-a02ce4fbf8"]
 links: ["skill-13-your-own-presence-as-a-developer-b6dbd8a998"]
 ---

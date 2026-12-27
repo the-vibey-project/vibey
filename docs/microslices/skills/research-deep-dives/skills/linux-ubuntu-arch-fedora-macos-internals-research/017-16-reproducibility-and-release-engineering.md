@@ -1,7 +1,7 @@
 ---
 id: skill-16-reproducibility-and-release-engineering-0d47221884
 purpose: 16 reproducibility and release engineering
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-15-programming-workflows-521e5ba9a5"]
 links: ["skill-17-progressive-curriculum-1f8a6eac31"]
 ---

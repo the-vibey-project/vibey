@@ -1,7 +1,7 @@
 ---
 id: skill-8-power-fbfe972514
 purpose: 8 power
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-semiconductors-op-amps-logic-and-power/SKILL.md
+source: plugins/electrical-engineering/skills/ee-semiconductors-op-amps-logic-and-power/SKILL.md
 requires: ["skill-7-digital-logic-and-interfacing-655dbae1c7"]
 links: []
 ---

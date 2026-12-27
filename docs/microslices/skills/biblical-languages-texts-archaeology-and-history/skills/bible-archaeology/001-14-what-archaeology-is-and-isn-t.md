@@ -1,7 +1,7 @@
 ---
 id: skill-14-what-archaeology-is-and-isn-t-a4cdae8632
 purpose: 14 what archaeology is and isn t
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: []
 links: ["skill-15-a-short-history-of-biblical-archaeology-3d39f599bd"]
 ---

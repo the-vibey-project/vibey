@@ -1,7 +1,7 @@
 ---
 id: skill-11-alerting-cb1cafe075
 purpose: 11 alerting
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-dashboard-design-charts-and-alerting/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-dashboard-design-charts-and-alerting/SKILL.md
 requires: ["skill-10-chart-selection-03668a9586"]
 links: []
 ---

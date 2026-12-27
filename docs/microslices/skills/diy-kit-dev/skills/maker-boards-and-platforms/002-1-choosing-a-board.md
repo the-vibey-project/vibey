@@ -1,7 +1,7 @@
 ---
 id: skill-1-choosing-a-board-a7236d8886
 purpose: 1 choosing a board
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
 requires: ["skill-0-routing-de627438fa"]
 links: ["skill-2-raspberry-pi-d5935d95f7"]
 ---

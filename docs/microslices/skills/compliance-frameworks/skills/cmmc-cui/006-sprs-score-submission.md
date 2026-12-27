@@ -1,7 +1,7 @@
 ---
 id: skill-sprs-score-submission-e7ddd5f015
 purpose: sprs score submission
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-key-dfars-clauses-c2008028b0"]
 links: ["skill-cybersecurity-incident-disclosure-framework-674b15fdab"]
 ---

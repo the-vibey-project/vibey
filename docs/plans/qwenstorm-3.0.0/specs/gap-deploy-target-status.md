@@ -1,10 +1,14 @@
 ## Title
 feat(cli): vibey deploy status names the project's deploy target, and says when a paid declaration resolved it
 
+> **Interim ruling (operator, 2026-12-26):** until an AWS deployment adapter exists, the default
+> paid cloud is **Azure** (`azure`). Where this spec says `aws` or `AWS` for that default, read
+> Azure; the change that delivers the AWS adapter returns it to AWS (sub-doctrine 8.b).
+
 ## Why
 ADR-0042 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:108-109`)
 says a paid platform "can never arrive silently". Sub-doctrine 8.b's paid defaults
-(`src/vibey_tools/gh/docs/doctrines.md:188-194` at `d3b4a388`) resolve `[deploy] target = "paid"`
+(`docs/governance/doctrines.md:188-194` at `d3b4a388`) resolve `[deploy] target = "paid"`
 to AWS (lane `gap-deploy-target-paid`), and gap C2 (`issue-audit/gaps.md:189-200`) asks that the
 resolved value be written into status output "so the declaration is visible". Today
 `vibey deploy status` (`src/vibey/cli/main.py:965-1008`) prints project, phase, cycle and endpoint,

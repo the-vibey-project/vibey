@@ -2,7 +2,7 @@
 feat(measure): RabbitMQ queue depth is sampled from the broker for the dead-letter queue and every declared queue
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) measures every queue, and 8.c
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) measures every queue, and 8.c
 puts both rotation layers on RabbitMQ (ADR-0046 §3). The job rows stay in PostgreSQL under either
 backend and are measured by `gap-measure-queue-sampler`; what the broker holds is not: its
 dead-letter queue, loop seats (ADR-0046 §4), surface lanes (ADR-0047) and the test harness queue

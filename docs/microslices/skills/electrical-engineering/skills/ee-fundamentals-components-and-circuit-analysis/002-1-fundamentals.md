@@ -1,7 +1,7 @@
 ---
 id: skill-1-fundamentals-01b33fcac1
 purpose: 1 fundamentals
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-fundamentals-components-and-circuit-analysis/SKILL.md
+source: plugins/electrical-engineering/skills/ee-fundamentals-components-and-circuit-analysis/SKILL.md
 requires: ["skill-0-routing-fab00ef62d"]
 links: ["skill-2-real-components-313b1689b7"]
 ---

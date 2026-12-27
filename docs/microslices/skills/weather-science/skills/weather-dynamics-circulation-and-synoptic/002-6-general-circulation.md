@@ -1,7 +1,7 @@
 ---
 id: skill-6-general-circulation-fd2200e57a
 purpose: 6 general circulation
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-dynamics-circulation-and-synoptic/SKILL.md
+source: plugins/weather-science/skills/weather-dynamics-circulation-and-synoptic/SKILL.md
 requires: ["skill-5-dynamics-the-balances-61b91f6ba7"]
 links: ["skill-7-synoptic-meteorology-7d5cf1c6ae"]
 ---

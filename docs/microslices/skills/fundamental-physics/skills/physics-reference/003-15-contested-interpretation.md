@@ -1,7 +1,7 @@
 ---
 id: skill-15-contested-interpretation-0bf6eb8ec9
 purpose: 15 contested interpretation
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-14-misconceptions-5ff0f252a2"]
 links: ["skill-16-contested-physics-aa112fab7b"]
 ---

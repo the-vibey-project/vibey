@@ -1,7 +1,7 @@
 ---
 id: skill-10-strings-and-text-3706ed1403
 purpose: 10 strings and text
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-core-algorithms/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-core-algorithms/SKILL.md
 requires: ["skill-9-graphs-501de76684"]
 links: ["skill-11-dynamic-programming-greedy-and-amortization-931fdeef9d"]
 ---

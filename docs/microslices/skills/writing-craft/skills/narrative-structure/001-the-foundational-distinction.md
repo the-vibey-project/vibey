@@ -1,7 +1,7 @@
 ---
 id: skill-the-foundational-distinction-c67bae627f
 purpose: the foundational distinction
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: []
 links: ["skill-campbell-s-17-stages-the-psychological-grammar-46420eb22e"]
 ---

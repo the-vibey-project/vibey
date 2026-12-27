@@ -1,7 +1,7 @@
 ---
 id: skill-part-5-budgets-roadmap-deadlines-scams-and-free-help-68c92a4cd5
 purpose: part 5 budgets roadmap deadlines scams and free help
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-budgets-deadlines-scams-and-free-help/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-budgets-deadlines-scams-and-free-help/SKILL.md
 requires: []
 links: []
 ---

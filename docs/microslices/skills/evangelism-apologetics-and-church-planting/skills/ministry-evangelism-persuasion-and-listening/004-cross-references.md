@@ -1,7 +1,7 @@
 ---
 id: skill-cross-references-2808e93b20
 purpose: cross references
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-persuasion-and-listening/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-persuasion-and-listening/SKILL.md
 requires: ["skill-2-listening-earning-the-right-to-be-heard-and-spiritual-conversations-8db2d214be"]
 links: []
 ---

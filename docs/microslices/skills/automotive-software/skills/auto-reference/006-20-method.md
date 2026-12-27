@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-3e9d0a9702
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-reference/SKILL.md
+source: plugins/automotive-software/skills/auto-reference/SKILL.md
 requires: ["skill-19-quick-reference-a6fd17f4a8"]
 links: []
 ---

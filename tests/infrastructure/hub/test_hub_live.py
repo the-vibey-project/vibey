@@ -26,19 +26,24 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HubPrincipal
-from vibey.bootstrap import build_app, database_url, migrations_dir
-from vibey.domain.errors import UnknownLane, UnknownProject
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.hub import app as app_module
-from vibey.infrastructure.hub.app import LIVE_PAGE, POLICY_VIOLATION, HubAppFactory
-from vibey.infrastructure.hub.authenticator import HubRequest
-from vibey.infrastructure.hub.interfaces.live_interface import LedgerAnnouncementsInterface
-from vibey.infrastructure.hub.lanes import LaneEngine, LaneScanner
-from vibey.infrastructure.hub.live import LedgerAnnouncements
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_lane import UnknownLane
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.engine_app import EngineApp
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.lane_scanner import LaneScanner
+from vibey.infrastructure.engine.controllers.ledger_announcements import LedgerAnnouncements
+from vibey.infrastructure.engine.models.lane_engine import LaneEngine
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.services.interfaces.ledger_announcements_interface import (
+    LedgerAnnouncementsInterface,
+)
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 HOST = "127.0.0.1:8765"
@@ -103,7 +108,7 @@ def _app(service: Pages, auth: Toggle) -> FastAPI:
     return HubAppFactory().build(
         service,  # type: ignore[arg-type]
         authenticator=auth,
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=ready,
         live=Wakes(),
     )
@@ -135,14 +140,14 @@ def test_a_socket_that_is_not_admitted_is_closed_before_it_opens(headers: dict[s
         client.websocket_connect(f"/api/v1/projects/{PID}/live", headers=headers) as socket,
     ):
         socket.receive_json()
-    assert closed.value.code == POLICY_VIOLATION
+    assert closed.value.code == EngineApp.POLICY_VIOLATION
 
 
 def test_a_feed_pages_until_caught_up_then_waits_and_heartbeats(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(app_module, "HEARTBEAT_SECONDS", 0.01)
-    service = Pages([_page(6, LIVE_PAGE), _page(6 + LIVE_PAGE, 2)])
+    monkeypatch.setattr(EngineApp, "HEARTBEAT_SECONDS", 0.01)
+    service = Pages([_page(6, EngineApp.LIVE_PAGE), _page(6 + EngineApp.LIVE_PAGE, 2)])
     client = TestClient(_app(service, Toggle()), base_url=f"http://{HOST}")
     headers = {**OK, "origin": f"http://{HOST}"}
     with client.websocket_connect(
@@ -150,16 +155,16 @@ def test_a_feed_pages_until_caught_up_then_waits_and_heartbeats(
     ) as socket:
         first, second = socket.receive_json(), socket.receive_json()
         heartbeat = socket.receive_json()
-    assert len(first["events"]) == LIVE_PAGE and len(second["events"]) == 2
-    assert heartbeat == {"heartbeat": 5 + LIVE_PAGE + 2}
+    assert len(first["events"]) == EngineApp.LIVE_PAGE and len(second["events"]) == 2
+    assert heartbeat == {"heartbeat": 5 + EngineApp.LIVE_PAGE + 2}
     # Resumed from positions only: 5, then the last seq of each page.
-    assert service.asked[:3] == [5, 5 + LIVE_PAGE, 5 + LIVE_PAGE + 2]
+    assert service.asked[:3] == [5, 5 + EngineApp.LIVE_PAGE, 5 + EngineApp.LIVE_PAGE + 2]
 
 
 def test_a_principal_revoked_mid_feed_is_cut_off_at_the_next_page(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(app_module, "HEARTBEAT_SECONDS", 0.01)
+    monkeypatch.setattr(EngineApp, "HEARTBEAT_SECONDS", 0.01)
     auth = Toggle()
     service = Pages([_page(1, 1)])
     client = TestClient(_app(service, auth), base_url=f"http://{HOST}")
@@ -171,7 +176,7 @@ def test_a_principal_revoked_mid_feed_is_cut_off_at_the_next_page(
         auth.revoked = True
         for _ in range(100):  # heartbeats already in flight, then the close
             socket.receive_json()
-    assert closed.value.code == POLICY_VIOLATION
+    assert closed.value.code == EngineApp.POLICY_VIOLATION
 
 
 def test_a_project_that_does_not_exist_closes_the_feed() -> None:
@@ -183,11 +188,11 @@ def test_a_project_that_does_not_exist_closes_the_feed() -> None:
         client.websocket_connect(f"/api/v1/projects/{PID}/live", headers=OK) as socket,
     ):
         socket.receive_json()
-    assert closed.value.code == POLICY_VIOLATION
+    assert closed.value.code == EngineApp.POLICY_VIOLATION
 
 
 def test_a_lane_feed_sends_new_lines_by_offset(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(app_module, "LANE_POLL_SECONDS", 0.0)
+    monkeypatch.setattr(EngineApp, "LANE_POLL_SECONDS", 0.0)
     service = Pages(
         [
             {"offset": 10, "lines": ["a"]},
@@ -205,7 +210,7 @@ def test_a_lane_feed_sends_new_lines_by_offset(monkeypatch: pytest.MonkeyPatch) 
 def test_a_lane_feed_is_refused_for_an_unknown_lane_a_revoked_or_unadmitted_caller(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(app_module, "LANE_POLL_SECONDS", 0.0)
+    monkeypatch.setattr(EngineApp, "LANE_POLL_SECONDS", 0.0)
     client = TestClient(
         _app(Pages([], raises=UnknownLane("x")), Toggle()), base_url=f"http://{HOST}"
     )
@@ -214,13 +219,13 @@ def test_a_lane_feed_is_refused_for_an_unknown_lane_a_revoked_or_unadmitted_call
         client.websocket_connect("/api/v1/lanes/live?path=/x", headers=OK) as socket,
     ):
         socket.receive_json()
-    assert unknown.value.code == POLICY_VIOLATION
+    assert unknown.value.code == EngineApp.POLICY_VIOLATION
     with (
         pytest.raises(WebSocketDisconnect) as anonymous,
         client.websocket_connect("/api/v1/lanes/live?path=/x", headers={"host": HOST}) as socket,
     ):
         socket.receive_json()
-    assert anonymous.value.code == POLICY_VIOLATION
+    assert anonymous.value.code == EngineApp.POLICY_VIOLATION
     auth = Toggle()
     live = TestClient(_app(Pages([{"offset": 1, "lines": ["a"]}]), auth), base_url=f"http://{HOST}")
     with (
@@ -230,7 +235,7 @@ def test_a_lane_feed_is_refused_for_an_unknown_lane_a_revoked_or_unadmitted_call
         socket.receive_json()
         auth.revoked = True
         socket.receive_json()
-    assert revoked.value.code == POLICY_VIOLATION
+    assert revoked.value.code == EngineApp.POLICY_VIOLATION
 
 
 # --- lanes by byte offset ---------------------------------------------------------------
@@ -328,18 +333,20 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
         await conn.execute("CREATE SCHEMA public")
     finally:
         await conn.close()
-    await TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
 
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_an_append_wakes_its_projects_feeds_and_no_others(tmp_path: Path) -> None:
-    announcements = LedgerAnnouncements(lambda: asyncpg.connect(database_url()))
+    announcements = LedgerAnnouncements(lambda: asyncpg.connect(BootstrapSupport.database_url()))
     await announcements.stop()  # nothing to stop yet
     await announcements.start()
     try:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.create("live", tmp_path, max_cycles=1, config={})
             other = uuid4()
             with (

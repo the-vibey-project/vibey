@@ -1,7 +1,7 @@
 ---
 id: skill-10-observability-and-performance-603b4f80c2
 purpose: 10 observability and performance
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
 requires: []
 links: ["skill-11-troubleshooting-methodology-97d77938b6"]
 ---

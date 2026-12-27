@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-prime-directive-before-writing-any-code-46114d242e
 purpose: part 2 prime directive before writing any code
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-1-the-three-laws-precedence-order-never-invert-1010e48e8e"]
 links: ["skill-part-3-eight-inviolable-security-principles-saltzer-schroeder-zero-trust-dae7dda65c"]
 ---

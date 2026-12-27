@@ -10,16 +10,20 @@ from uuid import UUID
 
 import asyncpg
 import pytest
+from sqlalchemy.ext.asyncio import AsyncConnection
 
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.worker import Success
-from vibey.domain.effort import Effort
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
-from vibey.domain.plan import VerificationSpec, WorkItem
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 LEASE = timedelta(seconds=30)
 
@@ -87,7 +91,7 @@ class DyingJobRepository(PostgresJobRepository):
 
     async def _enqueue_on(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         request: EnqueueRequest,
         enqueued: Mapping[tuple[UUID, str], UUID],
     ) -> JobRecord:
@@ -104,7 +108,7 @@ async def _claimed_decompose_job(repo: PostgresJobRepository, project_id: UUID) 
             cycle=1,
             phase=Phase.BUILD,
             kind="build.decompose",
-            idempotency_key=idempotency_key(project_id, 1, "build.decompose", "entry"),
+            idempotency_key=Job.idempotency_key(project_id, 1, "build.decompose", "entry"),
         )
     )
     job = await repo.claim(project_id, owner="worker-1", lease=LEASE)

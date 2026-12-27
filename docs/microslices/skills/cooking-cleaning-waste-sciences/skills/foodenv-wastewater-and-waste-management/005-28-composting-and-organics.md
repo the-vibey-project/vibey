@@ -1,7 +1,7 @@
 ---
 id: skill-28-composting-and-organics-0aac2f94ca
 purpose: 28 composting and organics
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
 requires: ["skill-27-recycling-honestly-9b14b55416"]
 links: []
 ---

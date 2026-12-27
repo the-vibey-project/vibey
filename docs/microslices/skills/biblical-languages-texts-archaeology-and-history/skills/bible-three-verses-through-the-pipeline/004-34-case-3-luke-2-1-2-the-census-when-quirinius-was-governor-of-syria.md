@@ -1,7 +1,7 @@
 ---
 id: skill-34-case-3-luke-2-1-2-the-census-when-quirinius-was-governor-of-syria-33add4d489
 purpose: 34 case 3 luke 2 1 2 the census when quirinius was governor of syria
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-three-verses-through-the-pipeline/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-three-verses-through-the-pipeline/SKILL.md
 requires: ["skill-33-case-2-deuteronomy-32-8-according-to-the-number-of-the-sons-of-a66ed34d1d"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-c9b3b74e88"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-a15f8a78af
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reference/SKILL.md
+source: plugins/family-and-community-building/skills/family-reference/SKILL.md
 requires: ["skill-28-quick-reference-1536489730"]
 links: []
 ---

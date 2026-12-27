@@ -47,7 +47,7 @@ def lane_with(tmp_path: Path, block: str) -> Path:
     """A lane whose spec carries `block` as its check block, and a tenant to cd into."""
     lane = tmp_path / "lane"
     (lane / ".qwenstorm").mkdir(parents=True)
-    (lane / "src/vibey_tools/gh").mkdir(parents=True)
+    (lane / "src/vibey/infrastructure/gh").mkdir(parents=True)
     (lane / ".qwenstorm/issue.md").write_text(
         f"# a lane\n\n## Checks the lane must run (all must pass)\n```bash\n{block}\n```\n",
         encoding="utf-8",
@@ -57,15 +57,15 @@ def lane_with(tmp_path: Path, block: str) -> Path:
 
 def test_cd_sets_the_directory_for_every_later_check(tmp_path: Path) -> None:
     """The reason this exists: a tenant's suite cannot run from the repository root."""
-    lane = lane_with(tmp_path, "cd src/vibey_tools/gh\npython -m pytest -q")
+    lane = lane_with(tmp_path, "cd src/vibey/infrastructure/gh\npython -m pytest -q")
     checks = lane_publish.checks_of(lane)
     assert [c.argv for c in checks] == [["python", "-m", "pytest", "-q"]]
-    assert checks[0].cwd == (lane / "src/vibey_tools/gh").resolve()
+    assert checks[0].cwd == (lane / "src/vibey/infrastructure/gh").resolve()
 
 
 def test_cd_back_out_of_a_tenant_returns_to_the_lane(tmp_path: Path) -> None:
-    """`cd ../../..` is how every tenant spec closes, and it must land on the lane root."""
-    lane = lane_with(tmp_path, "cd src/vibey_tools/gh\ncd ../../..\nruff check .")
+    """`cd ../../../..` is how every context spec closes, and it must land on the lane root."""
+    lane = lane_with(tmp_path, "cd src/vibey/infrastructure/gh\ncd ../../../..\nruff check .")
     checks = lane_publish.checks_of(lane)
     assert checks[0].cwd == lane.resolve()
 
@@ -93,13 +93,15 @@ def test_checks_before_a_bad_cd_are_still_kept(tmp_path: Path) -> None:
     assert [c.argv for c in checks] == [["ruff", "check", "."]]
 
 
-@pytest.mark.parametrize("note", ["(run in `src/vibey_tools/gh`)", "(in src/vibey_tools/gh)"])
+@pytest.mark.parametrize(
+    "note", ["(run in `src/vibey/infrastructure/gh`)", "(in src/vibey/infrastructure/gh)"]
+)
 def test_an_annotation_beats_the_running_directory(tmp_path: Path, note: str) -> None:
     """The line says where it runs; that is more specific than where the block had got to."""
     lane = lane_with(tmp_path, f"python -m pytest -q {note}")
     checks = lane_publish.checks_of(lane)
     assert checks[0].argv == ["python", "-m", "pytest", "-q"]
-    assert checks[0].cwd == (lane / "src/vibey_tools/gh").resolve()
+    assert checks[0].cwd == (lane / "src/vibey/infrastructure/gh").resolve()
 
 
 def test_a_comment_is_not_an_argument(tmp_path: Path) -> None:
@@ -126,9 +128,9 @@ def test_and_and_is_a_sequence_not_a_shell(tmp_path: Path) -> None:
 
 def test_a_chained_cd_is_scoped_to_its_own_line(tmp_path: Path) -> None:
     """`cd X && cmd` is the subshell idiom; treating it as persistent compounds the paths."""
-    lane = lane_with(tmp_path, "cd src/vibey_tools/gh && ruff check .\nmypy src")
+    lane = lane_with(tmp_path, "cd src/vibey/infrastructure/gh && ruff check .\nmypy src")
     checks = lane_publish.checks_of(lane)
-    assert checks[0].cwd == (lane / "src/vibey_tools/gh").resolve()
+    assert checks[0].cwd == (lane / "src/vibey/infrastructure/gh").resolve()
     assert checks[1].cwd == lane.resolve()
 
 
@@ -219,10 +221,12 @@ def test_a_subshell_line_is_a_check_scoped_to_its_own_directory(tmp_path: Path) 
     harness-T20a and T20c were reported READY having run `ruff` and nothing else; their
     tenant pytest, mypy, lint-imports and bandit were subshell lines and never ran.
     """
-    lane = lane_with(tmp_path, "(cd src/vibey_tools/gh && python -m pytest -q)\nruff check .")
+    lane = lane_with(
+        tmp_path, "(cd src/vibey/infrastructure/gh && python -m pytest -q)\nruff check ."
+    )
     checks = lane_publish.checks_of(lane)
     assert [c.argv for c in checks] == [["python", "-m", "pytest", "-q"], ["ruff", "check", "."]]
-    assert checks[0].cwd == (lane / "src/vibey_tools/gh").resolve()
+    assert checks[0].cwd == (lane / "src/vibey/infrastructure/gh").resolve()
     assert checks[1].cwd == lane.resolve(), "a subshell's `cd` must not outlive its line"
 
 
@@ -232,7 +236,7 @@ def test_an_export_inside_a_subshell_ends_with_it(tmp_path: Path) -> None:
 
 
 def test_a_subshell_keeps_a_parenthesis_that_was_quoted(tmp_path: Path) -> None:
-    lane = lane_with(tmp_path, '(cd src/vibey_tools/gh && python -c "print(1)")')
+    lane = lane_with(tmp_path, '(cd src/vibey/infrastructure/gh && python -c "print(1)")')
     assert [c.argv for c in lane_publish.checks_of(lane)] == [["python", "-c", "print(1)"]]
 
 
@@ -242,7 +246,7 @@ def test_a_subshell_with_no_cd_is_still_a_check(tmp_path: Path) -> None:
 
 
 def test_an_unclosed_subshell_is_reported_not_guessed(tmp_path: Path) -> None:
-    checks, dropped = parsed(tmp_path, "(cd src/vibey_tools/gh && ruff check .")
+    checks, dropped = parsed(tmp_path, "(cd src/vibey/infrastructure/gh && ruff check .")
     assert checks == []
     assert len(dropped) == 1 and "shell" in dropped[0][1]
 
@@ -272,11 +276,11 @@ def test_prose_after_an_indented_block_is_not_a_check(tmp_path: Path) -> None:
     """
     lane = tmp_path / "lane"
     (lane / ".qwenstorm").mkdir(parents=True)
-    (lane / "src/vibey_tools/gh").mkdir(parents=True)
+    (lane / "src/vibey/infrastructure/gh").mkdir(parents=True)
     spec = (
         "# a lane\n\n## Checks the lane must run (all must pass)\n"
         "    uv run ruff check .\n"
-        "    (cd src/vibey_tools/gh && uv run python -m pytest -q)\n"
+        "    (cd src/vibey/infrastructure/gh && uv run python -m pytest -q)\n"
         "The second command is the whole suite: the floor is enforced by the tenant's own\n"
         "pytest `addopts`, so a partial run needs `--no-cov`.\n\n## Out of scope\n- nothing\n"
     )

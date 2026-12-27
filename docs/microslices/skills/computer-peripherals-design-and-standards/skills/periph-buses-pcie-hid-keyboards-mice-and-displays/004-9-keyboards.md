@@ -1,7 +1,7 @@
 ---
 id: skill-9-keyboards-16c2ba5598
 purpose: 9 keyboards
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-buses-pcie-hid-keyboards-mice-and-displays/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-buses-pcie-hid-keyboards-mice-and-displays/SKILL.md
 requires: ["skill-8-hid-fa00d40792"]
 links: ["skill-10-mice-and-pointing-devices-7cb9241541"]
 ---

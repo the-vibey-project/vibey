@@ -1,7 +1,7 @@
 ---
 id: skill-sources-this-file-24b42e9848
 purpose: sources this file
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: ["skill-7-honest-verdict-1ba9b423e2"]
 links: []
 ---

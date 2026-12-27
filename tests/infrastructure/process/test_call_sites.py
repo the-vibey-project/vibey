@@ -14,11 +14,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.process import ProcessReaper
-from vibey.infrastructure.skills_context import compiler_from_config
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
+    VibeySkillsContextCompiler,
+)
 
 
 def test_the_gate_runner_reaps_with_gates_kill_grace_seconds() -> None:
@@ -32,8 +36,10 @@ def test_the_gate_runner_reaps_with_gates_kill_grace_seconds() -> None:
 
 
 def test_the_adapter_reaps_with_its_kill_grace_and_names_its_engine() -> None:
-    default = LoopProcessAdapter(descriptor=CLAUDELOOP)
-    configured = LoopProcessAdapter(descriptor=CLAUDELOOP, kill_grace_seconds=0.5)
+    default = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    configured = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, kill_grace_seconds=0.5
+    )
 
     assert isinstance(default._reaper, ProcessReaper)
     assert default._reaper.grace_seconds == 5.0
@@ -44,18 +50,22 @@ def test_the_adapter_reaps_with_its_kill_grace_and_names_its_engine() -> None:
 
 def test_an_adapter_with_a_grace_that_is_not_a_bound_fails_when_built() -> None:
     with pytest.raises(ValueError, match="kill grace must be a finite number"):
-        LoopProcessAdapter(descriptor=CLAUDELOOP, kill_grace_seconds=0)
+        LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, kill_grace_seconds=0)
 
 
 def test_the_reaper_does_not_change_how_adapters_compare() -> None:
-    assert LoopProcessAdapter(descriptor=CLAUDELOOP) == LoopProcessAdapter(descriptor=CLAUDELOOP)
+    assert LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP
+    ) == LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
 
 
 def test_the_skills_compiler_reaps_with_skills_context_kill_grace_seconds(
     tmp_path: Path,
 ) -> None:
-    default = compiler_from_config({"skills_context": {"mode": "shadow"}}, repo_path=tmp_path)
-    configured = compiler_from_config(
+    default = VibeySkillsContextCompiler.compiler_from_config(
+        {"skills_context": {"mode": "shadow"}}, repo_path=tmp_path
+    )
+    configured = VibeySkillsContextCompiler.compiler_from_config(
         {"skills_context": {"mode": "shadow", "kill_grace_seconds": 0.5}}, repo_path=tmp_path
     )
 
@@ -80,7 +90,7 @@ def test_a_malformed_skills_context_kill_grace_fails_when_the_worker_is_built(
     tmp_path: Path, value: object, message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        compiler_from_config(
+        VibeySkillsContextCompiler.compiler_from_config(
             {"skills_context": {"mode": "inject", "kill_grace_seconds": value}},
             repo_path=tmp_path,
         )

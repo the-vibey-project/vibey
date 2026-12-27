@@ -1,7 +1,7 @@
 ---
 id: skill-4-input-and-interaction-37a01a16df
 purpose: 4 input and interaction
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-interaction-layout-and-visual-design/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-interaction-layout-and-visual-design/SKILL.md
 requires: []
 links: ["skill-5-layout-responsiveness-and-adaptation-cfaf5d5ddd"]
 ---

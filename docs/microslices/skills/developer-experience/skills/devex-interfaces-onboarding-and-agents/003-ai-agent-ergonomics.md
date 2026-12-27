@@ -1,7 +1,7 @@
 ---
 id: skill-ai-agent-ergonomics-0c1fe09f24
 purpose: ai agent ergonomics
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-interfaces-onboarding-and-agents/SKILL.md
+source: plugins/developer-experience/skills/devex-interfaces-onboarding-and-agents/SKILL.md
 requires: ["skill-onboarding-and-open-source-contribution-8bad7cb779"]
 links: []
 ---

@@ -8,7 +8,6 @@ dead."""
 
 import asyncio
 import math
-import os
 import signal
 import sys
 from pathlib import Path
@@ -16,16 +15,20 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
+from tests.fakes.process import RecordingProcessGroupKiller
 from tests.infrastructure.process.escapes import (
     ESCAPE,
+    WAIT_HOLDS_THE_PIPES,
     alive,
     background_script,
     dead_within,
     read_pids,
     release,
 )
-from vibey.infrastructure.process import DEFAULT_KILL_GRACE_SECONDS, ProcessReaper
-from vibey.infrastructure.process.interfaces import ProcessReaperInterface
+from vibey.infrastructure.engine.services.interfaces.process_reaper_interface import (
+    ProcessReaperInterface,
+)
+from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
 
 
 async def _spawn(*argv: str) -> asyncio.subprocess.Process:
@@ -53,6 +56,27 @@ async def test_the_kill_reaches_the_whole_group_and_the_reap_completes(tmp_path:
     assert logs == []
 
 
+@pytest.mark.skipif(WAIT_HOLDS_THE_PIPES, reason="wait() stalls on held pipes before 3.13")
+async def test_an_escaped_child_holding_the_pipes_no_longer_stalls_the_reap(
+    tmp_path: Path,
+) -> None:
+    """From 3.13 `wait()` resolves when the process dies, whoever still holds its stdout: the reap
+    succeeds inside the grace and logs nothing."""
+    pidfile = tmp_path / "escape.pids"
+    process = await _spawn(sys.executable, "-c", ESCAPE, str(pidfile), "linger")
+    escaped, spawned = await read_pids(pidfile)
+    reaper = ProcessReaper(grace_seconds=0.2, event="probe_not_reaped")
+    try:
+        with capture_logs() as logs:
+            assert await reaper.kill_and_reap(process) is True
+        assert not logs
+        assert await dead_within(spawned, seconds=5)
+        assert alive(escaped)
+    finally:
+        await release(escaped)
+
+
+@pytest.mark.skipif(not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes from 3.13")
 async def test_an_escaped_child_holding_the_pipes_bounds_the_reap_and_logs_it(
     tmp_path: Path,
 ) -> None:
@@ -114,20 +138,14 @@ async def test_a_group_that_is_already_gone_is_not_an_error(tmp_path: Path) -> N
     ids=["ESRCH", "EPERM"],
 )
 async def test_esrch_and_eperm_from_the_kill_are_tolerated_and_the_reap_still_runs(
-    monkeypatch: pytest.MonkeyPatch, error: OSError
+    error: OSError,
 ) -> None:
-    killed: list[tuple[int, int]] = []
-
-    def refusing_killpg(pgid: int, sig: int) -> None:
-        killed.append((pgid, sig))
-        raise error
-
+    killer = RecordingProcessGroupKiller(refuse=error)
     process = await _spawn("/bin/sh", "-c", "sleep 0.1")
-    monkeypatch.setattr(os, "killpg", refusing_killpg)
 
-    reaped = await ProcessReaper(grace_seconds=5).kill_and_reap(process)
+    reaped = await ProcessReaper(grace_seconds=5, killer=killer).kill_and_reap(process)
 
-    assert killed == [(process.pid, signal.SIGKILL)]
+    assert killer.calls == [(process.pid, signal.SIGKILL)]
     # The kill was refused, so the process ran to its own end, and was reaped.
     assert reaped is True
     assert process.returncode == 0
@@ -148,6 +166,6 @@ def test_the_reaper_satisfies_its_interface_and_defaults_to_five_seconds() -> No
     reaper = ProcessReaper()
 
     assert isinstance(reaper, ProcessReaperInterface)
-    assert DEFAULT_KILL_GRACE_SECONDS == 5.0
+    assert ProcessReaper.DEFAULT_KILL_GRACE_SECONDS == 5.0
     assert reaper.grace_seconds == 5.0
     assert ProcessReaper(grace_seconds=2).grace_seconds == 2.0

@@ -1,7 +1,7 @@
 ---
 id: skill-aks-security-hardening-eccb2957dc
 purpose: aks security hardening
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-bicep-azure-native-alternative-c0f0d41e6d"]
 links: ["skill-node-pool-design-08e852584a"]
 ---

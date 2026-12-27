@@ -1,11 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.spec import (
-    AcceptanceCriterion,
-    Constraint,
-    ConstraintKind,
-    DesignSpec,
-    NonFunctionalRequirement,
-)
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.constraint import Constraint
+from vibey.domain.engine.models.constraint_kind import ConstraintKind
+from vibey.domain.engine.models.non_functional_requirement import NonFunctionalRequirement
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 def _spec(**overrides: object) -> DesignSpec:

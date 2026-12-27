@@ -10,8 +10,8 @@ skeleton (`src/vibey_tools/explorer`, pyproject, own gates per ADR-0022)"). Runb
 (`pyproject.toml:249-251`, `members = ["src/vibey_runners/*", "src/vibey_tools/*"]`), and
 `tests/meta/test_tools_matrix_covers_every_package.py:59-78` demands a `tools` CI row for every
 tenant with a pyproject and a `test`/`tests` directory (ADR-0022: every tenant keeps its own suite
-and gates). Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`): the explorer is family
-code, stdlib-only like vibey-gh (`src/vibey_tools/gh/pyproject.toml:28-30`), so it adds no
+and gates). Sub-doctrine 10.e (`docs/governance/doctrines.md:417`): the explorer is family
+code, stdlib-only like vibey-gh (`pyproject.toml:28-30`), so it adds no
 dependency. This lane creates the empty, gated tenant; shipping it inside the one `vibey`
 distribution (ADR-0037) is `roadmap-87-explorer-skeleton-p2`.
 
@@ -47,9 +47,9 @@ distribution (ADR-0037) is `roadmap-87-explorer-skeleton-p2`.
    strict = true
    packages = ["vibey_explorer"]
    ```
-   (`license = "MIT"` with no `license-files`, as `src/vibey_runners/qwen/pyproject.toml:11` does.)
+   (`license = "MIT"` with no `license-files`, as `pyproject.toml:11` does.)
 2. `src/vibey_tools/explorer/vibey_explorer/__init__.py`: the provenance header line (copied from
-   `src/vibey_tools/gh/vibey_gh/__init__.py:1`), then a docstring of 3–6 lines naming runbook 21's
+   `src/vibey/infrastructure/gh/__init__.py:1`), then a docstring of 3–6 lines naming runbook 21's
    two constraints (capability-first selection; an unsolicited PR spends someone else's time), then
    `__version__ = "0.1.0"`.
 3. `src/vibey_tools/explorer/vibey_explorer/py.typed` (empty).
@@ -71,7 +71,7 @@ distribution (ADR-0037) is `roadmap-87-explorer-skeleton-p2`.
                 install: 'pip install -e ".[dev]"', test: 'python -m pytest -q'}
    ```
    Match the surrounding indentation exactly.
-6. `deploy/docker/Dockerfile`: after `COPY src/vibey_tools/skills/pyproject.toml ./src/vibey_tools/skills/`
+6. `deploy/docker/Dockerfile`: after `COPY pyproject.toml ./src/vibey/infrastructure/skills/`
    (`Dockerfile:137`) add `COPY src/vibey_tools/explorer/pyproject.toml ./src/vibey_tools/explorer/`,
    and in the comment at `Dockerfile:118-120` change "the ten tenant manifests" to "the eleven tenant
    manifests" — uv's workspace glob requires the manifest of every member directory

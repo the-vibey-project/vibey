@@ -1,7 +1,7 @@
 ---
 id: skill-10-markets-and-dispatch-585a2594d2
 purpose: 10 markets and dispatch
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
+source: plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
 requires: ["skill-9-storage-527b705108"]
 links: ["skill-11-writing-grid-software-9ca191716a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-data-quality-aacb2108bb
 purpose: 9 data quality
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-scale-reliability-and-data-quality/SKILL.md
+source: plugins/web-scraping/skills/scraping-scale-reliability-and-data-quality/SKILL.md
 requires: ["skill-8-scale-and-reliability-6387646ed1"]
 links: ["skill-10-storage-and-operations-e9d31110c5"]
 ---

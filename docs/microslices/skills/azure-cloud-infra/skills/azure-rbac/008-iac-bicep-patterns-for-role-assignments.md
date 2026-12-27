@@ -1,7 +1,7 @@
 ---
 id: skill-iac-bicep-patterns-for-role-assignments-c10e66a27f
 purpose: iac bicep patterns for role assignments
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-github-actions-oidc-federation-recommended-no-stored-secrets-f82faa6f29"]
 links: ["skill-iac-terraform-patterns-1411762fb4"]
 ---

@@ -4,7 +4,7 @@
     python scripts/error_catalog.py render   # rewrite the page's GENERATED block
     python scripts/error_catalog.py check    # exit 1 if the page is out of step with the catalog
 
-The catalog (`src/vibey/cli/error_codes.toml`, declared in `scripts/error_catalog.toml`) is the
+The catalog (`src/vibey/cli/engine/error_codes.toml`, declared in `scripts/error_catalog.toml`) is the
 one source: `Error:` output names a code from it, `vibey explain` prints its entry, and this
 page lists the same entries, so the three cannot drift apart. `check` is the check that says
 out loud when the page was not regenerated (sub-doctrine 12.e).
@@ -26,8 +26,9 @@ except ModuleNotFoundError:  # Direct execution keeps the script directory on sy
         ErrorPageInterface,
     )
 
-from vibey.cli.error_catalog import ErrorCatalog
-from vibey.cli.interfaces.error_catalog_interface import ErrorCatalogInterface, ErrorEntry
+from vibey.cli.engine.models.error_entry import ErrorEntry
+from vibey.cli.engine.services.error_catalog import ErrorCatalog
+from vibey.cli.engine.services.interfaces.error_catalog_interface import ErrorCatalogInterface
 
 SCRIPT = "scripts/error_catalog.py"
 DEFAULT_CONFIG = "scripts/error_catalog.toml"

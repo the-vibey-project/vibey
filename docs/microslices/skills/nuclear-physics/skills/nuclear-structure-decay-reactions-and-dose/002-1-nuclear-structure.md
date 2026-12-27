@@ -1,7 +1,7 @@
 ---
 id: skill-1-nuclear-structure-1ac8c2ebd7
 purpose: 1 nuclear structure
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
 requires: ["skill-0-routing-899e554734"]
 links: ["skill-2-radioactive-decay-3427f46fb7"]
 ---

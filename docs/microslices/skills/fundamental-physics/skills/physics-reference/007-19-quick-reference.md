@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-afa00c3f9a
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-18-textbooks-9a4b2edbef"]
 links: ["skill-20-method-c7a2a16169"]
 ---

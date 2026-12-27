@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-legal-political-posture-verified-highlights-c8e61a34ef
 purpose: 3 the legal political posture verified highlights
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: ["skill-2-what-signal-the-organisation-is-and-what-it-costs-verified-78128f03fa"]
 links: ["skill-4-operator-perspective-there-is-no-signal-server-to-run-now-what-d6df0fdf73"]
 ---

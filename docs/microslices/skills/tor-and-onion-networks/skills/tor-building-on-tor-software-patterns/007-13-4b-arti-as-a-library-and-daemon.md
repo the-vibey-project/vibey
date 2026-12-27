@@ -1,7 +1,7 @@
 ---
 id: skill-13-4b-arti-as-a-library-and-daemon-9f9196c0d3
 purpose: 13 4b arti as a library and daemon
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
 requires: ["skill-13-4a-non-socks-apps-torsocks-and-its-honest-limits-c98f31be5b"]
 links: ["skill-13-4c-developing-against-a-test-network-chutney-51d284581b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-work-measurement-and-standard-work-9dbd0bcb3d
 purpose: 16 work measurement and standard work
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
 requires: ["skill-15-six-sigma-and-statistical-process-control-2127d6bdf2"]
 links: []
 ---

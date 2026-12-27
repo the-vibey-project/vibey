@@ -1,7 +1,7 @@
 ---
 id: skill-9-operating-communities-on-other-people-s-platforms-9db839c422
 purpose: 9 operating communities on other people s platforms
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-8-the-operations-checklist-matrix-flavoured-mostly-transferable-40fbd873bc"]
 links: ["skill-10-incident-playbooks-worth-pre-writing-571500c70f"]
 ---

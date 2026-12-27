@@ -1,7 +1,7 @@
 ---
 id: skill-12-free-energy-methods-ed4e55e806
 purpose: 12 free energy methods
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
 requires: ["skill-11-molecular-dynamics-705ed12bb0"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-documents-and-entry-823e329a7d
 purpose: 12 documents and entry
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-documents-insurance-health-safety-and-money/SKILL.md
 requires: []
 links: ["skill-13-travel-insurance-7c32995157"]
 ---

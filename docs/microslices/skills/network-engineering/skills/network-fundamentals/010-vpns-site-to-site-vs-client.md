@@ -1,7 +1,7 @@
 ---
 id: skill-vpns-site-to-site-vs-client-5b81299002
 purpose: vpns site to site vs client
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-network-devices-roles-and-layers-e7d53f5d8a"]
 links: ["skill-data-center-networking-spine-leaf-0f660a8c73"]
 ---

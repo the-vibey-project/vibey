@@ -1,8 +1,10 @@
 # 0044 — The job queue is a port: RabbitMQ dispatches by default, PostgreSQL stays selectable and stays the record, and every loop engine runs as a long-lived service
 
-**Status:** proposed · **Date:** 2026-09-22 · **Supersedes:** ADR-0002 (its queue-dispatch decision only; its record-store and ledger decisions are restated below and stand) · **Amends:** ADR-0025 (the autoscaling trigger), ADR-0009 (how an answer re-readies a parked job) · **Cites:** sub-doctrines 8.a, 8.b, 8.c, 9.b, 10.e, 10.f, 12.c · **Related:** ADR-0003, ADR-0004, ADR-0016, ADR-0017, ADR-0023, ADR-0024, ADR-0026, ADR-0029, ADR-0037, ADR-0038, ADR-0042, ADR-0043 · **Evidence:** `develop` at `d47c196d`, read 2026-09-22; every `file:line` below is at that commit; the canon is read at `472c5c6b`, the merge of #325 that ratified 8.c and amended 8.b
+**Status:** accepted — sub-doctrines 8.a, 8.b, 8.c, 9.b, 10.e, 10.f and 12.c, which it cites, are ratified · **Date:** 2026-09-22 · **Supersedes:** ADR-0002 (its queue-dispatch decision only; its record-store and ledger decisions are restated below and stand) · **Amends:** ADR-0025 (the autoscaling trigger), ADR-0009 (how an answer re-readies a parked job) · **Cites:** sub-doctrines 8.a, 8.b, 8.c, 9.b, 10.e, 10.f, 12.c · **Related:** ADR-0003, ADR-0004, ADR-0016, ADR-0017, ADR-0023, ADR-0024, ADR-0026, ADR-0029, ADR-0037, ADR-0038, ADR-0042, ADR-0043 · **Evidence:** `develop` at `d47c196d`, read 2026-09-22; every `file:line` below is at that commit; the canon is read at `472c5c6b`, the merge of #325 that ratified 8.c and amended 8.b
 
 **Superseded in part** by the change `feat(engines)!: remove the repealed opencodeloop engine` (2026-09-25): the `opencode` engine and its runner `opencodeloop` are deleted, so no `opencode` loop service exists; `qwenloop` is the one loop service enabled by default.
+
+**Amended** by [ADR-0139](0139-a-run-request-names-a-profile-the-loop-service-declares.md) (2026-12-27): a run request may name a profile the loop service declares, with a digest of what the project expects it to hold, and the path of the run's web token file. It still sets no environment.
 
 **Owes:** nothing new as conduct — this record is mechanism (ADR-0020), and the conduct
 it implements is ratified: sub-doctrine 8.c (every loop runs once, fed by a queue) and
@@ -200,7 +202,7 @@ forward-compatibility posture as vibey#287.
 
 ### 4. Dispatch lifecycle: a transactional outbox and a dispatch generation
 
-Migration `0014_job_dispatch.sql` adds `job.dispatch_seq bigint NOT NULL DEFAULT 0`
+Migration `0025_job_dispatch.sql` adds `job.dispatch_seq bigint NOT NULL DEFAULT 0`
 and `job.dispatched_at timestamptz`, and creates `job_outbox`. That table has the
 shape of the family's outbox (`vibey_bootstrap/db/outbox.py:31-42`) plus a
 `claimed_at` column. `dispatch_seq` is a **dispatch generation**. A value of 0 means
@@ -489,7 +491,7 @@ matches its own term. Multi-node clusters should use `ReadWriteMany`.
 
 ### 14. Where the code lives, and the new dependency
 
-Family first (10.e). `src/vibey_tools/bootstrap` has **no AMQP client**. It does have
+Family first (10.e). `src/vibey/infrastructure/bootstrap` has **no AMQP client**. It does have
 five things this design uses:
 
 - the Service Bus settle vocabulary: complete, abandon, dead-letter, classified by

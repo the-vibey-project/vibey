@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-efd17c5aba
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-cognition-heuristics-and-navigation/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-cognition-heuristics-and-navigation/SKILL.md
 requires: []
 links: ["skill-1-the-science-underneath-why-interfaces-work-or-don-t-bfea79d860"]
 ---

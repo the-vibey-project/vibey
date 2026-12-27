@@ -1,7 +1,7 @@
 ---
 id: skill-python-security-patterns-acfb5f9875
 purpose: python security patterns
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-critical-next-js-react-cves-2025-2026-64d6893eaf"]
 links: ["skill-typescript-next-js-security-patterns-29d8bad069"]
 ---

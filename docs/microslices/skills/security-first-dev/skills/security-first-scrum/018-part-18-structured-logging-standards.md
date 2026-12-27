@@ -1,7 +1,7 @@
 ---
 id: skill-part-18-structured-logging-standards-6f25a47833
 purpose: part 18 structured logging standards
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-17-anti-patterns-never-do-these-3768dcb030"]
 links: ["skill-part-19-error-handling-standards-c0af1ae3f8"]
 ---

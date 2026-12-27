@@ -1,7 +1,7 @@
 ---
 id: skill-architecture-as-a-continuous-concern-05f42ce907
 purpose: architecture as a continuous concern
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-requirements-engineering-in-the-sdlc-f1b5518a27"]
 links: ["skill-development-practices-709fe97ccf"]
 ---

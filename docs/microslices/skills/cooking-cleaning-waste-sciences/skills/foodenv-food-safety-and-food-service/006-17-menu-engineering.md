@@ -1,7 +1,7 @@
 ---
 id: skill-17-menu-engineering-0989763c07
 purpose: 17 menu engineering
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
 requires: ["skill-16-restaurant-economics-0de0c8a087"]
 links: ["skill-18-regulation-and-inspection-9caec1a81a"]
 ---

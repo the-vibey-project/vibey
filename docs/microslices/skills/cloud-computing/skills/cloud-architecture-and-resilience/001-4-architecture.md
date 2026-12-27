@@ -1,7 +1,7 @@
 ---
 id: skill-4-architecture-33edec0c7e
 purpose: 4 architecture
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-architecture-and-resilience/SKILL.md
+source: plugins/cloud-computing/skills/cloud-architecture-and-resilience/SKILL.md
 requires: []
 links: ["skill-5-containers-kubernetes-and-serverless-9a666d0878"]
 ---

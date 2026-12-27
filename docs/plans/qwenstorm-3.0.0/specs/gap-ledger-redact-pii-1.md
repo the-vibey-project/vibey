@@ -2,7 +2,7 @@
 feat(domain): one pure catalogue of people's private details (emails, phone numbers, street addresses)
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) says "secrets, credentials
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) says "secrets, credentials
 and people's private details are redacted where they would appear". SD-01 §1 forbids gathering
 or relaying private details such as home addresses and phone numbers. The ledger redactor
 matches credential key names and vendor token shapes only

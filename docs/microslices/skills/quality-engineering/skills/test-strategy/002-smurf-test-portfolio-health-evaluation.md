@@ -1,7 +1,7 @@
 ---
 id: skill-smurf-test-portfolio-health-evaluation-c360743786
 purpose: smurf test portfolio health evaluation
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-test-shape-models-match-your-architecture-642ec36b9c"]
 links: ["skill-tdd-vs-bdd-vs-atdd-when-to-use-each-c76976e23a"]
 ---

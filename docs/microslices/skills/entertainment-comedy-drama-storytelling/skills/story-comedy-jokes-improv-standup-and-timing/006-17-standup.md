@@ -1,7 +1,7 @@
 ---
 id: skill-17-standup-4db2a41737
 purpose: 17 standup
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
 requires: ["skill-16-improv-582ab02a16"]
 links: ["skill-18-timing-17343997d5"]
 ---

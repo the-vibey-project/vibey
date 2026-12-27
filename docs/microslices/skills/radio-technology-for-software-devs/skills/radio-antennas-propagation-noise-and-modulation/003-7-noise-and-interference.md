@@ -1,7 +1,7 @@
 ---
 id: skill-7-noise-and-interference-fde3733375
 purpose: 7 noise and interference
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-antennas-propagation-noise-and-modulation/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-antennas-propagation-noise-and-modulation/SKILL.md
 requires: ["skill-6-propagation-and-fading-5018edd42f"]
 links: ["skill-8-modulation-efb6fe582d"]
 ---

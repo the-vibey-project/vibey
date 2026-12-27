@@ -11,7 +11,7 @@ it needs, and before anything that holds it: `PostgresProjectRepository(pool, no
 (`:714-717`) today, and `ResourcesFactoryInterface.open(url, *, notifications=...)` once
 `fakes-bootstrap-seam` lands. `[messaging] room_id` (`VIBEY_MESSAGING_ROOM_ID`,
 `src/vibey/infrastructure/config_loader.py:42`) becomes the room it posts to (12.c,
-`src/vibey_tools/gh/docs/doctrines.md:455`). Unconfigured surfaces stay in memory, so a bare
+`docs/governance/doctrines.md:455`). Unconfigured surfaces stay in memory, so a bare
 install changes nothing it can observe outside the process.
 
 ## Required behaviour

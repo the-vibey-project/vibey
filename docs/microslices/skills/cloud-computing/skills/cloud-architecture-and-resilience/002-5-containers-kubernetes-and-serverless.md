@@ -1,7 +1,7 @@
 ---
 id: skill-5-containers-kubernetes-and-serverless-9a666d0878
 purpose: 5 containers kubernetes and serverless
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-architecture-and-resilience/SKILL.md
+source: plugins/cloud-computing/skills/cloud-architecture-and-resilience/SKILL.md
 requires: ["skill-4-architecture-33edec0c7e"]
 links: ["skill-6-resilience-and-the-2025-lessons-c861a8eb2a"]
 ---

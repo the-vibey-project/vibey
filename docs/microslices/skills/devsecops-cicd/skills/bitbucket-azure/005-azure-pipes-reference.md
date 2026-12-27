@@ -1,7 +1,7 @@
 ---
 id: skill-azure-pipes-reference-dfda999f50
 purpose: azure pipes reference
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-pipeline-model-and-core-mechanics-efd6c170fc"]
 links: ["skill-deployment-environments-and-variables-d0485c9322"]
 ---

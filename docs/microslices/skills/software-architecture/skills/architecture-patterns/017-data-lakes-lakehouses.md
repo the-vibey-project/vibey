@@ -1,7 +1,7 @@
 ---
 id: skill-data-lakes-lakehouses-0e973d9cf5
 purpose: data lakes lakehouses
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-vector-search-3bc6f56154"]
 links: ["skill-azure-api-management-apim-8ef604f319"]
 ---

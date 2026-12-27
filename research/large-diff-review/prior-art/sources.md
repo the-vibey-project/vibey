@@ -372,7 +372,7 @@ qualitative but instructive about correlated false positives.
 
 ## Context file (not a publication)
 
-[D-ctx] vibey. 2026. `src/vibey_tools/gh/vibey_gh/config.py`, sovereign review fallback
+[D-ctx] vibey. 2026. `src/vibey/infrastructure/gh/config.py`, sovereign review fallback
 settings (read 2026-10-01): context_window 65,536; reasoning_reserve_tokens 16,384 sent as
 `num_predict`; `think` empty (model default = medium); max_chunks 6; split_added_hunks; and
 a comment stating requests run "at temperature 0". Used only to tie evidence to the setup.

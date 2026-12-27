@@ -1,7 +1,7 @@
 ---
 id: skill-23-costs-and-remittances-1be08ddad3
 purpose: 23 costs and remittances
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-compliance-security-and-remittance-costs/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-compliance-security-and-remittance-costs/SKILL.md
 requires: ["skill-22-security-035b18376a"]
 links: []
 ---

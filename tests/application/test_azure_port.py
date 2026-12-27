@@ -3,23 +3,20 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.azure_port import (
-    AzureClientPort,
-    AzureDiscoveryResult,
-    AzureExecutionResult,
-    AzureResourceStatus,
-    MutationNotAuthorizedError,
+from tests.fakes.deploy import FaultyCloudClient
+from vibey.application.engine.models.deploy_step import DeployStep
+from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
+from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
+    CloudClientPortInterface,
 )
-from vibey.domain.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -34,62 +31,14 @@ def _sample_spec() -> DeploymentSpec:
     return DeploymentSpec("spec-1", "1.0", target, identity, topology, recovery, verification, cost)
 
 
-class DummyAzureClient:
-    def __init__(self) -> None:
-        self.mutated = False
-
-    async def discover_environment(self, scope: AzureTargetScope) -> AzureDiscoveryResult:
-        return AzureDiscoveryResult(
-            tenant_id=scope.tenant_id,
-            subscription_id=scope.subscription_id,
-            resource_group=scope.resource_group,
-            location=scope.region,
-            existing_resources=(),
-            policies=(),
-        )
-
-    async def execute_plan(
-        self, spec: DeploymentSpec, consent: DeploymentConsent
-    ) -> AzureExecutionResult:
-        if not consent.explicit_mutation_authorized:
-            raise MutationNotAuthorizedError("Consent not granted")
-        if consent.target_scope_digest != spec.scope_digest():
-            raise MutationNotAuthorizedError("Target scope digest mismatch")
-        self.mutated = True
-        return AzureExecutionResult(
-            deployment_id="dep-123",
-            provisioning_state="Succeeded",
-            outputs={"endpoint": "https://myapp.azurewebsites.net"},
-            applied_at=NOW,
-        )
-
-    async def get_resource_status(
-        self, scope: AzureTargetScope, resource_id: str
-    ) -> AzureResourceStatus:
-        return AzureResourceStatus(
-            resource_id=resource_id,
-            provisioning_state="Succeeded",
-            health_state="Healthy",
-        )
-
-    async def delete_resource(
-        self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
-    ) -> None:
-        if not consent.explicit_mutation_authorized:
-            raise MutationNotAuthorizedError("Consent not granted")
-        if consent.target_scope_digest != scope.digest():
-            raise MutationNotAuthorizedError("Target scope digest mismatch")
-        self.mutated = True
-
-
 def test_azure_client_port_implements_protocol() -> None:
-    client: AzureClientPort = DummyAzureClient()
-    assert isinstance(client, AzureClientPort)
+    client: CloudClientPortInterface = FaultyCloudClient()
+    assert isinstance(client, CloudClientPortInterface)
 
 
 @pytest.mark.asyncio
 async def test_azure_client_port_discovery() -> None:
-    client = DummyAzureClient()
+    client = FaultyCloudClient()
     spec = _sample_spec()
     discovery = await client.discover_environment(spec.target_scope)
     assert discovery.subscription_id == "sub-1"
@@ -98,7 +47,7 @@ async def test_azure_client_port_discovery() -> None:
 
 @pytest.mark.asyncio
 async def test_azure_client_port_mutation_consent_enforcement() -> None:
-    client = DummyAzureClient()
+    client = FaultyCloudClient()
     spec = _sample_spec()
 
     # Unauthorized consent raises error
@@ -109,7 +58,7 @@ async def test_azure_client_port_mutation_consent_enforcement() -> None:
         granted_at=NOW,
         explicit_mutation_authorized=False,
     )
-    with pytest.raises(MutationNotAuthorizedError, match="Consent not granted"):
+    with pytest.raises(MutationNotAuthorizedError, match="not authorized"):
         await client.execute_plan(spec, unauthorized_consent)
 
     # Mismatched scope digest raises error
@@ -120,7 +69,7 @@ async def test_azure_client_port_mutation_consent_enforcement() -> None:
         granted_at=NOW,
         explicit_mutation_authorized=True,
     )
-    with pytest.raises(MutationNotAuthorizedError, match="Target scope digest mismatch"):
+    with pytest.raises(MutationNotAuthorizedError, match="digest mismatch"):
         await client.execute_plan(spec, mismatched_consent)
 
     # Valid consent succeeds
@@ -132,5 +81,5 @@ async def test_azure_client_port_mutation_consent_enforcement() -> None:
         explicit_mutation_authorized=True,
     )
     result = await client.execute_plan(spec, valid_consent)
-    assert result.deployment_id == "dep-123"
-    assert client.mutated is True
+    assert result.deployment_id == "dep-spec-1"
+    assert client.steps_run == [DeployStep.APPLY] * 3

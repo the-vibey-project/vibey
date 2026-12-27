@@ -1,7 +1,7 @@
 ---
 id: skill-3-sensing-and-perception-cd8f287921
 purpose: 3 sensing and perception
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-2-automotive-and-mechatronic-mechanics-bd803bdb0f"]
 links: ["skill-4-precision-agriculture-76418eaf47"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-clinical-data-structures-b716fe480d
 purpose: 3 clinical data structures
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-clinical-data-ml-and-bioinformatics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-clinical-data-ml-and-bioinformatics/SKILL.md
 requires: []
 links: ["skill-4-clinical-ml-technicals-ae0529a008"]
 ---

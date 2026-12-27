@@ -1,7 +1,7 @@
 ---
 id: skill-attack-trees-modeling-attacker-goals-3d66723488
 purpose: attack trees modeling attacker goals
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-linddun-privacy-specific-threat-modeling-d3550d7879"]
 links: ["skill-mitre-att-ck-intelligence-driven-threat-modeling-b495d5d542"]
 ---

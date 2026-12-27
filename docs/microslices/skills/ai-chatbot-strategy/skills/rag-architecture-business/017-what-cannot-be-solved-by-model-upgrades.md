@@ -1,7 +1,7 @@
 ---
 id: skill-what-cannot-be-solved-by-model-upgrades-2e63a7440b
 purpose: what cannot be solved by model upgrades
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-evaluation-framework-for-rag-quality-b0f323c244"]
 links: []
 ---

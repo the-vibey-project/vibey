@@ -1,7 +1,7 @@
 ---
 id: skill-29-books-and-resources-6b64258d1f
 purpose: 29 books and resources
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
 requires: ["skill-28-numbers-e2aabf5eca"]
 links: ["skill-30-quick-reference-0a0c780ecc"]
 ---

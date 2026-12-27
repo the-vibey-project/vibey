@@ -2,7 +2,7 @@
 feat(surfaces)!: queue is the default surface transport — every sovereign surface is reached through its lane
 
 ## Why
-Sub-doctrine 8.f (`src/vibey_tools/gh/docs/doctrines.md`, "8.f — every sovereign surface runs
+Sub-doctrine 8.f (`docs/governance/doctrines.md`, "8.f — every sovereign surface runs
 in one lane, driven by the bus", ratified): every surface "is reached through **a single lane per
 deployment** … nothing opens a second path to a surface beside its lane." Until now every lane
 landed behind `transport = direct` (draft ADR-0047 §15, `specs/ADR-surface-lanes.md`). §15:
@@ -13,7 +13,7 @@ the cache cost in writing; 8.f is ratified." Then "`tests/conftest.py` pins
 Every step can be reversed with one key (CDD, 9.c)." ADR-0047 lane S33.
 
 ## Precondition (check first; stop and report if any fails)
-1. `grep -n "8.f — every sovereign surface runs in one lane" src/vibey_tools/gh/docs/doctrines.md`
+1. `grep -n "8.f — every sovereign surface runs in one lane" docs/governance/doctrines.md`
    prints a line marked ratified.
 2. `docs/architecture/decisions/0047-*.md` exists (lane `surfaces-docs-wave`), its "Measured cache
    cost (Valkey)" section holds the macOS and Arch Linux JSON (not "owed"), and its line

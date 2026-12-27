@@ -1,7 +1,7 @@
 ---
 id: skill-6-sensors-and-inputs-36883d5d02
 purpose: 6 sensors and inputs
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
 requires: ["skill-5-the-electronics-you-actually-need-46edae03cc"]
 links: ["skill-7-outputs-motors-and-actuators-c3a03ec9b8"]
 ---

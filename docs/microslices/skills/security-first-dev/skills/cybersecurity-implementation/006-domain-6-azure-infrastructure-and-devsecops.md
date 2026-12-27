@@ -1,7 +1,7 @@
 ---
 id: skill-domain-6-azure-infrastructure-and-devsecops-c998879c2a
 purpose: domain 6 azure infrastructure and devsecops
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: ["skill-domain-5-ai-tool-security-claude-code-and-cursor-96de2a1c8a"]
 links: ["skill-twelve-highest-impact-actions-in-priority-order-87444ea524"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-reliability-engineering-e11d53ceff
 purpose: 19 reliability engineering
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
 requires: ["skill-18-human-factors-and-ergonomics-bc131ff60b"]
 links: ["skill-20-safety-engineering-349ef869c4"]
 ---

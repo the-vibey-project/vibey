@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-3170c11eb6
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-development-reference/SKILL.md
+source: plugins/web-browser-development/skills/browser-development-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-498f11528f"]
 ---

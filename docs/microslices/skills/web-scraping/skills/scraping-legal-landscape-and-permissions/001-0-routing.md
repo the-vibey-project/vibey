@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-97ee6e04c1
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
+source: plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
 requires: []
 links: ["skill-1-the-legal-landscape-f177756e39"]
 ---

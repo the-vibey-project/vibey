@@ -1,7 +1,7 @@
 ---
 id: skill-27-quick-reference-66eef9609d
 purpose: 27 quick reference
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-reference/SKILL.md
+source: plugins/survival-skills/skills/survival-reference/SKILL.md
 requires: ["skill-26-sources-6c6eed0a71"]
 links: ["skill-28-method-afd0294fc1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-simd-and-vector-47c839c4b7
 purpose: 10 simd and vector
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
+source: plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
 requires: ["skill-9-performance-9943efcadf"]
 links: []
 ---

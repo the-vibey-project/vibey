@@ -1,7 +1,7 @@
 ---
 id: skill-9-gpi-and-tracking-6899cfdf15
 purpose: 9 gpi and tracking
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
 requires: ["skill-8-message-formats-mt-to-iso-20022-2d848dc91f"]
 links: ["skill-10-governance-sanctions-and-geopolitics-b188f7d6f9"]
 ---

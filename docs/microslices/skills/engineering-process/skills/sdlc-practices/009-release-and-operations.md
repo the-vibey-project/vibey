@@ -1,7 +1,7 @@
 ---
 id: skill-release-and-operations-fe87400815
 purpose: release and operations
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-code-quality-and-tech-debt-54b22f1b74"]
 links: ["skill-observability-c2dfad5042"]
 ---

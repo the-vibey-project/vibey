@@ -1,7 +1,7 @@
 ---
 id: skill-5-trilogy-architecture-42d5c6422f
 purpose: 5 trilogy architecture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-4-characters-as-agents-in-systems-4749c6cc89"]
 links: ["skill-6-film-adaptation-f1208b0eb3"]
 ---

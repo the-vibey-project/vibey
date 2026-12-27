@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-air-path-480cb94fee
 purpose: 3 the air path
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-2-engine-anatomy-07db1fa9d4"]
 links: ["skill-4-fuel-and-injection-e84038ff19"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-recovery-e110cedfcd
 purpose: 4 recovery
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-git-data-model-branching-and-recovery/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-git-data-model-branching-and-recovery/SKILL.md
 requires: ["skill-3-branching-merging-rebasing-52167c7990"]
 links: []
 ---

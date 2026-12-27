@@ -1,7 +1,7 @@
 ---
 id: skill-toolchain-recommendations-6b1cdf3505
 purpose: toolchain recommendations
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-formatting-and-length-specifications-c21b42a022"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-service-meshes-when-to-use-which-c2e5c49ab7
 purpose: service meshes when to use which
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-zero-trust-networking-in-production-dbd7f416f3"]
 links: ["skill-network-observability-0d261d5e05"]
 ---

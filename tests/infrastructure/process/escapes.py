@@ -10,7 +10,46 @@ import contextlib
 import os
 import shlex
 import signal
+import sys
 from pathlib import Path
+
+
+def _wait_holds_the_pipes() -> bool:
+    """Measure it: kill a process whose stdout an escaped child still holds, and see whether `wait()`
+    comes back within a short grace."""
+
+    async def measure() -> bool:
+        script = (
+            "import subprocess, time\n"
+            "subprocess.Popen(['sleep', '3'], start_new_session=True)\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(30)\n"
+        )
+        process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-c",
+            script,
+            stdout=asyncio.subprocess.PIPE,
+            start_new_session=True,
+        )
+        assert process.stdout is not None
+        await process.stdout.readline()
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        try:
+            await asyncio.wait_for(process.wait(), timeout=1.0)
+        except TimeoutError:
+            return True
+        return False
+
+    return asyncio.run(measure())
+
+
+WAIT_HOLDS_THE_PIPES = _wait_holds_the_pipes()
+"""Whether `process.wait()` stalls while a child that escaped the group still holds the pipes. On
+CPython 3.12 it does (#212, #283). Newer interpreters changed that, but not the same way on every
+platform (macOS 3.13 and 3.14 return, Linux 3.14 stalls), so it is measured here, not read off a
+version number."""
 
 ESCAPE = (
     "import os, subprocess, sys, time\n"

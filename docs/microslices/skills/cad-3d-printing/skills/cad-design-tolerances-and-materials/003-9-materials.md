@@ -1,7 +1,7 @@
 ---
 id: skill-9-materials-0fe7c7259c
 purpose: 9 materials
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-design-tolerances-and-materials/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-design-tolerances-and-materials/SKILL.md
 requires: ["skill-8-tolerances-and-fits-4f36ab2e4d"]
 links: []
 ---

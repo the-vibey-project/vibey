@@ -1,7 +1,7 @@
 ---
 id: skill-5-css-and-style-dd8f2a97f1
 purpose: 5 css and style
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
+source: plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
 requires: ["skill-4-html-parsing-and-the-dom-e7947ec6a5"]
 links: ["skill-6-layout-paint-and-compositing-762ef5074f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-sources-and-method-c19bee759f
 purpose: 19 sources and method
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-reference/SKILL.md
+source: plugins/web-scraping/skills/scraping-reference/SKILL.md
 requires: ["skill-18-quick-reference-7f5b4b8ee6"]
 links: []
 ---

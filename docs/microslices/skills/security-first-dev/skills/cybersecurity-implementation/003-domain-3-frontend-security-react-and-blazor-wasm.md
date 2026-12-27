@@ -1,7 +1,7 @@
 ---
 id: skill-domain-3-frontend-security-react-and-blazor-wasm-f10ec2aa95
 purpose: domain 3 frontend security react and blazor wasm
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: ["skill-domain-2-api-security-net-8-web-api-13c702198c"]
 links: ["skill-domain-4-data-layer-security-cosmosdb-postgresql-databricks-156b32d5f8"]
 ---

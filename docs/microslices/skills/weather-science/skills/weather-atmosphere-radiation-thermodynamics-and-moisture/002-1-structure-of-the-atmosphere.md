@@ -1,7 +1,7 @@
 ---
 id: skill-1-structure-of-the-atmosphere-fd7c2c95c3
 purpose: 1 structure of the atmosphere
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-atmosphere-radiation-thermodynamics-and-moisture/SKILL.md
+source: plugins/weather-science/skills/weather-atmosphere-radiation-thermodynamics-and-moisture/SKILL.md
 requires: ["skill-0-routing-be8267af44"]
 links: ["skill-2-radiation-and-the-energy-budget-4b686c3b3f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-staged-rollout-thresholds-96f6d9d637
 purpose: staged rollout thresholds
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-sequencing-decisions-cfd98ecb39"]
 links: ["skill-common-mistakes-to-avoid-25a04a1937"]
 ---

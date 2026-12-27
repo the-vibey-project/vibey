@@ -1,7 +1,7 @@
 ---
 id: skill-36-reading-the-financials-and-computing-the-ratios-d30b7ab7e2
 purpose: 36 reading the financials and computing the ratios
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-nonprofit-financial-health-and-impact/SKILL.md
+source: plugins/business-valuation/skills/bizval-nonprofit-financial-health-and-impact/SKILL.md
 requires: ["skill-35-the-non-profit-environment-october-2026-snapshot-1332d6bb1a"]
 links: ["skill-37-effectiveness-impact-and-charity-evaluation-8396e2aad8"]
 ---

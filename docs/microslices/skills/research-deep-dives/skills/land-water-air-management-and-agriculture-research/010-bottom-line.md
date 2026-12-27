@@ -1,7 +1,7 @@
 ---
 id: skill-bottom-line-21b6cd91a2
 purpose: bottom line
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: ["skill-8-practical-whole-farm-workflow-286914223d"]
 links: []
 ---

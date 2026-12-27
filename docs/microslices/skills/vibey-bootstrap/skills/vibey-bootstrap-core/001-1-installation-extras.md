@@ -1,7 +1,7 @@
 ---
 id: skill-1-installation-extras-8ce6dcebe6
 purpose: 1 installation extras
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-core/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-core/SKILL.md
 requires: []
 links: ["skill-2-python-the-v1-core-4-phase-bootstrap-eeab716b7e"]
 ---

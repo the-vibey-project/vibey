@@ -2,7 +2,7 @@
 feat(chart): one test-harness Deployment per cluster, off by default
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:271-277`) counts a cluster as one
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:271-277`) counts a cluster as one
 deployment: one test run at a time, fed by a queue. Draft ADR-0045 §1 and §12 make its instance one
 Deployment:
 - **`replicas: 1`** is a literal, not a value: 8.e fixes the number, and a key that could only be set

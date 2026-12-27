@@ -1,7 +1,7 @@
 ---
 id: skill-26-landfills-f0bc969f6a
 purpose: 26 landfills
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
 requires: ["skill-25-the-waste-hierarchy-dd915140c7"]
 links: ["skill-27-recycling-honestly-9b14b55416"]
 ---

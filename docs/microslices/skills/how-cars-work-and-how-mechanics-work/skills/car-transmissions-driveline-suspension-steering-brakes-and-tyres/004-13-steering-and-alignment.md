@@ -1,7 +1,7 @@
 ---
 id: skill-13-steering-and-alignment-dd29f508a0
 purpose: 13 steering and alignment
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
 requires: ["skill-12-suspension-4d9873c9dd"]
 links: ["skill-14-brakes-5dba5f2e3a"]
 ---

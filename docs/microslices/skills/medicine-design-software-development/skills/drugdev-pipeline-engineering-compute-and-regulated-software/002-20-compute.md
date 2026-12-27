@@ -1,7 +1,7 @@
 ---
 id: skill-20-compute-9980680245
 purpose: 20 compute
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
 requires: ["skill-19-pipeline-engineering-06c46e5e37"]
 links: ["skill-21-reproducibility-41703d4009"]
 ---

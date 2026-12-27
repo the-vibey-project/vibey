@@ -4,7 +4,7 @@
 feat(gh): the fork mirror clones from the forge's own URL through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, with GitHub and GitLab declared-only, and `[platform] kind` defaults to `forgejo`
 (`vibey_gh/config.py:288`). `pr_automation.mirror_fork` (`vibey_gh/pr_automation.py:676-761`)
 fetches the fork head from a hard-coded `https://github.com/{owner}/{repo}.git` (688) and then
@@ -16,7 +16,7 @@ through `ForgeAdapterInterface` (`doctrines.md:168-184`), and sub-doctrine 9.b
 moves the test off `monkeypatch.setattr(pa, "fetch_pr", ...)` onto the `forge=` seam.
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`).
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`).
 This lane starts after child lane `split-342-2-pr-automation`, so `fetch_pr(number, *,
 forge=None)` exists and `pr_automation.py` already imports `ForgeSelector` and
 `ForgeAdapterInterface`.
@@ -96,14 +96,14 @@ forge=None)` exists and `pr_automation.py` already imports `ForgeSelector` and
   it by `def mirror_fork`).
 - Tests: `test/test_pr_automation.py`: `test_mirror_fork_success_and_failures` (659-694 at
   `4317cff6`; find it by name) and one new test appended at the end.
-- Once the edits are in, format the touched files once from `src/vibey_tools/gh`:
+- Once the edits are in, format the touched files once from `src/vibey/infrastructure/gh`:
   `python -m black --line-length 100 vibey_gh/pr_automation.py test/test_pr_automation.py` then
   `isort vibey_gh/pr_automation.py test/test_pr_automation.py`; then run the check block. If `ruff format --check` still
   disagrees on a line, restructure that line (C8); never alternate formatters.
 - No new class, so no new interface.
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -c '"gh"' vibey_gh/pr_automation.py` prints `0`.
+- [ ] `cd src/vibey/infrastructure/gh && grep -c '"gh"' vibey_gh/pr_automation.py` prints `0`.
 - [ ] `grep -n 'https://github.com/{owner}' vibey_gh/pr_automation.py` prints nothing.
 - [ ] `grep -n 'setattr(pa, "fetch_pr"' test/test_pr_automation.py` prints nothing, and
   `grep -c 'monkeypatch.setattr' test/test_pr_automation.py` is exactly 3 lower than before this
@@ -212,7 +212,7 @@ unscripted, so reaching one would raise `AttributeError`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_pr_automation.py test/test_gh_cli.py
 python -c "import vibey_gh.pr_automation, vibey_gh.cli, vibey_gh.forge_selector"
 python -m pytest -q
@@ -220,13 +220,13 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole suite at 100% line and branch coverage of
 `vibey_gh` (`pyproject.toml:64-71`). `git diff --stat` must list only
-`src/vibey_tools/gh/vibey_gh/pr_automation.py` and `src/vibey_tools/gh/test/test_pr_automation.py`.
+`src/vibey/infrastructure/gh/pr_automation.py` and `tests/infrastructure/gh/test_pr_automation.py`.
 Nothing here is platform-specific: run the same block on macOS and on Arch Linux (8.h); CI's
 `tools` job reruns it on Linux.
 
@@ -295,7 +295,7 @@ problem (10.f).
   today's.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`).
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`).
   Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never add a `monkeypatch.setattr` of a
   module or class attribute (`pa.fetch_pr`, a module function), never `mock.patch`, `MagicMock`

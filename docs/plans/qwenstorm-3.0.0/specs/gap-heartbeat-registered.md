@@ -2,7 +2,7 @@
 fix(gh): the sovereign heartbeat is published only while a runner with the lane's label is registered and online
 
 ## Why
-Sub-doctrine 10.f (`src/vibey_tools/gh/docs/doctrines.md:419`) says "silence is not success",
+Sub-doctrine 10.f (`docs/governance/doctrines.md:419`) says "silence is not success",
 and a false readiness is worse. `vibey_gh/sovereign.py:60-88` (`beat`) pushes
 `refs/vibey-gh/sovereign-heartbeat` unconditionally. The operator's out-of-tree loop decides
 when to call it, using a launchd job with a live PID (`runner_up`,
@@ -20,7 +20,7 @@ and reports `busy`: a busy runner takes the next job when it finishes, and withh
 heartbeat would stale the lane out during every long review.
 
 ## Required behaviour
-1. New module `src/vibey_tools/gh/vibey_gh/runner_status.py`:
+1. New module `src/vibey/infrastructure/gh/runner_status.py`:
    - `@dataclass(frozen=True) class RunnerStatus` with fields `name: str`, `online: bool`,
      `busy: bool` and `labels: tuple[str, ...]`.
    - `class GhRunnerStatusReader` with
@@ -31,7 +31,7 @@ heartbeat would stale the lane out during every long review.
      with `capture_output=True, text=True, check=False`. It parses one JSON object per line,
      setting `online` to `status == "online"`. A non-zero exit returns
      `((), f"could not list runners for {repo}: {stderr.strip()}")`.
-2. New interface `src/vibey_tools/gh/vibey_gh/interfaces/runner_status_interface.py`:
+2. New interface `src/vibey/infrastructure/gh/interfaces/runner_status_interface.py`:
    `RunnerStatusReaderInterface(Protocol)` with `list`.
 3. `sovereign.beat` (`sovereign.py:60`) gains keyword-only parameters
    `reader: RunnerStatusReaderInterface | None = None`, `repo: str = ""` and `label: str = ""`.
@@ -55,10 +55,10 @@ heartbeat would stale the lane out during every long review.
 5. `probe()` is unchanged. Workflows still decide scheduling from the heartbeat's age.
 
 ## Where to change
-- New: `vibey_gh/runner_status.py`, `vibey_gh/interfaces/runner_status_interface.py` (under `src/vibey_tools/gh/`).
+- New: `vibey_gh/runner_status.py`, `vibey_gh/interfaces/runner_status_interface.py` (under `src/vibey/infrastructure/gh/`).
 - `vibey_gh/sovereign.py` (edit_file), and `vibey_gh/cli.py` (edit_file; the `sovereign` subparser at `:1603-1609` gains `--repo`).
-- Tests: append to the existing sovereign test file (find it with `grep -ln "sovereign" src/vibey_tools/gh/test/*.py`).
-  Add `src/vibey_tools/gh/test/test_runner_status.py`.
+- Tests: append to the existing sovereign test file (find it with `grep -ln "sovereign" tests/infrastructure/gh/*.py`).
+  Add `tests/infrastructure/gh/test_runner_status.py`.
 - Fakes: a test class implementing `RunnerStatusReaderInterface`, and a `run` callable that
   returns canned `CompletedProcess` objects. No `mock`, no `monkeypatch.setattr`.
 
@@ -80,8 +80,8 @@ heartbeat would stale the lane out during every long review.
   `test_beat_without_a_repo_is_withheld`, `test_cli_beat_derives_the_repo_from_the_remote`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

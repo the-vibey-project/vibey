@@ -1,7 +1,7 @@
 ---
 id: skill-part-11-phase-7-devsecops-pipeline-installation-270a561894
 purpose: part 11 phase 7 devsecops pipeline installation
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-10-phase-6-logging-and-observability-563c95eaba"]
 links: ["skill-part-12-phase-8-infrastructure-modernization-c2ad404feb"]
 ---

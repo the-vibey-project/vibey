@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-c43fb684f6
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-reference/SKILL.md
+source: plugins/cloud-computing/skills/cloud-reference/SKILL.md
 requires: ["skill-19-quick-reference-5a6fcfd895"]
 links: []
 ---

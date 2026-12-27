@@ -1,7 +1,7 @@
 ---
 id: skill-event-driven-architecture-eda-6a62bd0f75
 purpose: event driven architecture eda
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-serverless-architecture-6e3a8ced63"]
 links: ["skill-rest-101447aef9"]
 ---

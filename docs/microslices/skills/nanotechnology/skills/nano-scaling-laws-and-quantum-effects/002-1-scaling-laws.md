@@ -1,7 +1,7 @@
 ---
 id: skill-1-scaling-laws-d0b5b36f3c
 purpose: 1 scaling laws
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-scaling-laws-and-quantum-effects/SKILL.md
+source: plugins/nanotechnology/skills/nano-scaling-laws-and-quantum-effects/SKILL.md
 requires: ["skill-0-routing-b60e061b68"]
 links: ["skill-2-quantum-effects-ddc3acb4aa"]
 ---

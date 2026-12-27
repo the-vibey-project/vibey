@@ -1,7 +1,7 @@
 ---
 id: skill-websockets-real-time-f0b2ac45bc
 purpose: websockets real time
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-graphql-90c2bd8eea"]
 links: ["skill-message-queues-d9471f62fa"]
 ---

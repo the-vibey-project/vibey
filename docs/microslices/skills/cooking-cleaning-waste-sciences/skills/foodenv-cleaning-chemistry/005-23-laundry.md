@@ -1,7 +1,7 @@
 ---
 id: skill-23-laundry-41a56b3bcc
 purpose: 23 laundry
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
 requires: ["skill-22-cleaning-vs-sanitizing-vs-disinfecting-and-the-mixing-dangers-dd03f308a9"]
 links: []
 ---

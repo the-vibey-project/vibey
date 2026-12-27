@@ -1,7 +1,7 @@
 ---
 id: skill-10-command-and-telemetry-2986c1116f
 purpose: 10 command and telemetry
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-fdir-time-telemetry-and-updates/SKILL.md
+source: plugins/flight-software/skills/flightsw-fdir-time-telemetry-and-updates/SKILL.md
 requires: ["skill-9-time-and-clocks-d1af8fec66"]
 links: ["skill-11-data-handling-and-in-flight-update-6dd1c92e56"]
 ---

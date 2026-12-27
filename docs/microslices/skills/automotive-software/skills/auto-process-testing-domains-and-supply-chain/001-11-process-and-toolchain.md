@@ -1,7 +1,7 @@
 ---
 id: skill-11-process-and-toolchain-01fdb9fa6f
 purpose: 11 process and toolchain
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
+source: plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
 requires: []
 links: ["skill-12-testing-cde13d451c"]
 ---

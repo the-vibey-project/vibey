@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-zeroth-law-and-temperature-856a74221e
 purpose: 2 the zeroth law and temperature
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
 requires: ["skill-1-systems-and-properties-3dcd1cfeaf"]
 links: ["skill-3-the-first-law-00d548ab88"]
 ---

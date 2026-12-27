@@ -1,7 +1,7 @@
 ---
 id: skill-18-manual-machining-dbe88a70c6
 purpose: 18 manual machining
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-metalwork-cutting-drilling-and-machining/SKILL.md
 requires: ["skill-17-drilling-and-tapping-7743c78143"]
 links: []
 ---

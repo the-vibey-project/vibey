@@ -1,7 +1,7 @@
 ---
 id: skill-12-ship-systems-0417dd0875
 purpose: 12 ship systems
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
 requires: ["skill-11-machinery-2c63679eea"]
 links: ["skill-13-ship-types-and-what-drives-them-f0db5f629e"]
 ---

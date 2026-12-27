@@ -1,7 +1,7 @@
 ---
 id: skill-28-method-60183a105e
 purpose: 28 method
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
 requires: ["skill-27-quick-reference-d410b1915a"]
 links: []
 ---

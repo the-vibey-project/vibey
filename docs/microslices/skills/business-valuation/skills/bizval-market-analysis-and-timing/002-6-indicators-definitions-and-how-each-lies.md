@@ -1,7 +1,7 @@
 ---
 id: skill-6-indicators-definitions-and-how-each-lies-92989ab880
 purpose: 6 indicators definitions and how each lies
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
+source: plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
 requires: ["skill-5-the-market-research-procedure-the-funnel-4758fe7c63"]
 links: ["skill-7-what-moves-prices-and-deal-volume-041588cb0b"]
 ---

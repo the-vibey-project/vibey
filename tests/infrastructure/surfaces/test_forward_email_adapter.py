@@ -21,10 +21,13 @@ from typing import Any
 import pytest
 
 from tests.fakes.smtp import InMemorySmtpServer
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.email.forward_email import STDLIB_SMTP, ForwardEmailAdapter
-from vibey.infrastructure.email.in_memory import InMemoryEmail
-from vibey.infrastructure.email.interfaces.forward_email_interface import SmtpConnectorInterface
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.forward_email import ForwardEmail
+from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
+from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.interfaces.smtp_connector_interface import (
+    SmtpConnectorInterface,
+)
 
 
 def _adapter(server: InMemorySmtpServer, **kwargs: Any) -> ForwardEmailAdapter:
@@ -33,7 +36,7 @@ def _adapter(server: InMemorySmtpServer, **kwargs: Any) -> ForwardEmailAdapter:
 
 def test_the_in_memory_server_and_the_stdlib_connector_satisfy_the_seam() -> None:
     assert isinstance(InMemorySmtpServer(), SmtpConnectorInterface)
-    assert isinstance(STDLIB_SMTP, SmtpConnectorInterface)
+    assert isinstance(ForwardEmail.stdlib_smtp(), SmtpConnectorInterface)
 
 
 @pytest.mark.asyncio
@@ -42,7 +45,7 @@ def test_the_in_memory_server_and_the_stdlib_connector_satisfy_the_seam() -> Non
 )
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
-    [({}, DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
+    [({}, Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
     ids=["default", "configured"],
 )
 async def test_smtp_connections_carry_the_timeout(

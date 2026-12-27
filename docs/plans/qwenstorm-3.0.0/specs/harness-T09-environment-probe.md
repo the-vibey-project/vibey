@@ -2,7 +2,7 @@
 feat(test-harness): probe the environment a test run is keyed by
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:279-282`) keys a run by "the
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:279-282`) keys a run by "the
 environment". Draft ADR-0045 §5 names its parts: the interpreter; the installed distributions
 (what the run imports; `uv.lock` is tracked, so it is already in the tree, and a stale venv is
 caught only here); the test database's server version; and the digests of the pass-through

@@ -2,11 +2,11 @@
 refactor(gh): vibey-gh's local review and triage ask their model through a declared transport, with the constrained-decoding schemas unchanged
 
 ## Why
-Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:204`) says vibey's workers, storms and
+Sub-doctrine 8.c (`docs/governance/doctrines.md:204`) says vibey's workers, storms and
 command line put work on the loop's queue, and nothing spawns a loop directly; 10.e
 (`doctrines.md:417`) holds that "in CI, and in operations". vibey-gh's sovereign review and
 triage each open their own path to Ollama instead, and do it twice:
-`call_ollama` (`src/vibey_tools/gh/vibey_gh/local_review.py:128-171`) and
+`call_ollama` (`src/vibey/infrastructure/gh/local_review.py:128-171`) and
 `call_ollama_triage` (`:277-311`) each build the same `/api/chat` request and post it through
 `_post` (`:114-125`). There is no seam a sovereignloop route could stand behind.
 
@@ -23,7 +23,7 @@ only `/api/ps`, `/api/tags` and `/api/show` (`fit.py:559-571`), which load no mo
 cannot contend with the resident one.
 
 ## Required behaviour
-1. New `src/vibey_tools/gh/vibey_gh/interfaces/local_review_interface.py` (provenance line 1,
+1. New `src/vibey/infrastructure/gh/interfaces/local_review_interface.py` (provenance line 1,
    copied from `vibey_gh/interfaces/context_sizer_interface.py:1`) declares:
    - `@dataclass(frozen=True) class ReviewAnswer` with `verdict: dict`, `route: str`,
      `detail: str` (the model's JSON object; which route answered; a human-readable line
@@ -70,27 +70,27 @@ cannot contend with the resident one.
 5. `review()` and `triage()` behave exactly as today: same output, same exit codes, same labels.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/local_review.py` (edit_file only; 365 lines).
-- New `src/vibey_tools/gh/vibey_gh/interfaces/local_review_interface.py`.
-- `src/vibey_tools/gh/test/fakes.py` (lane `fakes-tenant-gh-1`): append
+- `src/vibey/infrastructure/gh/local_review.py` (edit_file only; 365 lines).
+- New `src/vibey/infrastructure/gh/interfaces/local_review_interface.py`.
+- `tests/infrastructure/gh/fakes.py` (lane `fakes-tenant-gh-1`): append
   `class ScriptedReviewTransport` (implements `ReviewTransportInterface`; constructor takes a
   list of verdict dicts and a `route` string, default `"scripted"`; records every `ask` call's
   keyword arguments in `calls`; returns `ReviewAnswer(next verdict, route, "scripted")`;
   raises `OSError("no scripted verdict left")` when empty).
-- `src/vibey_tools/gh/test/test_port_parity.py`: register `ScriptedReviewTransport` for
+- `tests/infrastructure/gh/test_port_parity.py`: register `ScriptedReviewTransport` for
   `ReviewTransportInterface`; list `LocalReviewerInterface` in `EXEMPT` as a class contract.
-- New `src/vibey_tools/gh/test/test_local_review_transport.py`.
+- New `tests/infrastructure/gh/test_local_review_transport.py`.
 
 ## Acceptance criteria
-- [ ] `src/vibey_tools/gh/test/test_local_review.py` passes with no edit (`git diff --stat` shows it untouched).
+- [ ] `tests/infrastructure/gh/test_local_review.py` passes with no edit (`git diff --stat` shows it untouched).
 - [ ] The posted body for a review and for a triage equals, as parsed JSON, the body built by
       the code at `d3b4a388` for the same inputs (test below).
-- [ ] `grep -c "/api/chat" src/vibey_tools/gh/vibey_gh/local_review.py` prints `1`.
+- [ ] `grep -c "/api/chat" src/vibey/infrastructure/gh/local_review.py` prints `1`.
 - [ ] vibey-gh's suite passes at its floor; black, isort and mypy pass; the patching ratchet
       baseline is not raised.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_local_review_transport.py`:
+`tests/infrastructure/gh/test_local_review_transport.py`:
 - `test_direct_transport_posts_todays_review_body` -- through `InMemoryUrlOpener`, one POST to `http://h:1/api/chat` whose JSON is exactly `{"model": "m", "messages": [system, user], "format": REVIEW_SCHEMA, "stream": False, "options": {"temperature": 0, "num_ctx": <sizer value>}}`.
 - `test_direct_transport_posts_todays_triage_body` -- the same with `TRIAGE_SCHEMA` and `TRIAGE_SYSTEM_PROMPT`.
 - `test_direct_transport_refuses_a_non_http_endpoint` -- `file:///x` raises `ValueError` naming the URL; the opener saw nothing.
@@ -100,8 +100,8 @@ cannot contend with the resident one.
 - `test_call_ollama_keeps_its_contract` -- `call_ollama("http://h:1", "m", "diff", 1000, 30, transport=ScriptedReviewTransport([{"pass": False}]))` returns `{"pass": False}`; `call_ollama_triage` likewise.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

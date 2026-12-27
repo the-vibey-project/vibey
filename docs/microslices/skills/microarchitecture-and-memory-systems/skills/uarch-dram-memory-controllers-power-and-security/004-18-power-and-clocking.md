@@ -1,7 +1,7 @@
 ---
 id: skill-18-power-and-clocking-48545d57bd
 purpose: 18 power and clocking
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-dram-memory-controllers-power-and-security/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-dram-memory-controllers-power-and-security/SKILL.md
 requires: ["skill-17-emerging-memory-interfaces-a711ebe857"]
 links: ["skill-19-microarchitectural-security-620ea5ed6b"]
 ---

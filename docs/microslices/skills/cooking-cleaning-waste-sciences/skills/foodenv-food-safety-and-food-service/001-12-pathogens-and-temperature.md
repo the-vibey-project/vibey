@@ -1,7 +1,7 @@
 ---
 id: skill-12-pathogens-and-temperature-808a026279
 purpose: 12 pathogens and temperature
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
 requires: []
 links: ["skill-13-haccp-fbd76251cf"]
 ---

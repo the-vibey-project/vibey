@@ -1,7 +1,7 @@
 ---
 id: skill-26-social-licence-and-artisanal-mining-b4433fef74
 purpose: 26 social licence and artisanal mining
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
 requires: ["skill-25-closure-and-legacy-11dd12b445"]
 links: []
 ---

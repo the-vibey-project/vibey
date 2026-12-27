@@ -1,7 +1,7 @@
 ---
 id: skill-phase-14-entry-requirements-140974bfb4
 purpose: phase 14 entry requirements
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: []
 links: ["skill-governing-postulates-94a494c1d6"]
 ---

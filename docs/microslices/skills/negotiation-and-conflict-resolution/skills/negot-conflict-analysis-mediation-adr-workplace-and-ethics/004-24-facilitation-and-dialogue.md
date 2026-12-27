@@ -1,7 +1,7 @@
 ---
 id: skill-24-facilitation-and-dialogue-f903c8c3c5
 purpose: 24 facilitation and dialogue
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
 requires: ["skill-23-the-dispute-resolution-spectrum-e55313f8b9"]
 links: ["skill-25-workplace-and-interpersonal-conflict-acc3d426f7"]
 ---

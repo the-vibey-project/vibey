@@ -1,7 +1,7 @@
 ---
 id: skill-1-catholic-doctrine-5372dfb93c
 purpose: 1 catholic doctrine
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-method-fb02f6a28c"]
 links: ["skill-2-catholic-history-and-social-life-36b6bdd487"]
 ---

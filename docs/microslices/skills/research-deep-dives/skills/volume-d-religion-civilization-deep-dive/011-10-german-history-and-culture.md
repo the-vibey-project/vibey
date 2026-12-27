@@ -1,7 +1,7 @@
 ---
 id: skill-10-german-history-and-culture-5ac9d0b223
 purpose: 10 german history and culture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-9-roman-history-37f2ba65d4"]
 links: ["skill-11-holy-roman-empire-4520d092e0"]
 ---

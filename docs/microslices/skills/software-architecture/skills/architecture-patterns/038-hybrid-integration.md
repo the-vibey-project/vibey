@@ -1,7 +1,7 @@
 ---
 id: skill-hybrid-integration-b59461eb2c
 purpose: hybrid integration
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-workflow-orchestration-8fb0d8af62"]
 links: ["skill-containers-orchestration-539c50bde7"]
 ---

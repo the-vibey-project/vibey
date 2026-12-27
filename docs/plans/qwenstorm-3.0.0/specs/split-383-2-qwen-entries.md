@@ -4,18 +4,18 @@
 feat(qwenloop): catalogue Qwen3.6-27B, Qwen3.6-35B-A3B and Qwen3.8-27B on both backends
 
 ## Why
-Sub-doctrine 8.d (`src/vibey_tools/gh/docs/doctrines.md:236-257`) requires every gold-standard
+Sub-doctrine 8.d (`docs/governance/doctrines.md:236-257`) requires every gold-standard
 free laptop model to be pinned in the catalogue (source, revision, digest), runnable on Ollama and
 llama.cpp, with the evidence and date of each choice recorded (10.f, `doctrines.md:419`). The
 operator's tier table of 2026-09-22 names Qwen3.6-27B (24–32 GB) and Qwen3.6-35B-A3B (48–64 GB),
 and asks for Qwen3.8-27B; under the operator's ruling of the same day they are **opt-in
 alternatives** to GPT-OSS 20B, which stays the default wherever it fits (8.d). The catalogue
-split-383-1-model-catalogue adds (`src/vibey_runners/qwen/src/qwenloop/domain/catalogue.py`,
+split-383-1-model-catalogue adds (`src/vibey/domain/qwenloop/catalogue.py`,
 `CATALOGUE`) holds only Qwen2.5-Coder-14B and GPT-OSS 20B. This lane adds one entry per model as
 data plus tests; the downloads and load tests are operator evidence, never CI.
 
 ## Required behaviour
-All paths are under `src/vibey_runners/qwen/`.
+All paths are under `src/vibey/domain/qwenloop/`.
 
 1. `src/qwenloop/domain/catalogue.py` gains up to three `ModelEntry` constants, appended to the
    `CATALOGUE` tuple after the existing entries, in this order: `qwen3.6-27b`, `qwen3.6-35b-a3b`,
@@ -70,7 +70,7 @@ All paths are under `src/vibey_runners/qwen/`.
    they are. No selection changes.
 
 ## Where to change
-All paths are under `src/vibey_runners/qwen/`:
+All paths are under `src/vibey/domain/qwenloop/`:
 - `src/qwenloop/domain/catalogue.py`: add the new `ModelEntry` constants directly above the
   `CATALOGUE = (` line, and add their names inside that tuple after the existing entries. Use
   `edit_file` with the `CATALOGUE = (` block as `old_string`; never rewrite the module.
@@ -115,7 +115,7 @@ import below code (ruff E402).
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_runners/qwen
+cd src/vibey/domain/qwenloop
 python -c "import qwenloop" || python -m pip install -e ".[dev]"
 python -m pytest -q -p no:cacheprovider --no-cov tests/test_catalogue.py
 python -m pytest -q -p no:cacheprovider          # whole suite, 100% branch floor from addopts

@@ -1,7 +1,7 @@
 ---
 id: skill-10-galaxies-dark-matter-structure-c3f662e9c9
 purpose: 10 galaxies dark matter structure
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
+source: plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
 requires: ["skill-9-compact-objects-b7c7e679a3"]
 links: []
 ---

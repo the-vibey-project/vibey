@@ -1,7 +1,7 @@
 ---
 id: skill-9-building-services-a28f047f8d
 purpose: 9 building services
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
 requires: ["skill-8-envelope-and-building-physics-2c485bd607"]
 links: ["skill-10-fire-safety-017bde5e0a"]
 ---

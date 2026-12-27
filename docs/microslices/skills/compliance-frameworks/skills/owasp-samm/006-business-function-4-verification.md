@@ -1,7 +1,7 @@
 ---
 id: skill-business-function-4-verification-b5146729bb
 purpose: business function 4 verification
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-business-function-3-implementation-29f089687d"]
 links: ["skill-business-function-5-operations-4b93a3d6a8"]
 ---

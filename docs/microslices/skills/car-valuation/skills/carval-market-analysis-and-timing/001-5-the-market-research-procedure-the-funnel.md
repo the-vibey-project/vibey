@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-market-research-procedure-the-funnel-a74db68079
 purpose: 5 the market research procedure the funnel
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
+source: plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
 requires: []
 links: ["skill-6-indicators-definitions-and-how-each-lies-736ac4d1af"]
 ---

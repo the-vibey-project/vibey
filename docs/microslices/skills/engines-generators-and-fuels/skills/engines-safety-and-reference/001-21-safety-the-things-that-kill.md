@@ -1,7 +1,7 @@
 ---
 id: skill-21-safety-the-things-that-kill-728f5eb5d6
 purpose: 21 safety the things that kill
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-safety-and-reference/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-safety-and-reference/SKILL.md
 requires: []
 links: ["skill-22-glossary-82df7851df"]
 ---

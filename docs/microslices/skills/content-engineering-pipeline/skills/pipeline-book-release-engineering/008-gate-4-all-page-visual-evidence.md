@@ -1,7 +1,7 @@
 ---
 id: skill-gate-4-all-page-visual-evidence-835aa8f0f9
 purpose: gate 4 all page visual evidence
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-gate-3-epub-build-and-validation-7bc1110f96"]
 links: ["skill-gate-5-release-manifest-4be09ecb53"]
 ---

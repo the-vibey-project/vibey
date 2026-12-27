@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-52e5ba424c
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
+source: plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
 requires: []
 links: ["skill-1-what-makes-it-different-b38eb12c4f"]
 ---

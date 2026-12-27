@@ -1,7 +1,7 @@
 ---
 id: skill-18-text-buffer-data-structures-47a1c4ed3f
 purpose: 18 text buffer data structures
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
 requires: []
 links: ["skill-19-rendering-9c43e9314b"]
 ---

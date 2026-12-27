@@ -1,7 +1,7 @@
 ---
 id: skill-part-viii-contested-questions-both-sides-4e0ae28845
 purpose: part viii contested questions both sides
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-decision-tools-and-contested-questions/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-decision-tools-and-contested-questions/SKILL.md
 requires: ["skill-26-organizational-checklist-bcd82926e9"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-1de978696f"]
 ---

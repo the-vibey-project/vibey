@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-bacb2281b4
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-reference/SKILL.md
+source: plugins/assembly-programming/skills/assembly-reference/SKILL.md
 requires: ["skill-19-quick-reference-216f2446b3"]
 links: []
 ---

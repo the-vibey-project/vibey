@@ -1,7 +1,7 @@
 ---
 id: skill-20-video-conferencing-architecture-11aa124103
 purpose: 20 video conferencing architecture
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
+source: plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
 requires: ["skill-19-webrtc-b2b3250114"]
 links: ["skill-21-team-platforms-bca5806717"]
 ---

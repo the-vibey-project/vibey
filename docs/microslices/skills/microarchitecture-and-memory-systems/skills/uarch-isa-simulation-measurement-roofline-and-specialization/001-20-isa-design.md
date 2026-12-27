@@ -1,7 +1,7 @@
 ---
 id: skill-20-isa-design-11689599ef
 purpose: 20 isa design
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
 requires: []
 links: ["skill-21-simulation-and-modelling-82074833cc"]
 ---

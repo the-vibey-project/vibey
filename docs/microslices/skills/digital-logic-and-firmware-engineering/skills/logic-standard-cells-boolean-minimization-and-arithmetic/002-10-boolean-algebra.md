@@ -1,7 +1,7 @@
 ---
 id: skill-10-boolean-algebra-c97637a5eb
 purpose: 10 boolean algebra
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-standard-cells-boolean-minimization-and-arithmetic/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-standard-cells-boolean-minimization-and-arithmetic/SKILL.md
 requires: ["skill-9-standard-cells-f81981cf41"]
 links: ["skill-11-minimization-8b7ee9f5cc"]
 ---

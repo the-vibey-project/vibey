@@ -15,10 +15,10 @@ from typing import Any
 import pytest
 
 from tests.fakes.recording_opener import RecordingOpener
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.siem.wazuh import WazuhSiemAdapter
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
+from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
+from vibey.infrastructure.engine.services.wazuh_siem_adapter import WazuhSiemAdapter
 
 
 async def _matrix(adapter: MatrixMessagingAdapter) -> None:
@@ -65,4 +65,4 @@ def test_each_adapter_defaults_to_the_surface_timeout(name: str) -> None:
     adapter_type, args, reply, exercise = CASES[name]
     opener = RecordingOpener(reply)
     asyncio.run(exercise(adapter_type(**args, opener=opener)))
-    assert opener.timeouts == [DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS]
+    assert opener.timeouts == [Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS]

@@ -1,7 +1,7 @@
 ---
 id: skill-2-airfoils-and-wings-6c92ffbfd7
 purpose: 2 airfoils and wings
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
 requires: ["skill-1-aerodynamics-fundamentals-b5af570daf"]
 links: ["skill-3-drag-18130cc648"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-underground-mining-38b748159e
 purpose: 6 underground mining
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-surface-underground-drilling-blasting-and-comminution/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-surface-underground-drilling-blasting-and-comminution/SKILL.md
 requires: ["skill-5-surface-mining-a8d31c5426"]
 links: ["skill-7-drilling-and-blasting-ba580a7db0"]
 ---

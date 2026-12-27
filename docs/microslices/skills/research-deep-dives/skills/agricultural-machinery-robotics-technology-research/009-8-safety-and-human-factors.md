@@ -1,7 +1,7 @@
 ---
 id: skill-8-safety-and-human-factors-53e4d62d83
 purpose: 8 safety and human factors
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-7-connectivity-cloud-and-data-governance-497dbaad6b"]
 links: ["skill-9-economics-and-adoption-67fb57f0ae"]
 ---

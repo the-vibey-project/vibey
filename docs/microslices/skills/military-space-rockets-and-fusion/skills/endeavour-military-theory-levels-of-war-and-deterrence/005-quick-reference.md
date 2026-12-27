@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-da1a401800
 purpose: quick reference
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-military-theory-levels-of-war-and-deterrence/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-military-theory-levels-of-war-and-deterrence/SKILL.md
 requires: ["skill-where-the-rest-of-part-i-lives-d77ec7ef6d"]
 links: []
 ---

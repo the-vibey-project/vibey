@@ -1,7 +1,7 @@
 ---
 id: skill-13-6-building-your-own-private-network-3d617c4fc3
 purpose: 13 6 building your own private network
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
 requires: ["skill-13-4c-developing-against-a-test-network-chutney-51d284581b"]
 links: ["skill-where-to-go-next-d07a74871b"]
 ---

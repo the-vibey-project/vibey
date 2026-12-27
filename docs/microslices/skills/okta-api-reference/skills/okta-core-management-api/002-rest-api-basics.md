@@ -1,7 +1,7 @@
 ---
 id: skill-rest-api-basics-bf4d5132a1
 purpose: rest api basics
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-core-management-api/SKILL.md
+source: plugins/okta-api-reference/skills/okta-core-management-api/SKILL.md
 requires: ["skill-coverage-snapshot-7f23fb0db5"]
 links: ["skill-authentication-two-schemes-5575d8bc28"]
 ---

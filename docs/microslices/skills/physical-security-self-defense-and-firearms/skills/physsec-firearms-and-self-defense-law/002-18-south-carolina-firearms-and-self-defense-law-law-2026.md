@@ -1,7 +1,7 @@
 ---
 id: skill-18-south-carolina-firearms-and-self-defense-law-law-2026-d8c0dfc9b3
 purpose: 18 south carolina firearms and self defense law law 2026
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-and-self-defense-law/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-and-self-defense-law/SKILL.md
 requires: ["skill-17-federal-firearms-law-2026-state-of-play-law-2026-95861b29df"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-1181027b39"]
 ---

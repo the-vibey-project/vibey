@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-atlassian-cc9b251323
 purpose: part 2 atlassian
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
+source: plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
 requires: ["skill-part-1-github-1f7789b953"]
 links: ["skill-part-3-github-atlassian-integration-efa2182f68"]
 ---

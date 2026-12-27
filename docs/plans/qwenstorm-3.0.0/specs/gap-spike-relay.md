@@ -2,14 +2,14 @@
 docs(adr): decide how a declared paid platform relays through its sovereign host (spike for gaps C3 and C4)
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:179-186`): a declared paid counterparty
+Sub-doctrine 8.b (`docs/governance/doctrines.md:179-186`): a declared paid counterparty
 "relays through the sovereign host rather than replacing it: the sovereign host stays the source
 of truth, and the declared paid platform speaks through a relay adapter on the same protocol,
 feeding the sovereign host rather than substituting for it". ADR-0042 records the same
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:29-33`,
 `:84-89`, `:110-112`). No code does it (gap C3):
 - each surface gets exactly one adapter: `ForgeSelector.select` returns one forge
-  (`src/vibey_tools/gh/vibey_gh/forge_selector.py:61-65`), `build_app` one adapter per surface
+  (`src/vibey/infrastructure/gh/forge_selector.py:61-65`), `build_app` one adapter per surface
   (`src/vibey/bootstrap.py:751-914`), and the config comment says a paid endpoint is declared by
   pointing the surface's own `url` at it (`src/vibey/domain/config.py:194-197`) — which replaces
   the sovereign host rather than relaying through it;
@@ -61,7 +61,7 @@ The ADR must decide:
 4. **Per surface**, the mechanism, the port verbs it needs, and its feasibility:
    - **forge**: Forgejo primary; GitHub by push mirror and a change-request relay. The forge
      protocol has no mirror verb and no create-change-request verb
-     (`src/vibey_tools/gh/vibey_gh/interfaces/forge_adapter_interface.py:37-123`). Relate it to
+     (`src/vibey/infrastructure/gh/interfaces/forge_adapter_interface.py:37-123`). Relate it to
      #136's snapshot and replay (S5; its open question 2, "continuous replay rather than a
      one-time migration") and #138's open question 3 (`issue-audit/updates/136.md`, `138.md`);
      exact-head semantics across the relay; the chart's forge is Gitea today

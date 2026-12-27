@@ -1,7 +1,7 @@
 ---
 id: skill-18-rolling-stock-and-bogies-5f9eeb81fe
 purpose: 18 rolling stock and bogies
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
 requires: []
 links: ["skill-19-braking-21dc848b7a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-arm-actually-names-b5dd568df7
 purpose: 1 what arm actually names
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
 requires: ["skill-0-routing-d8fcf5b95d"]
 links: ["skill-2-the-licensing-model-d02c74977b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-8-3-flopack-template-schema-rules-a1e74216ae
 purpose: quirk 8 3 flopack template schema rules
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-deployment/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-deployment/SKILL.md
 requires: ["skill-quirk-8-2-broken-references-require-manual-remapping-on-import-e64441aad4"]
 links: ["skill-quirk-8-4-max-folder-depth-5-duplicate-folder-doesn-t-copy-table-data-5a2356949a"]
 ---

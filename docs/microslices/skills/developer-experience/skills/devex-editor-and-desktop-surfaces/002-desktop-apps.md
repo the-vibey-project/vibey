@@ -1,7 +1,7 @@
 ---
 id: skill-desktop-apps-e2ccf3b1e8
 purpose: desktop apps
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-editor-and-desktop-surfaces/SKILL.md
+source: plugins/developer-experience/skills/devex-editor-and-desktop-surfaces/SKILL.md
 requires: ["skill-vs-code-and-ide-extensions-2d327eb8f9"]
 links: []
 ---

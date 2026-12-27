@@ -1,7 +1,7 @@
 ---
 id: skill-12-animals-in-proportion-28c3ac8b5c
 purpose: 12 animals in proportion
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
+source: plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
 requires: ["skill-11-heat-illness-480ebb0959"]
 links: []
 ---

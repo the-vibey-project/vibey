@@ -1,7 +1,7 @@
 ---
 id: skill-14-debugging-testing-and-verification-c04e45f162
 purpose: 14 debugging testing and verification
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-systems-crypto-and-inline/SKILL.md
+source: plugins/assembly-programming/skills/assembly-systems-crypto-and-inline/SKILL.md
 requires: ["skill-13-inline-assembly-and-intrinsics-ead05708cd"]
 links: []
 ---

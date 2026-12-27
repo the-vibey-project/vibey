@@ -1,7 +1,7 @@
 ---
 id: skill-operating-principles-for-this-skill-711a22faa9
 purpose: operating principles for this skill
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
 requires: ["skill-how-the-three-phases-connect-09e0d409ce"]
 links: []
 ---

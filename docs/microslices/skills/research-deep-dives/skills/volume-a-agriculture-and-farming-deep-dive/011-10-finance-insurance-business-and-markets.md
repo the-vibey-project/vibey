@@ -1,7 +1,7 @@
 ---
 id: skill-10-finance-insurance-business-and-markets-cd7db53ec6
 purpose: 10 finance insurance business and markets
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-9-machinery-robotics-and-digital-agriculture-c8bc9ec698"]
 links: ["skill-11-people-culture-and-institutions-2c4efa04e2"]
 ---

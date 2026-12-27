@@ -1,7 +1,7 @@
 ---
 id: skill-17-capital-budgeting-11977fd243
 purpose: 17 capital budgeting
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
 requires: ["skill-16-how-business-investment-differs-9d625ad9f6"]
 links: ["skill-18-cost-of-capital-615731d8e3"]
 ---

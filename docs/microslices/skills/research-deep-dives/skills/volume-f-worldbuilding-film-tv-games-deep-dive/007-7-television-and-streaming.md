@@ -1,7 +1,7 @@
 ---
 id: skill-7-television-and-streaming-006b8dcbc2
 purpose: 7 television and streaming
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-6-film-adaptation-f1208b0eb3"]
 links: ["skill-8-games-and-interactive-worlds-6ed9b99bc9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-samm-roadmap-template-0115f57e41
 purpose: samm roadmap template
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-relationship-to-other-frameworks-08fccdc22b"]
 links: []
 ---

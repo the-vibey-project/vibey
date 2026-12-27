@@ -1,7 +1,7 @@
 ---
 id: skill-0-when-chapter-7-is-the-chapter-to-ask-about-6dfbf448e8
 purpose: 0 when chapter 7 is the chapter to ask about
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: []
 links: ["skill-1-do-i-qualify-the-means-test-7f073615fc"]
 ---

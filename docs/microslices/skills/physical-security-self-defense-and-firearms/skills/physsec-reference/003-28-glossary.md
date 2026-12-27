@@ -1,7 +1,7 @@
 ---
 id: skill-28-glossary-08fd91639e
 purpose: 28 glossary
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
 requires: ["skill-27-free-low-cost-training-and-references-42f5342144"]
 links: ["skill-29-currency-notes-what-will-go-stale-first-c8efbd0023"]
 ---

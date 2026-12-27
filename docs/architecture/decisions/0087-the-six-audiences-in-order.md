@@ -4,7 +4,7 @@
 
 **Owes:** the advertised ADR count in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md`
 and `docs/index.md`; a `properdocs.yml` nav entry; `docs/llms.txt` regenerated from that
-nav; the canon's entry in `src/vibey_tools/gh/docs/doctrines.md` and its regenerated
+nav; the canon's entry in `docs/governance/doctrines.md` and its regenerated
 `corpus-index.json`. All are in the change that carries this record. **Not in it:** the
 six demos themselves (see *Consequences*).
 
@@ -123,5 +123,5 @@ index, adds its navigation entry and regenerates `docs/llms.txt`.
 This is conduct that binds future decisions, survives a rewrite and is not mechanism, so
 under 12.b it is spelled out as a sub-doctrine and then ratified. It is filed as **2.c**
 under doctrine 2, beside the government channel (2.a) and the installable-everywhere rule
-(2.b). The record argues it; only `src/vibey_tools/gh/docs/doctrines.md` states it. Until
+(2.b). The record argues it; only `docs/governance/doctrines.md` states it. Until
 the operator's merge ratifies it, it is a proposal.

@@ -1,7 +1,7 @@
 ---
 id: skill-17-endocrine-and-metabolic-5eff531c43
 purpose: 17 endocrine and metabolic
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-neuro-endocrine-immunology-and-oncology/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-neuro-endocrine-immunology-and-oncology/SKILL.md
 requires: ["skill-16-neurological-and-psychiatric-d155695790"]
 links: ["skill-18-immunology-and-biologics-66a3b18353"]
 ---

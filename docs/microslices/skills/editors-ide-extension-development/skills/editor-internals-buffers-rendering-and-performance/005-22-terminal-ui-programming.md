@@ -1,7 +1,7 @@
 ---
 id: skill-22-terminal-ui-programming-722196a390
 purpose: 22 terminal ui programming
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
 requires: ["skill-21-the-jetbrains-platform-f753c8d65a"]
 links: ["skill-23-editor-performance-4200f50b38"]
 ---

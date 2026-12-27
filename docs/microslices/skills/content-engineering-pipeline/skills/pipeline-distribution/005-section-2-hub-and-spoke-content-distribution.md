@@ -1,7 +1,7 @@
 ---
 id: skill-section-2-hub-and-spoke-content-distribution-8e6997cd8a
 purpose: section 2 hub and spoke content distribution
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: ["skill-section-1-amazon-kdp-submission-bd9e01aaa7"]
 links: ["skill-section-3-in-person-delivery-2530a6e0c9"]
 ---

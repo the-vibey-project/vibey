@@ -1,7 +1,7 @@
 ---
 id: skill-serverless-architecture-6e3a8ced63
 purpose: serverless architecture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-microservices-architecture-62fbe9e8e4"]
 links: ["skill-event-driven-architecture-eda-6a62bd0f75"]
 ---

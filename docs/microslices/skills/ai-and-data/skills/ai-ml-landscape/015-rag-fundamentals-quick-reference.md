@@ -1,7 +1,7 @@
 ---
 id: skill-rag-fundamentals-quick-reference-e009d8b375
 purpose: rag fundamentals quick reference
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-evaluation-benchmark-skepticism-4c1574b63b"]
 links: ["skill-agent-stack-mcp-ed82f9638f"]
 ---

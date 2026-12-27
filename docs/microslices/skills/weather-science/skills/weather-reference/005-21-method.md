@@ -1,7 +1,7 @@
 ---
 id: skill-21-method-1524cfa121
 purpose: 21 method
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-reference/SKILL.md
+source: plugins/weather-science/skills/weather-reference/SKILL.md
 requires: ["skill-20-quick-reference-da80c0ac31"]
 links: []
 ---

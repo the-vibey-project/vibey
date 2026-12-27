@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-slicing-pipeline-fcbe3de4aa
 purpose: 5 the slicing pipeline
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-slicing-pipeline-and-processes/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-slicing-pipeline-and-processes/SKILL.md
 requires: []
 links: ["skill-6-the-processes-2ef7dac410"]
 ---

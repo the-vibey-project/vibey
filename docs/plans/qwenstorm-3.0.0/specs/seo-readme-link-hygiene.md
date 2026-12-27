@@ -5,19 +5,19 @@ fix(docs): README.md's relative links 404 on PyPI — make them absolute, and cr
 `pyproject.toml:9` declares `readme = "README.md"`, so PyPI renders this exact file as
 `vibey`'s project description. README.md contains 39 relative markdown links (verified
 by walking every `[text](target)` in the file and keeping non-`http`, non-`#` targets —
-e.g. `README.md:61` `[claudeloop](src/vibey_runners/claude)`, `:169`
+e.g. `README.md:61` `[claudeloop](src/vibey/domain/claudeloop)`, `:169`
 `[CLI reference](docs/reference/cli.md)`, `:311` `[CLAUDE.md](CLAUDE.md)`, `:419`
 `[MIT](LICENSE)`). A relative link resolves fine in GitHub's own blob view but 404s on
 PyPI's rendered page, because PyPI serves the description from its own domain with no
 knowledge of the source repository's file tree. This is not a theoretical risk: the
 sibling tenant `vibey-skills` hit exactly this in its own 1.0.0 release
-(`src/vibey_tools/skills/tools/check_links.py:11-14`, "1.0.0 shipped
+(`scripts/skills/check_links.py:11-14`, "1.0.0 shipped
 `](.claude-plugin/marketplace.json)` in README.md, which PyPI resolved to
 `https://pypi.org/project/<name>/.claude-plugin/marketplace.json` — a 404") and wrote a
 `LinkChecker` specifically to catch it (`check_root_docs_are_absolute`,
 `check_links.py:167-177`) — but that checker only ever runs inside
-`src/vibey_tools/skills` (`.github/workflows/ci.yml`'s `tools` job,
-`cd src/vibey_tools/skills && ... python3 tools/check_links.py`); nothing runs it, or
+`src/vibey/infrastructure/skills` (`.github/workflows/ci.yml`'s `tools` job,
+`cd src/vibey/infrastructure/skills && ... python3 tools/check_links.py`); nothing runs it, or
 anything like it, against the repository root's own README.md. Every one of the 39
 links is currently silently broken on https://pypi.org/project/vibey/ — a page a search
 engine or an LLM package-recommender is exactly as likely to land on as GitHub.
@@ -74,16 +74,16 @@ standard, already met for the changelog and the paper, is not yet met for the ca
 2. In `README.md`'s "Project links" table (`README.md:386-394`), add two rows, after the
    `Changelog` row:
    ```
-   | Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md) |
-   | Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/constitution.md) |
+   | Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md) |
+   | Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md) |
    ```
 3. In `docs/index.md`'s "Project links" table (`docs/index.md:374-382`), add the same two
    rows, but on `main` — that file's own table already links Contributing/Security/etc. on
    `.../blob/main/...`, and the new rows must match that file's own established
    convention rather than README.md's:
    ```
-   | Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/main/src/vibey_tools/gh/docs/doctrines.md) |
-   | Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/main/src/vibey_tools/gh/docs/constitution.md) |
+   | Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/main/docs/governance/doctrines.md) |
+   | Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/main/docs/governance/constitution.md) |
    ```
 4. Create `scripts/check_root_docs_links.py`, a standalone regression guard (module-level
    functions, matching `scripts/paper_evidence.py`'s own shape — a small single-purpose

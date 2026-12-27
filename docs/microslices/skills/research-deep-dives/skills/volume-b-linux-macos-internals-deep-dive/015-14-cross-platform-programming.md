@@ -1,7 +1,7 @@
 ---
 id: skill-14-cross-platform-programming-849b572021
 purpose: 14 cross platform programming
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-13-macos-development-and-testing-8d752fb87a"]
 links: ["skill-15-common-errors-f91d98f028"]
 ---

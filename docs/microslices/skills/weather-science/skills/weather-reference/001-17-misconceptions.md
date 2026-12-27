@@ -1,7 +1,7 @@
 ---
 id: skill-17-misconceptions-91ced597c8
 purpose: 17 misconceptions
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-reference/SKILL.md
+source: plugins/weather-science/skills/weather-reference/SKILL.md
 requires: []
 links: ["skill-18-numbers-23244225f4"]
 ---

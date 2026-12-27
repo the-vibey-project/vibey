@@ -2,7 +2,7 @@
 feat(ledger): each redaction is recorded with its path and class, never its value
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:88-90`) says the redaction "is itself
+Sub-doctrine 7.c (`docs/governance/doctrines.md:88-90`) says the redaction "is itself
 recorded — never a silent omission". Today `redact_payload` replaces a value with `[REDACTED]`
 and records nothing (`src/vibey/infrastructure/ledger/redact.py`, which after
 `gap-ledger-redact-pii-2` is `PayloadRedactor.redact`). A reader of the ledger cannot tell a

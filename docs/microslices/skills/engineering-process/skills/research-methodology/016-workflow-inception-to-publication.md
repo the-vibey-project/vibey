@@ -1,7 +1,7 @@
 ---
 id: skill-workflow-inception-to-publication-1dc1d45a13
 purpose: workflow inception to publication
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-peer-review-and-responding-to-reviewers-846b090f49"]
 links: ["skill-key-caveats-0f4a556dfd"]
 ---

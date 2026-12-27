@@ -2,12 +2,12 @@
 ops: yank every release superseded by the ratifications of 2026-09-22 (#392, #325, #384, #385)
 
 ## Why
-Constitution V.4 (`src/vibey_tools/gh/docs/constitution.md:140-148`) says a ratified change to
+Constitution V.4 (`docs/governance/constitution.md:140-148`) says a ratified change to
 the canon "immediately yanks all previous versions … on every index … where an index offers no
 yank API the demand falls to the maintainer as their immediate next act". #325, #384, #385 and
 #392 ratified canon changes on 2026-09-22. No yank has happened and nothing tracks it
 (`issue-audit/gaps.md` L9). PyPI and TestPyPI offer no yank API
-(`src/vibey_tools/gh/vibey_gh/yank.py:4-26`), so this is the maintainer's task.
+(`src/vibey/infrastructure/gh/yank.py:4-26`), so this is the maintainer's task.
 
 Implementer: the operator. The storm runner skips `gap-ops-*` lanes.
 
@@ -19,7 +19,7 @@ decision to sequence it (see item 3). The evidence is recorded.
 Nothing in the tree.
 
 ## Operator checklist (human — not code; the storm runner must skip gap-ops-* lanes)
-1. [ ] Find each ratifying merge's parent: `git log --oneline --merges -- src/vibey_tools/gh/docs/doctrines.md src/vibey_tools/gh/docs/constitution.md | head`.
+1. [ ] Find each ratifying merge's parent: `git log --oneline --merges -- docs/governance/doctrines.md docs/governance/constitution.md | head`.
    Record the SHA before the first 2026-09-22 ratification as `BEFORE`.
 2. [ ] List what is superseded:
    - `uvx --from vibey vibey-gh report-superseded --index pypi --project vibey --version <newest vibey on PyPI> --governance-since <BEFORE>`;

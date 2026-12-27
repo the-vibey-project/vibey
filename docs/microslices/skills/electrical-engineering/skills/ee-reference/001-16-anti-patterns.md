@@ -1,7 +1,7 @@
 ---
 id: skill-16-anti-patterns-b8125847db
 purpose: 16 anti patterns
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-reference/SKILL.md
+source: plugins/electrical-engineering/skills/ee-reference/SKILL.md
 requires: []
 links: ["skill-17-numbers-7486a122f7"]
 ---

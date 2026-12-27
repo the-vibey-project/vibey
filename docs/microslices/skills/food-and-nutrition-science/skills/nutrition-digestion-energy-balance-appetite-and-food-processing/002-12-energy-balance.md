@@ -1,7 +1,7 @@
 ---
 id: skill-12-energy-balance-69cd1cb5fa
 purpose: 12 energy balance
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: ["skill-11-digestion-and-absorption-668a5899e1"]
 links: ["skill-13-appetite-regulation-6b0a5b6e36"]
 ---

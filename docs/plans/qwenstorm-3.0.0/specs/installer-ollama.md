@@ -62,7 +62,7 @@ default, as #391 asked ("never hard-coded twice").
    `"gpt-oss:20b"` after #387) becomes `DEFAULT_OLLAMA_MODEL = DEFAULT_LOCAL_MODEL`, imported
    from `vibey.domain.local_stack`. Its public name and its value are unchanged.
 4. qwenloop cannot import vibey, so its `DEFAULT_ENDPOINT_MODEL`
-   (src/vibey_runners/qwen/src/qwenloop/domain/config.py:15) keeps its literal. A root test
+   (src/vibey/domain/qwenloop/config.py:15) keeps its literal. A root test
    asserts it equals `DEFAULT_LOCAL_MODEL`, so the two can never drift silently.
 
 ## Where to change

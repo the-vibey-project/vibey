@@ -1,7 +1,7 @@
 ---
 id: skill-3-protocol-upgrades-and-the-eip-process-5b33abdf25
 purpose: 3 protocol upgrades and the eip process
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
 requires: ["skill-2-nodes-and-clients-c48cfe2369"]
 links: ["skill-11-layer-2-and-building-a-chain-54ab40b2d8"]
 ---

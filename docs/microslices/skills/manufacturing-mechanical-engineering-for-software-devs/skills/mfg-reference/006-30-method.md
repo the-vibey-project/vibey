@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-3429315842
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
 requires: ["skill-29-quick-reference-3b5321079d"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-time-and-clocks-d1af8fec66
 purpose: 9 time and clocks
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-fdir-time-telemetry-and-updates/SKILL.md
+source: plugins/flight-software/skills/flightsw-fdir-time-telemetry-and-updates/SKILL.md
 requires: ["skill-8-fdir-802e1f6675"]
 links: ["skill-10-command-and-telemetry-2986c1116f"]
 ---

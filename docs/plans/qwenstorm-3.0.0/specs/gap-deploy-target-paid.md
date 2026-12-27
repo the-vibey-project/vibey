@@ -1,8 +1,12 @@
 ## Title
 feat(config): [deploy] target = "paid" resolves to aws, 8.b's default paid cloud, and remembers that it was declared
 
+> **Interim ruling (operator, 2026-12-26):** until an AWS deployment adapter exists, the default
+> paid cloud is **Azure** (`azure`). Where this spec says `aws` or `AWS` for that default, read
+> Azure; the change that delivers the AWS adapter returns it to AWS (sub-doctrine 8.b).
+
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137` and `:188-194` at integration
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137` and `:188-194` at integration
 HEAD `d3b4a388`) makes self-hosted OpenStack the cloud default, every hosted cloud declared-only,
 and fixes AWS as the cloud an unnamed paid declaration reaches. Gap C2
 (`issue-audit/gaps.md:189-200`): `deploy.target` accepts only concrete targets, so a human who

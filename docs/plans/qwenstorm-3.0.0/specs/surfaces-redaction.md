@@ -5,7 +5,7 @@ feat(domain): surface requests are redacted for the ledger and for dead letters,
 Two records keep a surface request after its operation is over, and they need different
 redaction:
 
-- **The ledger** (sub-doctrine 7.c, `src/vibey_tools/gh/docs/doctrines.md` "7.c"): "secrets,
+- **The ledger** (sub-doctrine 7.c, `docs/governance/doctrines.md` "7.c"): "secrets,
   credentials and people's private details are redacted where they would appear, and the
   redaction is itself recorded — never a silent omission." SD-01 §1 forbids relaying private
   details. So a secret value, a person's address, number or message, and raw bytes never enter

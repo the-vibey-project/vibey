@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-verified-august-2026-316adf20d2
 purpose: 26 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-16cf837f74"]
 ---

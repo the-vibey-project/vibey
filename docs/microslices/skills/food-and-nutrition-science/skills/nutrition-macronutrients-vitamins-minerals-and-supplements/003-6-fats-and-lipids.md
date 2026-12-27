@@ -1,7 +1,7 @@
 ---
 id: skill-6-fats-and-lipids-484c9b28d4
 purpose: 6 fats and lipids
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: ["skill-5-carbohydrates-and-fibre-1798abbd40"]
 links: ["skill-7-alcohol-d663cf9584"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-automotive-and-mechatronic-mechanics-bd803bdb0f
 purpose: 2 automotive and mechatronic mechanics
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-1-the-mechanical-foundation-65cbb0901e"]
 links: ["skill-3-sensing-and-perception-cd8f287921"]
 ---

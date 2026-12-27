@@ -3,10 +3,9 @@ site_name: vibey
 # is in words a stranger would use (sub-doctrine 7.d, ADR-0076). It is also the summary line
 # of docs/llms.txt, which scripts/llms_txt.py regenerates from this file.
 site_description: >-
-  vibey is a free, open-source orchestrator for AI coding agents: it interviews you until
-  the spec is sharp, builds unattended on local or paid agents, stops only for the
-  decisions that are yours, and records every step in an append-only PostgreSQL ledger,
-  so a crashed or out-of-credit agent's work is picked up again rather than lost.
+  vibey is a free and open-source AI principal software engineer: a copilot for your Claude
+  Code or Codex session that questions you until the specification is testable, builds it,
+  runs the checks, repairs what fails, and brings it back for your review.
 site_url: https://the-vibey-project.github.io/vibey/
 repo_url: https://github.com/the-vibey-project/vibey
 repo_name: the-vibey-project/vibey
@@ -44,6 +43,13 @@ markdown_extensions:
 exclude_docs: |
   plans/**
   superpowers/**
+  # A context's README is the long reference the repository shows on GitHub; its site page is
+  # its index.md, and the two would claim one URL. Pages link to the README by its GitHub URL.
+  /claudeloop/README.md
+  /codexloop/README.md
+  /gh/README.md
+  /qwenloop/README.md
+  /skills/README.md
 
 # ADRs legitimately reference the excluded plans; those links resolve on GitHub, and
 # failing the build over a deliberate exclusion would just re-publish the drafts.
@@ -57,9 +63,10 @@ nav:
   - Guides:
       - Install, copy, reinstall, uninstall: guides/install.md
       - Downloads: guides/downloads.md
-      - Visual tour & screenshots: guides/gallery.md
-      - VS Code extension: guides/vscode-extension.md
+      - Say it in one sentence: guides/say-it-in-one-sentence.md
+      - Drive vibey from your editor or chat (ACP and MCP): guides/acp.md
       - Drive a project from anywhere: guides/drive-a-project.md
+      - Use vibey from another tool: guides/drive-from-an-llm.md
       - Kubernetes: guides/kubernetes.md
       - Greeter live demo: guides/greeter-live-demo.md
       - Local models on Ollama: guides/local-models-ollama.md
@@ -69,11 +76,13 @@ nav:
       - Publishing a finished project: guides/publishing.md
       - Continuous delivery estimate: guides/delivery-estimate.md
       - Self-hosted sovereign surfaces: guides/self-hosted-surfaces.md
+      - The fully local reference deployment: guides/local-reference-deployment.md
       - The Sabbath: guides/sabbath.md
       - Sovereign review runner: runbooks/sovereign-review-runner.md
       - Host optimization: runbooks/host-optimization.md
       - Triaged delivery bridge: runbooks/triaged-delivery.md
   - "Demos, by audience":
+      - For a government and its military: guides/demos/government.md
       - For a non-profit: guides/demos/non-profit.md
   - "What do you want to do?":
       - Overview: guides/outcomes/index.md
@@ -85,6 +94,7 @@ nav:
       - Use vibey in a regulated environment: guides/outcomes/take-vibey-into-a-regulated-environment.md
   - Case studies:
       - How vibey survives a crashed agent: case-studies/how-vibey-survives-a-crashed-agent.md
+  - Roadmap: roadmap.md
   - Current estimate: estimate.md
   - Continuation prompts:
       - continuation/index.md
@@ -104,8 +114,8 @@ nav:
       - Configuration: reference/configuration.md
       - Hub API: reference/hub-api.md
       - System requirements: reference/system-requirements.md
-      - Distance from full autonomy: reference/autonomy.md
       - Host health: reference/host-health.md
+      - Ledger benchmarks: reference/ledger-benchmarks.md
       - Context microslices: context-microslices.md
   - Design:
       - The design system: design/README.md
@@ -213,4 +223,45 @@ nav:
           - "0098 — The VS Code verification is done by a large model and reviewed by the operator": architecture/decisions/0098-the-vs-code-verification-is-done-by-a-large-model-and-reviewed-by-the-operator.md
           - "0099 — Heretic v2 of GPT-OSS 20B is the sovereign default model": architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md
           - "0100 — Host-driven MCP interface and chat-first krypton surfaces": architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md
+          - "0101 — The ACP agent, and the user-level services it installs and keeps running": architecture/decisions/0101-the-acp-agent-and-self-installing-services.md
+          - "0102 — Local-first search, and the SearXNG vibey installs and runs itself": architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md
+          - "0103 — The loop capability bundle: declared by the person, locked by content, fetched only on their word": architecture/decisions/0103-the-loop-capability-bundle.md
+          - "0104 — Run inputs: hash-addressed in the person's state, given to every BUILD run the same way": architecture/decisions/0104-run-inputs-hash-addressed.md
+          - "0105 — Where run inputs are stored: your state folder by default, or a SeaweedFS bucket you name": architecture/decisions/0105-run-input-store-backends.md
+          - "0106 — Engine sessions search through the hub, each as a principal that holds only `web`": architecture/decisions/0106-engine-sessions-search-through-the-hub-as-a-web-only-principal.md
+          - "0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover": architecture/decisions/0107-claude-code-cli-is-the-default-engine.md
+          - "0108 — ACP is the primary interface; the three krypton clients are retired": architecture/decisions/0108-acp-is-the-primary-interface.md
+          - "0109 — AWS deployments run OpenTofu through the command executor, behind CloudClientPort": architecture/decisions/0109-aws-deployments-run-opentofu-through-the-command-executor-behind-cloudclientport.md
+          - "0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path": architecture/decisions/0110-cloud-grade-clearance-is-a-separate-axis-over-the-feasibility-stage-path.md
+          - "0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane": architecture/decisions/0111-a-declared-paid-platform-relays-through-its-sovereign-host-by-one-vocabulary-and-one-lane.md
+          - "0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal": architecture/decisions/0112-the-forge-state-ledger-sealed-forge-records-in-their-own-append-only-table.md
+          - "0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape": architecture/decisions/0113-vibeys-own-operations-consume-each-sovereign-surface-through-its-port-behind-one-shared-consumer-shape.md
+          - "0114 — One paper and one book, each from one tracked source": architecture/decisions/0114-one-paper-and-one-book-each-from-one-tracked-source.md
+          - "0115 — One package, layers first: src/vibey/<layer>/<context>": architecture/decisions/0115-one-package-layers-first-src-vibey-layer-context.md
+          - "0116 — One gate set for one tree": architecture/decisions/0116-one-gate-set-for-one-tree.md
+          - "0117 — Shells and seams: one class per file, every behaving class behind its interface": architecture/decisions/0117-shells-and-seams-one-class-per-file.md
+          - "0118 — The folder vocabulary": architecture/decisions/0118-the-folder-vocabulary.md
+          - "0119 — Nothing but code under src/": architecture/decisions/0119-nothing-but-code-under-src.md
+          - "0120 — The gates are a declared ladder, run in parallel": architecture/decisions/0120-the-gates-are-a-declared-ladder.md
+          - "0121 — pr-af is removed; vibey's own lanes review": architecture/decisions/0121-pr-af-is-removed.md
+          - "0122 — The ledger segment codec, chunk rule, content address and hash walk": architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk.md
+          - "0123 — The ledger rotates through its tiers: copy first, retire only after a ruling": architecture/decisions/0123-the-ledger-rotates-through-its-tiers-by-copy-first-and-a-guarded-retire-after-a-ruling.md
+          - "0124 — Starvation, aging and fairness of the claim order": architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order.md
+          - "0125 — Anchoring the ledger chain's head": architecture/decisions/0125-anchoring-the-ledger-chains-head.md
+          - "0126 — Proposals that park before any project exists": architecture/decisions/0126-proposals-that-park-before-any-project-exists.md
+          - "0127 — The thorough ledger": architecture/decisions/0127-the-thorough-ledger.md
+          - "0128 — Always measured": architecture/decisions/0128-always-measured.md
+          - "0129 — The default local model is chosen by measurement": architecture/decisions/0129-the-default-model-is-chosen-by-measurement.md
+          - "0130 — Arch Linux and macOS are the default operating systems": architecture/decisions/0130-arch-linux-and-macos-are-the-default-operating-systems.md
+          - "0131 — The ledger is searchable by anyone": architecture/decisions/0131-the-ledger-is-searchable-by-anyone.md
+          - "0132 — Stored vocabularies are read forward-compatibly": architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly.md
+          - "0133 — Every sovereign surface runs in one lane": architecture/decisions/0133-every-sovereign-surface-runs-in-one-lane.md
+          - "0134 — Lane storms become a family command": architecture/decisions/0134-lane-storms-are-a-family-command.md
+          - "0135 — The archival node: what it stores, serves and costs": architecture/decisions/0135-the-archival-node-claims-only-what-it-holds.md
+          - "0136 — Every persistence access goes through the ORM seam": architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam.md
+          - "0137 — claudeloop-local is a declared-only paidloop adapter": architecture/decisions/0137-claudeloop-local-is-a-declared-only-paidloop-adapter.md
+          - "0138 — A raw ledger row is removed only behind a proven copy": architecture/decisions/0138-a-raw-ledger-row-is-retired-only-behind-a-proven-copy.md
+          - "0139 — A run request names a profile the loop service declares": architecture/decisions/0139-a-run-request-names-a-profile-the-loop-service-declares.md
+          - "0140 — The test harness runs once per machine": architecture/decisions/0140-the-test-harness-runs-once-per-machine-and-answers-a-repeat-from-its-record.md
+          - "0141 — DESIGN reads a local encyclopaedia, in shadow first": architecture/decisions/0141-design-reads-a-local-encyclopaedia-in-shadow.md
   - Research paper: paper.md

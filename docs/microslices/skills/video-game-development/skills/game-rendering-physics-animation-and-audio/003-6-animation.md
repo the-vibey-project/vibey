@@ -1,7 +1,7 @@
 ---
 id: skill-6-animation-e0bfe0c01b
 purpose: 6 animation
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
+source: plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
 requires: ["skill-5-physics-and-collision-feecf85642"]
 links: ["skill-7-audio-e6fb999462"]
 ---

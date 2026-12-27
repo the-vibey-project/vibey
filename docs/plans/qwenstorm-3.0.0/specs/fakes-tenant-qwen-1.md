@@ -2,7 +2,7 @@
 test(qwenloop): the inference servers, the model cache and the GitHub reader take declared seams, and an in-memory OpenAI-compatible server answers them
 
 ## Why
-qwenloop (`src/vibey_runners/qwen`) enforces a 100% floor in its `addopts`
+qwenloop (`src/vibey/domain/qwenloop`) enforces a 100% floor in its `addopts`
 (`pyproject.toml:68`). It reaches the floor by patching, 126 `monkeypatch.setattr` calls in
 all. Two infrastructure modules account for most of them:
 - `tests/test_inference.py` (811 lines) patches:
@@ -36,7 +36,7 @@ seams and one honest fake.
      `class GitHubReader(runner: CommandRunner = GH_RUNNER)`. Keep module-level aliases bound
      to a default instance, `GITHUB = GitHubReader()`, so the CLI's imports keep working,
      with a comment saying why.
-3. **`src/vibey_runners/qwen/tests/fakes.py`** (it exists since #388 and holds `FakeOllamaProbe`:
+3. **`tests/qwenloop/fakes.py`** (it exists since #388 and holds `FakeOllamaProbe`:
    append to it with `edit_file`, never rewrite it; the tests are flat, so there is no
    `application/` subdirectory):
    - `InMemoryOpenAIServer` (`UrlOpener`) answers `/v1/models`, `/health` and
@@ -60,14 +60,14 @@ seams and one honest fake.
      minus this lane's.
 
 ## Where to change
-- `src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py`, `github.py`, `interfaces/`.
-- New `src/vibey_runners/qwen/tests/fakes.py`, `tests/test_fakes.py`, `tests/test_port_parity.py`,
+- `src/vibey/infrastructure/qwenloop/inference.py`, `github.py`, `interfaces/`.
+- New `tests/qwenloop/fakes.py`, `tests/test_fakes.py`, `tests/test_port_parity.py`,
   `tests/test_patching_ratchet.py`, `tests/patching_baseline.json`.
-- `src/vibey_runners/qwen/tests/test_inference.py`, `tests/test_github.py`.
+- `tests/qwenloop/test_inference.py`, `tests/test_github.py`.
 
 ## Acceptance criteria
-- [ ] `grep -c "monkeypatch.setattr" src/vibey_runners/qwen/tests/test_inference.py src/vibey_runners/qwen/tests/test_github.py` prints `0` for both.
-- [ ] `cd src/vibey_runners/qwen && python -m pytest -q -p no:cacheprovider` passes at its 100% floor, with no model server running.
+- [ ] `grep -c "monkeypatch.setattr" tests/qwenloop/test_inference.py tests/qwenloop/test_github.py` prints `0` for both.
+- [ ] `cd src/vibey/domain/qwenloop && python -m pytest -q -p no:cacheprovider` passes at its 100% floor, with no model server running.
 - [ ] `python -m mypy --strict src/qwenloop` passes.
 
 ## Tests to write first (TDD)
@@ -79,8 +79,8 @@ seams and one honest fake.
 - `test_command_runner_scripts_gh`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_runners/qwen && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/domain/qwenloop && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-tool-ladder-4f25f53280
 purpose: 5 the tool ladder
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
+source: plugins/web-scraping/skills/scraping-tooling-extraction-and-blocking/SKILL.md
 requires: ["skill-4-how-the-web-serves-data-84094e0020"]
 links: ["skill-6-parsing-and-extraction-2d66e58407"]
 ---

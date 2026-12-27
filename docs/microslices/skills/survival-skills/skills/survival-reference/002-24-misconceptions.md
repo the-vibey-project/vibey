@@ -1,7 +1,7 @@
 ---
 id: skill-24-misconceptions-5f0dc5346e
 purpose: 24 misconceptions
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-reference/SKILL.md
+source: plugins/survival-skills/skills/survival-reference/SKILL.md
 requires: ["skill-23-what-s-live-verified-august-2026-e38bea2c3c"]
 links: ["skill-25-numbers-482414a304"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-saltzer-schroeder-eight-principles-d6169a079e
 purpose: the saltzer schroeder eight principles
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-the-insight-that-matters-most-37b5834963"]
 links: ["skill-the-cia-triad-what-security-protects-2f84706f8a"]
 ---

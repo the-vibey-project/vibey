@@ -1,7 +1,7 @@
 ---
 id: skill-9-alcohol-use-disorder-and-recovery-b8449b0e6e
 purpose: 9 alcohol use disorder and recovery
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-8-abuse-recovery-11f4cc3eeb"]
 links: ["skill-10-christian-12-step-practice-25a2208b63"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-fraud-and-disputes-8301679835
 purpose: 7 fraud and disputes
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payment-methods-sca-fraud-and-pci/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payment-methods-sca-fraud-and-pci/SKILL.md
 requires: ["skill-6-sca-3-d-secure-and-authorization-rates-aec0629dff"]
 links: ["skill-8-pci-dss-and-security-da9e3e817b"]
 ---

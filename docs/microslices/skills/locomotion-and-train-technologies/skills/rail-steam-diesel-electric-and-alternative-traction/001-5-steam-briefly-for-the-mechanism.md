@@ -1,7 +1,7 @@
 ---
 id: skill-5-steam-briefly-for-the-mechanism-3a809ede41
 purpose: 5 steam briefly for the mechanism
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-steam-diesel-electric-and-alternative-traction/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-steam-diesel-electric-and-alternative-traction/SKILL.md
 requires: []
 links: ["skill-6-diesel-traction-7a194fa82f"]
 ---

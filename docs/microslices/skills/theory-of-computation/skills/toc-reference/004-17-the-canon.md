@@ -1,7 +1,7 @@
 ---
 id: skill-17-the-canon-9b3cddd875
 purpose: 17 the canon
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-reference/SKILL.md
+source: plugins/theory-of-computation/skills/toc-reference/SKILL.md
 requires: ["skill-16-currency-snapshot-verified-august-2026-79175ff51c"]
 links: ["skill-18-quick-reference-793df50c98"]
 ---

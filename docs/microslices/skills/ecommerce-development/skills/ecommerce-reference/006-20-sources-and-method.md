@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-d80cf0ca69
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
 requires: ["skill-19-quick-reference-47a309d270"]
 links: []
 ---

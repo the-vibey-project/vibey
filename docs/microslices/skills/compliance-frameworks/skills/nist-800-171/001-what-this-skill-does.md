@@ -1,7 +1,7 @@
 ---
 id: skill-what-this-skill-does-d68e277239
 purpose: what this skill does
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: []
 links: ["skill-framework-overview-c4b60e976d"]
 ---

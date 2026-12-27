@@ -1,7 +1,7 @@
 ---
 id: skill-development-practices-709fe97ccf
 purpose: development practices
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-architecture-as-a-continuous-concern-05f42ce907"]
 links: ["skill-version-control-and-branching-eb2eac9257"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-version-control-and-branching-eb2eac9257
 purpose: version control and branching
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-development-practices-709fe97ccf"]
 links: ["skill-testing-strategy-9d73af50bf"]
 ---

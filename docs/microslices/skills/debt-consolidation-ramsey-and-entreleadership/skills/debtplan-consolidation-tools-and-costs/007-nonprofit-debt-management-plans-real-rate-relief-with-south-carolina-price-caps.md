@@ -1,7 +1,7 @@
 ---
 id: skill-nonprofit-debt-management-plans-real-rate-relief-with-south-carolina-price-caps-cdc0296c36
 purpose: nonprofit debt management plans real rate relief with south carolina price caps
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-secured-and-retirement-funded-options-trade-a-lower-rate-for-a-worse-failure-mode-f3c2614665"]
 links: ["skill-debt-settlement-legal-fee-rules-heavy-collateral-damage-and-a-tax-bill-9fdfac7550"]
 ---

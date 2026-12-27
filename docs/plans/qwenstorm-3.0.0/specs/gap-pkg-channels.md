@@ -2,7 +2,7 @@
 build(packaging): the release channels are declared in packaging/channels.toml, and a meta-test holds every declaration to the tree
 
 ## Why
-Sub-doctrine 2.b (`src/vibey_tools/gh/docs/doctrines.md:30`): "a release is not finished when
+Sub-doctrine 2.b (`docs/governance/doctrines.md:30`): "a release is not finished when
 the canonical index has the artifact; it is finished when every channel that carries the
 project has it ... Every packaging definition lives in the repository as code ... The
 packaging is honest about what the install does not include." Today no file says which
@@ -30,7 +30,7 @@ enforces that for every template a channel publishes.
    schema = 1
    repository = "the-vibey-project/vibey"
    governance_url = "https://the-vibey-project.github.io/vibey/main/governance/constitution/"
-   governance_path = "src/vibey_tools/gh/docs/constitution.md"
+   governance_path = "docs/governance/constitution.md"
    release_tag = "vibey-v{version}"
    release_url = "https://github.com/the-vibey-project/vibey/releases/download/vibey-v{version}"
    committer_name = "vibey[bot]"

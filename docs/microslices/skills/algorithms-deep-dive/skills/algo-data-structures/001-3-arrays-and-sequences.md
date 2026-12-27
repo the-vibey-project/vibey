@@ -1,7 +1,7 @@
 ---
 id: skill-3-arrays-and-sequences-fb56bba55a
 purpose: 3 arrays and sequences
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-data-structures/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-data-structures/SKILL.md
 requires: []
 links: ["skill-4-hash-tables-300dc0e57b"]
 ---

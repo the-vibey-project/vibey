@@ -1,7 +1,7 @@
 ---
 id: skill-26-method-12ffd3e046
 purpose: 26 method
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
 requires: ["skill-25-quick-reference-3fc8bdfb39"]
 links: []
 ---

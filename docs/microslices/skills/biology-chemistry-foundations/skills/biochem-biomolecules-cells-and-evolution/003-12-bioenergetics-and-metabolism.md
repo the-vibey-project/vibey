@@ -1,7 +1,7 @@
 ---
 id: skill-12-bioenergetics-and-metabolism-c28340dba3
 purpose: 12 bioenergetics and metabolism
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
 requires: ["skill-11-enzymes-687f0788cc"]
 links: ["skill-13-membranes-and-transport-d6b5b11dd5"]
 ---

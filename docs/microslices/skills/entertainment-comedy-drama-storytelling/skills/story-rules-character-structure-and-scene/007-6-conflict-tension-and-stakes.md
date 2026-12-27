@@ -1,7 +1,7 @@
 ---
 id: skill-6-conflict-tension-and-stakes-981e6ba9f9
 purpose: 6 conflict tension and stakes
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: ["skill-5-the-scene-58faf02f05"]
 links: []
 ---

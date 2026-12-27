@@ -1,7 +1,7 @@
 ---
 id: skill-key-dfars-clauses-c2008028b0
 purpose: key dfars clauses
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-cui-identification-and-handling-4cebfae025"]
 links: ["skill-sprs-score-submission-e7ddd5f015"]
 ---

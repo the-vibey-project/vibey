@@ -1,7 +1,7 @@
 ---
 id: skill-conway-s-law-8fd789c39a
 purpose: conway s law
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-make-vs-buy-vs-configure-083116781f"]
 links: []
 ---

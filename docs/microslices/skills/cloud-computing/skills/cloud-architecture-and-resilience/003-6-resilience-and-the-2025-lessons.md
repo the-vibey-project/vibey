@@ -1,7 +1,7 @@
 ---
 id: skill-6-resilience-and-the-2025-lessons-c861a8eb2a
 purpose: 6 resilience and the 2025 lessons
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-architecture-and-resilience/SKILL.md
+source: plugins/cloud-computing/skills/cloud-architecture-and-resilience/SKILL.md
 requires: ["skill-5-containers-kubernetes-and-serverless-9a666d0878"]
 links: []
 ---

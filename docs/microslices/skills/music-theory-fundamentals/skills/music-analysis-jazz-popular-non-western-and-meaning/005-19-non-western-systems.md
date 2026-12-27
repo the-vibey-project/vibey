@@ -1,7 +1,7 @@
 ---
 id: skill-19-non-western-systems-95a25a2979
 purpose: 19 non western systems
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: ["skill-18-popular-music-68e47a9720"]
 links: ["skill-20-twentieth-century-and-after-dbabe6b394"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-shop-setup-dust-and-fume-3883655b73
 purpose: 26 shop setup dust and fume
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: ["skill-25-measurement-6f48e902e0"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-humidity-control-358c45af5a
 purpose: 9 humidity control
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
 requires: ["skill-8-air-distribution-9acdb984ec"]
 links: ["skill-10-ventilation-and-indoor-air-quality-e621a7f43d"]
 ---

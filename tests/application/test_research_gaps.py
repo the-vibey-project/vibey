@@ -7,22 +7,29 @@ pytest collects `test_*` functions, and the rule is about production code.
 
 from datetime import UTC, datetime
 
-from vibey.application.design import DesignEvent, ResearchResult, research_event
-from vibey.application.interfaces import ResearchGapRecordsInterface
-from vibey.application.research_gaps import RESEARCH_GAP_RECORDS, ResearchGapRecords
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.research_gap import ResearchGap
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.research_result import ResearchResult
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.interfaces.research_gap_records_interface import (
+    ResearchGapRecordsInterface,
+)
+from vibey.application.engine.services.research_gap_records import ResearchGapRecords
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 NOW = datetime(2026, 9, 29, tzinfo=UTC)
 
 
 def test_the_records_meet_their_declared_seam() -> None:
-    assert isinstance(RESEARCH_GAP_RECORDS, ResearchGapRecordsInterface)
+    assert isinstance(ResearchGapRecords.research_gap_records(), ResearchGapRecordsInterface)
     assert isinstance(ResearchGapRecords(), ResearchGapRecordsInterface)
 
 
 def test_a_gap_is_a_trusted_event_with_no_source_and_no_content() -> None:
-    event = RESEARCH_GAP_RECORDS.event(ResearchGap("prior-art", "no web"), now=NOW, cycle=2)
+    event = ResearchGapRecords.research_gap_records().event(
+        ResearchGap("prior-art", "no web"), now=NOW, cycle=2
+    )
     assert event == DesignEvent(
         kind=EventKind.RESEARCH_GAP_RECORDED,
         provenance=Provenance.TRUSTED,
@@ -32,10 +39,10 @@ def test_a_gap_is_a_trusted_event_with_no_source_and_no_content() -> None:
 
 
 def test_a_cycles_gaps_are_read_back_once_each_in_order() -> None:
-    records = RESEARCH_GAP_RECORDS
+    records = ResearchGapRecords.research_gap_records()
     events = [
         records.event(ResearchGap("prior-art", "first"), now=NOW, cycle=1),
-        research_event(ResearchResult("docs", "https://example.test", "text"), now=NOW),
+        Design.research_event(ResearchResult("docs", "https://example.test", "text"), now=NOW),
         records.event(ResearchGap("libraries", "second"), now=NOW, cycle=1),
         # A replayed research job writes its gap again; the spec states it once.
         records.event(ResearchGap("prior-art", "replayed"), now=NOW, cycle=1),

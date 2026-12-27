@@ -1,7 +1,7 @@
 ---
 id: skill-1-do-i-qualify-the-means-test-7f073615fc
 purpose: 1 do i qualify the means test
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-0-when-chapter-7-is-the-chapter-to-ask-about-6dfbf448e8"]
 links: ["skill-2-what-it-costs-b85a54621f"]
 ---

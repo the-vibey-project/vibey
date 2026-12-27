@@ -1,7 +1,7 @@
 ---
 id: skill-16-choosing-training-carrying-9b29227758
 purpose: 16 choosing training carrying
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-mechanics-safety-and-carry/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-mechanics-safety-and-carry/SKILL.md
 requires: ["skill-15-safety-storage-and-the-honest-risk-ledger-604feaf510"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-4f9a7ea5ef"]
 ---

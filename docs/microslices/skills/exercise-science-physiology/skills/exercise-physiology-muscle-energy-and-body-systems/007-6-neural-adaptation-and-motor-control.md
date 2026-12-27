@@ -1,7 +1,7 @@
 ---
 id: skill-6-neural-adaptation-and-motor-control-5429bb88c6
 purpose: 6 neural adaptation and motor control
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
 requires: ["skill-5-endocrine-23f642672f"]
 links: ["skill-7-thermoregulation-and-hydration-20ddc6b947"]
 ---

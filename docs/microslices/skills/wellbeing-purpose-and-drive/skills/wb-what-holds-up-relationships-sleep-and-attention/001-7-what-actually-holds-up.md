@@ -1,7 +1,7 @@
 ---
 id: skill-7-what-actually-holds-up-18b6f840f3
 purpose: 7 what actually holds up
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-what-holds-up-relationships-sleep-and-attention/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-what-holds-up-relationships-sleep-and-attention/SKILL.md
 requires: []
 links: ["skill-8-relationships-7889908e87"]
 ---

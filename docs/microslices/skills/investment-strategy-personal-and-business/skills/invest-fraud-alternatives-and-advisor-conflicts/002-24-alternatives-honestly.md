@@ -1,7 +1,7 @@
 ---
 id: skill-24-alternatives-honestly-4e633d650a
 purpose: 24 alternatives honestly
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-fraud-alternatives-and-advisor-conflicts/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-fraud-alternatives-and-advisor-conflicts/SKILL.md
 requires: ["skill-23-fraud-and-red-flags-41e6a9ac21"]
 links: ["skill-25-advisors-and-conflicts-906c560914"]
 ---

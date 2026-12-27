@@ -1,7 +1,7 @@
 ---
 id: skill-2-medical-imaging-31b02283f5
 purpose: 2 medical imaging
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-signals-and-medical-imaging/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-signals-and-medical-imaging/SKILL.md
 requires: ["skill-1-physiological-signal-processing-0db3a4c8cd"]
 links: []
 ---

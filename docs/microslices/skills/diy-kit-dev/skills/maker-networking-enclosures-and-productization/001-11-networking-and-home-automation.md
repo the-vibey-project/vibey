@@ -1,7 +1,7 @@
 ---
 id: skill-11-networking-and-home-automation-c82b8bce11
 purpose: 11 networking and home automation
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-networking-enclosures-and-productization/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-networking-enclosures-and-productization/SKILL.md
 requires: []
 links: ["skill-12-enclosures-and-fabrication-fe58655272"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-real-time-and-safety-critical-engineering-7fd6545d56
 purpose: 11 real time and safety critical engineering
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
+source: plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
 requires: []
 links: ["skill-12-testing-debugging-and-deployment-070457cd15"]
 ---

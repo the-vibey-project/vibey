@@ -1,7 +1,7 @@
 ---
 id: skill-11-pcb-design-7c047d7c19
 purpose: 11 pcb design
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-signal-integrity-emc-and-pcb-design/SKILL.md
+source: plugins/electrical-engineering/skills/ee-signal-integrity-emc-and-pcb-design/SKILL.md
 requires: ["skill-10-emc-and-emi-78a5c114b2"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-how-this-repository-applies-the-criteria-to-its-research-paper-27c7c8e2e6
 purpose: how this repository applies the criteria to its research paper
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: []
 links: ["skill-1-the-editor-s-first-screen-desk-rejection-5a2ebc8108"]
 ---

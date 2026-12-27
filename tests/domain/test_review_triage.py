@@ -1,15 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.effort import Effort, triage_required_effort
-from vibey.domain.projections import DecisionLogEntry
-from vibey.domain.review import (
-    Ambiguity,
-    FindingRef,
-    Severity,
-    check_clear_conditions,
-    classify_finding_severity,
-    triage_finding,
-)
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.decision_log_entry import DecisionLogEntry
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.effort_support import EffortSupport
+from vibey.domain.engine.services.review import Review
 
 
 def _make_spec() -> DesignSpec:
@@ -33,27 +31,33 @@ def _make_spec() -> DesignSpec:
 
 def test_classify_finding_severity_critical() -> None:
     assert (
-        classify_finding_severity("SQL injection vulnerability in search query")
+        Review.classify_finding_severity("SQL injection vulnerability in search query")
         == Severity.CRITICAL
     )
-    assert classify_finding_severity("Risk of unrecoverable data loss on save") == Severity.CRITICAL
     assert (
-        classify_finding_severity("Breaks core invariant", category="security") == Severity.CRITICAL
+        Review.classify_finding_severity("Risk of unrecoverable data loss on save")
+        == Severity.CRITICAL
+    )
+    assert (
+        Review.classify_finding_severity("Breaks core invariant", category="security")
+        == Severity.CRITICAL
     )
 
 
 def test_classify_finding_severity_high() -> None:
     assert (
-        classify_finding_severity("App crashes when opening note", category="code_review")
+        Review.classify_finding_severity("App crashes when opening note", category="code_review")
         == Severity.HIGH
     )
-    assert classify_finding_severity("Acceptance criterion AC-1 fails to save") == Severity.HIGH
+    assert (
+        Review.classify_finding_severity("Acceptance criterion AC-1 fails to save") == Severity.HIGH
+    )
 
 
 def test_classify_finding_severity_low_and_medium() -> None:
-    assert classify_finding_severity("Fix typo in docstring") == Severity.LOW
-    assert classify_finding_severity("Cosmetic alignment nit on header") == Severity.LOW
-    assert classify_finding_severity("Add padding between buttons") == Severity.MEDIUM
+    assert Review.classify_finding_severity("Fix typo in docstring") == Severity.LOW
+    assert Review.classify_finding_severity("Cosmetic alignment nit on header") == Severity.LOW
+    assert Review.classify_finding_severity("Add padding between buttons") == Severity.MEDIUM
 
 
 def test_check_clear_conditions_all_hold() -> None:
@@ -69,7 +73,7 @@ def test_check_clear_conditions_all_hold() -> None:
             seq=1,
         ),
     )
-    is_clear, reason = check_clear_conditions(
+    is_clear, reason = Review.check_clear_conditions(
         "Ensure note title is trimmed of leading and trailing whitespace on save.",
         spec=spec,
         decisions=decisions,
@@ -80,7 +84,7 @@ def test_check_clear_conditions_all_hold() -> None:
 
 def test_check_clear_conditions_fails_unambiguous_end_state() -> None:
     spec = _make_spec()
-    is_clear, reason = check_clear_conditions(
+    is_clear, reason = Review.check_clear_conditions(
         "Make it better maybe",
         spec=spec,
         decisions=(),
@@ -91,7 +95,7 @@ def test_check_clear_conditions_fails_unambiguous_end_state() -> None:
 
 def test_check_clear_conditions_fails_new_nfr_or_architectural_constraint() -> None:
     spec = _make_spec()
-    is_clear, reason = check_clear_conditions(
+    is_clear, reason = Review.check_clear_conditions(
         "Must support 100,000 requests per second and migrate to distributed cluster",
         spec=spec,
         decisions=(),
@@ -113,7 +117,7 @@ def test_check_clear_conditions_fails_decision_contradiction() -> None:
             seq=1,
         ),
     )
-    is_clear, reason = check_clear_conditions(
+    is_clear, reason = Review.check_clear_conditions(
         "Switch storage backend to postgres database server",
         spec=spec,
         decisions=decisions,
@@ -124,7 +128,7 @@ def test_check_clear_conditions_fails_decision_contradiction() -> None:
 
 def test_triage_finding_and_required_effort() -> None:
     spec = _make_spec()
-    crit_finding = triage_finding(
+    crit_finding = Review.triage_finding(
         "f-1",
         "Security vulnerability in token parser",
         category="security",
@@ -134,9 +138,9 @@ def test_triage_finding_and_required_effort() -> None:
     assert crit_finding.ambiguity == Ambiguity.CLEAR
 
     high_finding = FindingRef("f-high", Severity.HIGH, Ambiguity.CLEAR)
-    assert triage_required_effort((high_finding,)) == Effort.HIGH
+    assert EffortSupport.triage_required_effort((high_finding,)) == Effort.HIGH
 
-    med_unclear = triage_finding(
+    med_unclear = Review.triage_finding(
         "f-2",
         "Maybe redesign the layout completely",
         spec=spec,
@@ -145,6 +149,6 @@ def test_triage_finding_and_required_effort() -> None:
     assert med_unclear.ambiguity == Ambiguity.NEEDS_CLARIFICATION
 
     # Critical findings demand MAX effort
-    assert triage_required_effort((crit_finding, med_unclear)) == Effort.MAX
-    assert triage_required_effort((med_unclear,)) == Effort.STANDARD
-    assert triage_required_effort(()) == Effort.LOW
+    assert EffortSupport.triage_required_effort((crit_finding, med_unclear)) == Effort.MAX
+    assert EffortSupport.triage_required_effort((med_unclear,)) == Effort.STANDARD
+    assert EffortSupport.triage_required_effort(()) == Effort.LOW

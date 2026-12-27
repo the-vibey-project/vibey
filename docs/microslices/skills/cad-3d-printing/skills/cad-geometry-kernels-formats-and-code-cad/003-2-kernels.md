@@ -1,7 +1,7 @@
 ---
 id: skill-2-kernels-12a8cd9ef7
 purpose: 2 kernels
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
 requires: ["skill-1-geometry-representations-5ccb3c3ff3"]
 links: ["skill-3-file-formats-and-what-each-one-loses-5c85d515ca"]
 ---

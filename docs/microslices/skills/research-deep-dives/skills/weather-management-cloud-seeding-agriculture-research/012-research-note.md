@@ -1,7 +1,7 @@
 ---
 id: skill-research-note-3dbec7e658
 purpose: research note
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-10-myths-to-avoid-e7d98929f4"]
 links: []
 ---

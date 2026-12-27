@@ -1,7 +1,7 @@
 ---
 id: skill-evidence-checklist-for-common-controls-4c327531e1
 purpose: evidence checklist for common controls
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-assessment-conversation-starters-c4bb40fb83"]
 links: []
 ---

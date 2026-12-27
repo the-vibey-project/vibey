@@ -1,7 +1,7 @@
 ---
 id: skill-8-beyond-np-30e236808e
 purpose: 8 beyond np
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-beyond-np-space-and-distributed-limits/SKILL.md
+source: plugins/theory-of-computation/skills/toc-beyond-np-space-and-distributed-limits/SKILL.md
 requires: []
 links: ["skill-9-fine-grained-complexity-b574dcec9d"]
 ---

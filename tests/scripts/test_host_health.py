@@ -26,7 +26,7 @@ import pytest
 from scripts import host_health as hh
 from scripts import minimum_specs as ms
 from scripts.interfaces import host_health_interface as contracts
-from vibey.domain.host_health import DEFAULT_LOCAL_RECORD
+from vibey.domain.engine.models.host_health import HostHealth
 
 REPO = Path(__file__).resolve().parents[2]
 SETTINGS = hh.HealthSettings.load(REPO / hh.DEFAULT_CONFIG)
@@ -227,7 +227,7 @@ slot print_timing: id  0 | task 4 |        eval time =    4000.00 ms /   100 tok
 
 
 def test_the_hosts_own_record_is_where_vibey_doctor_looks() -> None:
-    assert SETTINGS["local_record"] == DEFAULT_LOCAL_RECORD
+    assert SETTINGS["local_record"] == HostHealth.DEFAULT_LOCAL_RECORD
 
 
 def test_every_driver_names_a_kind_a_figure_and_where_its_threshold_comes_from() -> None:
@@ -1328,7 +1328,7 @@ def test_weekly_keeps_the_week_locally_when_publishing_is_off_or_fails(
     cli = make_cli(repo, FixedClock(), FakeRunner(), home=home)
     assert cli.run(["--repo", str(repo), "weekly"]) == 0
     assert "recorded locally only" in capsys.readouterr().out
-    local = home / DEFAULT_LOCAL_RECORD[2:]
+    local = home / HostHealth.DEFAULT_LOCAL_RECORD[2:]
     assert len(hh.HealthLedger(local).read()) == 1
     config.write_text(original, encoding="utf-8")
     failing = make_cli(

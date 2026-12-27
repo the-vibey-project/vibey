@@ -1,7 +1,7 @@
 ---
 id: skill-11-alternatives-and-parallel-systems-7617cf48dc
 purpose: 11 alternatives and parallel systems
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
 requires: ["skill-10-governance-sanctions-and-geopolitics-b188f7d6f9"]
 links: []
 ---

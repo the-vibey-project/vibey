@@ -1,7 +1,7 @@
 ---
 id: skill-part-13-infrastructure-security-and-devsecops-a83108d32e
 purpose: part 13 infrastructure security and devsecops
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-12-data-layer-security-984d1a5813"]
 links: ["skill-part-14-ai-self-governance-89f0b0cc43"]
 ---

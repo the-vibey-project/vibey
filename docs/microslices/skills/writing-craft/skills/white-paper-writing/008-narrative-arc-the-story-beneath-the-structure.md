@@ -1,7 +1,7 @@
 ---
 id: skill-narrative-arc-the-story-beneath-the-structure-82b472e476
 purpose: narrative arc the story beneath the structure
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-evidence-standards-and-citation-538cc9f4dc"]
 links: ["skill-the-most-common-mistakes-7a1f624036"]
 ---

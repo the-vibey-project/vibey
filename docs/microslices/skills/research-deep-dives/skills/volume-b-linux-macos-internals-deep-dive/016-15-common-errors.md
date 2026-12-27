@@ -1,7 +1,7 @@
 ---
 id: skill-15-common-errors-f91d98f028
 purpose: 15 common errors
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-14-cross-platform-programming-849b572021"]
 links: ["skill-16-recommended-learning-sequence-a9e4f70e4a"]
 ---

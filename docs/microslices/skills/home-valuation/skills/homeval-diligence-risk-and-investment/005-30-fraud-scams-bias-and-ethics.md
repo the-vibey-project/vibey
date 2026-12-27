@@ -1,7 +1,7 @@
 ---
 id: skill-30-fraud-scams-bias-and-ethics-f04fc56bf6
 purpose: 30 fraud scams bias and ethics
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
+source: plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
 requires: ["skill-29-specialty-valuation-situations-aba40ce7cd"]
 links: ["skill-30a-deal-stress-template-5-minutes-6c5f398d7c"]
 ---

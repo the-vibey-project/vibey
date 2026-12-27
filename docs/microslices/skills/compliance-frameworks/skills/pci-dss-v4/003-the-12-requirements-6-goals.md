@@ -1,7 +1,7 @@
 ---
 id: skill-the-12-requirements-6-goals-d9c3f07f60
 purpose: the 12 requirements 6 goals
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-framework-overview-19adde3b28"]
 links: ["skill-saq-selection-logic-77fc1baf16"]
 ---

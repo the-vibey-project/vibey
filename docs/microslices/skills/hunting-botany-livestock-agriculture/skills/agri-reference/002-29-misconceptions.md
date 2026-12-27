@@ -1,7 +1,7 @@
 ---
 id: skill-29-misconceptions-dcb544eb17
 purpose: 29 misconceptions
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
 requires: ["skill-28-what-s-live-verified-august-2026-b9d568c185"]
 links: ["skill-30-numbers-9628c0ed48"]
 ---

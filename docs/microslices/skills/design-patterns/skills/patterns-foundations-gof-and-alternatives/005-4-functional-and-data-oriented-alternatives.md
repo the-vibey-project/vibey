@@ -1,7 +1,7 @@
 ---
 id: skill-4-functional-and-data-oriented-alternatives-2d0b55ce92
 purpose: 4 functional and data oriented alternatives
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
+source: plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
 requires: ["skill-3-the-gof-audit-52facdaa30"]
 links: ["skill-5-dependency-injection-and-inversion-71ff27d785"]
 ---

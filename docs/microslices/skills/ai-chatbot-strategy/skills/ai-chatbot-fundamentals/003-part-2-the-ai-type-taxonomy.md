@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-the-ai-type-taxonomy-dd42f04795
 purpose: part 2 the ai type taxonomy
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-1-what-ai-actually-is-93651246a1"]
 links: ["skill-part-3-the-ml-deep-learning-transformer-hierarchy-768f8ab713"]
 ---

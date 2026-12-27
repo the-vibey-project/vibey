@@ -1,7 +1,7 @@
 ---
 id: skill-14-common-failures-6464c416a4
 purpose: 14 common failures
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-13-audience-and-theme-dfe1d20147"]
 links: ["skill-15-practical-creation-workflow-5458212b13"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-moisture-and-clouds-2317e5b3cc
 purpose: 4 moisture and clouds
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-atmosphere-radiation-thermodynamics-and-moisture/SKILL.md
+source: plugins/weather-science/skills/weather-atmosphere-radiation-thermodynamics-and-moisture/SKILL.md
 requires: ["skill-3-thermodynamics-and-stability-9b4b3a7b25"]
 links: []
 ---

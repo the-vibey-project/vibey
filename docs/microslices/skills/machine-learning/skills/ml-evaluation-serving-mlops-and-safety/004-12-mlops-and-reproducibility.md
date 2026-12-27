@@ -1,7 +1,7 @@
 ---
 id: skill-12-mlops-and-reproducibility-5c07757fa1
 purpose: 12 mlops and reproducibility
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
+source: plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
 requires: ["skill-11-inference-and-serving-9ddb9438ae"]
 links: ["skill-13-hardware-and-cost-8ffda29c98"]
 ---

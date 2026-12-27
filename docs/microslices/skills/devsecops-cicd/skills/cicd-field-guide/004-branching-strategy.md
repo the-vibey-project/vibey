@@ -1,7 +1,7 @@
 ---
 id: skill-branching-strategy-a377b868dd
 purpose: branching strategy
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-platform-selection-1a8ec9df4f"]
 links: ["skill-security-the-highest-leverage-action-d281b75233"]
 ---

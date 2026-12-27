@@ -2,10 +2,7 @@
 """The vibey mark, wordmark and app icons: one geometry, drawn as SVG and rasterised as PNG.
 
 The mark is the krypton atom, Kr-84: a nucleus of 36 protons and 48 neutrons (sub-doctrine
-9.c's nucleus) inside four electron shells. The VS Code extension wears it twice, both drawn
-here: `clients/vscode/media/krypton.svg`, its activity-bar glyph in the theme's own colour, and
-`clients/vscode/media/krypton.png`, its marketplace icon (a raster, because `vsce` refuses an
-SVG there). Every colour comes from the token set.
+9.c's nucleus) inside four electron shells. Every colour comes from the token set.
 
 Rasterising needs no imaging library. Each shape is a signed distance field, so coverage at a
 pixel is `clamp(0.5 - distance)`: exact anti-aliasing for strokes, circles and rounded tiles,
@@ -819,22 +816,6 @@ def _clip_glows(tile: list[Shape], size: float, radius: float) -> list[Shape]:
     return out
 
 
-#: Raster targets: output path -> (scene name, pixel width, pixel height, opaque).
-ICON_SIZES_HICOLOR = (16, 22, 24, 32, 48, 64, 128, 256, 512)
-ICONSET = (
-    (16, 1),
-    (16, 2),
-    (32, 1),
-    (32, 2),
-    (128, 1),
-    (128, 2),
-    (256, 1),
-    (256, 2),
-    (512, 1),
-    (512, 2),
-)
-
-
 def _icon_for(pixels: int) -> str:
     """Which level of atom detail an icon of this size carries. A module function: a lookup."""
     if pixels <= 16:
@@ -903,24 +884,9 @@ class IdentityEmitter(EmitterInterface):
         "krypton-logo-light",
     )
 
-    #: The VS Code extension's two marks, inside its own folder because `vsce` packages only
-    #: that: the activity-bar glyph, and the marketplace icon `package.json` names (a PNG of at
-    #: least 128 px; 256 px here, the full-detail app icon).
-    VSCODE_GLYPH = "clients/vscode/media/krypton.svg"
-    VSCODE_ICON = "clients/vscode/media/krypton.png"
-
     def outputs(self) -> dict[Path, bytes]:
         scenes = self.scenes()
         out = {self._root / f"{name}.svg": scene.svg().encode() for name, scene in scenes.items()}
-        # The editor's activity-bar glyph: 24 units, one colour, and that colour is the theme's.
-        glyph = Scene(
-            24,
-            24,
-            self._identity.atom((12, 12), 10.6, detail="small", mono=(0, 0, 0, 1)),
-            title="krypton",
-        )
-        glyph.key = "krypton-glyph"
-        out[Path(self.VSCODE_GLYPH)] = glyph.svg().replace("#000000", "currentColor").encode()
         for name in self.ANIMATED:
             svg = scenes[name].svg(orbit_seconds=self._orbit_seconds)
             out[self._root / f"{name}-animated.svg"] = svg.encode()
@@ -930,27 +896,10 @@ class IdentityEmitter(EmitterInterface):
         """Every PNG this design ships, and the scene and size it is drawn from."""
         out: dict[Path, tuple[str, int, int, bool]] = {}
         base = Path("design/dist/icons")
-        for n in ICON_SIZES_HICOLOR:
-            scene = _icon_for(n)
-            out[base / f"hicolor/{n}x{n}/apps/vibey.png"] = (scene, n, n, False)
-        for n, scale in ICONSET:
-            px = n * scale
-            name = f"icon_{n}x{n}{'@2x' if scale == 2 else ''}.png"
-            out[base / f"macos/vibey.iconset/{name}"] = (
-                _icon_for(px),
-                px,
-                px,
-                False,
-            )
-        out[base / "ios/AppIcon-1024.png"] = ("icon", 1024, 1024, True)
-        out[base / "android/ic_launcher_foreground.png"] = ("android-foreground", 432, 432, False)
-        out[base / "android/ic_launcher_background.png"] = ("android-background", 432, 432, True)
-        out[base / "android/ic_launcher_legacy-512.png"] = ("icon", 512, 512, False)
         out[base / "web/favicon-16.png"] = ("icon-tiny", 16, 16, False)
         out[base / "web/favicon-32.png"] = (_icon_for(32), 32, 32, False)
         out[base / "web/apple-touch-icon.png"] = ("icon", 180, 180, True)
         out[base / "web/icon-192.png"] = ("icon", 192, 192, False)
         out[base / "web/icon-512.png"] = ("icon", 512, 512, False)
         out[base / "web/social-preview.png"] = ("social", 1200, 630, True)
-        out[Path(self.VSCODE_ICON)] = ("icon", 256, 256, False)
         return out

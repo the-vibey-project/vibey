@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-48743c6a30
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
 requires: []
 links: ["skill-26-numbers-d1a1ae3d18"]
 ---

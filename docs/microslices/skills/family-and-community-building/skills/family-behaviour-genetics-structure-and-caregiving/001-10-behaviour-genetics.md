@@ -1,7 +1,7 @@
 ---
 id: skill-10-behaviour-genetics-f2fe9d76d1
 purpose: 10 behaviour genetics
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
+source: plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
 requires: []
 links: ["skill-11-discipline-2f248132a5"]
 ---

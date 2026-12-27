@@ -1,7 +1,7 @@
 ---
 id: skill-part-11-language-specific-debugging-patterns-c92bdf3bc2
 purpose: part 11 language specific debugging patterns
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-10-ai-debugging-limitations-564d034c46"]
 links: ["skill-part-12-advanced-debugging-tools-55f1401baf"]
 ---

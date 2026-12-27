@@ -1,7 +1,7 @@
 ---
 id: skill-secrets-management-no-hardcoded-credentials-121c3aa354
 purpose: secrets management no hardcoded credentials
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-dast-owasp-zap-for-deployed-environments-367c40e4c3"]
 links: ["skill-branch-protection-rules-a96e1c9d00"]
 ---

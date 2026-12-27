@@ -1,7 +1,7 @@
 ---
 id: skill-section-8-10-point-agentic-security-design-checklist-9a315ee0f1
 purpose: section 8 10 point agentic security design checklist
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-7-post-quantum-cryptography-pqc-401de13328"]
 links: ["skill-threat-modeling-reference-stride-applied-to-ai-agents-6b9d6c6fee"]
 ---

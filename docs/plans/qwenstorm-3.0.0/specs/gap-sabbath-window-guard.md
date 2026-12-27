@@ -3,7 +3,7 @@ feat(gh): the merge train and promotion stand down for the Sabbath (8.i)
 
 ## Why
 Sub-doctrine **8.i, the Sabbath** was ratified into the canon on 2026-09-22 (`origin/develop`
-commit `2838c62d`, PR #398; `src/vibey_tools/gh/docs/doctrines.md:335-352`): "from sundown
+commit `2838c62d`, PR #398; `docs/governance/doctrines.md:335-352`): "from sundown
 Friday to sundown Saturday, nothing in this family writes, merges, tests, or ships code — no
 exceptions, ever … the merge train does not run, `promote-to-main` does not fire, a scheduled
 workflow that would land inside the window is held rather than silently skipped … Every job
@@ -11,7 +11,7 @@ already on a queue waits exactly where 8.c and 8.e put it … (10.f: paused, not
 silently dropped)".
 
 Nothing in `vibey_gh` reads the day of the week. `grep -rniE "weekday|sabbath|isoweekday"
-src/vibey_tools/gh/vibey_gh/` finds nothing, and the two entry points the doctrine names by
+src/vibey/infrastructure/gh/` finds nothing, and the two entry points the doctrine names by
 hand are unguarded:
 
 - `vibey_gh/cli.py:222-310`, `_merge_train(args)`, opens with `cfg = load_config()` and goes
@@ -37,13 +37,13 @@ This lane closes that gap at the one place both workflows actually enter the cod
 the run is *paused*, not *silently skipped* (10.f).
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`)
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`)
 except `.vibey-gh.toml`, which is the **repository root's** file.
 
 1. **A declared window, never a computed one.** Real sundown is astronomical: it moves about
    four hours across a year, and knowing it needs either a network call or an ephemeris
    dependency. `vibey-gh` declares `dependencies = []` on purpose
-   (`src/vibey_tools/gh/pyproject.toml:27-30`: "This is release tooling… each dependency it
+   (`pyproject.toml:27-30`: "This is release tooling… each dependency it
    grows is a dependency all of them grow"), and 8.i has no "look it up" clause. So the window
    is **declared** in `.vibey-gh.toml`, in wall-clock time in a named IANA zone, and it is
    deliberately **wider** than any true sundown at that latitude: `opens` at or before the
@@ -377,7 +377,7 @@ check, and the held state reaches the run summary page through `$GITHUB_STEP_SUM
 any YAML change at all (`cli._write_summary`, `cli.py:408-418`).
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -c "class SabbathWindow" vibey_gh/sabbath.py` prints 1,
+- [ ] `cd src/vibey/infrastructure/gh && grep -c "class SabbathWindow" vibey_gh/sabbath.py` prints 1,
       and `vibey_gh/interfaces/sabbath_window_interface.py` exists.
 - [ ] `grep -n "vibey_gh.sabbath" vibey_gh/interfaces/sabbath_window_interface.py` prints
       nothing: an interface declares, it never consumes its implementation (ADR-0016).
@@ -388,13 +388,13 @@ any YAML change at all (`cli._write_summary`, `cli.py:408-418`).
       `promote.promote` call.
 - [ ] `grep -c "^\[sabbath\]" .vibey-gh.toml` (repository root) prints 1.
 - [ ] `git diff --name-only` lists exactly: `.vibey-gh.toml`,
-      `src/vibey_tools/gh/vibey_gh/cli.py`, `src/vibey_tools/gh/vibey_gh/config.py`,
-      `src/vibey_tools/gh/vibey_gh/sabbath.py`,
-      `src/vibey_tools/gh/vibey_gh/interfaces/sabbath_window_interface.py`,
-      `src/vibey_tools/gh/test/test_sabbath.py`, `src/vibey_tools/gh/test/test_gh_cli.py`.
+      `src/vibey/cli/gh/cli.py`, `src/vibey/infrastructure/gh/config.py`,
+      `src/vibey/infrastructure/gh/sabbath.py`,
+      `src/vibey/infrastructure/gh/interfaces/sabbath_window_interface.py`,
+      `tests/infrastructure/gh/test_sabbath.py`, `tests/infrastructure/gh/test_gh_cli.py`.
       Nothing under `.github/`, nothing under `docs/`, nothing under `templates/`.
 - [ ] `git diff --stat` shows `test/test_gh_cli.py` only GAINING lines.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes at 100% line and branch coverage
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes at 100% line and branch coverage
       of `vibey_gh` (`pyproject.toml:64-71`).
 - [ ] black, isort, mypy, `ruff check` and `ruff format --check` are all clean (the check
       block below).
@@ -531,7 +531,7 @@ Tests (every moment below is a real date in that zone; 2026-09-25 is a Friday an
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_sabbath.py
 python -m pytest -q --no-cov test/test_gh_cli.py
 python -c 'from vibey_gh.config import SabbathConfig; c = SabbathConfig(); print(c.zone(), c.opens_at(), c.closes_at())'
@@ -541,14 +541,14 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 python3 -c 'import tomllib, pathlib; data = tomllib.loads(pathlib.Path(".vibey-gh.toml").read_text(encoding="utf-8")); print(data["sabbath"])'
 git status --porcelain .github/workflows
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole tenant suite at 100% line and branch
-coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`); focused runs need
+coverage of `vibey_gh` (`pyproject.toml:64-71`); focused runs need
 `--no-cov`. `git status --porcelain .github/workflows` must print **nothing** — this lane
 renders no workflow and edits none, so there is no installer drift to answer for.
 Nothing here is platform-specific: run the same block on macOS and on Arch Linux (8.h).
@@ -559,13 +559,13 @@ This tenant is checked by `black --line-length 100` + `isort` **and** by the roo
 expressions to a local before asserting; no implicit string concatenation that would fit on
 one line; one argument per line with a trailing comma in multi-line calls; no backslash
 continuations. If the two formatters disagree about a line, **restructure that line**; never
-alternate formatters. After the edits, format once from `src/vibey_tools/gh`:
+alternate formatters. After the edits, format once from `src/vibey/infrastructure/gh`:
 `python -m black --line-length 100 vibey_gh test` then `isort vibey_gh test`, then run the
 block above.
 
 ### A trap this lane must not fall into
 The integration branch this lane starts from is **one commit behind** `origin/develop` and
-does **not** yet contain 8.i in `src/vibey_tools/gh/docs/doctrines.md` (`edbf86f7` vs
+does **not** yet contain 8.i in `docs/governance/doctrines.md` (`edbf86f7` vs
 `2838c62d`; the only difference is that docs commit). So: cite 8.i in comments and docstrings,
 but **never write a test that reads `doctrines.md`** — it would pass on `develop` and fail
 here. Do not edit `doctrines.md` or `corpus-index.json`; the canon lands by its own merge.
@@ -586,7 +586,7 @@ here. Do not edit `doctrines.md` or `corpus-index.json`; the canon lands by its 
 - **A computed sundown** from a declared latitude and longitude (a stdlib-only NOAA solar
   calculation). It would narrow the window to the real one; it needs an operator decision on
   coordinates and on whether a computed boundary may ever be *narrower* than the declared one.
-- **Documentation.** `src/vibey_tools/gh/docs/configuration.md` owes a `[sabbath]` row, and
+- **Documentation.** `docs/gh/configuration.md` owes a `[sabbath]` row, and
   `docs/reference/configuration.md` at the repository root owes the same; the docs wave owns
   both. Do not edit `CHANGELOG.md`, `docs/`, ADRs, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or
   any skill tree.

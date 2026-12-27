@@ -1,7 +1,7 @@
 ---
 id: skill-26-shot-placement-and-recovery-4611df1882
 purpose: 26 shot placement and recovery
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-wildlife-management-and-hunting/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-wildlife-management-and-hunting/SKILL.md
 requires: ["skill-25-hunting-law-ethics-safety-be476ebf06"]
 links: ["skill-27-field-care-and-game-meat-safety-5baaa70a8a"]
 ---

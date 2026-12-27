@@ -1,7 +1,7 @@
 ---
 id: skill-monolith-first-doctrine-64ccf8665a
 purpose: monolith first doctrine
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-architectural-design-patterns-and-styles-02c80a309c"]
 links: ["skill-domain-driven-design-ddd-ea51814190"]
 ---

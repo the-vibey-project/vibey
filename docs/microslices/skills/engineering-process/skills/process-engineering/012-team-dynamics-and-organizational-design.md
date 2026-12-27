@@ -1,7 +1,7 @@
 ---
 id: skill-team-dynamics-and-organizational-design-fdc7f9a0f0
 purpose: team dynamics and organizational design
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-flow-engineering-and-delivery-metrics-a9b03e6530"]
 links: ["skill-ai-s-impact-on-process-engineering-2024-2026-63f1e5949a"]
 ---

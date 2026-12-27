@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-epistemic-situation-5f019647a2
 purpose: 1 the epistemic situation
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
 requires: ["skill-0-routing-b5956c0f40"]
 links: ["skill-2-why-these-fields-are-hard-3fe1250632"]
 ---

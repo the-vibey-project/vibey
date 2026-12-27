@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-474d17fd3a
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
 requires: []
 links: ["skill-1-two-framings-bbe82cd8d3"]
 ---

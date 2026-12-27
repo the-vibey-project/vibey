@@ -1,7 +1,7 @@
 ---
 id: skill-terraform-for-aks-provisioning-20b00e2bbb
 purpose: terraform for aks provisioning
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-kustomize-overlays-and-patches-5480ec6daa"]
 links: ["skill-bicep-azure-native-alternative-c0f0d41e6d"]
 ---

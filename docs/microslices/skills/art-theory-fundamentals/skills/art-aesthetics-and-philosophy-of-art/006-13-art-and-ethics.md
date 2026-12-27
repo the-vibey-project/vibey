@@ -1,7 +1,7 @@
 ---
 id: skill-13-art-and-ethics-e7e2432310
 purpose: 13 art and ethics
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
 requires: ["skill-12-the-definition-problem-3980be65c8"]
 links: []
 ---

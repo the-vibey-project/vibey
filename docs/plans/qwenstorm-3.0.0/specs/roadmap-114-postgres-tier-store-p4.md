@@ -11,7 +11,7 @@ in the `orm_models.ORM_TABLE_MODELS` registry that `orm-tables`' `TABLES` reads)
 `InMemoryLedgerSegmentStore` and `tests/contracts/test_ledger_segment_store_contract.py` (`-p3`).
 This lane is the PostgreSQL implementation, written as SQLAlchemy Core over the seam (draft ADR
 `specs/ADR-orm.md` §1, §3: "Bind through the column's type"; "Values, not fragments"), with a
-class contract beside it (sub-doctrine 9.b, `src/vibey_tools/gh/docs/doctrines.md:349`;
+class contract beside it (sub-doctrine 9.b, `docs/governance/doctrines.md:349`;
 ADR-0016), unit tests on `FakeOrm` in the default tier and the contract's `postgres` backend in
 the integration tier (fakes amendment A5, `specs/ADR-test-harness-fakes-amendment.md`).
 Every job is idempotent under replay (CLAUDE.md), so a replayed seal must be a no-op, including

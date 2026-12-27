@@ -1,7 +1,7 @@
 ---
 id: skill-the-reviewer-is-the-constraint-48a2d90407
 purpose: the reviewer is the constraint
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
+source: plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
 requires: []
 links: ["skill-when-nothing-changed-3430f94e37"]
 ---

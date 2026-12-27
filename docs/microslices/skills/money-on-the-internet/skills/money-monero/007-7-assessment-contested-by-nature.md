@@ -1,7 +1,7 @@
 ---
 id: skill-7-assessment-contested-by-nature-613787c9a3
 purpose: 7 assessment contested by nature
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: ["skill-6-developing-on-monero-02ab03f199"]
 links: ["skill-sources-as-of-16-sep-2026-03da8fcc6e"]
 ---

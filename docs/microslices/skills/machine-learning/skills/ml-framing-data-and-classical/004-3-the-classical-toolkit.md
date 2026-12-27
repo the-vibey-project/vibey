@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-classical-toolkit-eb00bbd306
 purpose: 3 the classical toolkit
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-framing-data-and-classical/SKILL.md
+source: plugins/machine-learning/skills/ml-framing-data-and-classical/SKILL.md
 requires: ["skill-2-data-fd2352b880"]
 links: []
 ---

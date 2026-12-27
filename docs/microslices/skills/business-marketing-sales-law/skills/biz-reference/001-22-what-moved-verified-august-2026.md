@@ -1,7 +1,7 @@
 ---
 id: skill-22-what-moved-verified-august-2026-de74086968
 purpose: 22 what moved verified august 2026
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
 requires: []
 links: ["skill-23-misconceptions-0ff23a684e"]
 ---

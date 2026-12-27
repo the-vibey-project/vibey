@@ -1,7 +1,7 @@
 ---
 id: skill-2-food-production-and-energy-demand-d1b1dfbb8c
 purpose: 2 food production and energy demand
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-1-energy-flows-through-the-food-system-e0f13c30ac"]
 links: ["skill-3-fertilizer-nitrogen-and-energy-760f452c5a"]
 ---

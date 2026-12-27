@@ -1,7 +1,7 @@
 ---
 id: skill-11-qualification-b13fee97e8
 purpose: 11 qualification
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
 requires: ["skill-10-the-sales-process-129e4158e3"]
 links: ["skill-12-negotiation-cad0c3a617"]
 ---

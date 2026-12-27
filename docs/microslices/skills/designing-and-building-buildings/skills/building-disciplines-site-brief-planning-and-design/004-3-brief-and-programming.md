@@ -1,7 +1,7 @@
 ---
 id: skill-3-brief-and-programming-f760a2b0e2
 purpose: 3 brief and programming
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
 requires: ["skill-2-site-and-ground-e12dfe25bd"]
 links: ["skill-4-planning-zoning-and-entitlement-188363e2c2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-serverless-cd3ad0f337
 purpose: 8 serverless
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-networking-compute-containers-and-serverless/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-networking-compute-containers-and-serverless/SKILL.md
 requires: ["skill-7-containers-and-kubernetes-5a6b6757bd"]
 links: []
 ---

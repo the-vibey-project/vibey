@@ -9,7 +9,6 @@ import pathlib
 import tomllib
 
 ROOT_PYPROJECT = pathlib.Path("pyproject.toml")
-BOOTSTRAP_PYPROJECT = pathlib.Path("src/vibey_tools/bootstrap/pyproject.toml")
 IMPORTLINTER = pathlib.Path(".importlinter")
 
 
@@ -23,16 +22,18 @@ def test_root_distribution_requires_aio_pika():
     assert any("aio-pika" in dep for dep in deps), "aio-pika not in root dependencies"
 
 
-def test_bootstrap_amqp_and_all_extras_require_aio_pika():
-    data = _load_toml(BOOTSTRAP_PYPROJECT)
-    # dependencies
+def test_bootstrap_amqp_is_a_base_dependency_beneath_the_aggregate_extra():
+    """vibey-bootstrap is a context of the one package now (ADR-0115): its AMQP client is the
+    package's own base dependency, so the aggregate `bootstrap-all` extra resolves it too
+    without repeating it, and a plain install carries it."""
+    data = _load_toml(ROOT_PYPROJECT)
     deps = data["project"]["dependencies"]
-    assert any("aio-pika" in dep for dep in deps), "aio-pika not in bootstrap dependencies"
-    # all extra
+    assert any("aio-pika" in dep for dep in deps), "aio-pika not in the package's dependencies"
     extras = data["project"]["optional-dependencies"]
-    assert "all" in extras, "missing 'all' extra in bootstrap"
-    all_deps = extras["all"]
-    assert any("aio-pika" in dep for dep in all_deps), "aio-pika not in bootstrap all extra"
+    assert "bootstrap-all" in extras, "missing 'bootstrap-all' extra"
+    assert not any("aio-pika" in dep for dep in extras["bootstrap-all"]), (
+        "aio-pika is a base dependency; repeating it in the extra lets the two floors drift"
+    )
 
 
 def test_domain_forbids_the_amqp_client():

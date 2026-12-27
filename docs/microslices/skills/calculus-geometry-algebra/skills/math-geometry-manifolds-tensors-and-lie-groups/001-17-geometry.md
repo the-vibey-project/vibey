@@ -1,7 +1,7 @@
 ---
 id: skill-17-geometry-5088736bb3
 purpose: 17 geometry
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-geometry-manifolds-tensors-and-lie-groups/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-geometry-manifolds-tensors-and-lie-groups/SKILL.md
 requires: []
 links: ["skill-18-manifolds-f10e53c95b"]
 ---

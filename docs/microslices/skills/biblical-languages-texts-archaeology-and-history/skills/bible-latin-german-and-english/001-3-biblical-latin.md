@@ -1,7 +1,7 @@
 ---
 id: skill-3-biblical-latin-93a83fdca3
 purpose: 3 biblical latin
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-latin-german-and-english/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-latin-german-and-english/SKILL.md
 requires: []
 links: ["skill-4-biblical-german-c4b62582e7"]
 ---

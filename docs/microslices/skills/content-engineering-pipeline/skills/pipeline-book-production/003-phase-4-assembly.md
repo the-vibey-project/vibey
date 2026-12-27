@@ -1,7 +1,7 @@
 ---
 id: skill-phase-4-assembly-2f884c370b
 purpose: phase 4 assembly
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
 requires: ["skill-your-governing-postulates-2d62bb740b"]
 links: ["skill-phase-5-iteration-revision-6f10bec0aa"]
 ---

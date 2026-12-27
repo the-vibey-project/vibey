@@ -1,7 +1,7 @@
 ---
 id: skill-28-method-afd0294fc1
 purpose: 28 method
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-reference/SKILL.md
+source: plugins/survival-skills/skills/survival-reference/SKILL.md
 requires: ["skill-27-quick-reference-66eef9609d"]
 links: []
 ---

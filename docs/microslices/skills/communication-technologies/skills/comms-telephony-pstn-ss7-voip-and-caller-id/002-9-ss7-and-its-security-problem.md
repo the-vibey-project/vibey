@@ -1,7 +1,7 @@
 ---
 id: skill-9-ss7-and-its-security-problem-814eaa106d
 purpose: 9 ss7 and its security problem
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-telephony-pstn-ss7-voip-and-caller-id/SKILL.md
+source: plugins/communication-technologies/skills/comms-telephony-pstn-ss7-voip-and-caller-id/SKILL.md
 requires: ["skill-8-the-pstn-1dbd7e1790"]
 links: ["skill-10-voip-and-sip-6a0d7b8a6f"]
 ---

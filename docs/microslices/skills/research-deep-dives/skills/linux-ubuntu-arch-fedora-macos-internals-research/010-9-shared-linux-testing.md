@@ -1,7 +1,7 @@
 ---
 id: skill-9-shared-linux-testing-b7f5917393
 purpose: 9 shared linux testing
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-8-fedora-45ba7a30a8"]
 links: ["skill-10-creating-a-linux-distribution-989269e9ff"]
 ---

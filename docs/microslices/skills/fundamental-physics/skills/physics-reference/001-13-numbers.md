@@ -1,7 +1,7 @@
 ---
 id: skill-13-numbers-e63b62ddce
 purpose: 13 numbers
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: []
 links: ["skill-14-misconceptions-5ff0f252a2"]
 ---

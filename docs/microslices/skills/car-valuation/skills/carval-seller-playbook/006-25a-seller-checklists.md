@@ -1,7 +1,7 @@
 ---
 id: skill-25a-seller-checklists-793143ee2a
 purpose: 25a seller checklists
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
 requires: ["skill-25-special-seller-situations-e164eba32d"]
 links: []
 ---

@@ -23,7 +23,7 @@
 
 Vibey's default engine pool is the four paid session runners — `claudeloop`, `codexloop`, `cursorloop`, `agyloop` (`domain/config.py::DEFAULT_ENGINES`, `infrastructure/engines/descriptors.py::DEFAULT_DESCRIPTORS`). BUILD jobs pick an engine per job by smooth weighted round-robin (ADR-0005) at job boundaries only (ADR-0007), over engines with a populated health record.
 
-`qwenloop` is a fifth runner: an autonomous local Qwen2.5-Coder-14B agent, llama.cpp Q5_K_M by default and vLLM BF16 on Linux NVIDIA hosts with 40 GiB of free VRAM (its own ADR-0001, *dual local inference behind one port*; its ADR-0002 treats every model tool call as untrusted). It costs nothing per token, has no credits and no auth environment, runs a 32K context, and needs roughly ten gigabytes of weights that are never bundled with the package. On 2026-08-23 it was a separate repository; since 2026-09-10 (f958e2ca) it is a uv workspace member at `src/vibey_runners/qwen`, published on PyPI as `qwenloop`.
+`qwenloop` is a fifth runner: an autonomous local Qwen2.5-Coder-14B agent, llama.cpp Q5_K_M by default and vLLM BF16 on Linux NVIDIA hosts with 40 GiB of free VRAM (its own ADR-0001, *dual local inference behind one port*; its ADR-0002 treats every model tool call as untrusted). It costs nothing per token, has no credits and no auth environment, runs a 32K context, and needs roughly ten gigabytes of weights that are never bundled with the package. On 2026-08-23 it was a separate repository; since 2026-09-10 (f958e2ca) it is a uv workspace member at `src/vibey/domain/qwenloop`, published on PyPI as `qwenloop`.
 
 Four problems the decision had to solve:
 

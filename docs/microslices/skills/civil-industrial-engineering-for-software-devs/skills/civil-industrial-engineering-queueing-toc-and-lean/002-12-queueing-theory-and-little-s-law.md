@@ -1,7 +1,7 @@
 ---
 id: skill-12-queueing-theory-and-little-s-law-8f0aad9790
 purpose: 12 queueing theory and little s law
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
 requires: ["skill-11-what-industrial-engineering-actually-is-5694cadd39"]
 links: ["skill-13-theory-of-constraints-c1173e078b"]
 ---

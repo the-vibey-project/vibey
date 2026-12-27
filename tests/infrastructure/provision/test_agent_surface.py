@@ -7,11 +7,14 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.provision import ProvisionSpec, RouterFile
-from vibey.domain.worktree import WorktreeNaming
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.git.worktree_manager import GitWorktreeManager
-from vibey.infrastructure.provision.agent_surface import AgentSurfaceProvisioner
+from vibey.domain.engine.models.provision_spec import ProvisionSpec
+from vibey.domain.engine.models.router_file import RouterFile
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.engine.services.agent_surface_provisioner import AgentSurfaceProvisioner
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
 
 NAMING = WorktreeNaming(UUID("893c4fc1-542e-411e-a10a-3aef784b1540"), 1)
 
@@ -93,8 +96,8 @@ async def test_reprovisioning_with_a_changed_spec_rewrites_only_the_vibey_block(
 
 
 async def test_provision_error_raised_when_git_common_dir_fails(repo: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import CommandResult
-    from vibey.infrastructure.provision.agent_surface import ProvisionError
+    from vibey.infrastructure.engine.models.command_result import CommandResult
+    from vibey.infrastructure.engine.models.provision_error import ProvisionError
 
     class FailingExecutor:
         async def execute(self, argv: tuple[str, ...]) -> CommandResult:
@@ -111,7 +114,7 @@ async def test_provision_error_raised_when_git_common_dir_fails(repo: Path) -> N
 
 
 async def test_provision_handles_relative_git_common_dir(repo: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import CommandResult
+    from vibey.infrastructure.engine.models.command_result import CommandResult
 
     worktree = await GitWorktreeManager(repo, naming=NAMING).create("item-1")
     real_executor = CleanGitEnvSubprocessExecutor()

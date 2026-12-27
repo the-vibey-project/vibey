@@ -1,7 +1,7 @@
 ---
 id: skill-11-motivation-0c1ecb5c81
 purpose: 11 motivation
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: ["skill-10-personality-566306e401"]
 links: ["skill-12-social-psychology-73dfdb52dc"]
 ---

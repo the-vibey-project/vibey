@@ -1,7 +1,7 @@
 ---
 id: skill-5-getting-instructions-clear-and-in-writing-8698f535c4
 purpose: 5 getting instructions clear and in writing
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-4-asking-others-about-their-preferences-710ca9af0d"]
 links: ["skill-6-time-focus-and-meetings-2a654f960e"]
 ---

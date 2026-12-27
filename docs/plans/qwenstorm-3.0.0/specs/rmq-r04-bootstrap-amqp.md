@@ -92,7 +92,7 @@ written capability-gap reason.
    (vibey/infrastructure/bus/rabbitmq.py). ADR-0044 §14."
 
 ## Where to change
-- The new package under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
+- The new package under `src/vibey/infrastructure/bootstrap/amqp/`.
 - Copy the `Protocol` + implementation style of `vibey_bootstrap/servicebus/consumer_wrapper.py`.
 - aio-pika API: `aio_pika.connect_robust`, `connection.channel(publisher_confirms=True)`,
   `channel.set_qos`, `channel.declare_exchange`, `channel.declare_queue`,
@@ -130,8 +130,8 @@ written capability-gap reason.
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/amqp -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/amqp -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run lint-imports
     uv run pytest -q -p no:cacheprovider tests/meta
 
@@ -151,12 +151,12 @@ See STORM/SPEC-TEMPLATE.md.
 - **Depends on:** R03.
 - **Wave:** 2.
 - **Files touched:**
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/{__init__,settings,properties,delivery,errors,client,memory}.py` (new)
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/{__init__,client_interface}.py` (new)
-  - `src/vibey_tools/bootstrap/test/amqp/{__init__,test_settings,test_memory_client,test_client_unit,test_client_integration}.py` (new)
+  - `src/vibey/infrastructure/bootstrap/amqp/{__init__,settings,properties,delivery,errors,client,memory}.py` (new)
+  - `src/vibey/infrastructure/bootstrap/amqp/interfaces/{__init__,client_interface}.py` (new)
+  - `tests/infrastructure/bootstrap/amqp/{__init__,test_settings,test_memory_client,test_client_unit,test_client_integration}.py` (new)
 - **Parallel-safe with:** R07, R10, R21 and R29.
 - **Must keep passing unchanged:**
-  - the whole vibey-bootstrap suite, `(cd src/vibey_tools/bootstrap && pytest test/ -m "not integration")`
+  - the whole vibey-bootstrap suite, `(cd src/vibey/infrastructure/bootstrap && pytest test/ -m "not integration")`
   - the root suite
   - all protected tests
 - **Standing constraints:** see the list above.

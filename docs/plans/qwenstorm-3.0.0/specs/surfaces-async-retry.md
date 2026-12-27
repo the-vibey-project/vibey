@@ -6,7 +6,7 @@ Draft ADR-0047 §8 (`specs/ADR-surface-lanes.md`) retries an `overwrite` or `nat
 operation on transport errors with waits `retry_backoff_seconds` (default 1, 5 and 30 s), and a
 `guarded` one only on errors raised before anything was sent. The retry is the family's
 (§12, "Family first"). But "the family's retry is sync only" ("What does not fit"):
-`build_retry` wraps a sync function (`src/vibey_tools/bootstrap/vibey_bootstrap/retry/__init__.py:85-86`),
+`build_retry` wraps a sync function (`src/vibey/infrastructure/bootstrap/retry/__init__.py:85-86`),
 and every lane operation is async. Sub-doctrine 10.e: teach the family.
 
 The ADR also makes `tenacity>=8.0` a declared root dependency. It is already in `uv.lock`
@@ -37,7 +37,7 @@ The ADR also makes `tenacity>=8.0` a declared root dependency. It is already in 
    property and the generic `call`.
 3. **Exports.** Append `from vibey_bootstrap.retry.async_retry import AsyncRetry` to
    `vibey_bootstrap/retry/__init__.py` and add `"AsyncRetry"` to its `__all__`.
-4. **Packaging.** `src/vibey_tools/bootstrap/pyproject.toml` `[tool.setuptools] packages`
+4. **Packaging.** `pyproject.toml` `[tool.setuptools] packages`
    (`:196-249`) gains `"vibey_bootstrap.retry.interfaces"` directly after
    `"vibey_bootstrap.retry"`; `test/test_packaging.py` fails without it.
 5. **Root dependency.** In the root `pyproject.toml` `[project] dependencies` (`:19-49`), add
@@ -52,13 +52,13 @@ The ADR also makes `tenacity>=8.0` a declared root dependency. It is already in 
    package or a version change.
 
 ## Where to change
-- New `src/vibey_tools/bootstrap/vibey_bootstrap/retry/async_retry.py`,
-  `src/vibey_tools/bootstrap/vibey_bootstrap/retry/interfaces/__init__.py`,
-  `src/vibey_tools/bootstrap/vibey_bootstrap/retry/interfaces/async_retry_interface.py`.
-- `src/vibey_tools/bootstrap/vibey_bootstrap/retry/__init__.py` (the export only).
-- `src/vibey_tools/bootstrap/pyproject.toml` (one `packages` line), root `pyproject.toml`
+- New `src/vibey/infrastructure/bootstrap/retry/async_retry.py`,
+  `src/vibey/infrastructure/bootstrap/retry/interfaces/__init__.py`,
+  `src/vibey/infrastructure/bootstrap/retry/interfaces/async_retry_interface.py`.
+- `src/vibey/infrastructure/bootstrap/retry/__init__.py` (the export only).
+- `pyproject.toml` (one `packages` line), root `pyproject.toml`
   (three lines), `uv.lock` (regenerated).
-- New `src/vibey_tools/bootstrap/test/retry/test_async_retry.py`.
+- New `tests/infrastructure/bootstrap/retry/test_async_retry.py`.
 
 ## Acceptance criteria
 - [ ] With backoff `(1, 5, 30)` and a function failing three times then succeeding, `call` returns the value after four attempts, and the injected sleep recorded `[1, 5, 30]`.
@@ -82,9 +82,9 @@ The ADR also makes `tenacity>=8.0` a declared root dependency. It is already in 
 ## Checks the lane must run (all must pass)
     uv lock --check
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/retry test/test_packaging.py)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/retry test/test_packaging.py)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run pip-audit
     uv run lint-imports
 
@@ -104,7 +104,7 @@ The ADR also makes `tenacity>=8.0` a declared root dependency. It is already in 
   - Line 1 of every new file is the provenance comment, copied byte-for-byte from a sibling.
   - No `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`: `sleep` is injected.
   - The default run needs no service.
-  - If `src/vibey_tools/bootstrap/test/fakes/registry.py` exists, register
+  - If `tests/infrastructure/bootstrap/fakes/registry.py` exists, register
     `AsyncRetryInterface → AsyncRetry(operation="fake", backoff_seconds=(), retry_if=...)`
     with an instant sleep, as a `functools.partial`.
 

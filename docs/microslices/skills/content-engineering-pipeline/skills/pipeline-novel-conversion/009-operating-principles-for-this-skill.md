@@ -1,7 +1,7 @@
 ---
 id: skill-operating-principles-for-this-skill-019cc1aed0
 purpose: operating principles for this skill
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-the-standard-of-chartres-3a1da5f220"]
 links: []
 ---

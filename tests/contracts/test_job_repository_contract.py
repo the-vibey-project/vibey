@@ -25,14 +25,20 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+import pytest_asyncio
+from sqlalchemy.exc import IntegrityError
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.interfaces.queue import JobRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from tests.contracts.conftest import backends
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.interfaces.job_repository_interface import (
+    JobRepositoryInterface,
+)
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 LIVE = timedelta(hours=1)
 LAPSED = timedelta(seconds=-1)
@@ -43,15 +49,15 @@ ERROR: dict[str, object] = {"reason": "boom"}
 class Queue:
     """One repository plus the setup moves the interface deliberately lacks."""
 
-    repo: JobRepository
+    repo: JobRepositoryInterface
     set_priority: Callable[[UUID, int], Awaitable[None]]
     set_bump: Callable[[UUID], Awaitable[None]]
     new_project: Callable[[], Awaitable[UUID]]
 
 
-@pytest.fixture(params=["fake", "postgres"])
+@pytest.fixture(params=backends())
 def queue(request: pytest.FixtureRequest) -> Queue:
-    if request.param == "fake":
+    if request.param == "memory":
         fake = FakeJobRepository()
 
         async def fake_priority(job_id: UUID, priority: int) -> None:
@@ -93,6 +99,12 @@ def queue(request: pytest.FixtureRequest) -> Queue:
         return UUID(str(pid))
 
     return Queue(PostgresJobRepository(pool), pg_priority, pg_bump, pg_project)
+
+
+@pytest_asyncio.fixture
+async def project_id(queue: Queue) -> UUID:
+    """A project of the backend under test, so the fake asks no database for one."""
+    return await queue.new_project()
 
 
 def req(project_id: UUID, key: str, **overrides: object) -> EnqueueRequest:
@@ -531,9 +543,9 @@ async def test_enqueue_refuses_a_dependency_on_a_job_that_does_not_exist(
     queue: Queue, project_id: UUID
 ) -> None:
     # SQL: `job_dependency.depends_on_job_id` is a foreign key, so the insert fails and the
-    # transaction rolls the job back (asyncpg ForeignKeyViolationError); the fake raises
+    # transaction rolls the job back (`sqlalchemy.exc.IntegrityError`); the fake raises
     # LookupError, as for an unknown depends_on_keys. Either way nothing is left behind.
-    with pytest.raises((LookupError, asyncpg.PostgresError)):
+    with pytest.raises((LookupError, IntegrityError)):
         await queue.repo.enqueue(req(project_id, "orphan", depends_on=(uuid4(),)))
     assert await queue.repo.list_for_cycle(project_id, cycle=1, kind="build.implement") == ()
 

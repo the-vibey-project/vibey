@@ -1,7 +1,7 @@
 ---
 id: skill-16-the-fieldwork-cycle-858bc7047b
 purpose: 16 the fieldwork cycle
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-15-a-short-history-of-biblical-archaeology-3d39f599bd"]
 links: ["skill-17-dating-how-archaeologists-know-when-070c84a356"]
 ---

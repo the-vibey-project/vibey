@@ -1,7 +1,7 @@
 ---
 id: skill-24-how-the-discipline-developed-the-ideas-that-still-matter-e30945bb0b
 purpose: 24 how the discipline developed the ideas that still matter
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
 requires: ["skill-23-what-history-is-b108601973"]
 links: ["skill-25-the-historian-s-method-step-by-step-9945b398bc"]
 ---

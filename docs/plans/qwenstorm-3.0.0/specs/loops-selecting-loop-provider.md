@@ -12,7 +12,7 @@ engine." §5 (`:226-236`): `UNROUTABLE` makes "the outer layer decide again with
 excluded, for this selection only"; queue saturation "never triggers a paid fallback".
 §2 (`:125-127`): paidloop's choice writes `PaidFallbackDeclared` "in both invocation modes".
 §10 (`:303`) names `application/loop_provider.py (SelectingLoopProvider)`. Sub-doctrines 8.a
-(`src/vibey_tools/gh/docs/doctrines.md:99-112`), 8.c (`:196`), 8.g (`:316`: always measured) and
+(`docs/governance/doctrines.md:99-112`), 8.c (`:196`), 8.g (`:316`: always measured) and
 7.c (`:82`) are the rules; design-sheet decisions D7 (route replies), D9 (route measurements
 travel in `RunRouted` and the caller writes them into `LoopRouted`) and D10 (decision events go
 through `PhaseLedger` with `Phase.BUILD`) apply.

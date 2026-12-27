@@ -1,7 +1,7 @@
 ---
 id: skill-17-itinerary-pacing-3b688aca7c
 purpose: 17 itinerary pacing
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
 requires: []
 links: ["skill-18-packing-2e3ca28ccb"]
 ---

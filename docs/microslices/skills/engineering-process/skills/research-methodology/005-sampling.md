@@ -1,7 +1,7 @@
 ---
 id: skill-sampling-b5cfc8085c
 purpose: sampling
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-literature-reviews-systematic-vs-narrative-89d9bc07bf"]
 links: ["skill-validity-and-reliability-3f700ce694"]
 ---

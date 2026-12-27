@@ -1,7 +1,7 @@
 ---
 id: skill-14-block-signalling-41b5431dfe
 purpose: 14 block signalling
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-signalling-interlocking-train-protection-and-safety/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-signalling-interlocking-train-protection-and-safety/SKILL.md
 requires: []
 links: ["skill-15-interlocking-c82835b84d"]
 ---

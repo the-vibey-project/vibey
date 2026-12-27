@@ -1,7 +1,7 @@
 ---
 id: skill-12-remote-sensing-0c5b3a12bd
 purpose: 12 remote sensing
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-spatial-analysis-remote-sensing-and-privacy/SKILL.md
+source: plugins/geospatial-software/skills/gis-spatial-analysis-remote-sensing-and-privacy/SKILL.md
 requires: ["skill-11-spatial-analysis-12e2cf65fd"]
 links: ["skill-13-data-sources-b53f3c1a1c"]
 ---

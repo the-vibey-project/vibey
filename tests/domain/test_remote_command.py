@@ -3,20 +3,20 @@
 
 import pytest
 
-from vibey.domain.interfaces import RemoteCommandInterface, WorkflowsInvocationInterface
-from vibey.domain.remote_command import (
-    WORKFLOWS_INVOCATION,
-    RemoteCommand,
-    RemoteCommandRefused,
-    RemoteState,
-    RemoteStatus,
+from vibey.domain.engine.models.remote_command_refused import RemoteCommandRefused
+from vibey.domain.engine.models.remote_state import RemoteState
+from vibey.domain.engine.services.interfaces.remote_command_interface import RemoteCommandInterface
+from vibey.domain.engine.services.interfaces.workflows_invocation_interface import (
+    WorkflowsInvocationInterface,
 )
+from vibey.domain.engine.services.remote_command import RemoteCommand
+from vibey.domain.engine.services.remote_status import RemoteStatus
 
 ID = "0123456789abcdef"
 
 
 def test_each_satisfies_its_interface() -> None:
-    assert isinstance(WORKFLOWS_INVOCATION, WorkflowsInvocationInterface)
+    assert isinstance(RemoteCommand.workflows_invocation(), WorkflowsInvocationInterface)
     assert isinstance(RemoteCommand(("status",), ID), RemoteCommandInterface)
 
 
@@ -45,7 +45,7 @@ def test_each_satisfies_its_interface() -> None:
 def test_the_flag_is_read_only_among_the_leading_global_options(
     argv: list[str], remote: bool, forwarded: tuple[str, ...]
 ) -> None:
-    assert WORKFLOWS_INVOCATION.split(argv) == (remote, forwarded)
+    assert RemoteCommand.workflows_invocation().split(argv) == (remote, forwarded)
 
 
 def test_a_command_carries_its_run_name() -> None:

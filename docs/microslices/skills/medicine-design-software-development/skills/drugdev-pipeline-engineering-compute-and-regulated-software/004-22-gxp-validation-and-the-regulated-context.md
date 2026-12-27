@@ -1,7 +1,7 @@
 ---
 id: skill-22-gxp-validation-and-the-regulated-context-6768e4834f
 purpose: 22 gxp validation and the regulated context
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
 requires: ["skill-21-reproducibility-41703d4009"]
 links: ["skill-23-software-as-a-medical-device-5346c65f41"]
 ---

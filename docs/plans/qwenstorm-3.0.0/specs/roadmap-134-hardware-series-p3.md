@@ -6,12 +6,12 @@ Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *hardware*: "stabilit
 and free-page series), reliability (thermal / CPU headroom, macOS and Arch Linux per 8.h)"; Scope 2:
 "Stability and reliability are computed from series (variance, success rate), not from single
 readings"; "Proposed child issues" 4: "keep a rolling series in the fit journal"). Sub-doctrines:
-8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`), 7.c (`doctrines.md:82-91`: every
+8.g (`docs/governance/doctrines.md:316-324`), 7.c (`doctrines.md:82-91`: every
 measurement is written as it happens, append-only), 10.f (`doctrines.md:419`: too short a series
 is unknown, never a guess), 12.c (`doctrines.md:455`: the window and the minimum are keys).
 
 Verified gap (integration clone): `hardware.stability` and `hardware.reliability` are always
-"unmeasured" (`src/vibey_tools/gh/vibey_gh/feasibility.py:100-101`). The readings exist after
+"unmeasured" (`src/vibey/infrastructure/gh/feasibility.py:100-101`). The readings exist after
 `roadmap-134-hardware-series-p1` (`vibey_gh/pressure.py`), the journal's one writer and reader
 after `roadmap-134-hardware-series-p2` (`fitloop.FitJournal`), and the probe seam and composition
 after `roadmap-134-software-probe-p1`/`-p3`. The journal the command already chooses
@@ -21,7 +21,7 @@ reads only `kind == "observation"` (`vibey_gh/fitloop.py:97-98`), so a `hardware
 never become a timing, and the estimator itself still writes nothing (its docstring, as corrected
 by `roadmap-134-software-probe-p1`).
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **Configuration.** `EstimateConfig` (`vibey_gh/config.py`), appended after the fields and checks
@@ -173,10 +173,10 @@ with `(), offline=True` and `at` 1.0, 2.0, 3.0 … in turn:
   holds one `HardwareSeries` (build reads nothing; nothing is sampled).
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_hardware_series.py test/test_operation_estimate.py test/test_fitloop.py test/test_delivery_config.py test/test_feasibility.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_hardware_series.py test/test_operation_estimate.py test/test_fitloop.py test/test_delivery_config.py test/test_feasibility.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

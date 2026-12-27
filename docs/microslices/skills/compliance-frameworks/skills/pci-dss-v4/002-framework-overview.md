@@ -1,7 +1,7 @@
 ---
 id: skill-framework-overview-19adde3b28
 purpose: framework overview
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-what-this-skill-does-3ae253518d"]
 links: ["skill-the-12-requirements-6-goals-d9c3f07f60"]
 ---

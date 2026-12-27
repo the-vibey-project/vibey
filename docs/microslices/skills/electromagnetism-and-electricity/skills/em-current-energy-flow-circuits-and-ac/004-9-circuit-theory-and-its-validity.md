@@ -1,7 +1,7 @@
 ---
 id: skill-9-circuit-theory-and-its-validity-550f5a05b9
 purpose: 9 circuit theory and its validity
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
 requires: ["skill-8-where-the-energy-actually-flows-52b7b66e5c"]
 links: ["skill-10-ac-and-impedance-220fbadecd"]
 ---

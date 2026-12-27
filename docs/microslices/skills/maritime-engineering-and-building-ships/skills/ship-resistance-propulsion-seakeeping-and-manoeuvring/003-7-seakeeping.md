@@ -1,7 +1,7 @@
 ---
 id: skill-7-seakeeping-2c20c4da9c
 purpose: 7 seakeeping
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-resistance-propulsion-seakeeping-and-manoeuvring/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-resistance-propulsion-seakeeping-and-manoeuvring/SKILL.md
 requires: ["skill-6-propulsion-f42cf24295"]
 links: ["skill-8-manoeuvring-07474a86d8"]
 ---

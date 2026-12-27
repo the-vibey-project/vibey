@@ -1,7 +1,7 @@
 ---
 id: skill-4-greek-orthodox-history-and-social-life-1ef7ba8e0e
 purpose: 4 greek orthodox history and social life
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-3-greek-orthodox-doctrine-df6d8af921"]
 links: ["skill-5-protestant-doctrine-b2ee988e3a"]
 ---

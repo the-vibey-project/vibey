@@ -2,7 +2,7 @@
 feat(measure): every local-model call records the model's tokens per second, load time and latency
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) measures every model, and 8.d's
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) measures every model, and 8.d's
 default (`gpt-oss:20b` on Ollama) was chosen by a benchmark that lives outside the tree (gap D3,
 another lane). The live path records nothing: the DESIGN and DECOMPOSE providers ask the local
 model through `OllamaChatClient.ask` (`src/vibey/infrastructure/engines/ollama_chat.py:147-177`),

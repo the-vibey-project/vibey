@@ -1,7 +1,7 @@
 ---
 id: skill-7-sharpening-1de68cba1b
 purpose: 7 sharpening
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: ["skill-6-hand-tools-a1970ef55a"]
 links: ["skill-8-machines-ad8819ef2d"]
 ---

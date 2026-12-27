@@ -1,7 +1,7 @@
 ---
 id: skill-4-work-energy-power-15d7336605
 purpose: 4 work energy power
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-energy-momentum-and-collisions/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-energy-momentum-and-collisions/SKILL.md
 requires: []
 links: ["skill-5-momentum-and-collisions-1e3703ff6d"]
 ---

@@ -4,8 +4,13 @@ name: CI
 on:
   push:
     branches: [main, develop]
+  # Every base, not only the permanent branches: a pull request into a feature branch earns
+  # the `feature` level of the gate ladder (`[gates]` in .vibey-gh.toml, ADR-0120).
   pull_request:
-    branches: [main, develop]
+  # `retarget.yml` dispatches this when a pull request is moved onto another base: GitHub
+  # starts no `pull_request` run for that, and the lighter run's green checks would stand.
+  # A dispatch earns the top level.
+  workflow_dispatch:
   # A merge queue asks these same checks about the MERGED group, not about any one
   # branch, and it only ever sees checks that a `merge_group` event starts. Without this
   # line every queued pull request waits for `gates` to report on a run that was never
@@ -13,6 +18,16 @@ on:
   # queue that rejects everything, for a reason nothing in the pull request explains
   # (ADR-0036).
   merge_group:
+  # The nightly full run (SP1-B Task 4). A pull request into develop runs only what its diff
+  # can affect, on a small matrix; every night the FULL matrix runs against develop's tip, so a
+  # row the pull-request tier dropped is still proven daily (`schedule` is a full-tier event in
+  # .github/ci-areas.toml). GitHub runs a cron only on the DEFAULT branch, which is develop:
+  # that is what makes this the integration branch's tip. 06:17 UTC, off the hour; the
+  # release-binaries nightly runs at 02:33. The `plan` job skips it when the tip is the head of
+  # the last GREEN nightly (`vibey-gh ci-nightly last-green`), and `nightly-report` keeps one
+  # issue open while it is red. Nothing in this workflow publishes anything.
+  schedule:
+    - cron: "17 6 * * *"
 
 # A superseded pull-request run is measurement nobody will ever read. Over the hundred CI
 # runs before this line was written, thirteen kept going after a newer commit replaced
@@ -37,9 +52,10 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The token is read-only for every job. None of them writes, comments, publishes, pushes an
-# image or uses OIDC (audited in tests/meta/ci_job_limits.toml); a job that ever needs more
-# declares its own `permissions:` block and is listed there under [permission_exceptions].
+# The token is read-only by default. No job publishes, pushes an image or uses OIDC (audited in
+# tests/meta/ci_job_limits.toml); a job that needs more declares its own `permissions:` block and
+# is listed there under [permission_exceptions]: today `plan` (actions: read, the nightly's
+# watermark) and `nightly-report` (one tracking issue), both for the schedule alone.
 permissions:
   contents: read
 
@@ -49,8 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
       - name: Set up Python
@@ -59,7 +75,7 @@ jobs:
 
   plan:
     # SP1-B. Says which areas a diff touches and which tier it earns; the jobs below read its
-    # outputs in their job-level `if:` and, for `tools`, `postgres-compatibility` and `desktop`,
+    # outputs in their job-level `if:` and, for `postgres-compatibility`,
     # in `strategy.matrix`. A skipped required check passes on GitHub, so this job is built so
     # that it can never be the reason anything is skipped: a failing step does not cut a
     # dependant (`continue-on-error`: the job's own check run still concludes `failure`, and the
@@ -78,16 +94,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
+    # `actions: read` is for the nightly's watermark only: the `watermark` step, which runs on
+    # `schedule` alone, lists the workflow's runs. A pull request's run never passes the token
+    # to any step.
+    permissions:
+      actions: read
+      contents: read
     outputs:
+      level: ${{ steps.cli.outputs.level || steps.defaults.outputs.level }}
+      narrow: ${{ steps.select.outputs.narrow || steps.defaults.outputs.narrow }}
+      test_shards: ${{ steps.cli.outputs.test_shards || steps.defaults.outputs.test_shards }}
+      compat_shards: ${{ steps.cli.outputs.compat_shards || steps.defaults.outputs.compat_shards }}
       areas: ${{ steps.cli.outputs.areas || steps.defaults.outputs.areas }}
       full: ${{ steps.cli.outputs.full || steps.defaults.outputs.full }}
       tier: ${{ steps.cli.outputs.tier || steps.defaults.outputs.tier }}
-      tools_any: ${{ steps.cli.outputs.tools_any || steps.defaults.outputs.tools_any }}
       postgres_any: ${{ steps.cli.outputs.postgres_any || steps.defaults.outputs.postgres_any }}
-      desktop_any: ${{ steps.cli.outputs.desktop_any || steps.defaults.outputs.desktop_any }}
-      tools_matrix: ${{ steps.cli.outputs.tools_matrix || steps.defaults.outputs.tools_matrix }}
       postgres_matrix: ${{ steps.cli.outputs.postgres_matrix || steps.defaults.outputs.postgres_matrix }}
-      desktop_matrix: ${{ steps.cli.outputs.desktop_matrix || steps.defaults.outputs.desktop_matrix }}
     steps:
       - name: Default to the full tier
         id: defaults
@@ -96,31 +118,48 @@ jobs:
             echo "areas=[]"
             echo "full=true"
             echo "tier=full"
-            echo "tools_any=true"
             echo "postgres_any=true"
-            echo "desktop_any=true"
           } >> "$GITHUB_OUTPUT"
           # The FULL matrices, as literals: a plan that dies before the `cli` step still hands
           # every matrix job its whole matrix. Generated from .github/ci-matrices.toml and held
           # to `vibey-gh ci-matrix --job <job> --tier full` by tests/meta/test_ci_tiers_keep_every_row.py.
           cat >> "$GITHUB_OUTPUT" <<'MATRICES'
-          tools_matrix={"include":[{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.12","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","static":"python -m mypy vibey_gh","test":"python -m pytest -q","network_test":"python -m pytest -q -m network --no-cov"},{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.13","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.14","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.12","install":"pip install -e \".[dev]\"","static":"python -m mypy --strict --explicit-package-bases src","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests","docs":"pip install -e \".[docs]\"\nmkdocs build --strict\nplugins=$(python3 -c \"import json;print(len(json.load(open('.claude-plugin/marketplace.json'))['plugins']))\")\nskills=$(find plugins -name SKILL.md | wc -l | tr -d ' ')\nbuilt_plugins=$(find site/reference -mindepth 2 -maxdepth 2 -name index.html | wc -l | tr -d ' ')\nbuilt_skills=$(find site/reference -mindepth 3 -maxdepth 3 -name index.html | wc -l | tr -d ' ')\necho \"plugins $plugins -> $built_plugins ; skills $skills -> $built_skills\"\ntest \"$plugins\" = \"$built_plugins\"\ntest \"$skills\" = \"$built_skills\"\n"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.13","install":"pip install -e \".[dev]\"","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.14","install":"pip install -e \".[dev]\"","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.12","install":"pip install -e ../gh && pip install -e \".[test,all,dev]\"","static":"python -m mypy vibey_bootstrap/ && python -m bandit -r vibey_bootstrap/ -ll -q","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.13","install":"pip install -e ../gh && pip install -e \".[test,all]\"","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.14","install":"pip install -e ../gh && pip install -e \".[test,all]\"","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.12","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.13","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.14","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.12","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.13","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.14","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.12","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","docs":"pip install 'properdocs==1.6.7' 'properdocs-theme-mkdocs==1.6.7' && properdocs build --strict","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.13","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.14","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.12","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.13","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.14","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.12","install":"pip install -e \".[dev]\"","static":"mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop","test":"python -m pytest -q"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.13","install":"pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.14","install":"pip install -e \".[dev]\"","test":"python -m pytest -q"}]}
           postgres_matrix={"include":[{"postgres":14},{"postgres":15},{"postgres":16},{"postgres":17},{"postgres":18}]}
-          desktop_matrix={"include":[{"distro":"ubuntu","runner":"ubuntu-latest","container":""},{"distro":"arch","runner":"ubuntu-latest","container":"archlinux:latest"},{"distro":"fedora","runner":"ubuntu-latest","container":"fedora:latest"},{"distro":"macos","runner":"macos-15","container":""}]}
+          level=release
+          narrow=false
+          test_shards=["1/4","2/4","3/4","4/4"]
+          compat_shards=["1/3","2/3","3/3"]
           MATRICES
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # A shallow clone cannot diff base...head.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Install vibey-gh
-        run: pip install -e src/vibey_tools/gh
+        run: pip install -e .
+      # The nightly's watermark: the head commit of the last GREEN scheduled run of this
+      # workflow, from the Actions API (a position, never a time). It prints `last_green=` on
+      # any doubt and exits 0, and an empty watermark runs the nightly in full; if the step
+      # fails anyway, the `cli` step does not run and the job keeps the full defaults.
+      - name: Read the nightly's watermark
+        id: watermark
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          vibey-gh ci-nightly last-green --workflow-ref "$WORKFLOW_REF" --branch "$BRANCH" \
+            >> "$GITHUB_OUTPUT"
       - name: Decide the areas and the tier
         id: cli
         env:
+          LAST_GREEN: ${{ steps.watermark.outputs.last_green }}
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -159,8 +198,15 @@ jobs:
               head="${MQ_HEAD_SHA:-}"
               args+=(--base "$base" --head "$head")
               ;;
-            workflow_dispatch | schedule)
+            workflow_dispatch)
               note="$EVENT_NAME: full tier"
+              ;;
+            schedule)
+              # Full by event, unless the tip IS the last green nightly's head: then the CLI
+              # answers the `skip` tier. An empty watermark never matches, so it runs.
+              head="${PUSH_AFTER:-}"
+              note="nightly: full tier unless the tip is the last green nightly's (last green: ${LAST_GREEN:-none})"
+              args+=(--head "$head" --base-ref "${PUSH_REF_NAME:-}" --last-green "${LAST_GREEN:-}")
               ;;
             *)
               note="unrecognised event: left to the CLI, which answers full"
@@ -172,6 +218,8 @@ jobs:
             cat "$err" >&2
             exit 1
           fi
+          # The gate level this run earns and the shards the suite splits into (ADR-0120).
+          vibey-gh gates level --event "$EVENT_NAME" --base-ref "${PR_BASE_REF:-}" >> "$out"
           cat "$out" >> "$GITHUB_OUTPUT"
           {
             echo "### CI plan"
@@ -190,16 +238,64 @@ jobs:
             cat "$err"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # THE TEST TIERS (ADR-0023 amended 2026-12-19, ADR-0120). Below the release level a pull
+      # request runs the tests its change can affect and the diff-coverage gate, not the whole
+      # suite and the floors. A doubt is never a narrowing: a changed pyproject, workflow,
+      # conftest, migration or lock file, or a file the map has never seen, answers FULL, and
+      # `narrow` stays 'false' when this step does not run or cannot read the answer.
+      #
+      # The map is a cache of the last full run on develop (saved by `gates`). Its key never matches, so
+      # the newest `test-impact-` entry of the default branch is the one restored; with none, the
+      # selection is FULL and this job runs everything.
+      - name: Restore the affected-tests map
+        if: github.event_name == 'pull_request' && (steps.cli.outputs.level == 'feature' || steps.cli.outputs.level == 'integration')
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vibey/test-impact.json
+          key: test-impact-never-an-exact-match
+          restore-keys: |
+            test-impact-
+
+      - name: Select the affected tests (T2)
+        id: select
+        if: github.event_name == 'pull_request' && (steps.cli.outputs.level == 'feature' || steps.cli.outputs.level == 'integration')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set +e
+          vibey-gh test-impact select --base "$BASE_SHA" --json > "$RUNNER_TEMP/select.json" 2> "$RUNNER_TEMP/select.err"
+          cat "$RUNNER_TEMP/select.err"
+          full="$(python3 -c "import json,sys; print(str(json.load(open(sys.argv[1]))['full']).lower())" "$RUNNER_TEMP/select.json" 2>/dev/null)"
+          # Anything but a readable 'false' is a doubt, and a doubt is the full tier.
+          if [ "$full" = "false" ]; then echo "narrow=true" >> "$GITHUB_OUTPUT"; else echo "narrow=false" >> "$GITHUB_OUTPUT"; fi
+          {
+            echo "### Test tier"
+            echo
+            if [ "$full" = "false" ]; then echo "T2: the affected tests and the diff-coverage gate."; else echo "T3: the full suite and the four 100% floors."; fi
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/select.err"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: Lint and static gates
-    needs: [uv-lock]
+    needs: [uv-lock, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The cheap static gates run before any heavy job starts, so a lint failure stops the
     # fan-out instead of being discovered after every matrix cell has been paid for.
+    #
+    # The `if:` is for the nightly alone. A scheduled run whose tip is the last green
+    # nightly's gets the `skip` tier, and skipping `lint` skips `gates` and every job that
+    # waits on it, while the plan's empty areas skip the rest. It can skip on `schedule` ONLY:
+    # the event test is written here, not left to the map, because this is a required check
+    # and a skipped required check passes. Otherwise it is the old implicit chain, spelled out:
+    # `!cancelled()` plus `uv-lock` by name, and `plan` read by its outputs only (an absent or
+    # partial plan leaves `tier` unequal to `skip`, so lint runs).
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && (github.event_name != 'schedule' || needs.plan.outputs.tier != 'skip') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # Carried over from `gates`, where the paper's history figures are recomputed from
           # the full log (tests/meta/test_paper_figures.py). None of the gates in this job
@@ -208,7 +304,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
 
@@ -218,10 +314,20 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
+      # zizmor audits .github/ for template injection, excessive permissions and unpinned refs.
+      # Installed from the lock with hashes (the `dev` extra), never downloaded
+      # unlocked; its finding count is a two-sided ratchet in tests/meta/workflow_lint_baseline.toml.
+      - name: Audit the workflows with zizmor
+        run: |
+          set -euo pipefail
+          uv export --frozen --extra dev --no-emit-project \
+            | uv pip install --require-hashes -r -
+          uv run --no-sync python scripts/workflow_lint.py
+
       # TypeScript is the only authored JavaScript (sub-doctrine 9.f): the committed `.js` the
       # sites and Expo need is compiled from it, and tests/meta/test_typescript_artifacts.py
       # recompiles it here. With no compiler that test fails in CI rather than skipping.
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -230,11 +336,35 @@ jobs:
       - name: Install the TypeScript compiler
         run: npm ci
 
+      # The root npm lockfile is the one lockfile left, so its advisory gate lives here now
+      # that the extension jobs which ran it are retired (ADR-0108): `npm audit` at
+      # `[advisories] audit_level`, less the declared, unexpired exceptions. GH_TOKEN reads the
+      # advisory database, which says when a patched release replaces an exception.
+      - name: No high-severity advisory in the npm lockfile, but a declared, unexpired exception
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync vibey-gh advisory-check --workspace .
+
       - name: Gate 0a - committed JavaScript is generated from TypeScript
         run: python3 scripts/typescript_artifacts.py --check
 
       - name: Gate 0 - governance corpus index
         run: uv run vibey-gh corpus-index --check
+
+      # No tracked file holds a credential-shaped run. It reads the family's one credential
+      # catalogue (vibey-runners-common's SecretTextRedactor, the one the ledger and the
+      # runners redact with) and an allowlist in scripts/secret_scan.toml; it is not a
+      # third-party scanner because none shares that catalogue (10.e). A finding names the
+      # file and line and never the secret.
+      - name: Gate 0 - secret scan
+        run: uv run python scripts/secret_scan.py
+
+      # The root marketplace and the wheel's packaged rendering of it are generated files:
+      # either one out of step with the members' manifests -- a plugin's version, description
+      # or source changed and nothing re-rendered -- fails here, not in a shipped install
+      # (SP-LOOPS Phase 3c, review I5).
+      - name: Gate 0 - marketplace manifests match their members
+        run: uv run vibey-gh marketplace --check
 
       - name: Gate 1 - ruff check
         run: uv run ruff check .
@@ -251,10 +381,20 @@ jobs:
       - name: Gate 5 - lint-imports (onion contract)
         run: uv run lint-imports
 
-  gates:
-    needs: [uv-lock, lint]
+  # The whole suite, split over runners (`[gates] test_shards`, tests/conftest.py's
+  # `VIBEY_SHARD`), for every run that cannot narrow. Each shard records its own coverage;
+  # `gates` combines them and holds the floors, so the split changes where a test runs and
+  # nothing about what is proved.
+  tests:
+    name: Test shard ${{ matrix.shard }}
+    needs: [plan, uv-lock, lint]
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.narrow != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
     services:
       postgres:
         image: postgres:17
@@ -282,6 +422,7 @@ jobs:
           RABBITMQ_DEFAULT_USER: vibey
           RABBITMQ_DEFAULT_PASS: vibey
         ports:
+          - 5672:5672
           - 15672:15672
         options: >-
           --health-cmd "rabbitmq-diagnostics -q check_running"
@@ -290,18 +431,21 @@ jobs:
           --health-retries 30
     env:
       VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+      # The AMQP port, for the live client, topology and relay tests (ADR-0044 §16, #379).
+      VIBEY_TEST_AMQP_URL: amqp://vibey:vibey@localhost:5672/
       VIBEY_TEST_RABBITMQ_URL: http://localhost:15672
       VIBEY_TEST_RABBITMQ_USER: vibey
       VIBEY_TEST_RABBITMQ_PASSWORD: vibey
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # The paper's history figures are recomputed from the full log at their pinned
           # revision (tests/meta/test_paper_figures.py); a shallow clone cannot check them.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
 
@@ -314,7 +458,7 @@ jobs:
       # TypeScript is the only authored JavaScript (sub-doctrine 9.f): the committed `.js` the
       # sites and Expo need is compiled from it, and tests/meta/test_typescript_artifacts.py
       # recompiles it here. With no compiler that test fails in CI rather than skipping.
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -323,8 +467,496 @@ jobs:
       - name: Install the TypeScript compiler
         run: npm ci
 
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
+      # A push to develop or the nightly records which test executed each line (`--cov-context=test`),
+      # so the run that proves the floors also feeds the affected-tests map.
       - name: Run test suite with coverage
-        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
+          COVERAGE_CONTEXT: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && '--cov-context=test' || '' }}
+        # 10.e: CI runs the family's test harness; on self-hosted runners its machine lock keeps
+        # 8.e. --fresh: a verifier produces its own evidence, never a cached answer (ADR-0045 §10).
+        run: |
+          uv run vibey test run --backend local --fresh --full-output -- \
+            -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+          mv .coverage "$COVERAGE_FILE"
+
+      - name: Hand the shard's coverage to `gates`
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-shard-${{ strategy.job-index }}
+          path: .coverage.shard-${{ strategy.job-index }}
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: true
+
+      - name: Keep the Hypothesis examples of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hypothesis-examples-tests-${{ strategy.job-index }}
+          path: .hypothesis
+          retention-days: 7
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+      - name: Test-harness dead letters (evidence)
+        if: failure()
+        run: uv run vibey test dead-letters
+
+  # The required check of the suite. It runs the narrowed selection itself, or combines the
+  # shards' coverage and holds the floors over it.
+  gates:
+    # Check runs belong to the commit, not the pull request. A feature-level run publishes under
+    # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (feature)' || 'gates' }}
+    needs: [plan, uv-lock, lint, tests]
+    # `!cancelled()` so that a failed or skipped shard cannot skip this: a skipped required
+    # check passes. The first step turns a lost shard into a failure.
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          # scram-sha-256 for every connection, local and remote -- never trust,
+          # never md5 (sub-doctrine 10.j, ADR-0061).
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # The chart's own broker, pinned by the same digest (values.yaml), so the queue
+      # reaper's broker tests run against what ships (ADR-0056, #1108 review):
+      # tests/infrastructure/bus/test_rabbitmq_live.py skips without it.
+      rabbitmq:
+        image: rabbitmq:4-management-alpine@sha256:b839b492a91788a1d9406ef3ec0e1d8a8448032c48148a54a9e0c68ed66cde9b
+        env:
+          RABBITMQ_DEFAULT_USER: vibey
+          RABBITMQ_DEFAULT_PASS: vibey
+        ports:
+          - 5672:5672
+          - 15672:15672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_running"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 30
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+      # The AMQP port, for the live client, topology and relay tests (ADR-0044 §16, #379).
+      VIBEY_TEST_AMQP_URL: amqp://vibey:vibey@localhost:5672/
+      VIBEY_TEST_RABBITMQ_URL: http://localhost:15672
+      VIBEY_TEST_RABBITMQ_USER: vibey
+      VIBEY_TEST_RABBITMQ_PASSWORD: vibey
+    steps:
+      # FIRST, and fail closed: a shard that failed, timed out or never ran must turn this
+      # required check red. Only a narrowed run may see the shards skipped.
+      - name: Require the test shards
+        env:
+          NARROW: ${{ needs.plan.outputs.narrow }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+        run: |
+          if [ "$TESTS_RESULT" = "success" ]; then exit 0; fi
+          if [ "$NARROW" = "true" ] && [ "$TESTS_RESULT" = "skipped" ]; then exit 0; fi
+          echo "::error::the test shards ended '$TESTS_RESULT' and this run did not narrow"
+          exit 1
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The paper's history figures are recomputed from the full log at their pinned
+          # revision (tests/meta/test_paper_figures.py); a shallow clone cannot check them.
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      # TypeScript is the only authored JavaScript (sub-doctrine 9.f): the committed `.js` the
+      # sites and Expo need is compiled from it, and tests/meta/test_typescript_artifacts.py
+      # recompiles it here. With no compiler that test fails in CI rather than skipping.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Affected tests and diff coverage (T2)
+        if: needs.plan.outputs.narrow == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run vibey-gh cover-changed --base "$BASE_SHA" --run-selection
+
+      - name: Fetch every shard's coverage
+        if: needs.plan.outputs.narrow != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-shard-*
+          merge-multiple: true
+
+      # The floors judge the whole suite's data, so a missing shard is an error, never a
+      # smaller number to judge.
+      - name: Combine the shards' coverage
+        if: needs.plan.outputs.narrow != 'true'
+        env:
+          SHARDS: ${{ needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          want = len(json.loads(os.environ["SHARDS"]))
+          found = sorted(glob.glob(".coverage.shard-*"))
+          print(f"coverage data: {found}")
+          if len(found) != want:
+              sys.exit(f"{len(found)} coverage files for {want} shards")
+          PY
+          uv run coverage combine
+
+      - name: Gate 4a - pytest domain layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
+
+      - name: Gate 4b - pytest application layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/application/*' --fail-under=100
+
+      - name: Gate 4c - pytest infrastructure layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
+
+      - name: Gate 4d - pytest CLI layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+
+      - name: Gate 4e - pytest capabilities layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+
+      - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+
+      - name: Gate 4g - pytest MCP layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+
+      - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
+        if: needs.plan.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
+      # The floors skip `tui/`, so a full run still judges the changed lines and branches,
+      # from the same data: the level above holds everything the level below does.
+      # The promotion's lines were each judged on their own pull request into develop; its diff
+      # against main is that history, not a change. Every other pull request is judged.
+      - name: Diff coverage of the full run (T3)
+        if: needs.plan.outputs.narrow != 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE_REF" = main ] && [ "$HEAD_REF" = develop ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            echo "promotion: every line was judged on its pull request into develop"
+            exit 0
+          fi
+          uv run vibey-gh cover-changed --base "$BASE_SHA" --data .coverage
+
+      # The map of what the full run just proved, for the next pull request's T2. Develop's own
+      # push and the nightly only: a pull request's run is never the source of a map.
+      - name: Write the affected-tests map
+        if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/develop' }}
+        run: uv run vibey-gh test-impact build --from-data .coverage
+
+      - name: Keep the affected-tests map
+        if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/develop' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vibey/test-impact.json
+          key: test-impact-${{ github.sha }}
+
+      - name: Gate 6 - bandit
+        if: needs.plan.outputs.level != 'feature'
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
+
+      - name: Gate 7 - pip-audit
+        if: needs.plan.outputs.level != 'feature'
+        # The workspace contains editable unpublished packages; audit the
+        # resolvable third-party environment without querying PyPI for them.
+        run: uv run pip-audit --skip-editable
+
+      - name: Keep the Hypothesis examples of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hypothesis-examples-gates
+          path: .hypothesis
+          retention-days: 7
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  # Sub-doctrine 8.h: every change is proven on Arch Linux, the default sovereign OS (#500).
+  # The same static gates, suite and floors as `lint`, `tests` and `gates`, never narrowed.
+  # The suite has a PostgreSQL (the operator's decision of 2026-12-26, in place of the spec's
+  # "no services" rule). The container's kernel is the Ubuntu host's: this proves Arch userland.
+  tests-arch:
+    # The suite of `gates (Arch Linux)`, split over runners as `tests` is.
+    name: Test shard ${{ matrix.shard }} (Arch Linux)
+    needs: [plan, uv-lock, lint]
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+      # GitHub starts a job container on `tail -f /dev/null`, which never reaps an orphan:
+      # a killed grandchild stays a zombie that still answers `kill(pid, 0)`, so every test
+      # that proves a process tree died fails. `--init` puts a reaping init at PID 1, as a
+      # real host has.
+      options: --init
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          # scram-sha-256 for every connection, local and remote (10.j, ADR-0061).
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+          --network-alias postgres.ci.test
+    defaults:
+      run:
+        shell: runuser -u ci -- env HOME=/home/ci USER=ci LOGNAME=ci bash -eo pipefail {0}
+    env:
+      # A container job reaches its service by name, not on localhost. The name is the dotted
+      # alias above: the preflight's `dsn-host` check refuses a bare name such as `postgres`.
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@postgres.ci.test:5432/vibey_test
+      # The harness keeps its records here, private to this job (#736): in the home of the
+      # unprivileged user, which it can write.
+      VIBEY_HARNESS_STATE_DIR: /home/ci/vibey-test-harness
+    steps:
+      # git before checkout, so actions/checkout makes a clone rather than a tarball. Retried:
+      # one unreachable mirror must not fail the job. jq, sudo and psql (postgresql-libs) are
+      # on the Ubuntu runner image and not on Arch's: the suite runs the real scripts that use
+      # them, and skips the real-`psql` setup test without one.
+      - name: Toolchain (Arch)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed git uv python jq sudo postgresql-libs && exit 0
+            echo "::warning::pacman attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The container runs as root, and the suite holds permission refusals that root does not
+      # meet, so every later step runs as an ordinary user (the job's default shell).
+      - name: An unprivileged user for the suite
+        shell: bash
+        run: |
+          useradd --create-home ci
+          chown -R ci: "$GITHUB_WORKSPACE"
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Run test suite with coverage
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
+          # The affected-tests map is the Ubuntu run's to record.
+          COVERAGE_CONTEXT: ""
+        # The same command as `tests`: CI runs the family's test harness (10.e, ADR-0045 §10).
+        run: |
+          uv run vibey test run --backend local --fresh --full-output -- \
+            -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+          mv .coverage "$COVERAGE_FILE"
+
+      - name: Hand the shard's coverage to `gates (Arch Linux)`
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-arch-${{ strategy.job-index }}
+          path: .coverage.shard-${{ strategy.job-index }}
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: true
+
+  gates-arch:
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (Arch Linux, feature)' || 'gates (Arch Linux)' }}
+    needs: [plan, uv-lock, lint, tests-arch]
+    # `!cancelled()` so a failed shard cannot skip this: a skipped check passes. The first
+    # step turns a lost shard into a failure.
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    container: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+    defaults:
+      run:
+        shell: runuser -u ci -- env HOME=/home/ci USER=ci LOGNAME=ci bash -eo pipefail {0}
+    steps:
+      - name: Require the test shards
+        shell: bash
+        env:
+          TESTS_RESULT: ${{ needs.tests-arch.result }}
+        run: |
+          if [ "$TESTS_RESULT" = "success" ]; then exit 0; fi
+          echo "::error::the Arch Linux test shards ended '$TESTS_RESULT'"
+          exit 1
+
+      # git before checkout, so actions/checkout makes a clone rather than a tarball. Retried:
+      # one unreachable mirror must not fail the job.
+      - name: Toolchain (Arch)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed git uv python && exit 0
+            echo "::warning::pacman attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The container runs as root, and the suite holds permission refusals that root does not
+      # meet, so every later step runs as an ordinary user (the job's default shell).
+      - name: An unprivileged user for the suite
+        shell: bash
+        run: |
+          useradd --create-home ci
+          chown -R ci: "$GITHUB_WORKSPACE"
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Gate 0a - committed JavaScript is generated from TypeScript
+        run: python3 scripts/typescript_artifacts.py --check
+
+      - name: Gate 0 - governance corpus index
+        run: uv run vibey-gh corpus-index --check
+
+      - name: Gate 0 - secret scan
+        run: uv run python scripts/secret_scan.py
+
+      - name: Gate 0 - marketplace manifests match their members
+        run: uv run vibey-gh marketplace --check
+
+      - name: Gate 1 - ruff check
+        run: uv run ruff check .
+
+      - name: Gate 2 - ruff format --check
+        run: uv run ruff format --check .
+
+      - name: Gate 3 - mypy --strict
+        run: uv run mypy --strict src/vibey
+
+      - name: Gate 3b - mypy --strict on the other declared trees
+        run: uv run python scripts/static_gates.py
+
+      - name: Gate 5 - lint-imports (onion contract)
+        run: uv run lint-imports
+
+      - name: Fetch every shard's coverage
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-arch-*
+          merge-multiple: true
+
+      - name: Combine the shards' coverage
+        env:
+          SHARDS: ${{ needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          want = len(json.loads(os.environ["SHARDS"]))
+          found = sorted(glob.glob(".coverage.shard-*"))
+          print(f"coverage data: {found}")
+          if len(found) != want:
+              sys.exit(f"{len(found)} coverage files for {want} shards")
+          PY
+          uv run coverage combine
 
       - name: Gate 4a - pytest domain layer (100% coverage)
         run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
@@ -338,23 +970,246 @@ jobs:
       - name: Gate 4d - pytest CLI layer (100% coverage)
         run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
 
+      - name: Gate 4e - pytest capabilities layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+
+      - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+
+      - name: Gate 4g - pytest MCP layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+
+      - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
       - name: Gate 6 - bandit
-        run: uv run bandit -q -r src/vibey
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 
       - name: Gate 7 - pip-audit
         # The workspace contains editable unpublished packages; audit the
         # resolvable third-party environment without querying PyPI for them.
         run: uv run pip-audit --skip-editable
 
-      - name: Keep the Hypothesis examples of a failed run
-        if: failure()
-        uses: actions/upload-artifact@v4
+  # Sub-doctrine 8.h: every change is proven on macOS, the default paid OS (#502), with the same
+  # gates as Arch Linux above and Homebrew's PostgreSQL in place of a service container.
+  tests-macos:
+    # The suite of `gates (macOS)`, split over runners as `tests` is.
+    name: Test shard ${{ matrix.shard }} (macOS)
+    needs: [plan, uv-lock, lint]
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
+    runs-on: macos-latest
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+    steps:
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          name: hypothesis-examples-gates
-          path: .hypothesis
-          retention-days: 7
-          if-no-files-found: ignore
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: PostgreSQL 17 from Homebrew
+        run: |
+          set -euo pipefail
+          brew install postgresql@17
+          bin="$(brew --prefix postgresql@17)/bin"
+          printf 'vibey' > "$RUNNER_TEMP/pgpass"
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -U vibey --pwfile="$RUNNER_TEMP/pgpass" \
+            --auth=scram-sha-256 --encoding=UTF8 --locale=en_US.UTF-8
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w \
+            -o "-p 5432 -c unix_socket_directories=$RUNNER_TEMP" start
+          PGPASSWORD=vibey "$bin/createdb" -h localhost -p 5432 -U vibey vibey_test
+          echo "$bin" >> "$GITHUB_PATH"
+
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
+      - name: Run test suite with coverage
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
+          # The affected-tests map is the Ubuntu run's to record.
+          COVERAGE_CONTEXT: ""
+        # The same command as `tests`: CI runs the family's test harness (10.e, ADR-0045 §10).
+        run: |
+          uv run vibey test run --backend local --fresh --full-output -- \
+            -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+          mv .coverage "$COVERAGE_FILE"
+
+      - name: Hand the shard's coverage to `gates (macOS)`
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-macos-${{ strategy.job-index }}
+          path: .coverage.shard-${{ strategy.job-index }}
+          retention-days: 1
+          if-no-files-found: error
           include-hidden-files: true
+
+  gates-macos:
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (macOS, feature)' || 'gates (macOS)' }}
+    needs: [plan, uv-lock, lint, tests-macos]
+    # `!cancelled()` so a failed shard cannot skip this: a skipped check passes. The first
+    # step turns a lost shard into a failure.
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 30
+    runs-on: macos-latest
+    steps:
+      - name: Require the test shards
+        shell: bash
+        env:
+          TESTS_RESULT: ${{ needs.tests-macos.result }}
+        run: |
+          if [ "$TESTS_RESULT" = "success" ]; then exit 0; fi
+          echo "::error::the macOS test shards ended '$TESTS_RESULT'"
+          exit 1
+
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Gate 0a - committed JavaScript is generated from TypeScript
+        run: python3 scripts/typescript_artifacts.py --check
+
+      - name: Gate 0 - governance corpus index
+        run: uv run vibey-gh corpus-index --check
+
+      - name: Gate 0 - secret scan
+        run: uv run python scripts/secret_scan.py
+
+      - name: Gate 0 - marketplace manifests match their members
+        run: uv run vibey-gh marketplace --check
+
+      - name: Gate 1 - ruff check
+        run: uv run ruff check .
+
+      - name: Gate 2 - ruff format --check
+        run: uv run ruff format --check .
+
+      - name: Gate 3 - mypy --strict
+        run: uv run mypy --strict src/vibey
+
+      - name: Gate 3b - mypy --strict on the other declared trees
+        run: uv run python scripts/static_gates.py
+
+      - name: Gate 5 - lint-imports (onion contract)
+        run: uv run lint-imports
+
+      - name: Fetch every shard's coverage
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-macos-*
+          merge-multiple: true
+
+      - name: Combine the shards' coverage
+        env:
+          SHARDS: ${{ needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          want = len(json.loads(os.environ["SHARDS"]))
+          found = sorted(glob.glob(".coverage.shard-*"))
+          print(f"coverage data: {found}")
+          if len(found) != want:
+              sys.exit(f"{len(found)} coverage files for {want} shards")
+          PY
+          uv run coverage combine
+
+      - name: Gate 4a - pytest domain layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
+
+      - name: Gate 4b - pytest application layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/application/*' --fail-under=100
+
+      - name: Gate 4c - pytest infrastructure layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
+
+      - name: Gate 4d - pytest CLI layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+
+      - name: Gate 4e - pytest capabilities layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+
+      - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+
+      - name: Gate 4g - pytest MCP layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+
+      - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
+      - name: Gate 6 - bandit
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
+
+      - name: Gate 7 - pip-audit
+        # The workspace contains editable unpublished packages; audit the
+        # resolvable third-party environment without querying PyPI for them.
+        run: uv run pip-audit --skip-editable
 
   # The definition of done says "No-loss property suite green over 10,000 adversarial
   # examples" (docs/plans/implementation-plan.md); `gates` runs the same tests at
@@ -370,7 +1225,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -394,10 +1249,10 @@ jobs:
     env:
       VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
 
@@ -407,18 +1262,30 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
       - name: No-loss property suite at 10,000 examples per property
-        run: uv run pytest -m noloss --hypothesis-profile=noloss --hypothesis-show-statistics -p no:cacheprovider
+        # --full-output: the Hypothesis statistics are never cut to the output tail.
+        run: >-
+          uv run vibey test run --backend local --fresh --full-output --
+          -m noloss --hypothesis-profile=noloss --hypothesis-show-statistics -p no:cacheprovider
 
       - name: Keep the Hypothesis examples of a failed run
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: hypothesis-examples-noloss
           path: .hypothesis
           retention-days: 7
           if-no-files-found: ignore
           include-hidden-files: true
+
+      - name: Test-harness dead letters (evidence)
+        if: failure()
+        run: uv run vibey test dead-letters
 
   postgres-compatibility:
     name: PostgreSQL ${{ matrix.postgres }} compatibility
@@ -428,7 +1295,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.postgres_any != 'false' }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && needs.plan.outputs.postgres_any != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The rows, with the reasons each is what it is (declared in .github/ci-matrices.toml):
@@ -459,10 +1326,10 @@ jobs:
     env:
       VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
 
@@ -478,686 +1345,83 @@ jobs:
             "SELECT current_setting('server_version_num')::integer >= 140000")
           test "$supported" = t
 
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
       - name: Run PostgreSQL compatibility suite
         run: >-
-          uv run pytest -q -p no:cacheprovider
+          uv run vibey test run --backend local --fresh --full-output --
+          -q -p no:cacheprovider
           tests/infrastructure/db
           tests/infrastructure/test_cluster_preflight.py
           tests/cli/test_main_integration.py
 
-  tools:
-    # A row runs on ubuntu unless it names another `os`; only a row that does gets the
-    # suffix, so every ubuntu row keeps the check name it already had.
-    name: ${{ matrix.package }} on ${{ matrix.python }}${{ matrix.os && format(' ({0})', matrix.os) || '' }}
+      - name: Test-harness dead letters (evidence)
+        if: failure()
+        run: uv run vibey test dead-letters
+
+  docs:
+    name: Documentation - strict build
     needs: [plan, uv-lock, lint]
-    # The matrix is the plan's `tools_matrix` (rows: .github/ci-matrices.toml); `tools_any` is the
-    # area test (the CLI folds the tools area and `select_on` into it) and keeps an empty matrix away
-    # from `strategy`.
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.tools_any != 'false' }}
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    # The rows, with the reasons each is what it is (declared in .github/ci-matrices.toml):
-    # Plain pip and setup-python, NOT `uv sync --package`. The workspace lock
-    # resolves at requires-python >=3.12 -- the common floor of every library --
-    # and the tenant rows below exercise that common range through Python 3.14.
-    #
-    # ADR-0037 retired the per-tenant distributions; the tenants themselves stay
-    # exactly as ADR-0021 and ADR-0022 left them, each with its own pyproject,
-    # suite and Python floor. So these rows are now the ONLY thing that runs a
-    # tenant on its own floor -- every library publishes at >=3.12.
-    #
-    # And the other half of ADR-0037: no family package exists on any index any
-    # more, so a plain-pip row that names one in its dependencies cannot install at
-    # all. Every family package a tenant needs is installed from the tree first,
-    # below -- the same resolution the workspace gives it, not a substitution --
-    # and the step after the install proves nothing came from an index.
-    #
-    # Each command is the repository's own, ported verbatim. Absorbing a package
-    # must not quietly lower what it was already held to: vibey-gh carries a 100%
-    # BRANCH floor over 984 tests and vibey-bootstrap a 100% LINE floor over 1057,
-    # and both are enforced by their own pyproject addopts, not by anything here.
-    #
-    # `static` is the other half of what a tenant arrived with: its own mypy,
-    # lint-imports and bandit, from its own directory against its own configuration.
-    # The root gates never reach this code -- their mypy, bandit and .importlinter are
-    # scoped to src/vibey -- and the tenants' nested workflows, the only place these
-    # ever ran, never fired in this repository (#263). A tenant's `static` runs once,
-    # on its floor row: every tenant pins `[tool.mypy] python_version`, so another
-    # interpreter repeats the same verdict. codexloop is the exception, because its
-    # own CI ran these on every cell, macOS included, and a `sys.platform` branch
-    # type-checks differently per OS. vibey-gh's full formatting/import checks stay in
-    # `tools-lint`, while its mypy gate also runs on the declared 3.12 floor below.
-    # vibey-skills' static gate is `mypy --strict` over `src` (SP4-B), run from its own directory;
-    # it has no import config or bandit. Its manifest and link validators stay in `test`.
-    # Its own `docs` job, verbatim: --strict is what makes 700-odd generated pages
-    # trustworthy, and the counts prove every plugin and skill produced one.
-    # vibey-bootstrap's nested CI never ran a static gate at all. Its own pre-commit
-    # hook did, and these are that hook's commands, verbatim: its configured
-    # (non-strict) mypy, and bandit at medium severity and up. `dev` joins the floor
-    # row's install because that is where the hook's tools are declared. The hook's
-    # black and isort are not ported: root `ruff format --check .` already owns this
-    # tree's formatting, and holding one file to two formatters is the trap vibey-gh
-    # already lives with.
-    #
-    # The five session runners (ADR-0021 absorbed them; ADR-0022 says they keep every
-    # gate they arrived with). Their floors are NOT in their addopts the way vibey-gh's
-    # and vibey-bootstrap's are: each of them deliberately leaves --cov= and
-    # --cov-fail-under out of pytest's addopts, because pytest-cov UNIONS every --cov=
-    # it sees and one baked in there would silently widen the explicitly-scoped
-    # per-layer runs back out to the whole package. Their four 100% floors lived in
-    # each runner's own nested .github/workflows/ci.yml, which never fired in this
-    # repository (ADR-0022) and was removed with the rest of the tenants' inert
-    # automation under #189 (`git show 4e9adf18:src/vibey_runners/<r>/.github/workflows/ci.yml`)
-    # -- so for these packages the command below IS the floor, ported from that
-    # workflow rather than re-derived. Those files also ran each runner's own mypy,
-    # lint-imports and bandit, which are NOT ported: the root gates' mypy, bandit and
-    # .importlinter scope is src/vibey, so that half is still an open ADR-0022 gap.
-    # qwenloop is the exception: its floor is a single whole-package
-    # --cov-fail-under=100 in its addopts, so `pytest -q` carries it, exactly as its
-    # own CI relied on.
-    #
-    # claudeloop and codexloop import vibey_runners.common, so `../common` is
-    # installed from the tree before their own install: plain pip knows nothing
-    # about `[tool.uv.sources] workspace = true` and would otherwise go to an index
-    # for a distribution that no longer exists. vibey-bootstrap gets `../gh` the
-    # same way, for the same reason -- vibey_bootstrap.gh re-exports vibey_gh and
-    # its suite asserts the two are the same objects. An already-installed local
-    # package satisfies the requirement, so pip never reaches the index.
-    #
-    # Every absorbed library now shares the >=3.12 floor, so each tenant below runs
-    # on the common supported range: Python 3.12, 3.13, and 3.14.
-    #
-    # vibey-runners-common's suite covers its one infrastructure module, the family
-    # memory probe (#383), at a 100% branch floor. Its static gate runs a strict mypy and
-    # its two import contracts.
-    # claudeloop's own CI ran these on 3.12; that is now the common library floor. The
-    # frontmatter check was its `skills` job: Claude Code loads a malformed SKILL.md
-    # silently, so nothing else would notice.
-    # codexloop replaced four instrumented runs with one, then filters the single data
-    # file per layer -- `coverage report --include` keeps each floor's verdict
-    # independent, so this is its command, not a cheaper one.
-    # codexloop's own matrix was {ubuntu, macos} x {3.12, 3.13}, with every gate in every
-    # cell, so all four cells are here. The macOS pair was dropped at the absorption and
-    # restored under #263; Python 3.14 is now included on both operating systems.
-    # qwenloop is the standby runner (ADR-0015) and the only one whose floor is already
-    # in its addopts: --cov=qwenloop --cov-branch --cov-fail-under=100, whole package,
-    # so a bare `pytest -q` is the entire gate. Its own CI drove that through `uv run`;
-    # pip and setup-python are what let 3.14 -- which it publishes and the workspace
-    # lock cannot reach -- actually run.
-    # qwenloop's own CI reached 3.14 through astral-sh/setup-uv instead; setup-python@v5
-    # is used here for the same reason every other row uses it, and its manifest has
-    # carried 3.14 on ubuntu since the 3.14.0 release in October 2025. pytest, pytest-cov
-    # and pytest-asyncio all publish py3-none-any wheels, so there is no wheel gap either.
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.tools_matrix) }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'docs')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # vibey-gh's suite drives real git history.
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: ${{ matrix.python }}
-      # Only the network step below drives a real `uv`, in the one test that verifies a
-      # version bump also re-locks: `test_a_real_uv_lock_rewrites_the_pinned_version`. That
-      # test is marked `network`, so the offline step needs no binary -- measured, not
-      # assumed: with `uv` off PATH entirely the suite is 1019 passed, 4 skipped, 100%
-      # branch. So the install is scoped to the row that actually asks for it, instead of
-      # being paid by all seven.
-      - uses: astral-sh/setup-uv@v3
-        if: matrix.network_test
-      - name: Install
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.install }}
-      # The contract the rows above are shaped around, asserted instead of assumed.
-      # ADR-0037 leaves one published distribution, so a family package that arrived
-      # from an index is not this tree's code: a stale wheel, a squatted name, or a
-      # resurrection nobody voted for. pip records where every distribution came from
-      # in direct_url.json -- present with a file:// url for an install from a path,
-      # absent for one resolved from an index -- which is the difference, exactly.
-      #
-      # The names are read from the tenants' own pyprojects rather than listed here: a
-      # hard-coded list is the same defect one layer up (ADR-0018), and the tenant added
-      # next month would be the one nobody remembered to add.
-      - name: Every family package came from this tree, not from an index
+          python-version: "3.12"
+      # The release build's pins, from the file it also installs, so the two cannot drift.
+      - name: Install the documentation toolchain
+        run: python -m pip install --quiet -r docs/requirements.txt
+      # A broken link, a nav entry for a missing page or a bad properdocs.yml fails here, on the
+      # pull request, rather than in the release build after the merge. The release build adds
+      # generated pages and assets on top of this one; it does not relax any check.
+      - name: Build the site, strictly
+        run: properdocs build --strict --site-dir "$RUNNER_TEMP/docs-site"
+      # The generator writes sitemap.xml and copies docs/robots.txt; both are proven here
+      # rather than assumed of a pinned third-party package.
+      - name: Check the built site ships sitemap.xml and robots.txt
         run: |
           python - <<'PY'
-          import json
-          import re
-          import sys
-          from importlib.metadata import PackageNotFoundError, distribution
+          import os
+          import xml.etree.ElementTree as ElementTree
           from pathlib import Path
 
-          root = Path.cwd().resolve()
-
-
-          def declared_name(pyproject):
-              if not pyproject.is_file():
-                  return None
-              for table in re.split(r"^\[", pyproject.read_text(encoding="utf-8"), flags=re.M):
-                  if table.startswith("project]"):
-                      found = re.search(r'^name\s*=\s*"([^"]+)"', table, re.M)
-                      return found.group(1) if found else None
-              return None
-
-
-          manifests = [root / "pyproject.toml", *sorted(root.glob("src/vibey_*/*/pyproject.toml"))]
-          family = {name for name in map(declared_name, manifests) if name}
-          # A check that cannot fail is worse than no check: if the layout moves and the
-          # glob stops matching, this step would pass forever while proving nothing.
-          if len(family) < 2:
-              raise SystemExit(f"::error::read {sorted(family)} from {len(manifests)} manifests")
-          print(f"{len(family)} family distributions declared in this tree")
-
-          strays = []
-          for name in sorted(family):
-              try:
-                  dist = distribution(name)
-              except PackageNotFoundError:
-                  continue
-              recorded = dist.read_text("direct_url.json") or ""
-              url = json.loads(recorded).get("url", "") if recorded else ""
-              where = Path(url[len("file://") :]).resolve() if url.startswith("file://") else None
-              if where is None or not (where == root or root in where.parents):
-                  strays.append(f"{name} {dist.version} <- {url or 'an index'}")
-              else:
-                  print(f"{name} {dist.version} <- {where}")
-          if strays:
-              print("::error::family packages not installed from this tree:")
-              print(*strays, sep="\n")
-              sys.exit(1)
+          site = Path(os.environ["RUNNER_TEMP"]) / "docs-site"
+          assert (site / "robots.txt").is_file(), "the built site has no robots.txt"
+          lines = Path("properdocs.yml").read_text(encoding="utf-8").splitlines()
+          url = next(line.split()[1] for line in lines if line.startswith("site_url:"))
+          root = ElementTree.parse(site / "sitemap.xml").getroot()
+          locations = [node.text or "" for node in root.iter() if node.tag.endswith("}loc")]
+          assert any(loc.startswith(url) for loc in locations), "sitemap.xml lists no site page"
+          print(f"robots.txt present; sitemap.xml lists {len(locations)} pages")
           PY
-      # A row's own mypy, lint-imports and bandit, run before its suite because they fail
-      # in seconds. Keyed like `network_test`, so a row without `static` skips the step.
-      # tests/meta/test_tools_matrix_covers_every_package.py derives from each tenant's
-      # own pyproject which of these it configures, and fails if no row runs one.
-      - name: Its own static gates
-        if: matrix.static
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.static }}
-      # VIBEY_GH_NETWORK_TESTS is unset here, so every `network` test is skipped and the
-      # package's own --cov-fail-under=100 is enforced on what remains. That makes this
-      # step the gate on a property the package would otherwise only assert: its 100%
-      # branch floor is reachable with no index, no remote and no socket. Put a branch
-      # behind a network-only test again and this fails, which is the whole point.
-      #
-      # Conditional only so that a static-only row (vibey-runners-common, which ships no
-      # suite) can exist. A tenant that has a suite and no row carrying `test` fails the
-      # membership test in tests/meta, so the condition cannot quietly drop one.
-      - name: Its own suite, unchanged
-        if: matrix.test
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.test }}
-      # A tenant's own strict docs build, for the two whose CI had one: codexloop
-      # (properdocs, pinned as it pinned it) and vibey-skills (mkdocs). It runs
-      # after the suite and installs its own toolchain, so the suite's environment is the
-      # row's `install` and nothing else. One row per tenant, on ubuntu 3.12, as theirs did.
-      - name: Its own docs build
-        if: matrix.docs
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.docs }}
-      # And the other half: the tests that DO leave the machine. These observe the world
-      # rather than this repository -- that PyPI still has no yank API, that a real `uv
-      # lock` still rewrites the pin -- so a failure here is news about someone else's
-      # service, and nothing a pull request author can fix. `continue-on-error` keeps that
-      # news visible without letting a PyPI outage or a rate-limit block an unrelated
-      # merge; the floor above is the gate, and this is the report.
-      #
-      # Declared as a row's own command, like `install` and `test`, so any tenant can opt
-      # in by adding the key -- and scoped to one row, because this posts unauthenticated
-      # to a third party's upload endpoint and running it on all three Python rows tripled
-      # that for no extra signal.
-      #
-      # Coverage is off because this selection is partial by construction; asking a subset
-      # to meet the floor would only teach us to lower it.
-      - name: The tests that leave the machine
-        if: matrix.network_test
-        continue-on-error: true
-        working-directory: ${{ matrix.dir }}
-        env:
-          VIBEY_GH_NETWORK_TESTS: "1"
-        run: ${{ matrix.network_test }}
-
-  tools-lint:
-    name: Absorbed tools - their own linters
-    needs: [plan, uv-lock, lint]
-    # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
-    # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
-    # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: vibey-gh - black, isort, mypy
-        working-directory: src/vibey_tools/gh
-        run: |
-          python -m pip install --quiet -e ../../vibey_runners/common
-          python -m pip install --quiet -e ".[dev]"
-          python -m black --check vibey_gh test
-          isort --check-only vibey_gh test
-          python -m mypy vibey_gh
-      # Both deployed copies, not one. This repository CONTAINS vibey-gh and also
-      # ADOPTS it, so there are two rendered sets: gh's own, and the repository root's.
-      # Only gh's was checked, which left root drift able to ship silently -- and the
-      # root's rendered pin now moves with every release (`[install] pin_version` pins
-      # the fallback to this repository's own `[project] version`), so the one copy CI
-      # never looked at is the one most likely to lag. Everything-as-code, ADR-0018.
-      - name: vibey-gh - it installs its own managed automation without drift
-        working-directory: src/vibey_tools/gh
-        run: |
-          python - <<'PY'
-          from vibey_gh.config import load_config
-          from vibey_gh.install import installed
-          ok, problems = installed(load_config(), local=False)
-          raise SystemExit("managed automation drift: " + "; ".join(problems) if not ok else 0)
-          PY
-      - name: The repository root - its own rendered automation has no drift
-        run: |
-          python - <<'PY'
-          from vibey_gh.config import load_config
-          from vibey_gh.install import installed
-          ok, problems = installed(load_config(), local=False)
-          raise SystemExit("root automation drift: " + "; ".join(problems) if not ok else 0)
-          PY
-
-  krypton-app:
-    # krypton-app (clients/krypton-app, sub-doctrine 9.e, ADR-0069): the apps' package. It is
-    # outside the uv workspace and publishes from krypton-app.yml; this job runs its suite and
-    # static checks on every change, as every client and package here is run by CI.
-    name: krypton-app
-    needs: [plan]
-    # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'krypton_app')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: clients/krypton-app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install the checkers
-        run: python -m pip install --quiet pytest ruff mypy
-      - name: Lint and format
-        run: |
-          ruff check .
-          ruff format --check .
-      - name: Type-check
-        run: mypy src
-      - name: Unit tests
-        run: PYTHONPATH=src python -m pytest -q tests
-
-  vibey-core:
-    # @vibey/core (packages/vibey-core, ADR-0067): the pure TypeScript every krypton client
-    # shares. It is built with no platform types at all, and held to 100% of lines, branches,
-    # functions and statements, as the extension's core was before it moved there.
-    name: "@vibey/core"
-    needs: [plan]
-    # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'app')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: packages/vibey-core
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - name: Install the npm workspace from its one lockfile
-        working-directory: .
-        run: npm ci
-      # `npm audit --audit-level=high`, plus the declared, expiring exceptions in
-      # .github/advisory-exceptions.toml ([advisories] in .vibey-gh.toml): every advisory at
-      # high or worse fails, except one somebody reviewed and dated, and every exception
-      # honoured is printed with its expiry. GH_TOKEN reads the advisory database, which
-      # says when a patched release replaces an exception.
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: No high-severity advisory in any dependency, but a declared, unexpired exception
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -m pip install --quiet -e src/vibey_tools/gh
-          vibey-gh advisory-check --workspace .
-      - name: Build with no platform types, and type-check the tests
-        run: |
-          npm run build
-          npm run typecheck
-      - name: Unit tests, at 100% of lines, branches, functions and statements
-        run: npm run coverage
-
-  app:
-    # krypton for iOS, Android and the web (clients/app, ADR-0068): one Expo app over the hub. It
-    # keeps its own lockfile, outside the npm workspace, so Expo's tree never enters the
-    # extension's or @vibey/core's install; it reads @vibey/core and the design tokens from
-    # source. Its core is held to 100%; the screens run under React Native Testing Library;
-    # the web build (react-native-web) is exported to prove it bundles. Native builds are EAS,
-    # declared only (eas.json).
-    name: krypton app (mobile and web)
-    needs: [plan]
-    # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'app')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: clients/app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
-      - name: Install from the app's own lockfile
-        run: npm ci
-      # As in @vibey/core: npm audit at high, less the declared, expiring exceptions.
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: No high-severity advisory in any dependency, but a declared, unexpired exception
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -m pip install --quiet -e src/vibey_tools/gh
-          vibey-gh advisory-check --workspace clients/app
-      - name: Type-check, strict
-        run: npm run typecheck
-      - name: Unit and screen tests, with the core at 100% of lines, branches, functions and statements
-        run: npm run coverage
-      - name: The web build bundles
-        run: npm run export:web
-
-  vscode-extension-ubuntu:
-    # The VS Code extension (clients/vscode, ADR-0059): its own Node toolchain and checks. It
-    # has no runtime dependency, and none of it enters the image: @vibey/core travels inside
-    # the .vsix, copied into out/node_modules at compile (ADR-0067). Both jobs are required
-    # checks in .vibey-gh.toml since they ran green on develop (ADR-0059, #290). They are two
-    # plain jobs, not one matrix: see the comment on the `if:` below.
-    name: VS Code extension (ubuntu-latest)
-    needs: [plan]
-    # Skipped by the diff, never by the plan: `!cancelled()` and an `!= 'false'` test, so a failed or
-    # cancelled `plan` runs it. A SKIPPED job reports its own `name:` -- and a skipped MATRIX job reports
-    # the unexpanded template -- so this check was split out of its matrix: both names below are
-    # required checks (.vibey-gh.toml) and must exist, byte for byte, whether or not the job runs.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: clients/vscode
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - name: Install the npm workspace from its one lockfile
-        working-directory: .
-        run: npm ci
-      # As in @vibey/core: npm audit at high, less the declared, expiring exceptions.
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: No high-severity advisory in any dependency, but a declared, unexpired exception
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -m pip install --quiet -e src/vibey_tools/gh
-          vibey-gh advisory-check --workspace .
-      - name: Type-check the extension and its tests
-        run: npm run typecheck
-      - name: Compile, and package.json still agrees with the one command table
-        run: |
-          npm run compile
-          git diff --exit-code -- package.json
-      - name: Unit tests, with the core at 100% of lines, branches, functions and statements
-        run: npm run coverage
-      - name: Smoke test in a real VS Code (Linux, on a virtual display)
-        run: xvfb-run -a npm run smoke
-      - name: Package the .vsix, and it carries @vibey/core and the krypton icon
-        run: |
-          npx vsce package --no-dependencies --out krypton-ubuntu-latest.vsix
-          unzip -l krypton-ubuntu-latest.vsix | grep -q 'extension/out/node_modules/@vibey/core/dist/packages/vibey-core/src/index.js'
-          unzip -l krypton-ubuntu-latest.vsix | grep -q 'extension/media/krypton.png'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: krypton-vscode-ubuntu-latest
-          path: clients/vscode/krypton-ubuntu-latest.vsix
-          if-no-files-found: error
-
-
-  vscode-extension-macos:
-    # The macOS twin of `vscode-extension-ubuntu`: the same steps, bar the smoke test's virtual
-    # display. Kept as a separate plain job so its required check name survives a skip.
-    name: VS Code extension (macos-latest)
-    needs: [plan]
-    # Skipped by the diff, never by the plan: `!cancelled()` and an `!= 'false'` test, so a failed or
-    # cancelled `plan` runs it. A SKIPPED job reports its own `name:` -- and a skipped MATRIX job reports
-    # the unexpanded template -- so this check was split out of its matrix: both names below are
-    # required checks (.vibey-gh.toml) and must exist, byte for byte, whether or not the job runs.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode')) }}
-    runs-on: macos-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: clients/vscode
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - name: Install the npm workspace from its one lockfile
-        working-directory: .
-        run: npm ci
-      # As in @vibey/core: npm audit at high, less the declared, expiring exceptions.
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: No high-severity advisory in any dependency, but a declared, unexpired exception
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -m pip install --quiet -e src/vibey_tools/gh
-          vibey-gh advisory-check --workspace .
-      - name: Type-check the extension and its tests
-        run: npm run typecheck
-      - name: Compile, and package.json still agrees with the one command table
-        run: |
-          npm run compile
-          git diff --exit-code -- package.json
-      - name: Unit tests, with the core at 100% of lines, branches, functions and statements
-        run: npm run coverage
-      - name: Smoke test in a real VS Code
-        run: npm run smoke
-      - name: Package the .vsix, and it carries @vibey/core and the krypton icon
-        run: |
-          npx vsce package --no-dependencies --out krypton-macos-latest.vsix
-          unzip -l krypton-macos-latest.vsix | grep -q 'extension/out/node_modules/@vibey/core/dist/packages/vibey-core/src/index.js'
-          unzip -l krypton-macos-latest.vsix | grep -q 'extension/media/krypton.png'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: krypton-vscode-macos-latest
-          path: clients/vscode/krypton-macos-latest.vsix
-          if-no-files-found: error
-
-  desktop:
-    # krypton desktop (clients/desktop): C17 on GTK 4 + libadwaita, built with Meson. The
-    # pure-C core (libkryptondesktop) is tested with GLib's test framework under ASan and
-    # UBSan, and its coverage is gated with gcovr; the GTK views are compiled with
-    # -Werror on every platform here. On macOS (Apple silicon, against Homebrew's GTK 4)
-    # the same build and tests run, and the app is then bundled with its GTK runtime,
-    # verified to name nothing outside itself, run with Homebrew unreadable, and imaged in
-    # a .dmg: the steps release-binaries.yml's `desktop-macos` takes, so a release never
-    # meets a macOS failure first. Not a required check yet: it becomes one once it has run
-    # green on develop (the same rule as vscode-extension).
-    name: krypton desktop (${{ matrix.distro }})
-    needs: [plan]
-    # The matrix is the plan's `desktop_matrix` (rows: .github/ci-matrices.toml); `desktop_any` is the
-    # area test and keeps an empty matrix away from `strategy`.
-    # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && needs.plan.outputs.desktop_any != 'false' }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
-    container: ${{ matrix.container }}
-    # The rows, with the reasons each is what it is (declared in .github/ci-matrices.toml):
-    # macos-15, not macos-latest: the runner's macOS is the oldest the bundle runs on
-    # (Homebrew bottles are built for it), the same runner the release builds on.
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.desktop_matrix || '{"include":[{"distro":"ubuntu","runner":"ubuntu-latest","container":""},{"distro":"arch","runner":"ubuntu-latest","container":"archlinux:latest"},{"distro":"fedora","runner":"ubuntu-latest","container":"fedora:latest"},{"distro":"macos","runner":"macos-15","container":""}]}') }}
-    defaults:
-      run:
-        working-directory: clients/desktop
-    steps:
-      - name: Toolchain and libraries (Ubuntu)
-        if: matrix.distro == 'ubuntu'
-        working-directory: .
-        run: |
-          sudo apt-get update
-          # glib-networking is GIO's TLS backend: libsoup only recommends it, and without it
-          # the hub client cannot reach a paired hub over HTTPS, nor can the pinning tests run.
-          sudo apt-get install -y --no-install-recommends meson ninja-build gcovr pkg-config \
-            libglib2.0-dev libjson-glib-dev libsoup-3.0-dev libgtk-4-dev libadwaita-1-dev \
-            libavahi-client-dev libavahi-glib-dev desktop-file-utils appstream \
-            glib-networking ca-certificates openssl
-      - name: Toolchain and libraries (Arch)
-        if: matrix.distro == 'arch'
-        working-directory: /
-        # One failing mirror used to fail the job: on 2026-10-01 fastly.mirror.pkgbuild.com
-        # stopped serving package signatures and pacman, given that one server, gave up
-        # (#1332, run 36943837654). Several official mirrors let pacman fall through to the
-        # next; three attempts absorb a blip. A real failure (a missing package) still fails.
-        run: |
-          # shellcheck disable=SC2016  # $repo and $arch are pacman's, not the shell's
-          printf 'Server = %s\n' \
-            'https://geo.mirror.pkgbuild.com/$repo/os/$arch' \
-            'https://fastly.mirror.pkgbuild.com/$repo/os/$arch' \
-            'https://mirrors.kernel.org/archlinux/$repo/os/$arch' \
-            'https://mirror.rackspace.com/archlinux/$repo/os/$arch' \
-            > /etc/pacman.d/mirrorlist
-          for attempt in 1 2 3; do
-            pacman -Syu --noconfirm --needed base-devel git meson ninja pkgconf glib2 json-glib \
-              libsoup3 glib-networking gtk4 libadwaita avahi desktop-file-utils appstream \
-              openssl && exit 0
-            echo "::warning::pacman attempt $attempt of 3 failed; retrying"
-            sleep $((attempt * 15))
-          done
-          exit 1
-      - name: Toolchain and libraries (Fedora)
-        if: matrix.distro == 'fedora'
-        working-directory: /
-        # libasan and libubsan are packaged apart from gcc on Fedora; the sanitizer build
-        # needs them. avahi-glib-devel carries avahi-glib.pc, which avahi-devel does not.
-        run: |
-          dnf install -y --setopt=install_weak_deps=False git gcc meson ninja-build \
-            pkgconf-pkg-config glib2-devel json-glib-devel libsoup3-devel gtk4-devel \
-            libadwaita-devel avahi-devel avahi-glib-devel desktop-file-utils appstream \
-            glib-networking ca-certificates openssl libasan libubsan
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        if: matrix.distro == 'macos'
-        with:
-          python-version: "3.12"
-      - name: Toolchain and libraries (macOS)
-        if: matrix.distro == 'macos'
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          read -r -a formulae <<<"$(python ../../scripts/macos_app_bundle.py brew-packages)"
-          brew install "${formulae[@]}"
-      - name: Build everything under ASan and UBSan, warnings as errors
-        run: |
-          meson setup build -Db_sanitize=address,undefined -Dgui=enabled \
-            -Dhub_transport=enabled -Ddiscovery=enabled
-          meson compile -C build
-      - name: The core's GLib tests, under the sanitizers
-        env:
-          # LeakSanitizer needs ptrace, which a container job does not get, and Apple's
-          # AddressSanitizer has none on macOS ("detect_leaks is not supported on this
-          # platform"): leaks are checked on Ubuntu only.
-          ASAN_OPTIONS: detect_leaks=${{ matrix.distro == 'ubuntu' && '1' || '0' }}:abort_on_error=1
-          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: meson test -C build --print-errorlogs
-      - name: The nightly channel builds beside stable, under its own app id
-        run: |
-          meson setup build-nightly -Dchannel=nightly -Dgui=enabled
-          meson compile -C build-nightly
-          grep -q 'io.github.the_vibey_project.krypton.nightly' build-nightly/src/app/*.desktop
-      # Freedesktop files, generated from the same templates on every platform; the macOS
-      # app does not install them, so the Linux cells, which ship them, validate them.
-      - name: The desktop entry and AppStream metadata validate
-        if: matrix.distro != 'macos'
-        run: |
-          desktop-file-validate build/src/app/io.github.the_vibey_project.krypton.desktop
-          appstreamcli validate --no-net --explain build/src/app/io.github.the_vibey_project.krypton.metainfo.xml
-      - name: Core coverage, gated (gcovr)
-        if: matrix.distro == 'ubuntu'
-        run: |
-          meson setup build-coverage -Db_coverage=true -Dbuildtype=debug -Dgui=disabled \
-            -Dhub_transport=enabled -Ddiscovery=enabled
-          meson test -C build-coverage --print-errorlogs
-          # The mDNS backends need a daemon a runner does not have: they are compiled and
-          # warning-free above, and left out of the measured core.
-          gcovr --root . --filter 'src/core/' --exclude 'src/core/kr-discovery-(avahi|dnssd)\.c' \
-            --fail-under-line 95 --fail-under-branch 80 --print-summary build-coverage
-      - name: The macOS app bundles with its GTK runtime, stands alone, and runs without Homebrew
-        if: matrix.distro == 'macos'
-        run: |
-          set -euo pipefail
-          bundler=../../scripts/macos_app_bundle.py
-          # Room in every load command for the bundler's @rpath rewrites.
-          meson setup build-app --prefix="$PWD/build-app/prefix" -Dgui=enabled \
-            -Dhub_transport=enabled -Ddiscovery=enabled -Dc_link_args=-Wl,-headerpad_max_install_names
-          meson compile -C build-app
-          meson install -C build-app
-          app=$(python "$bundler" bundle --prefix build-app/prefix --build-dir build-app \
-            --homebrew "$(brew --prefix)" --out build-app/out)
-          python "$bundler" verify --app "$app"
-          python "$bundler" smoke --app "$app"
-          python "$bundler" package --app "$app" --dmg build-app/dist/krypton-desktop.dmg
 
   image:
-    name: Container image (amd64 + arm64)
+    name: Container image (amd64)
     needs: [plan, lint]
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-
-      # arm64 is built under emulation. Slower than a native runner, but
-      # the alternative is discovering on a customer's Graviton node that
-      # the image was never built for it.
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Build amd64
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: deploy/docker/Dockerfile
@@ -1176,19 +1440,12 @@ jobs:
       # them, so adding one cannot leave a stale number behind.
       - name: Image contract - entrypoint runs
         run: |
-          # Two lines: `vibey-engine <version>`, then `krypton-app <version>` or
-          # `krypton-app not installed` (the image ships the engine alone).
+          # One line: `vibey-engine <version>` (the apps are retired, ADR-0108).
           out=$(docker run --rm vibey:ci --version)
           echo "$out"
-          engine=$(printf '%s\n' "$out" | sed -n 1p)
-          app=$(printf '%s\n' "$out" | sed -n 2p)
-          case "$engine" in
+          case "$out" in
             "vibey-engine "*) ;;
-            *) echo "::error::unexpected first --version line: $engine"; exit 1 ;;
-          esac
-          case "$app" in
-            "krypton-app "*) ;;
-            *) echo "::error::unexpected second --version line: $app"; exit 1 ;;
+            *) echo "::error::unexpected --version output: $out"; exit 1 ;;
           esac
 
       - name: Image contract - runs as non-root uid 10001
@@ -1243,6 +1500,35 @@ jobs:
       # package root that never reaches the build context does not fail the build, it
       # just is not there. tests/meta/test_shipped_trees_are_reachable.py catches the
       # omission in the manifest; this catches it in the artifact.
+      # The image installs the project editable, so the shipped marketplace is found through
+      # the source layout, not the wheel's (SP-LOOPS Phase 3c, review B1): every lock and
+      # every run's capability bundle reads it. This asserts the lookup works in the artifact
+      # and finds every plugin the repository root's manifest lists.
+      - name: Image contract - the shipped marketplace is found and carries every root plugin
+        run: |
+          want=$(python3 -c 'import json; print(len(json.load(open(".claude-plugin/marketplace.json"))["plugins"]))')
+          # Every entry's plugin folder must be in the image too, not only the manifest that
+          # lists it: a dropped plugins COPY would otherwise pass on the count (fix review M1).
+          got=$(docker run --rm -i --entrypoint python vibey:ci - <<'PY'
+          import json
+          import sys
+          from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+          root = BootstrapSupport.loops_shipped_root()
+          plugins = json.load(open(root / ".claude-plugin" / "marketplace.json"))["plugins"]
+          missing = [
+              p["name"]
+              for p in plugins
+              if not (root / p["source"] / ".claude-plugin" / "plugin.json").is_file()
+          ]
+          if missing:
+              print("plugin folders missing from the image: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          print(len(plugins))
+          PY
+          )
+          echo "shipped marketplace plugins=$got (root manifest: $want)"
+          test -n "$got" && test "$got" = "$want"
+
       - name: Image contract - every console script is on PATH
         run: |
           docker run --rm --entrypoint sh vibey:ci -c '
@@ -1258,20 +1544,143 @@ jobs:
             exit $status
           '
 
-      # Built last: under emulation this is the slow half, and there is no
-      # point paying for it when the amd64 contracts already failed.
+      # The Arch Linux variant (8.h; ADR-0019: an OCI image is not exempt). The same contracts
+      # run against it, each under the Debian step's name suffixed ` (Arch Linux)`;
+      # tests/meta/test_image_arch.py keeps the two sets paired. amd64 only: `archlinux`
+      # publishes no arm64 image. Its own cache scope, or the two images would evict each other.
+      - name: Build amd64 (Arch Linux)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.arch
+          platforms: linux/amd64
+          load: true
+          tags: vibey:ci-arch
+          cache-from: type=gha,scope=arch
+          cache-to: type=gha,scope=arch,mode=max,ignore-error=true
+
+      - name: Image contract - entrypoint runs (Arch Linux)
+        run: |
+          # One line: `vibey-engine <version>` (the apps are retired, ADR-0108).
+          out=$(docker run --rm vibey:ci-arch --version)
+          echo "$out"
+          case "$out" in
+            "vibey-engine "*) ;;
+            *) echo "::error::unexpected --version output: $out"; exit 1 ;;
+          esac
+
+      - name: Image contract - runs as non-root uid 10001 (Arch Linux)
+        run: |
+          uid=$(docker run --rm --entrypoint id vibey:ci-arch -u)
+          echo "uid=$uid"
+          test "$uid" = "10001"
+
+      - name: Image contract - no compiler, no uv, no pip, no node/npm (Arch Linux)
+        run: |
+          docker run --rm --entrypoint sh vibey:ci-arch -c '
+            status=0
+            for tool in uv pip pip3 gcc cc node npm npx; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "$tool present in runtime layer"; status=1
+              fi
+            done
+            exit $status
+          '
+
+      - name: Image contract - migrations ship in the image (Arch Linux)
+        run: |
+          count=$(docker run --rm --entrypoint sh vibey:ci-arch -c 'ls /app/migrations/*.sql | wc -l')
+          echo "migrations=$count"
+          test "$count" -gt 0
+
+      - name: Image contract - codex runs and is the pinned build (Arch Linux)
+        run: |
+          want=$(sed -n 's/^ARG CODEX_VERSION=//p' deploy/docker/Dockerfile.arch)
+          test -n "$want"
+          out=$(docker run --rm --entrypoint codex vibey:ci-arch --version)
+          echo "$out (pinned: $want)"
+          case "$out" in
+            *"$want"*) ;;
+            *) echo "::error::codex --version printed '$out'; Dockerfile.arch pins $want"; exit 1 ;;
+          esac
+
+      - name: Image contract - the shipped marketplace is found and carries every root plugin (Arch Linux)
+        run: |
+          want=$(python3 -c 'import json; print(len(json.load(open(".claude-plugin/marketplace.json"))["plugins"]))')
+          # Every entry's plugin folder must be in the image too, not only the manifest that
+          # lists it: a dropped plugins COPY would otherwise pass on the count (fix review M1).
+          got=$(docker run --rm -i --entrypoint python vibey:ci-arch - <<'PY'
+          import json
+          import sys
+          from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+          root = BootstrapSupport.loops_shipped_root()
+          plugins = json.load(open(root / ".claude-plugin" / "marketplace.json"))["plugins"]
+          missing = [
+              p["name"]
+              for p in plugins
+              if not (root / p["source"] / ".claude-plugin" / "plugin.json").is_file()
+          ]
+          if missing:
+              print("plugin folders missing from the image: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          print(len(plugins))
+          PY
+          )
+          echo "shipped marketplace plugins=$got (root manifest: $want)"
+          test -n "$got" && test "$got" = "$want"
+
+      - name: Image contract - every console script is on PATH (Arch Linux)
+        run: |
+          docker run --rm --entrypoint sh vibey:ci-arch -c '
+            status=0
+            for tool in vibey vibey-gh vibey-skills vibe-skills vibey-bootstrap \
+                        azbootstrap claudeloop codexloop gptossloop qwenloop; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "ok      $tool"
+              else
+                echo "MISSING $tool"; status=1
+              fi
+            done
+            exit $status
+          '
+
+      # The Arch image copies a whole uv-managed Python, whose pip `command -v` cannot see: uid
+      # 10001 could still run it as a module.
+      - name: Image contract - the copied Python carries no pip (Arch Linux)
+        run: |
+          if docker run --rm --entrypoint python vibey:ci-arch -m pip --version; then
+            echo "::error::pip is runnable in the runtime layer"; exit 1
+          fi
+
+  # arm64 on an arm64 runner, beside the amd64 job rather than after it under emulation:
+  # the alternative to building it at all is discovering on a customer's Graviton node that
+  # the image was never built for it.
+  image-arm64:
+    name: Container image (arm64)
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
       - name: Build arm64
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: deploy/docker/Dockerfile
           platforms: linux/arm64
           push: false
           tags: vibey:ci-arm64
-          cache-from: type=gha
+          cache-from: type=gha,scope=arm64
           # The image remains valid when GitHub's cache service evicts a layer while
           # exporting it; cache acceleration is optional, image correctness is not.
-          cache-to: type=gha,mode=max,ignore-error=true
+          cache-to: type=gha,scope=arm64,mode=max,ignore-error=true
 
   # Render-only, so it needs neither a cluster nor the image: it lints the chart
   # and compares its render under every profile in deploy/helm/golden/render.sh
@@ -1282,21 +1691,86 @@ jobs:
     name: Helm chart lint and golden render
     needs: [plan]
     # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Pinned, unlike cluster-smoke's: a golden is a byte comparison, and a
       # different helm may format the same manifest differently. Bump the pin
       # and regenerate the goldens together.
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
           version: v4.2.4
 
       - name: Chart - lint and render every profile against its golden
         run: deploy/helm/golden/render.sh
+
+  # Sub-doctrine 8.h: the installer's report paths, on both default operating systems (#501).
+  # Nothing is installed or started; scripts/installer_smoke.sh says what counts as a pass.
+  installer-smoke-arch:
+    name: Installer smoke (Arch Linux)
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    # Pinned by digest (zizmor unpinned-images); `pacman -Syu` below still tracks the rolling release.
+    container: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+    timeout-minutes: 15
+    steps:
+      # Retried: one unreachable mirror must not fail the job.
+      - name: Toolchain (Arch)
+        run: |
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed git uv && exit 0
+            echo "::warning::pacman attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: uv python install 3.12
+      - run: uv sync --extra dev
+      - name: Smoke - the installer reports on Arch Linux
+        run: sh scripts/installer_smoke.sh
+
+  # Rung 0 (#1603): the installer really installs, on a clean Arch container that boots
+  # systemd. The smoke above only reports; scripts/arch_install_proof.sh says what must hold.
+  arch-install:
+    name: Install on clean Arch Linux
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL with vibey and check it with vibey doctor
+        run: sh scripts/arch_install_proof.sh arch-evidence
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: arch-install-evidence
+          path: arch-evidence
+
+  installer-smoke-macos:
+    name: Installer smoke (macOS)
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - run: uv python install 3.12
+      - run: uv sync --extra dev
+      - name: Smoke - the installer reports on macOS
+        run: sh scripts/installer_smoke.sh
 
   cluster-smoke:
     name: Helm install on minikube
@@ -1304,20 +1778,20 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: medyagh/setup-minikube@latest
+      - uses: medyagh/setup-minikube@e9e035a86bbc3caea26a450bd4dbf9d0c453682e # v0.0.21
         with:
           cpus: 4
           memory: 10240m
 
       # Pinned: the contracts below depend on how `helm upgrade` waits, and Helm 4 changed
       # that (kstatus). An unpinned setup takes whatever release is newest that day.
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
           version: v4.3.0
 
@@ -1336,7 +1810,8 @@ jobs:
       - name: helm install
         run: |
           helm install vibey deploy/helm/vibey \
-            -n vibey --create-namespace --wait --timeout 20m
+            -n vibey --create-namespace --wait --timeout 20m \
+            --set surfaceLanes.transport=queue
 
       # Every sovereign operational surface deployed by the chart must become
       # Available. A degraded or crash-looping surface is a broken install.
@@ -1361,7 +1836,7 @@ jobs:
             vibey-vibey-wazuh-indexer \
             vibey-vibey-wazuh-manager \
             vibey-vibey-wazuh-dashboard \
-            vibey-vibey-gitea \
+            vibey-vibey-forgejo \
             vibey-vibey-registry \
             vibey-vibey-keycloak \
             vibey-vibey-loki \
@@ -1371,6 +1846,99 @@ jobs:
             echo "asserting deployment/$dep is available..."
             kubectl wait --for=condition=available "deployment/$dep" -n vibey --timeout=5m
           done
+
+      # Sub-doctrine 8.b names Forgejo as the forge default. /api/forgejo/v1/version
+      # exists only on Forgejo (Gitea answers 404), and the API is served only once
+      # INSTALL_LOCK -- set through a FORGEJO__ variable -- has taken effect.
+      - name: Contract - the forge surface is Forgejo, configured by FORGEJO__ variables
+        run: |
+          kubectl wait --for=condition=available deployment/vibey-vibey-forgejo \
+            -n vibey --timeout=5m
+          version=$(kubectl exec -n vibey deploy/vibey-vibey-forgejo -- \
+            curl -fsS http://127.0.0.1:3000/api/forgejo/v1/version)
+          echo "$version"
+          echo "$version" | grep -q '"version"'
+          kubectl exec -n vibey deploy/vibey-vibey-forgejo -- \
+            grep -Eq '^INSTALL_LOCK *= *true' /data/gitea/conf/app.ini
+
+      # Renaming the forge must never cost an adopter the repositories on the old
+      # Gitea volume: with that volume present and not marked keep, rendering against
+      # the cluster fails and names it; once a human marks it keep, rendering proceeds.
+      # `guard` is a second release in the cluster installed above, and a server-side
+      # dry run checks live ownership: the CRD belongs to `vibey`, so `guard` leaves it out.
+      - name: Contract - an upgrade never silently deletes the old Gitea volume
+        run: |
+          kubectl create namespace vibey-gitea-guard
+          printf '%s\n' \
+            'apiVersion: v1' \
+            'kind: PersistentVolumeClaim' \
+            'metadata:' \
+            '  name: guard-vibey-gitea-data' \
+            'spec:' \
+            '  accessModes: ["ReadWriteOnce"]' \
+            '  resources:' \
+            '    requests:' \
+            '      storage: 1Mi' | kubectl apply -n vibey-gitea-guard -f -
+          if helm template guard deploy/helm/vibey -n vibey-gitea-guard \
+              --set operator.installCRD=false --dry-run=server > guard.out 2>&1; then
+            cat guard.out
+            echo "rendered although an unkept Gitea volume exists"
+            exit 1
+          fi
+          grep -q "would delete the old Gitea volume guard-vibey-gitea-data" guard.out
+          kubectl annotate pvc guard-vibey-gitea-data -n vibey-gitea-guard \
+            helm.sh/resource-policy=keep
+          helm template guard deploy/helm/vibey -n vibey-gitea-guard \
+            --set operator.installCRD=false --dry-run=server > /dev/null
+          kubectl delete namespace vibey-gitea-guard --wait=false
+
+      # The operator is on by default (ADR-0043): a VibeySurface whose status
+      # nobody writes is a health claim with no evidence behind it. Every
+      # surface Deployment is Available by the step above, so every surface
+      # must now report Ready -- and the operator must have got there without
+      # a restart.
+      - name: Contract - the operator marks every VibeySurface Ready
+        run: |
+          kubectl wait --for=condition=available \
+            deployment/vibey-vibey-operator -n vibey --timeout=5m
+          kubectl wait --for=condition=Ready vibeysurface --all -n vibey --timeout=5m
+          kubectl get vibeysurfaces -n vibey
+          restarts=$(kubectl get pods -n vibey -l app.kubernetes.io/component=operator \
+            -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}')
+          echo "restarts=$restarts"
+          test "$restarts" = "0"
+
+      # Ready once is a snapshot, not reconciliation. Take one surface's only
+      # Deployment away and the operator must notice on its next pass (60s),
+      # then notice it come back -- level-triggered, both directions.
+      - name: Contract - a scaled-down surface is reported Degraded, then recovers
+        run: |
+          kubectl scale deployment/vibey-vibey-registry -n vibey --replicas=0
+          kubectl wait --for=condition=Ready=false vibeysurface/vibey-vibey-registry \
+            -n vibey --timeout=3m
+          kubectl get vibeysurface vibey-vibey-registry -n vibey \
+            -o jsonpath='{.status.conditions[?(@.type=="Ready")].reason}' | grep -qx Degraded
+          kubectl scale deployment/vibey-vibey-registry -n vibey --replicas=1
+          kubectl wait --for=condition=available deployment/vibey-vibey-registry \
+            -n vibey --timeout=5m
+          kubectl wait --for=condition=Ready vibeysurface/vibey-vibey-registry \
+            -n vibey --timeout=3m
+
+      # In queue mode vibey reaches a surface only through its lane (ADR-0047 §14), so a
+      # server that is up is not enough. A lane is always one replica.
+      - name: Contract - every surface lane becomes Available
+        run: |
+          for lane in tracker docs secrets files email sms messaging configuration cache blob siem; do
+            echo "asserting deployment/vibey-vibey-surface-$lane is available..."
+            kubectl wait --for=condition=available "deployment/vibey-vibey-surface-$lane" -n vibey --timeout=5m
+            replicas=$(kubectl get deployment "vibey-vibey-surface-$lane" -n vibey -o jsonpath='{.status.replicas}')
+            test "$replicas" = "1"
+          done
+
+      - name: Contract - every surface lane answers a ping from the worker pod
+        run: |
+          kubectl exec -n vibey deploy/vibey-vibey-worker -- vibey surface ping --all | tee /tmp/ping
+          test "$(grep -c ': ok ' /tmp/ping)" = "11"
 
       # A fresh install into an empty namespace has no project. The worker
       # must park and poll, not exit -- exiting is a restart loop that ends
@@ -1531,6 +2099,13 @@ jobs:
         run: |
           kubectl get all -n vibey || true
           kubectl describe pods -n vibey || true
+          kubectl get events -n vibey --sort-by=.lastTimestamp || true
+          # A pod that cannot pull names no reason above once its events have aged out:
+          # pull each such image again on the node and keep what the runtime says.
+          for image in $(kubectl get pods -n vibey -o jsonpath='{range .items[*].status.containerStatuses[?(@.state.waiting.reason=="ImagePullBackOff")]}{.image}{"\n"}{end}'); do
+            echo "--- crictl pull $image ---"
+            minikube ssh -- sudo crictl pull "$image" || true
+          done
           if [ -n "${SIGTERM_TEST_POD:-}" ]; then
             echo "--- logs: the specific pod the SIGTERM test deleted ($SIGTERM_TEST_POD) ---"
             # --timestamps, because the question this log has to answer is *when* the
@@ -1540,35 +2115,198 @@ jobs:
             echo "--- describe: same pod, for phase/conditions/events ---"
             kubectl describe "pod/$SIGTERM_TEST_POD" -n vibey || true
           fi
+          # A restarted container's reason is in its previous run's log and nowhere in
+          # `describe`, which gives only the exit code.
+          for pod in $(kubectl get pods -n vibey -o jsonpath='{range .items[?(@.status.containerStatuses[0].restartCount>0)]}{.metadata.name}{"\n"}{end}'); do
+            echo "--- logs: previous run of restarted pod $pod ---"
+            kubectl logs -n vibey "pod/$pod" --previous --tail=100 || true
+          done
           kubectl logs -n vibey deployment/vibey-vibey-worker --tail=100 || true
+          for lane in tracker docs secrets files email sms messaging configuration cache blob siem; do
+            echo "--- logs: surface lane $lane ---"
+            kubectl logs -n vibey -l "app.kubernetes.io/component=surface-$lane" --tail=50 || true
+          done
           kubectl logs -n keda deployment/keda-operator --tail=50 || true
+          kubectl get vibeysurfaces -n vibey -o wide || true
+          kubectl logs -n vibey deployment/vibey-vibey-operator --tail=200 || true
 
   # The one check that is red when any job above is red. Only a handful of checks are
   # required on develop, so without this a job outside that set can fail and still merge.
   # `if: always()` is what makes it run (and report) after a failed or cancelled need,
   # instead of being skipped along with them: a SKIPPED required check counts as passing,
-  # so `!cancelled()` would let a cancelled run leave this one skipped and green. Nothing is
-  # required on it until the ruleset names it; meanwhile it reports and gates nothing.
+  # so `!cancelled()` would let a cancelled run leave this one skipped and green. It is a
+  # required check on develop ([rulesets.integration] in .vibey-gh.toml), so every job above counts.
+  # Sub-doctrine 9.g: every interpreter a package declared is still run. The tenants carried 3.12,
+  # 3.13 and 3.14 in the old `tools` matrix; the one package carries the same three, the suite
+  # itself on the two newer ones (the `gates` job above is 3.12 with the coverage floors).
+  python-compatibility:
+    name: Python ${{ matrix.python }} compatibility (${{ matrix.shard }})
+    needs: [plan, uv-lock, lint]
+    # Skipped by the diff, never by the plan (see `docs` above).
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+        shard: ${{ fromJSON(needs.plan.outputs.compat_shards || '["1/3","2/3","3/3"]') }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+    steps:
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies on Python ${{ matrix.python }}
+        run: uv sync --extra dev --python ${{ matrix.python }}
+
+      # The TypeScript-artifact meta test recompiles the committed JavaScript and fails, rather
+      # than skips, without the compiler (sub-doctrine 9.f).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Run the suite on Python ${{ matrix.python }}
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          # A direct, serialised run with this job's whole environment and log, not a queued
+          # harness request (#748).
+          VIBEY_HARNESS_ROUTE: locked
+        run: uv run --python ${{ matrix.python }} pytest -q -p no:cacheprovider
+
+  # Ubuntu 26.04 LTS by name (#1116). `ubuntu-latest` moves underneath every other job, so
+  # support for a release has to name it; scripts/minimum_specs.toml points at these cells and
+  # tests/meta/test_supported_platforms_have_ci.py holds the two together.
+  linux-platform:
+    name: Linux platform ${{ matrix.distro }} (${{ matrix.shard }})
+    needs: [plan, uv-lock, lint]
+    # Skipped by the diff, never by the plan (see `docs` above).
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { distro: ubuntu-26.04, runner: ubuntu-26.04, shard: "1/3" }
+          - { distro: ubuntu-26.04, runner: ubuntu-26.04, shard: "2/3" }
+          - { distro: ubuntu-26.04, runner: ubuntu-26.04, shard: "3/3" }
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+    steps:
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --python 3.12
+
+      # The TypeScript-artifact meta test recompiles the committed JavaScript and fails, rather
+      # than skips, without the compiler (sub-doctrine 9.f).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Run the suite on ${{ matrix.distro }}
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          # A direct, serialised run with this job's whole environment and log, not a queued
+          # harness request (#748).
+          VIBEY_HARNESS_ROUTE: locked
+        run: uv run --python 3.12 pytest -q -p no:cacheprovider
+
+      # The sovereign runner image builds on this release and its .NET runner host starts:
+      # the package names in the template are proven here, not assumed.
+      - name: Build the runner image and start the runner host
+        if: matrix.shard == '1/3'
+        run: |
+          version=$(uv run --python 3.12 python -c 'from vibey.infrastructure.gh.services.runners_config import RunnersConfig; print(RunnersConfig().runner_version)')
+          docker build --build-arg RUNNER_VERSION="$version" -t vibey-runner:ci \
+            src/vibey/infrastructure/gh/templates/runner
+          docker run --rm --entrypoint /home/runner/bin/Runner.Listener vibey-runner:ci --version
+
   ci-result:
-    name: CI result
+    # Check runs belong to the commit, not the pull request. A feature-level run publishes under
+    # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
+    name: ${{ needs.plan.outputs.level == 'feature' && 'CI result (feature)' || 'CI result' }}
     if: always()
     needs:
       - plan
       - uv-lock
       - lint
+      - tests
       - gates
+      - tests-arch
+      - gates-arch
+      - tests-macos
+      - gates-macos
       - noloss
       - postgres-compatibility
-      - tools
-      - tools-lint
-      - krypton-app
-      - vibey-core
-      - app
-      - vscode-extension-ubuntu
-      - vscode-extension-macos
-      - desktop
+      - python-compatibility
+      - linux-platform
+      - docs
       - image
+      - image-arm64
       - chart
+      - installer-smoke-arch
+      - installer-smoke-macos
+      - arch-install
       - cluster-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1597,3 +2335,40 @@ jobs:
               print("not green: " + ", ".join(bad))
               sys.exit(1)
           PY
+
+  # The nightly's one voice (SP1-B Task 4): after a scheduled run, `vibey-gh ci-nightly report`
+  # judges `ci-result` and keeps ONE tracking issue on the branch through the family's
+  # tracking-issue primitive -- opened, or brought current with a comment once per red run,
+  # and closed by the next green nightly. A skipped nightly (`tier == skip`) proved nothing and
+  # says nothing; neither does a cancelled one. It is the one job `ci-result` does not need:
+  # it needs `ci-result`, and it never runs on a pull request, a push or the merge queue.
+  nightly-report:
+    name: Nightly report
+    needs: [plan, ci-result]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.plan.outputs.tier != 'skip' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Least privilege: read this run's jobs, write the one issue, nothing else.
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install vibey-gh
+        run: pip install -e .
+      - name: Open, update or close the nightly's tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RESULT: ${{ needs.ci-result.result }}
+        run: |
+          set -euo pipefail
+          vibey-gh ci-nightly report --run-id "$RUN_ID" --result "$RESULT" \
+            --ignore-job "CI result" --ignore-job "Nightly report" | tee -a "$GITHUB_STEP_SUMMARY"

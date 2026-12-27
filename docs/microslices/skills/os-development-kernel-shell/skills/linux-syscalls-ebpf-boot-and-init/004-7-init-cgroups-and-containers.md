@@ -1,7 +1,7 @@
 ---
 id: skill-7-init-cgroups-and-containers-c7a3caf2e8
 purpose: 7 init cgroups and containers
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-syscalls-ebpf-boot-and-init/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-syscalls-ebpf-boot-and-init/SKILL.md
 requires: ["skill-6-boot-8ee5a95db5"]
 links: []
 ---

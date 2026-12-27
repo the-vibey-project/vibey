@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-editor-s-first-screen-desk-rejection-5a2ebc8108
 purpose: 1 the editor s first screen desk rejection
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-how-this-repository-applies-the-criteria-to-its-research-paper-27c7c8e2e6"]
 links: ["skill-2-what-reviewers-judge-01545aa956"]
 ---

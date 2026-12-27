@@ -1,7 +1,7 @@
 ---
 id: skill-17-ports-rail-and-airports-f4d95b900b
 purpose: 17 ports rail and airports
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
 requires: ["skill-16-transit-1656d6ce5e"]
 links: ["skill-18-utility-coordination-db2fea4e6a"]
 ---

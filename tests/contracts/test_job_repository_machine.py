@@ -73,12 +73,16 @@ from hypothesis.stateful import (
 )
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.interfaces.queue import JobRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, StoredJobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.interfaces.job_repository_interface import (
+    JobRepositoryInterface,
+)
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import StoredJobState
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 LIVE = timedelta(hours=1)
 LAPSED = timedelta(seconds=-1)
@@ -122,7 +126,7 @@ class Side:
     compares one host's clock with another's."""
 
     name: str
-    repo: JobRepository
+    repo: JobRepositoryInterface
     pin: Callable[[UUID, datetime], Coroutine[Any, Any, None]]
     reset: Callable[[], Coroutine[Any, Any, None]]
     clock: Callable[[], Coroutine[Any, Any, datetime]]
@@ -315,7 +319,7 @@ class JobRepositoryMachine(RuleBasedStateMachine):
         name: str,
         pick: int,
         who: str,
-        call: Callable[[int, JobRepository, UUID, str], Coroutine[Any, Any, bool]],
+        call: Callable[[int, JobRepositoryInterface, UUID, str], Coroutine[Any, Any, bool]],
     ) -> tuple[int | None, bool]:
         """One lease-guarded write on both sides (``call`` gets the side's number, its repository,
         the job's id there and the caller). Both must answer alike, and a caller that does not

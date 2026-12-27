@@ -1,7 +1,7 @@
 ---
 id: skill-20-virtualization-cb041ab467
 purpose: 20 virtualization
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
 requires: ["skill-19-boot-and-firmware-on-arm-5425cd273b"]
 links: []
 ---

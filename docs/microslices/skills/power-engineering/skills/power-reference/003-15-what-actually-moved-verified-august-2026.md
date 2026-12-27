@@ -1,7 +1,7 @@
 ---
 id: skill-15-what-actually-moved-verified-august-2026-5fd9c36f8a
 purpose: 15 what actually moved verified august 2026
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-reference/SKILL.md
+source: plugins/power-engineering/skills/power-reference/SKILL.md
 requires: ["skill-14-numbers-ff99caf5fd"]
 links: ["skill-16-books-f91124d028"]
 ---

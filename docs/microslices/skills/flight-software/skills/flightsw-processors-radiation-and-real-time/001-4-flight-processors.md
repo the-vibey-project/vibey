@@ -1,7 +1,7 @@
 ---
 id: skill-4-flight-processors-dfbd026167
 purpose: 4 flight processors
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-processors-radiation-and-real-time/SKILL.md
+source: plugins/flight-software/skills/flightsw-processors-radiation-and-real-time/SKILL.md
 requires: []
 links: ["skill-5-radiation-effects-in-software-terms-305dc6a1b1"]
 ---

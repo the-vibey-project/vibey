@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-peripheral-stack-cc98cad3df
 purpose: 1 the peripheral stack
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
 requires: ["skill-0-routing-f8c28a6986"]
 links: ["skill-2-usb-architecture-2e23bf19bb"]
 ---

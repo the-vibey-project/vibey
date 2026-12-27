@@ -7,7 +7,7 @@ availability, load and historical success rate from engine health and ledger out
 "agency: … paid credit balance"). This lane is the first of four: agent and paid credit here;
 the information coordinates in `-p2` (channel), `-p3` (probe) and `-p4` (wiring).
 
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) says a component that
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) says a component that
 cannot report its measurements is incomplete. 10.f (`:419`) says unmeasured stays unknown.
 8.a (`:99-118`): a local engine spends no credit, so exhausted paid credit blocks only a
 pool with no sovereign engine in it.
@@ -29,7 +29,7 @@ The engine-health records it already receives (`health_records`, `:59`) carry mo
 All of these reach the evaluator today as `unknown` (`StateVector.unknown()`, `:100`).
 
 vibey-gh already accepts this input shape and needs no change. `Coordinate(material, prop,
-value | None, source, measured_at=None)` is at `src/vibey_tools/gh/vibey_gh/feasibility.py:122-155`,
+value | None, source, measured_at=None)` is at `src/vibey/infrastructure/gh/feasibility.py:122-155`,
 and `StateVector.with_measurements` at `:197-200`. `MEASURED_BY` names the rows this lane
 fills: agent stability is "turnover, fatigue and load over time" and agent reliability is
 "historical success rate when acting" (`:107-109`); "paid credit … is agency" (`:113-116`).

@@ -3,7 +3,7 @@ feat(api): a declared seam serves the conductor's API with uvicorn, and a record
 
 ## Why
 Issue #143 (rewrite: `issue-audit/updates/143.md`, Scope 1 "`vibey server`"). Serving binds a socket
-on the host, so it is a driver seam: sub-doctrine 9.b (`src/vibey_tools/gh/docs/doctrines.md:349`)
+on the host, so it is a driver seam: sub-doctrine 9.b (`docs/governance/doctrines.md:349`)
 wants a class with its interface beside it and substitution at that seam, and the operator's
 standard wants a registered in-memory fake for it, so no default-tier test ever opens a port.
 uvicorn is the ASGI server: declared by `roadmap-143-api-read-projects-p1` and locked at 0.52.4

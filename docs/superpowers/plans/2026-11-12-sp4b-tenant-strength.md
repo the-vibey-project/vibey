@@ -32,7 +32,7 @@
 
 ### Task 1: `vibey-skills` strict (5 errors, 2 files)
 
-**Files:** the 2 files named by `cd src/vibey_tools/skills && python -m mypy --strict --explicit-package-bases src`; `src/vibey_tools/skills/pyproject.toml` (`[tool.mypy]`).
+**Files:** the 2 files named by `cd src/vibey/infrastructure/skills && python -m mypy --strict --explicit-package-bases src`; `pyproject.toml` (`[tool.mypy]`).
 
 **Interfaces:** Produces: a declared `[tool.mypy] strict = true` table for vibey-skills; Task 4 adds its CI step.
 
@@ -43,7 +43,7 @@
 
 ### Task 2: `vibey_bootstrap` strict (52 errors, 24 files)
 
-**Files:** the 24 files named by `cd src/vibey_tools/bootstrap && python -m mypy --strict --explicit-package-bases vibey_bootstrap` (most: `transports/sql.py` 6, `db/migrations/__init__.py` 6, `db/outbox.py` 5, `auth/webhook.py` 4); `src/vibey_tools/bootstrap/pyproject.toml` (`[tool.mypy]`, lines 359-372).
+**Files:** the 24 files named by `cd src/vibey/infrastructure/bootstrap && python -m mypy --strict --explicit-package-bases vibey_bootstrap` (most: `transports/sql.py` 6, `db/migrations/__init__.py` 6, `db/outbox.py` 5, `auth/webhook.py` 4); `pyproject.toml` (`[tool.mypy]`, lines 359-372).
 
 **Interfaces:** Produces: `disallow_untyped_defs = true`, `disallow_incomplete_defs = true` (or `strict = true` with `warn_unused_ignores = false` kept and its comment preserved).
 
@@ -55,7 +55,7 @@
 
 ### Task 3: `vibey_gh` strict (129 errors, 16 files)
 
-**Files:** the 16 files named by `cd src/vibey_tools/gh && python -m mypy --strict --explicit-package-bases vibey_gh`; `cli.py` 83, `merge_train.py` 10, `config.py` 10, `failover.py` 8, `templates/runner/egress/egress_gate.py` 7, `local_review.py` 5, `debugging.py` 4, `promote.py` 3, and one each in `reconcile`, `tidy`, `realign`, `local_authority`, `interfaces/__init__`, `fitloop`, `fit`, `corpus`; `src/vibey_tools/gh/pyproject.toml` (`[tool.mypy]`, line 147).
+**Files:** the 16 files named by `cd src/vibey/infrastructure/gh && python -m mypy --strict --explicit-package-bases vibey_gh`; `cli.py` 83, `merge_train.py` 10, `config.py` 10, `failover.py` 8, `templates/runner/egress/egress_gate.py` 7, `local_review.py` 5, `debugging.py` 4, `promote.py` 3, and one each in `reconcile`, `tidy`, `realign`, `local_authority`, `interfaces/__init__`, `fitloop`, `fit`, `corpus`; `pyproject.toml` (`[tool.mypy]`, line 147).
 
 **Interfaces:** Produces: `strict = true` in vibey_gh's `[tool.mypy]`; `vibey-gh`'s black and isort gates still pass (it enforces both besides ruff-format).
 

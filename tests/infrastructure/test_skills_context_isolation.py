@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The vibey-skills CLI is a child like any other: no worker environment, no planted code.
 
-The compiler spawned `sys.executable -m vibey_skills.cli` with no `env=` and no `cwd`.
+The compiler spawned `sys.executable -m vibey.cli.skills.services.cli_support` with no `env=` and no `cwd`.
 `-m` puts the current directory first on `sys.path`, so a `vibey_skills/` package
 planted in the worker's working directory -- any process running as the worker's user
 can write there -- ran in place of the real CLI, with every `VIBEY_*` variable the
@@ -17,7 +17,9 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.infrastructure.skills_context import VibeySkillsContextCompiler
+from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
+    VibeySkillsContextCompiler,
+)
 
 _SECRETS = {
     "VIBEY_PG_URL": "postgresql://vibey:secret@db/vibey",
@@ -106,4 +108,4 @@ async def test_the_skills_cli_starts_from_the_system_basics_in_a_directory_vibey
 def test_the_default_command_runs_python_isolated() -> None:
     compiler = VibeySkillsContextCompiler(mode="shadow", index_path=Path("/tmp/index"))  # nosec B108
 
-    assert compiler.command == (sys.executable, "-I", "-m", "vibey_skills.cli")
+    assert compiler.command == (sys.executable, "-I", "-m", "vibey.cli.skills.services.cli_support")

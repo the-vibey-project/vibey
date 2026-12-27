@@ -3,7 +3,7 @@ feat(worker): the running job is a declared, ambient scope that anything the han
 
 ## Why
 A routed sovereign answer must be recorded in the ledger against the job that asked for it
-(7.c, `src/vibey_tools/gh/docs/doctrines.md:82`; lane `gap-design-via-sovereignloop-4`). The
+(7.c, `docs/governance/doctrines.md:82`; lane `gap-design-via-sovereignloop-4`). The
 ledger needs `project_id`, `cycle`, `phase` and `job_id`, but the sovereign providers are
 called without the job: `DesignInterviewHandler.handle` calls
 `self._questions.batch(stage, events)` (`src/vibey/application/design_handler.py:53`), and the

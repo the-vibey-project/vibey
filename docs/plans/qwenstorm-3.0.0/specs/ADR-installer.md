@@ -33,7 +33,7 @@ It owes the docs wave:
     (`src/vibey/infrastructure/container/runtime.py:11-30`);
   - the broker that ADR-0044 makes the default dispatcher, or the cache;
   - llama.cpp's `llama-server`, which qwenloop starts
-    (`src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:249`);
+    (`src/vibey/infrastructure/qwenloop/inference.py:249`);
   - uv, which runs the repository.
 - **Lanes already queued would each add their own copy.** #391 planned a bespoke
   `OllamaLocalService`, and R33 (#380) a bespoke `RabbitMqLocalService`. Each would carry its

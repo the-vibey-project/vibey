@@ -1,7 +1,7 @@
 ---
 id: skill-the-technology-stack-in-summary-b072f57b98
 purpose: the technology stack in summary
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-the-cost-spectrum-b4e6a208ff"]
 links: ["skill-evaluation-framework-for-rag-quality-b0f323c244"]
 ---

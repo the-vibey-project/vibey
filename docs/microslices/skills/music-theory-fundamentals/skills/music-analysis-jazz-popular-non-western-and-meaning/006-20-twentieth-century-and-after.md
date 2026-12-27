@@ -1,7 +1,7 @@
 ---
 id: skill-20-twentieth-century-and-after-dbabe6b394
 purpose: 20 twentieth century and after
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: ["skill-19-non-western-systems-95a25a2979"]
 links: ["skill-21-music-and-meaning-ac5a738fd1"]
 ---

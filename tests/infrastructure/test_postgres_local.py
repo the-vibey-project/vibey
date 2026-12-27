@@ -3,22 +3,22 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.interfaces import PostgresLocalServiceInterface
-from vibey.infrastructure.postgres import (
-    POSTGRES_MIN_MAJOR,
-    POSTGRES_SUPPORTED_MAJORS,
-    PostgresCommandResult,
-    PostgresLocalService,
-    PostgresStatus,
-    PostgresVersion,
-    parse_postgres_server_version,
-    parse_postgres_version,
+from tests.fakes.process import ScriptedSyncCommandRunner
+from vibey.domain.engine.models.host_os import HostOs
+from vibey.domain.engine.services.local_stack_catalogue import LocalStackCatalogue
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
+from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
+from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
+from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
+    PostgresLocalServiceInterface,
 )
+from vibey.infrastructure.engine.services.postgres import Postgres
+from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 
 
 def _which(*names: str) -> dict[str, str]:
@@ -26,9 +26,9 @@ def _which(*names: str) -> dict[str, str]:
 
 
 def test_version_parser_accepts_client_suffixes_and_rejects_noise() -> None:
-    assert parse_postgres_version("psql (PostgreSQL) 14.24") == PostgresVersion(14, 24)
-    assert parse_postgres_version("PostgreSQL 18.4 (Homebrew)") == PostgresVersion(18, 4)
-    assert parse_postgres_version("not a postgres version") is None
+    assert Postgres.parse_postgres_version("psql (PostgreSQL) 14.24") == PostgresVersion(14, 24)
+    assert Postgres.parse_postgres_version("PostgreSQL 18.4 (Homebrew)") == PostgresVersion(18, 4)
+    assert Postgres.parse_postgres_version("not a postgres version") is None
 
 
 @pytest.mark.parametrize(
@@ -38,17 +38,17 @@ def test_version_parser_accepts_client_suffixes_and_rejects_noise() -> None:
 def test_server_version_parser_decodes_numeric_setting(
     value: str | int, expected: PostgresVersion
 ) -> None:
-    assert parse_postgres_server_version(value) == expected
+    assert Postgres.parse_postgres_server_version(value) == expected
 
 
 @pytest.mark.parametrize("value", ["not numeric", 99_999])
 def test_server_version_parser_rejects_invalid_or_legacy_values(value: str | int) -> None:
-    assert parse_postgres_server_version(value) is None
+    assert Postgres.parse_postgres_server_version(value) is None
 
 
 def test_support_matrix_is_the_current_supported_major_range() -> None:
-    assert POSTGRES_MIN_MAJOR == 14
-    assert POSTGRES_SUPPORTED_MAJORS == (14, 15, 16, 17, 18)
+    assert Postgres.POSTGRES_MIN_MAJOR == 14
+    assert Postgres.POSTGRES_SUPPORTED_MAJORS == (14, 15, 16, 17, 18)
     assert PostgresVersion(14, 0).supported is True
     assert PostgresVersion(13, 99).supported is False
     assert PostgresVersion(19, 0).supported is True
@@ -160,7 +160,7 @@ def test_brew_install_starts_service_and_verifies_it() -> None:
                 0, stdout=f"PostgreSQL {'13.23' if version_calls == 1 else '18.4'}"
             )
         if argv[0:2] == ("brew", "--prefix"):
-            return PostgresCommandResult(0, stdout="/opt/homebrew/opt/postgresql@18\n")
+            return PostgresCommandResult(0, stdout="/opt/homebrew/opt/postgresql@17\n")
         return PostgresCommandResult(0)
 
     result = PostgresLocalService(
@@ -172,18 +172,18 @@ def test_brew_install_starts_service_and_verifies_it() -> None:
     assert result.ok is True
     assert result.changed is True
     assert result.status.ready is True
-    assert ("brew", "install", "postgresql@18") in result.commands
+    assert ("brew", "install", "postgresql@17") in result.commands
     # A fresh server keeps its package's pg_hba.conf; the install says what 10.j needs.
     assert "scram-sha-256" in result.detail
     assert "SECURITY.md §7" in result.detail
-    assert ("brew", "services", "start", "postgresql@18") in result.commands
+    assert ("brew", "services", "start", "postgresql@17") in result.commands
 
 
 def test_brew_verification_prefers_the_versioned_formula_over_an_old_path_entry(
     tmp_path: Path,
 ) -> None:
     available = _which("pg_config", "pg_isready", "brew")
-    prefix = tmp_path / "postgresql@18"
+    prefix = tmp_path / "postgresql@17"
     (prefix / "bin").mkdir(parents=True)
     (prefix / "bin" / "pg_config").touch()
     (prefix / "bin" / "pg_isready").touch()
@@ -211,7 +211,7 @@ def test_brew_verification_prefers_the_versioned_formula_over_an_old_path_entry(
 
 
 def test_status_discovers_an_unlinked_homebrew_formula(tmp_path: Path) -> None:
-    prefix = tmp_path / "postgresql@18"
+    prefix = tmp_path / "postgresql@17"
     (prefix / "bin").mkdir(parents=True)
     (prefix / "bin" / "pg_config").touch()
     (prefix / "bin" / "pg_isready").touch()
@@ -245,14 +245,14 @@ def test_brew_does_not_reinstall_a_supported_stopped_server() -> None:
         if argv[0].endswith("/pg_isready"):
             ready_calls += 1
             return PostgresCommandResult(1 if ready_calls == 1 else 0)
-        return PostgresCommandResult(0, stdout="/opt/homebrew/opt/postgresql@18\n")
+        return PostgresCommandResult(0, stdout="/opt/homebrew/opt/postgresql@17\n")
 
     result = PostgresLocalService(command_runner=run, which=available.get).install()
 
     assert result.ok is True
     assert result.changed is True
-    assert ("brew", "install", "postgresql@18") not in result.commands
-    assert calls.count(("brew", "--prefix", "postgresql@18")) == 1
+    assert ("brew", "install", "postgresql@17") not in result.commands
+    assert calls.count(("brew", "--prefix", "postgresql@17")) == 1
 
 
 def test_brew_install_failure_is_reported() -> None:
@@ -286,7 +286,7 @@ def test_brew_prefix_failure_still_attempts_service_and_verifies() -> None:
             prefix_calls += 1
             return PostgresCommandResult(
                 1 if prefix_calls == 1 else 0,
-                stdout="/opt/homebrew/opt/postgresql@18\n",
+                stdout="/opt/homebrew/opt/postgresql@17\n",
             )
         return PostgresCommandResult(0)
 
@@ -569,28 +569,182 @@ def test_interface_matches_service() -> None:
     assert isinstance(PostgresLocalService(which=lambda _name: None), PostgresLocalServiceInterface)
 
 
-def test_subprocess_runner_handles_success_oserror_and_timeout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vibey.infrastructure import postgres as module
+def test_subprocess_runner_handles_success_oserror_and_timeout() -> None:
+    from vibey.infrastructure.engine.services.postgres import Postgres
 
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess(
-            args=("echo",), returncode=0, stdout="ok", stderr=""
-        ),
+    runner = ScriptedSyncCommandRunner(
+        {("echo",): CommandResult(0, "ok", ""), ("missing",): OSError("missing")}
     )
-    assert module._run_command(("echo",)).stdout == "ok"
+    runner.timeout_on(("slow",))
 
-    def raise_oserror(*_args: object, **_kwargs: object) -> object:
-        raise OSError("missing")
+    assert Postgres._run_command(("echo",), runner=runner).stdout == "ok"
+    assert Postgres._run_command(("missing",), runner=runner).returncode == 1
+    assert Postgres._run_command(("slow",), runner=runner).returncode == 1
 
-    monkeypatch.setattr(subprocess, "run", raise_oserror)
-    assert module._run_command(("missing",)).returncode == 1
 
-    def raise_timeout(*_args: object, **_kwargs: object) -> object:
-        raise subprocess.TimeoutExpired(cmd="slow", timeout=1)
+def test_a_client_tool_is_found_in_an_unlinked_homebrew_formula_first(tmp_path: Path) -> None:
+    """`vibey install --database` runs `psql` as the administrator; Homebrew's versioned
+    formula is keg-only, so its `psql` is not on PATH and must be found where `status` finds
+    `pg_config`."""
+    prefix = tmp_path / "postgresql@17"
+    (prefix / "bin").mkdir(parents=True)
+    (prefix / "bin" / "psql").touch()
 
-    monkeypatch.setattr(subprocess, "run", raise_timeout)
-    assert module._run_command(("slow",)).returncode == 1
+    def run(argv: tuple[str, ...]) -> PostgresCommandResult:
+        return PostgresCommandResult(0, stdout=f"{prefix}\n")
+
+    service = PostgresLocalService(
+        command_runner=run,
+        which=lambda name: f"/usr/bin/{name}" if name in ("brew", "createdb") else None,
+    )
+    assert service.tool("psql") == str(prefix / "bin" / "psql")
+    assert service.tool("createdb") == "/usr/bin/createdb"
+    assert PostgresLocalService(which=lambda name: None).tool("psql") is None
+
+
+def _arch(
+    *,
+    results: dict[tuple[str, ...], PostgresCommandResult] | None = None,
+    user: str = "alice",
+    uid: int = 1000,
+    names: tuple[str, ...] = ("pg_config", "pg_isready", "pacman", "systemctl", "sudo"),
+) -> tuple[PostgresLocalService, list[tuple[str, ...]]]:
+    """A host with pacman and a server that is down until its unit starts."""
+    calls: list[tuple[str, ...]] = []
+    table = results or {}
+
+    def run(argv: tuple[str, ...]) -> PostgresCommandResult:
+        calls.append(argv)
+        if argv[-1] == "--version":
+            return PostgresCommandResult(0, stdout="PostgreSQL 18.6")
+        if argv[0] == "/usr/bin/pg_isready":
+            started = any("enable" in call for call in calls)
+            return PostgresCommandResult(0 if started else 2)
+        for part, result in table.items():
+            if part[0] in argv and all(word in argv for word in part):
+                return result
+        return PostgresCommandResult(0)
+
+    service = PostgresLocalService(
+        command_runner=run,
+        which=_which(*names).get,
+        platform="linux",
+        effective_uid=lambda: uid,
+        login_user=lambda: user,
+    )
+    return service, calls
+
+
+_DATA = "/var/lib/postgres/data"
+_NO_CLUSTER = {("test",): PostgresCommandResult(1)}
+
+
+def test_package_manager_prefers_pacman_over_apt_and_dnf() -> None:
+    service, calls = _arch(names=("pacman", "apt-get", "dnf"))
+    assert service.package_manager() == "pacman"
+    assert calls == []
+
+
+def test_pacman_install_initializes_starts_and_creates_the_role() -> None:
+    service, _ = _arch(results=_NO_CLUSTER)
+
+    result = service.install()
+
+    assert result.ok is True
+    assert "role alice is ready" in result.detail
+    assert result.commands == (
+        ("sudo", "pacman", "-S", "--needed", "--noconfirm", "postgresql"),
+        ("sudo", "test", "-e", f"{_DATA}/PG_VERSION"),
+        ("sudo", "-u", "postgres", "initdb", "--locale=C.UTF-8", "--encoding=UTF8", "-D", _DATA),
+        ("sudo", "systemctl", "enable", "--now", "postgresql"),
+        ("sudo", "-u", "postgres", "createuser", "--createdb", "alice"),
+    )
+
+
+def test_pacman_install_keeps_an_existing_cluster() -> None:
+    service, _ = _arch()
+    result = service.install()
+    assert result.ok is True
+    assert not any("initdb" in command for command in result.commands)
+
+
+def test_pacman_install_as_root_uses_runuser() -> None:
+    service, _ = _arch(
+        results=_NO_CLUSTER, uid=0, names=("pg_config", "pg_isready", "pacman", "systemctl")
+    )
+    result = service.install()
+    assert result.ok is True
+    assert (
+        "runuser",
+        "-u",
+        "postgres",
+        "--",
+        "createuser",
+        "--createdb",
+        "alice",
+    ) in result.commands
+
+
+@pytest.mark.parametrize("user", ["root", "postgres", "vibey", "vibey_app"])
+def test_pacman_install_creates_no_role_for_a_system_account(user: str) -> None:
+    service, _ = _arch(user=user)
+    result = service.install()
+    assert result.ok is True
+    assert f"no login role was created for {user}" in result.detail
+    assert not any("createuser" in command for command in result.commands)
+
+
+def test_pacman_install_tolerates_an_existing_role() -> None:
+    there = PostgresCommandResult(1, stderr="ERROR: role already exists")
+    service, _ = _arch(results={("createuser",): there})
+    assert service.install().ok is True
+
+
+@pytest.mark.parametrize(
+    ("results", "detail"),
+    [
+        ({("pacman",): PostgresCommandResult(1)}, "pacman could not install PostgreSQL"),
+        (
+            {**_NO_CLUSTER, ("initdb",): PostgresCommandResult(1)},
+            "data directory could not initialize",
+        ),
+        ({("enable",): PostgresCommandResult(1)}, "its service could not start"),
+        (
+            {("createuser",): PostgresCommandResult(1, stderr="denied")},
+            "role for alice could not be created: denied",
+        ),
+    ],
+)
+def test_pacman_install_reports_each_failing_step(
+    results: dict[tuple[str, ...], PostgresCommandResult], detail: str
+) -> None:
+    service, _ = _arch(results=results)
+    result = service.install()
+    assert result.ok is False
+    assert detail in result.detail
+
+
+@pytest.mark.parametrize(
+    ("names", "detail"),
+    [
+        (("pg_config", "pg_isready", "pacman"), "pacman needs root or sudo"),
+        (("pg_config", "pg_isready", "pacman", "sudo"), "no service manager"),
+    ],
+)
+def test_pacman_install_without_what_it_needs(names: tuple[str, ...], detail: str) -> None:
+    service, _ = _arch(names=names)
+    result = service.install()
+    assert result.ok is False
+    assert detail in result.detail
+
+
+def test_the_catalogue_names_the_same_packages_the_installer_uses() -> None:
+    postgres = LocalStackCatalogue().get("postgres")
+    macos, arch = postgres.recipe(HostOs.MACOS), postgres.recipe(HostOs.ARCH)
+    assert macos is not None and arch is not None
+    assert macos.package.names == (f"postgresql@{Postgres.POSTGRES_INSTALL_MAJOR}",)
+    assert arch.package.names == ("postgresql",)
+
+
+def test_the_login_user_defaults_to_the_sudo_caller_then_this_account() -> None:
+    assert PostgresLocalService()._login_user()

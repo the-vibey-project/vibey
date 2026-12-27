@@ -2,7 +2,7 @@
 feat(rotation): a measured-evidence factor in each candidate's effective weight, clamped to a declared band
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-325`) says rotation weights,
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-325`) says rotation weights,
 residency, lane capacity and defaults "are chosen from live evidence, never from assumption".
 Today a candidate's effective weight is
 `base_weight × health × fidelity × cost × affinity` (`src/vibey/domain/rotation.py:30-58`).

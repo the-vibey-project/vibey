@@ -1,7 +1,7 @@
 ---
 id: skill-1-how-to-read-claims-in-this-field-8d643f4979
 purpose: 1 how to read claims in this field
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
 requires: ["skill-0-routing-0fc706fa3b"]
 links: ["skill-2-muscle-structure-0b0f7adafe"]
 ---

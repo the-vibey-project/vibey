@@ -1,7 +1,7 @@
 ---
 id: skill-16-what-actually-moved-verified-august-2026-52866c42c4
 purpose: 16 what actually moved verified august 2026
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
 requires: ["skill-15-numbers-ed3426537d"]
 links: ["skill-17-books-9b10c11645"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-14-inductance-and-transformers-7af67a689d
 purpose: 14 inductance and transformers
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
 requires: ["skill-13-induction-d8e977bf9e"]
 links: ["skill-15-magnetic-materials-3589c0f410"]
 ---

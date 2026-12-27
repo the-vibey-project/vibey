@@ -1,7 +1,7 @@
 ---
 id: skill-domain-modeling-6572b20258
 purpose: domain modeling
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-elicitation-techniques-b12fcc9423"]
 links: ["skill-prioritization-frameworks-b02a8af4b7"]
 ---

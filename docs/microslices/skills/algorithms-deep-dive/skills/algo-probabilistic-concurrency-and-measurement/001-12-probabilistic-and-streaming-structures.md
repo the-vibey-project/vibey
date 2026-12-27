@@ -1,7 +1,7 @@
 ---
 id: skill-12-probabilistic-and-streaming-structures-71c65da736
 purpose: 12 probabilistic and streaming structures
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-probabilistic-concurrency-and-measurement/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-probabilistic-concurrency-and-measurement/SKILL.md
 requires: []
 links: ["skill-13-measurement-b3c762c39f"]
 ---

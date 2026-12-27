@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-1cd4af0ec9
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
 requires: ["skill-29-quick-reference-48de8decfa"]
 links: []
 ---

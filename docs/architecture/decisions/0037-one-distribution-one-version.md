@@ -157,14 +157,14 @@ every console script on `PATH`. Concretely:
    widens in the same change from one prefix to fourteen — every `packages`
    root and every `force-include` source in `[tool.hatch.build.targets.wheel]`,
    including the four that are easy to miss because they are not package roots:
-   `src/vibey_tools/skills/.claude-plugin/marketplace.json` and vibey-gh's three
+   `src/vibey/infrastructure/skills/.claude-plugin/marketplace.json` and vibey-gh's three
    site assets under `docs/stylesheets/` and `docs/javascripts/`. Per-tenant
    `src/` and package-dir prefixes rather than a bare `src/vibey_runners/`, so a
    tenant's `docs/` and `tests/` still release nothing. `code_paths` gains
    `pyproject.toml`, because the root manifest now decides what ships — which
    packages, which console scripts, which extras — and a change confined to it
    must reach a release; the precedent is
-   `src/vibey_tools/bootstrap/.vibey-gh.toml`, which has carried it for longer.
+   `src/vibey/infrastructure/bootstrap/.vibey-gh.toml`, which has carried it for longer.
    `CITATION.cff` joins `[version] files`, and `apply_version` learns the Citation
    File Format's top-level `version:` to write it: GitHub renders that file as
    "Cite this repository", it had sat at 0.6.0 through two releases, and a
@@ -241,7 +241,7 @@ people who asked for skills.
 
 **The container build context grows, and ADR-0021's image-size argument is
 reversed.** `deploy/docker/Dockerfile` copied `src/vibey/` and
-`src/vibey_tools/skills/` deliberately, because `COPY src/ ./src/` had been
+`src/vibey/infrastructure/skills/` deliberately, because `COPY src/ ./src/` had been
 shipping ~160 MB of sources into an image that could not execute them
 (ADR-0021). The final `uv sync` builds the project, so hatchling now demands
 every path `[tool.hatch.build.targets.wheel]` names: ten package roots, five

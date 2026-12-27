@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-snapshot-verified-august-2026-ea6b93725b
 purpose: 17 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
 requires: ["skill-16-contested-questions-655fd56384"]
 links: ["skill-18-the-canon-0a92840fb3"]
 ---

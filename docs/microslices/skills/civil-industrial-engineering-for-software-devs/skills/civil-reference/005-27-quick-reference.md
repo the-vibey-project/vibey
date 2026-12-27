@@ -1,7 +1,7 @@
 ---
 id: skill-27-quick-reference-d410b1915a
 purpose: 27 quick reference
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
 requires: ["skill-26-books-13fbc1337b"]
 links: ["skill-28-method-60183a105e"]
 ---

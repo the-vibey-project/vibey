@@ -17,12 +17,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from vibey.application.ledger_publication import LedgerExporter, LedgerSiteBuilder
-from vibey.cli.ledger_publication import PUBLIC_POLICY, SHARD_STORE, SITE_WRITER
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.phase import Phase
+from vibey.application.engine.services.ledger_exporter import LedgerExporter
+from vibey.application.engine.services.ledger_site_builder import LedgerSiteBuilder
+from vibey.cli.engine.services.ledger_publication_support import LedgerPublicationSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
 
 REPO = Path(__file__).resolve().parents[1]
 PROJECT_NAME = "sample-shift-signup"
@@ -64,7 +68,7 @@ class SampleLedger:
                 provenance=provenance,
                 produced_at=START + timedelta(minutes=7 * seq),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
 
@@ -196,13 +200,18 @@ class SampleWriter:
         ledger = SampleLedger()
         ledger.build()
         exporter = LedgerExporter(
-            ledger=NoDatabase(), store=SHARD_STORE, policy=PUBLIC_POLICY, chain=LEDGER_CHAIN
+            ledger=NoDatabase(),
+            store=LedgerPublicationSupport.SHARD_STORE,
+            policy=LedgerPublicationSupport.PUBLIC_POLICY,
+            chain=LedgerChain.ledger_chain(),
         )
         shard = exporter.shard(ledger.project_id, PROJECT_NAME, ledger.events())
         OUT.mkdir(parents=True, exist_ok=True)
         shard_path = OUT / "shard.jsonl"
-        SHARD_STORE.write(shard, shard_path)
-        LedgerSiteBuilder(store=SHARD_STORE, writer=SITE_WRITER).build(shard_path, OUT)
+        LedgerPublicationSupport.SHARD_STORE.write(shard, shard_path)
+        LedgerSiteBuilder(
+            store=LedgerPublicationSupport.SHARD_STORE, writer=LedgerPublicationSupport.SITE_WRITER
+        ).build(shard_path, OUT)
         print(
             f"wrote {shard.header.published_count} published, "
             f"{shard.header.events_withheld} withheld, "

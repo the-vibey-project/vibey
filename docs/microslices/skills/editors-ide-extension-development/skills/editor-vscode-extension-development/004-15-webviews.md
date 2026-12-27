@@ -1,7 +1,7 @@
 ---
 id: skill-15-webviews-0948050610
 purpose: 15 webviews
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
 requires: ["skill-14-api-surfaces-9a67059403"]
 links: ["skill-16-writing-a-language-server-a9b3bdb62a"]
 ---

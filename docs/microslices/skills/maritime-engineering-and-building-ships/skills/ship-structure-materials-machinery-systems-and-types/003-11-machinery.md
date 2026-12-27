@@ -1,7 +1,7 @@
 ---
 id: skill-11-machinery-2c63679eea
 purpose: 11 machinery
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
 requires: ["skill-10-materials-and-corrosion-9375a905bd"]
 links: ["skill-12-ship-systems-0417dd0875"]
 ---

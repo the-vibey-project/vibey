@@ -1,7 +1,7 @@
 ---
 id: skill-23-formulas-b9f90779e1
 purpose: 23 formulas
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
 requires: ["skill-22-misconceptions-9add343b62"]
 links: ["skill-24-books-a80dd8c174"]
 ---

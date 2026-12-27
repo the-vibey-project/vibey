@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-transfers-and-what-doesn-t-7d22397fc4
 purpose: 24 what transfers and what doesn t
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: ["skill-23-new-product-introduction-2d9e56ba92"]
 links: []
 ---

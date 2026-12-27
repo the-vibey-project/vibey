@@ -1,7 +1,7 @@
 ---
 id: skill-7-foundations-922e1aae3b
 purpose: 7 foundations
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
 requires: ["skill-6-structural-systems-654b32115d"]
 links: ["skill-8-envelope-and-building-physics-2c485bd607"]
 ---

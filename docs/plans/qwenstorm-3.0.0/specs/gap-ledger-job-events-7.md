@@ -2,7 +2,7 @@
 feat(ledger): the RabbitMQ claim, the ack that releases dependents, and the dead-letter park are ledger events
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`). `gap-ledger-job-events-2`
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`). `gap-ledger-job-events-2`
 ledgers claim and ack inside `PostgresJobRepository`, but the RabbitMQ records replace both
 paths with their own statements, so a RabbitMQ worker's claim and completion reach no ledger:
 - `DispatchingJobRecords.claim_dispatched(dispatch, *, owner, lease)`, the fenced claim by job id

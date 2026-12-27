@@ -1,7 +1,7 @@
 ---
 id: skill-5-composition-5e306c65d4
 purpose: 5 composition
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
 requires: ["skill-4-colour-0fb2d958c9"]
 links: ["skill-6-pictorial-space-ee7015f5dc"]
 ---

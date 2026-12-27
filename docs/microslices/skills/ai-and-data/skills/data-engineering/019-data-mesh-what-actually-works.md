@@ -1,7 +1,7 @@
 ---
 id: skill-data-mesh-what-actually-works-38b4ee810c
 purpose: data mesh what actually works
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-ml-modeling-best-practices-0d85ee4a54"]
 links: ["skill-staged-implementation-roadmap-2f911cf846"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-literature-reviews-systematic-vs-narrative-89d9bc07bf
 purpose: literature reviews systematic vs narrative
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-constructing-research-questions-298d5c8bbe"]
 links: ["skill-sampling-b5cfc8085c"]
 ---

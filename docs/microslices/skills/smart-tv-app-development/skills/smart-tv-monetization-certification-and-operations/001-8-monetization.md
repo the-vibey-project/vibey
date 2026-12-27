@@ -1,7 +1,7 @@
 ---
 id: skill-8-monetization-942c9328b2
 purpose: 8 monetization
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
 requires: []
 links: ["skill-9-ctv-advertising-3d5d66ee1f"]
 ---

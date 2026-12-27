@@ -1,7 +1,7 @@
 ---
 id: skill-9-transmedia-16bb9b825e
 purpose: 9 transmedia
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-8-games-and-interactive-worlds-6ed9b99bc9"]
 links: ["skill-10-production-pipeline-bdf9ff3414"]
 ---

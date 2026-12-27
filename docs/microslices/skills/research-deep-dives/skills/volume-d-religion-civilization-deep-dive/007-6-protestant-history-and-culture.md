@@ -1,7 +1,7 @@
 ---
 id: skill-6-protestant-history-and-culture-9280522226
 purpose: 6 protestant history and culture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-5-protestant-doctrine-b2ee988e3a"]
 links: ["skill-7-ancient-jewish-history-26e316a1bc"]
 ---

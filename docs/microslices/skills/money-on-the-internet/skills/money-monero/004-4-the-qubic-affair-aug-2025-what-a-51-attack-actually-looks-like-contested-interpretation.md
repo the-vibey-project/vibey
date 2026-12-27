@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-qubic-affair-aug-2025-what-a-51-attack-actually-looks-like-contested-interpretation-bf03d70fb7
 purpose: 4 the qubic affair aug 2025 what a 51 attack actually looks like contested interpretation
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: ["skill-3-fcmp-the-upgrade-that-matters-and-its-real-status-versioned-verify-before-relying-478518c59d"]
 links: ["skill-5-using-monero-in-2026-access-is-the-hard-part-a1ba946370"]
 ---

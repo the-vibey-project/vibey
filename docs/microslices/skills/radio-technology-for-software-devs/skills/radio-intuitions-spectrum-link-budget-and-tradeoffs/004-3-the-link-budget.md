@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-link-budget-0834845d0c
 purpose: 3 the link budget
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-intuitions-spectrum-link-budget-and-tradeoffs/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-intuitions-spectrum-link-budget-and-tradeoffs/SKILL.md
 requires: ["skill-2-spectrum-and-bands-9563eb026a"]
 links: ["skill-4-the-range-rate-power-triangle-171fbe90d9"]
 ---

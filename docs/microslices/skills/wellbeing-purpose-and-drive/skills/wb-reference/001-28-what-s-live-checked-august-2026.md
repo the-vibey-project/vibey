@@ -1,7 +1,7 @@
 ---
 id: skill-28-what-s-live-checked-august-2026-57d118c7b0
 purpose: 28 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
 requires: []
 links: ["skill-29-misconceptions-e6272acb37"]
 ---

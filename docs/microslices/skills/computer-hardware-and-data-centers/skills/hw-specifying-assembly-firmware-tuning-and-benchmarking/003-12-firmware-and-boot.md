@@ -1,7 +1,7 @@
 ---
 id: skill-12-firmware-and-boot-8e5651ffe5
 purpose: 12 firmware and boot
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
 requires: ["skill-11-assembly-3a83a71026"]
 links: ["skill-13-tuning-and-overclocking-honestly-24770cb634"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-basic-problem-46677257b9
 purpose: 8 the basic problem
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
 requires: []
 links: ["skill-9-how-copying-errors-happen-d19d8cb4c6"]
 ---

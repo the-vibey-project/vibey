@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-1d9b3ef477
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: []
 links: ["skill-1-rules-heuristics-and-descriptions-4af31ce038"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-value-3acc588a32
 purpose: 3 value
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
 requires: ["skill-2-the-elements-03017aef03"]
 links: ["skill-4-colour-0fb2d958c9"]
 ---

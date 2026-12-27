@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-verified-august-2026-1fd225292a
 purpose: 24 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
 requires: []
 links: ["skill-25-misconceptions-96b1a13ef9"]
 ---

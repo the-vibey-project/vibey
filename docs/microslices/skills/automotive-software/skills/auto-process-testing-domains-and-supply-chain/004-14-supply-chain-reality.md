@@ -1,7 +1,7 @@
 ---
 id: skill-14-supply-chain-reality-66ae9408db
 purpose: 14 supply chain reality
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
+source: plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
 requires: ["skill-13-the-domains-2952fddafb"]
 links: []
 ---

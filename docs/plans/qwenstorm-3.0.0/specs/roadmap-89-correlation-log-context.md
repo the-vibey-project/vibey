@@ -11,7 +11,7 @@ The scope belongs at the job execution boundary in `WorkerLoop`, which cannot re
 directly: `application/` may not import `infrastructure/`, so wiring it needs an application-side
 port and a binding in the composition root" (`logging.py:170-181`). `grep -rn CorrelationLogContext src`
 finds only its definition, its interface and the conformance line `logging.py:221`. Sub-doctrine 7.c
-(`src/vibey_tools/gh/docs/doctrines.md:82-91`) and 10.f (`doctrines.md:419`): "this delivery emitted
+(`docs/governance/doctrines.md:82-91`) and 10.f (`doctrines.md:419`): "this delivery emitted
 no correlated lines" and "nothing emits correlated lines yet" are different facts; this lane makes
 the first one checkable.
 

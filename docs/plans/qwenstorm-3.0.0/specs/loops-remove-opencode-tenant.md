@@ -15,7 +15,7 @@ The tenant is `src/vibey_runners/opencode` (27 files at integration `d3b4a388`),
 root `pyproject.toml` (script `:76`, package `:207`, source `:232`), the image
 (`deploy/docker/Dockerfile:133`, `:143`), the CI tools matrix (`.github/workflows/ci.yml:547-561`)
 and the console-script contract (`:827`), and forbidden to shared code
-(`src/vibey_runners/common/pyproject.toml`, "Shared code depends on no concrete runner").
+(`pyproject.toml`, "Shared code depends on no concrete runner").
 
 ## Required behaviour
 0. **Gate (ADR-0046 §9: live conformance first).** Unless
@@ -49,7 +49,7 @@ and the console-script contract (`:827`), and forbidden to shared code
    from `packages` and its `sources` line; update the comments' package counts; the script count
    is unchanged (the name stays). `deploy/docker/Dockerfile`: delete both opencode `COPY` lines.
    `.github/workflows/ci.yml`: delete the three `opencodeloop` rows; the console-script contract
-   keeps `opencodeloop` (the stub is on PATH). `src/vibey_runners/common/pyproject.toml`: drop
+   keeps `opencodeloop` (the stub is on PATH). `pyproject.toml`: drop
    `"opencodeloop"` from `forbidden_modules`. `uv lock`.
 4. `grep -rn "opencodeloop" --include=*.py --include=*.toml --include=*.yml --include=*.yaml src tests deploy .github pyproject.toml`
    then prints only the stub, its test, the script line, and the CI contract list.
@@ -59,7 +59,7 @@ and the console-script contract (`:827`), and forbidden to shared code
 - New: `src/vibey/cli/retired.py`, `src/vibey/cli/interfaces/retired_interface.py`,
   `tests/cli/test_retired_opencodeloop.py`.
 - Edit: `pyproject.toml`, `deploy/docker/Dockerfile`, `.github/workflows/ci.yml`,
-  `src/vibey_runners/common/pyproject.toml`, `uv.lock`.
+  `pyproject.toml`, `uv.lock`.
 
 ## Acceptance criteria
 - [ ] `uv run opencodeloop run x` exits 64 and prints the line naming `vscodeloop` on stderr.
@@ -84,7 +84,7 @@ and the console-script contract (`:827`), and forbidden to shared code
     uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
     uv run coverage report --include='src/vibey/cli/*' --fail-under=100
     uv run python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"
-    (cd src/vibey_runners/common && pip install -e ".[dev]" && lint-imports)
+    (cd src/vibey/capabilities/runners && pip install -e ".[dev]" && lint-imports)
 
 ## Out of scope
 - vibey-gh's failover default seat (`loops-gh-failover-seats`).

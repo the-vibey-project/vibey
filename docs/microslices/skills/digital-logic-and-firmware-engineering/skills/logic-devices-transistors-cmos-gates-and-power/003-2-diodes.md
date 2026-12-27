@@ -1,7 +1,7 @@
 ---
 id: skill-2-diodes-4df2d0fa93
 purpose: 2 diodes
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-1-the-two-layers-44e3cd10bb"]
 links: ["skill-3-transistors-as-switches-30fe96797c"]
 ---

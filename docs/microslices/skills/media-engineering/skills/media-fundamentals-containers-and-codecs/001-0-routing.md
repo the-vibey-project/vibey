@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-18a337d382
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-fundamentals-containers-and-codecs/SKILL.md
+source: plugins/media-engineering/skills/media-fundamentals-containers-and-codecs/SKILL.md
 requires: []
 links: ["skill-1-fundamentals-ae976f3025"]
 ---

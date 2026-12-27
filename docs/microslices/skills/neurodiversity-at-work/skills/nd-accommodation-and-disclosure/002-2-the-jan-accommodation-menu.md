@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-jan-accommodation-menu-ec883b97ea
 purpose: 2 the jan accommodation menu
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: ["skill-1-what-the-evidence-says-5adba7bd14"]
 links: ["skill-3-the-us-legal-framework-ada-in-brief-84df60aeeb"]
 ---

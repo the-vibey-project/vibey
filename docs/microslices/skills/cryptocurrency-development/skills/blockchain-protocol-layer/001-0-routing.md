@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-92a8c8081a
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
 requires: []
 links: ["skill-1-the-protocol-layer-a8e23e2532"]
 ---

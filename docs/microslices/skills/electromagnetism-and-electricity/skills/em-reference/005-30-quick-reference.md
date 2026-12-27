@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-5a51faf466
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
 requires: ["skill-29-books-98429f3645"]
 links: ["skill-31-method-95ce896a33"]
 ---

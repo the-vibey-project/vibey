@@ -1,7 +1,7 @@
 ---
 id: skill-20-cad-cae-and-simulation-e1fad5f2a0
 purpose: 20 cad cae and simulation
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: ["skill-19-scale-economics-da7d972fa4"]
 links: ["skill-21-plm-version-control-for-atoms-7c800c9e20"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-43-method-5be6deffd1
 purpose: 43 method
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-reference/SKILL.md
+source: plugins/business-valuation/skills/bizval-reference/SKILL.md
 requires: ["skill-42-quick-reference-984daa27bb"]
 links: []
 ---

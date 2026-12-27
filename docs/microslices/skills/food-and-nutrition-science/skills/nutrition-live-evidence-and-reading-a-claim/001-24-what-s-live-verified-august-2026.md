@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-verified-august-2026-52315f04be
 purpose: 24 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-live-evidence-and-reading-a-claim/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-live-evidence-and-reading-a-claim/SKILL.md
 requires: []
 links: ["skill-25-reading-a-nutrition-claim-bd7998287e"]
 ---

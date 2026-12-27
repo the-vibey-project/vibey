@@ -1,7 +1,7 @@
 ---
 id: skill-3-arduino-esp32-and-the-microcontroller-field-e58c043b39
 purpose: 3 arduino esp32 and the microcontroller field
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
 requires: ["skill-2-raspberry-pi-d5935d95f7"]
 links: []
 ---

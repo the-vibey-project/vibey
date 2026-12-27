@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-and-contested-44cf86234f
 purpose: 17 currency and contested
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-reference/SKILL.md
+source: plugins/flight-software/skills/flightsw-reference/SKILL.md
 requires: []
 links: ["skill-18-books-and-standards-a3163010e8"]
 ---

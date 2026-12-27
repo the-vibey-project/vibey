@@ -1,7 +1,7 @@
 ---
 id: skill-what-threat-modeling-is-and-why-it-exists-cb4cb99582
 purpose: what threat modeling is and why it exists
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: []
 links: ["skill-stride-systematic-threat-enumeration-3d1ffad6be"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-ecosystem-organisations-money-and-who-s-maintaining-what-verified-f8dec783ce
 purpose: 3 the ecosystem organisations money and who s maintaining what verified
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
+source: plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
 requires: ["skill-2-matrix-2-0-verified-and-where-it-stands-in-sept-2026-84446e49d5"]
 links: ["skill-4-operator-handbook-running-a-homeserver-the-perspective-nobody-else-can-offer-79e1cd26f8"]
 ---

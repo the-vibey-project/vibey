@@ -1,7 +1,7 @@
 ---
 id: skill-sources-this-file-280630e9a0
 purpose: sources this file
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: ["skill-6-honest-weaknesses-say-them-out-loud-68f1fb6ffb"]
 links: []
 ---

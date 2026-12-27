@@ -1,7 +1,7 @@
 ---
 id: skill-19-networks-f0ed8ee22c
 purpose: 19 networks
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-18-stratification-and-mobility-55237d4ab6"]
 links: ["skill-20-institutions-and-organizations-8fbc1860ea"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-physics-aa112fab7b
 purpose: 16 contested physics
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-15-contested-interpretation-0bf6eb8ec9"]
 links: ["skill-17-what-s-actually-open-82eb340dfd"]
 ---

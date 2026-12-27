@@ -246,7 +246,7 @@
     "sources_fetched": [
      "CHANGELOG.md",
      "pyproject.toml",
-     "src/vibey_tools/bootstrap/pyproject.toml"
+     "pyproject.toml"
     ],
     "last_err": ""
    },
@@ -278,13 +278,13 @@
     "sources_fetched": [
      ".vibey-gh.toml",
      "CHANGELOG.md",
-     "src/vibey_tools/gh/CHANGELOG.md",
-     "src/vibey_tools/gh/docs/configuration.md",
-     "src/vibey_tools/gh/test/test_ruleset_drift.py",
-     "src/vibey_tools/gh/test/test_rulesets.py",
-     "src/vibey_tools/gh/vibey_gh/config.py",
-     "src/vibey_tools/gh/vibey_gh/interfaces/class_contracts.py",
-     "src/vibey_tools/gh/vibey_gh/rulesets.py"
+     "docs/history/gh-changelog.md",
+     "docs/gh/configuration.md",
+     "tests/infrastructure/gh/test_ruleset_drift.py",
+     "tests/infrastructure/gh/test_rulesets.py",
+     "src/vibey/infrastructure/gh/config.py",
+     "src/vibey/infrastructure/gh/interfaces/class_contracts.py",
+     "src/vibey/infrastructure/gh/rulesets.py"
     ],
     "last_err": ""
    },
@@ -354,11 +354,11 @@
     "sources_fetched": [
      ".vibey-gh.toml",
      "CHANGELOG.md",
-     "src/vibey_tools/gh/CHANGELOG.md",
-     "src/vibey_tools/gh/docs/configuration.md",
-     "src/vibey_tools/gh/test/test_approve_check.py",
-     "src/vibey_tools/gh/vibey_gh/approval_check.py",
-     "src/vibey_tools/gh/vibey_gh/config.py"
+     "docs/history/gh-changelog.md",
+     "docs/gh/configuration.md",
+     "tests/infrastructure/gh/test_approve_check.py",
+     "src/vibey/infrastructure/gh/approval_check.py",
+     "src/vibey/infrastructure/gh/config.py"
     ],
     "last_err": ""
    }
@@ -420,22 +420,22 @@
    "findings": [
     {
      "severity": "error",
-     "path": "src/vibey_tools/gh/vibey_gh/config.py",
+     "path": "src/vibey/infrastructure/gh/config.py",
      "explanation": "The _coverage_percent method uses math.isfinite but the math module is not imported, leading to a NameError."
     },
     {
      "severity": "error",
-     "path": "src/vibey_tools/gh/test/test_ruleset_drift.py",
+     "path": "tests/infrastructure/gh/test_ruleset_drift.py",
      "explanation": "The test references `rs.desired_rules` and other rs attributes without importing the `vibey_gh.rulesets` module as `rs`."
     },
     {
      "severity": "error",
-     "path": "src/vibey_tools/gh/test/test_ruleset_drift.py",
+     "path": "tests/infrastructure/gh/test_ruleset_drift.py",
      "explanation": "The test uses `INTEGRATION` and `RELEASE` constants that are not defined or imported in the file."
     },
     {
      "severity": "error",
-     "path": "src/vibey_tools/gh/test/test_rulesets.py",
+     "path": "tests/infrastructure/gh/test_rulesets.py",
      "explanation": "The test references `rs.desired_rules` and other rs attributes without importing the `vibey_gh.rulesets` module as `rs`."
     }
    ]
@@ -494,7 +494,7 @@
    "findings": [
     {
      "severity": "defect",
-     "path": "src/vibey_tools/gh/docs/configuration.md",
+     "path": "docs/gh/configuration.md",
      "explanation": "The new `live_switch_required` configuration key is documented in the table, but no working example is provided. The documentation contract requires each new surface to have an example that references only existing items, which is missing here."
     }
    ]

@@ -1,7 +1,7 @@
 ---
 id: skill-pasta-risk-centric-threat-modeling-cec8d3db65
 purpose: pasta risk centric threat modeling
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-stride-systematic-threat-enumeration-3d1ffad6be"]
 links: ["skill-linddun-privacy-specific-threat-modeling-d3550d7879"]
 ---

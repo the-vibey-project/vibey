@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-paths-solve-different-problems-754ca22490
 purpose: the three paths solve different problems
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
 requires: ["skill-part-4-connecting-the-three-consolidation-ramsey-s-method-and-bankruptcy-44d3c0e083"]
 links: ["skill-what-ramsey-s-approach-gets-right-and-where-reduced-income-changes-the-math-baba6703c0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-crop-production-1fa94163ef
 purpose: 12 crop production
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
 requires: ["skill-11-fertility-management-e379a2d28b"]
 links: ["skill-13-integrated-pest-management-116d278652"]
 ---

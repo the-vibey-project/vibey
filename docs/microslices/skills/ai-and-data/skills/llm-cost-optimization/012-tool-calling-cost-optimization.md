@@ -1,7 +1,7 @@
 ---
 id: skill-tool-calling-cost-optimization-ac01b79fcd
 purpose: tool calling cost optimization
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-advanced-prompt-engineering-b07ad86f03"]
 links: ["skill-fine-tuning-for-cost-distillation-pattern-649f1c9380"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-homeostasis-and-physiological-organization-e0552cba12
 purpose: 2 homeostasis and physiological organization
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
 requires: ["skill-1-how-to-read-this-field-18131a2441"]
 links: ["skill-3-drug-targets-f40580b292"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-matrix-2-0-verified-and-where-it-stands-in-sept-2026-84446e49d5
 purpose: 2 matrix 2 0 verified and where it stands in sept 2026
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
+source: plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
 requires: ["skill-1-the-protocol-fundamentals-stable-9c05e1c9e4"]
 links: ["skill-3-the-ecosystem-organisations-money-and-who-s-maintaining-what-verified-f8dec783ce"]
 ---

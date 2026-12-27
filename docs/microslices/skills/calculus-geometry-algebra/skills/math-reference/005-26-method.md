@@ -1,7 +1,7 @@
 ---
 id: skill-26-method-67af4155b8
 purpose: 26 method
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
 requires: ["skill-25-quick-reference-566e38b952"]
 links: []
 ---

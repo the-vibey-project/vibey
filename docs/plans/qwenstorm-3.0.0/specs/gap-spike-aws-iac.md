@@ -2,7 +2,7 @@
 docs(adr): design spike — AWS, 8.b's default paid cloud, behind CloudClientPort: IaC tool, primitives, scope, credentials and children
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137`, `:179-186`, `:188-194` at
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137`, `:179-186`, `:188-194` at
 integration HEAD `d3b4a388`) makes AWS the cloud an unnamed paid declaration reaches, declared-only
 and relaying through the sovereign host. Gap C1 (`issue-audit/gaps.md:171-187`): there is no AWS
 adapter at all — only `src/vibey/infrastructure/azure/` exists, `CloudClientPort` has one real

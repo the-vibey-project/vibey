@@ -3,7 +3,7 @@
 feat(config)!: [deploy].target names a cloud with an adapter, and [deploy].iac follows it
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137`) makes self-hosted OpenStack the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137`) makes self-hosted OpenStack the
 cloud default and Azure, AWS and GCP declared-only. ADR-0042
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:58-64`)
 sets `deploy.target` to default to `openstack`. The configuration does not hold that shape:

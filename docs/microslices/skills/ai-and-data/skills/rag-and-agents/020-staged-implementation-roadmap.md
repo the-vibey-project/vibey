@@ -1,7 +1,7 @@
 ---
 id: skill-staged-implementation-roadmap-5678f10d22
 purpose: staged implementation roadmap
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-anti-patterns-to-avoid-c3f0a25a8b"]
 links: []
 ---

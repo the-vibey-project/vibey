@@ -1,7 +1,7 @@
 ---
 id: skill-19-privacy-and-data-9a911aac3d
 purpose: 19 privacy and data
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: ["skill-18-employment-d1a64c1076"]
 links: ["skill-20-consumer-protection-and-marketing-law-df7d02739d"]
 ---

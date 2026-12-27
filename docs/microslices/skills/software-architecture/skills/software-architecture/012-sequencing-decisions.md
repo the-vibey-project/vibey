@@ -1,7 +1,7 @@
 ---
 id: skill-sequencing-decisions-cfd98ecb39
 purpose: sequencing decisions
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-process-and-people-74f890c97f"]
 links: ["skill-staged-rollout-thresholds-96f6d9d637"]
 ---

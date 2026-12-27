@@ -1,7 +1,7 @@
 ---
 id: skill-8-aromaticity-ecadd972ac
 purpose: 8 aromaticity
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
 requires: ["skill-7-reaction-classes-84fb678694"]
 links: ["skill-9-kinetic-vs-thermodynamic-control-6b2c17fb40"]
 ---

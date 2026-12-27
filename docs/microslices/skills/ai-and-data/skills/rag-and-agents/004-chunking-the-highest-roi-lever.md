@@ -1,7 +1,7 @@
 ---
 id: skill-chunking-the-highest-roi-lever-ce059dcf62
 purpose: chunking the highest roi lever
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-document-parsing-honest-comparison-b0d0c2ee35"]
 links: ["skill-embedding-models-2026-fe4d373f9b"]
 ---

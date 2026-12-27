@@ -1,0 +1,167 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+# The declared list of release channels (sub-doctrine 2.b, ADR-0019): where this project is
+# published, how to tell that a channel carries a release, and what its install leaves out.
+#
+# - `vibey-gh release-channels` publishes the channels whose publisher is not `workflow`.
+# - `vibey-gh channel-lag` fails a release that a channel does not carry past its `grace_hours`.
+# - Credentials are secret NAMES; their values live only in repository or sovereign secrets.
+# - A later channel appends its own `[[channel]]` block; tests/meta/test_packaging_channels.py
+#   holds every declaration to the tree.
+
+schema = 1
+repository = "the-vibey-project/vibey"
+governance_url = "https://the-vibey-project.github.io/vibey/main/governance/constitution/"
+governance_path = "docs/governance/constitution.md"
+release_tag = "vibey-v{version}"
+release_url = "https://github.com/the-vibey-project/vibey/releases/download/vibey-v{version}"
+committer_name = "vibey[bot]"
+committer_email = "adam@matthewsteinberger.com"
+
+[[channel]]
+name = "pypi"
+ecosystem = "pypi"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "pypi"
+branches = ["main"]
+definition = [
+  "pyproject.toml",
+  ".github/workflows/vibey-engine.yml",
+  # The distribution's packaging inputs, moved to the root with the one tree (ADR-0115): the
+  # packaged marketplace manifest the wheel force-includes, the tenant sdist manifest and pip
+  # configuration, the runner requirement pins, and the typed sources the release pages compile.
+  "packaging/marketplace.packaged.json",
+  "packaging/bootstrap/MANIFEST.in",
+  "packaging/bootstrap/pip.ini",
+  "packaging/claudeloop/requirements.txt",
+  "packaging/gh-web/analytics.ts",
+  "packaging/gh-web/consent.ts",
+  "packaging/gh-web/math.ts",
+]
+excludes = "PostgreSQL, Ollama and its model, and the vendor engine CLIs (Claude Code, Codex); vibey doctor reports what is missing."
+grace_hours = 2
+probe = { url = "https://pypi.org/pypi/vibey-engine/{version}/json" }
+enabled = true
+
+[[channel]]
+name = "testpypi"
+ecosystem = "pypi"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "testpypi"
+branches = ["develop"]
+definition = [
+  "pyproject.toml",
+  ".github/workflows/vibey-engine.yml",
+  # The distribution's packaging inputs, moved to the root with the one tree (ADR-0115): the
+  # packaged marketplace manifest the wheel force-includes, the tenant sdist manifest and pip
+  # configuration, the runner requirement pins, and the typed sources the release pages compile.
+  "packaging/marketplace.packaged.json",
+  "packaging/bootstrap/MANIFEST.in",
+  "packaging/bootstrap/pip.ini",
+  "packaging/claudeloop/requirements.txt",
+  "packaging/gh-web/analytics.ts",
+  "packaging/gh-web/consent.ts",
+  "packaging/gh-web/math.ts",
+]
+excludes = "The rehearsal build, the same vibey-engine distribution on TestPyPI: PostgreSQL, Ollama and its model, and the vendor engine CLIs are not included."
+grace_hours = 2
+probe = { url = "https://test.pypi.org/pypi/vibey-engine/{version}/json" }
+# The wheel alone (#2707): TestPyPI refuses uploads at its 10 GB project limit, the verify job
+# installs the wheel, and the sdist is still built and the wheel built from it. "true" sends both.
+options = { upload_sdist = "false" }
+enabled = true
+
+[[channel]]
+name = "ghcr-python"
+ecosystem = "oci-artifact"
+publisher = "workflow"
+workflow = ".github/workflows/release-surfaces.yml"
+job = "package"
+branches = ["develop", "main"]
+definition = [".github/workflows/release-surfaces.yml"]
+excludes = "Only the wheel and the sdist as an OCI artifact, not a runnable image (that is the oci-image channel)."
+grace_hours = 2
+probe = { url = "https://ghcr.io/v2/the-vibey-project/vibey/python/manifests/{version}", accept = "application/vnd.oci.image.manifest.v1+json" }
+enabled = true
+
+[[channel]]
+name = "github-release"
+ecosystem = "github-release"
+publisher = "workflow"
+workflow = ".github/workflows/github-release.yml"
+job = "publish"
+branches = ["main"]
+definition = [".github/workflows/github-release.yml"]
+excludes = "Not an install: the tag and the release notes, the book and the paper; the executables are the single-file channel."
+grace_hours = 2
+probe = { url = "https://api.github.com/repos/the-vibey-project/vibey/releases/tags/vibey-v{version}", accept = "application/vnd.github+json" }
+enabled = true
+
+[[channel]]
+name = "single-file"
+ecosystem = "single-file"
+publisher = "release-asset"
+branches = ["main"]
+definition = [
+  "packaging/single-file/build.sh",
+  "packaging/single-file/vibey.spec",
+  "packaging/single-file/entry.py",
+]
+# No Windows asset until there is a Windows build (8.h names Arch Linux and macOS).
+assets = [
+  "vibey-{version}-linux-x86_64",
+  "vibey-{version}-linux-aarch64",
+  "vibey-{version}-macos-arm64",
+  "vibey-{version}-macos-x86_64",
+]
+excludes = "PostgreSQL, Ollama and its model, and the vendor engine CLIs (Claude Code, Codex); the optional extras; the executables are not code-signed; vibey doctor reports what is missing."
+grace_hours = 2
+probe = { url = "https://github.com/the-vibey-project/vibey/releases/download/vibey-v{version}/SHA256SUMS" }
+# Declared and off until a release job uploads the assets.
+enabled = false
+
+[[channel]]
+name = "oci-image"
+ecosystem = "oci-image"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "image"
+branches = ["main"]
+definition = ["deploy/docker/Dockerfile", ".github/workflows/vibey-engine.yml"]
+excludes = "PostgreSQL and Ollama: point VIBEY_PG_URL at a database; codex is the only vendor engine CLI in the image."
+grace_hours = 2
+probe = { url = "https://ghcr.io/v2/the-vibey-project/vibey/manifests/{version}", accept = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" }
+options = { tag_suffix = "", platforms = "linux/amd64,linux/arm64" }
+enabled = true
+
+[[channel]]
+name = "oci-image-arch"
+ecosystem = "oci-image"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "image-arch"
+branches = ["main"]
+definition = ["deploy/docker/Dockerfile.arch", ".github/workflows/vibey-engine.yml"]
+excludes = "PostgreSQL and Ollama: point VIBEY_PG_URL at a database; codex is the only vendor engine CLI in the image. amd64 only: Arch Linux publishes no arm64 image."
+grace_hours = 2
+# A single-platform push may be an index (with provenance) or a plain manifest, so both are accepted.
+probe = { url = "https://ghcr.io/v2/the-vibey-project/vibey/manifests/{version}-arch", accept = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" }
+options = { tag_suffix = "-arch", platforms = "linux/amd64" }
+enabled = true
+
+[[channel]]
+name = "oci-image-sovereign"
+ecosystem = "oci-image-mirror"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "image"
+branches = ["main"]
+definition = [".github/workflows/vibey-engine.yml"]
+excludes = "The same image as oci-image: PostgreSQL and Ollama are not included; point VIBEY_PG_URL at a database."
+credential = "SOVEREIGN_REGISTRY_TOKEN"
+grace_hours = 2
+# ADR-0097 (proposed) decides the project runs its own Forgejo host; its address is undecided.
+probe_reason = "No sovereign registry address is decided yet (ADR-0097); enabling this channel replaces this line with a probe."
+options = { source_channel = "oci-image", registry = "", registry_user = "" }
+enabled = false

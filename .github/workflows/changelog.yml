@@ -32,6 +32,7 @@ jobs:
     name: Changelog fragment
     if: true
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # `issues: write` is what `gh label create` needs, to make sure the skip label exists
     # (labels belong to the issues API); nothing here writes code or comments.
     permissions:
@@ -57,20 +58,20 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands this check a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="src/vibey_tools/gh"
+          self="."
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             echo "this repository provides the tooling — installing from source"
             python -m pip install --quiet -e "$self"
           else
-            python -m pip install --quiet "vibey-engine==0.3.0"
+            python -m pip install --quiet "vibey-engine==0.4.0"
           fi
           command -v vibey-gh >/dev/null || { echo "::error::vibey-gh is not installed"; exit 1; }
       # Read as data: nothing from this checkout is installed or executed.

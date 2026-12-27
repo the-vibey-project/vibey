@@ -1,7 +1,7 @@
 ---
 id: skill-lean-six-sigma-and-continuous-improvement-09d687cb3b
 purpose: lean six sigma and continuous improvement
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-traditional-predictive-project-management-604aefe16b"]
 links: ["skill-modern-product-and-delivery-frameworks-b5a6772f04"]
 ---

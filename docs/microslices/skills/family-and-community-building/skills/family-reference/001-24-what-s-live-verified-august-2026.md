@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-verified-august-2026-4806b88c57
 purpose: 24 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reference/SKILL.md
+source: plugins/family-and-community-building/skills/family-reference/SKILL.md
 requires: []
 links: ["skill-25-misconceptions-7437468232"]
 ---

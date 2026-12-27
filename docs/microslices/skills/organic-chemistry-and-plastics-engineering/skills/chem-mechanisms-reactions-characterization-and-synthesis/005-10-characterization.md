@@ -1,7 +1,7 @@
 ---
 id: skill-10-characterization-9c93ea3358
 purpose: 10 characterization
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
 requires: ["skill-9-kinetic-vs-thermodynamic-control-6b2c17fb40"]
 links: ["skill-11-synthesis-strategy-f334dc554b"]
 ---

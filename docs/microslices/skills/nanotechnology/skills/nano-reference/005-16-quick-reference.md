@@ -1,7 +1,7 @@
 ---
 id: skill-16-quick-reference-677a52471a
 purpose: 16 quick reference
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-reference/SKILL.md
+source: plugins/nanotechnology/skills/nano-reference/SKILL.md
 requires: ["skill-15-books-14755eb162"]
 links: ["skill-17-method-36d1470c34"]
 ---

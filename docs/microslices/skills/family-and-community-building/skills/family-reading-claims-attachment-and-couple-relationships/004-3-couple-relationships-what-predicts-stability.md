@@ -1,7 +1,7 @@
 ---
 id: skill-3-couple-relationships-what-predicts-stability-95bdcf561a
 purpose: 3 couple relationships what predicts stability
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
+source: plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
 requires: ["skill-2-attachment-854adc223d"]
 links: ["skill-4-conflict-and-repair-ae66732062"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-0fc706fa3b
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
 requires: []
 links: ["skill-1-how-to-read-claims-in-this-field-8d643f4979"]
 ---

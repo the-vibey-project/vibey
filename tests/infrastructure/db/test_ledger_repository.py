@@ -1,21 +1,25 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
 
-from vibey.domain.ledger import (
-    EventKind,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-    digest_range,
+from tests.fakes.orm import FakeOrm, FakeResult
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -34,32 +38,32 @@ def _draft(project_id: UUID, **overrides: object) -> LedgerEventDraft:
         "provenance": Provenance.AGENT,
         "produced_at": NOW,
         "payload": payload,
-        "digest": digest_event(payload),
+        "digest": Ledger.digest_event(payload),
     }
     defaults.update(overrides)
     return LedgerEventDraft(**defaults)  # type: ignore[arg-type]
 
 
 async def test_append_assigns_seq_starting_at_one(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
-    event = await repo.append(_draft(project_id))
+    event = await repo.append(_draft(orm_project_id))
 
     assert event.seq == 1
-    assert event.project_id == project_id
+    assert event.project_id == orm_project_id
     assert event.produced_at == NOW
 
 
 async def test_append_seq_increments_sequentially(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
-    e1 = await repo.append(_draft(project_id))
-    e2 = await repo.append(_draft(project_id))
-    e3 = await repo.append(_draft(project_id))
+    e1 = await repo.append(_draft(orm_project_id))
+    e2 = await repo.append(_draft(orm_project_id))
+    e3 = await repo.append(_draft(orm_project_id))
 
     assert [e1.seq, e2.seq, e3.seq] == [1, 2, 3]
 
@@ -84,25 +88,54 @@ async def test_seq_is_scoped_per_project(migrated_pool: asyncpg.Pool) -> None:
 
 
 async def test_range_returns_events_in_seq_order(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
     for _ in range(5):
-        await repo.append(_draft(project_id))
+        await repo.append(_draft(orm_project_id))
 
-    events = await repo.range(project_id, from_seq=2, to_seq=4)
+    events = await repo.range(orm_project_id, from_seq=2, to_seq=4)
 
     assert [e.seq for e in events] == [2, 3, 4]
 
 
-async def test_latest_seq_reflects_appends(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
-    assert await repo.latest_seq(project_id) == 0
+async def test_artifacts_of_type_reads_only_those_artifacts_in_order(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    repo = PostgresLedgerRepository(orm)
 
-    await repo.append(_draft(project_id))
-    await repo.append(_draft(project_id))
+    def artifact(kind: str, digest: str) -> LedgerEventDraft:
+        payload = {"artifact_type": kind, "digest": digest}
+        return _draft(
+            orm_project_id,
+            kind=EventKind.ARTIFACT_PRODUCED,
+            provenance=Provenance.TRUSTED,
+            payload=payload,
+            digest=Ledger.digest_event(payload),
+        )
 
-    assert await repo.latest_seq(project_id) == 2
+    await repo.append(artifact("vibey_run_input", "a" * 64))
+    await repo.append(_draft(orm_project_id))  # another kind of event
+    await repo.append(artifact("vibey_run_inputs_given", "c" * 64))
+    await repo.append(artifact("vibey_run_input_repaired", "b" * 64))
+
+    events = await repo.artifacts_of_type(
+        orm_project_id, ("vibey_run_input", "vibey_run_input_repaired")
+    )
+
+    assert [e.payload["digest"] for e in events] == ["a" * 64, "b" * 64]
+    assert [e.seq for e in events] == [1, 4]
+    assert await repo.artifacts_of_type(uuid4(), ("vibey_run_input",)) == ()
+
+
+async def test_latest_seq_reflects_appends(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    repo = PostgresLedgerRepository(orm)
+    assert await repo.latest_seq(orm_project_id) == 0
+
+    await repo.append(_draft(orm_project_id))
+    await repo.append(_draft(orm_project_id))
+
+    assert await repo.latest_seq(orm_project_id) == 2
 
 
 async def test_planted_secret_never_reaches_the_column(
@@ -149,14 +182,14 @@ async def test_a_rewrite_of_an_event_is_refused_even_for_the_owner(
 async def test_to_drafts_round_trips_persisted_events(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
-    from vibey.infrastructure.db.ledger_repository import to_drafts
+    from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
     repo = PostgresLedgerRepository(migrated_pool)
     await repo.append(_draft(project_id))
     await repo.append(_draft(project_id, kind=EventKind.SESSION_SEEDED))
 
     events = await repo.all_for_project(project_id)
-    drafts = to_drafts(events)
+    drafts = LedgerRepository.to_drafts(events)
 
     assert len(drafts) == 2
     assert drafts[0].project_id == project_id
@@ -165,49 +198,20 @@ async def test_to_drafts_round_trips_persisted_events(
 
 
 async def test_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
-    class _NullConn:
-        async def fetchval(self, *a: object, **kw: object) -> int:
-            return 42
-
-        async def fetchrow(self, *a: object, **kw: object) -> None:
-            return None
-
-        def transaction(self) -> "_NullTx":
-            return _NullTx()
-
-    class _NullTx:
-        async def __aenter__(self) -> "_NullTx":
-            return self
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    class _NullPool:
-        def acquire(self) -> "_NullPool":
-            return self
-
-        async def __aenter__(self) -> _NullConn:
-            return _NullConn()
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-
-    repo = PostgresLedgerRepository(_NullPool())  # type: ignore[arg-type]
+    repo = PostgresLedgerRepository(FakeOrm(FakeResult(scalar=42), FakeResult()))
     with pytest.raises(LookupError, match="append_event returned seq 42"):
         await repo.append(_draft(uuid4()))
 
 
 @pytest.mark.slow
 async def test_concurrent_appends_are_gapless_and_have_no_duplicates(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """4.1's concurrency test: 100 parallel appends produce exactly the
     sequence 1..100 with no gaps and no duplicates."""
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
-    results = await asyncio.gather(*(repo.append(_draft(project_id)) for _ in range(100)))
+    results = await asyncio.gather(*(repo.append(_draft(orm_project_id)) for _ in range(100)))
 
     seqs = sorted(e.seq for e in results)
     assert seqs == list(range(1, 101))
@@ -237,7 +241,7 @@ async def _append_as_a_newer_vibey(
             Provenance.AGENT.value,
             NOW,
             json.dumps(payload),
-            digest_event(payload),
+            Ledger.digest_event(payload),
         )
     assert isinstance(seq, int)
     return seq
@@ -260,7 +264,7 @@ async def test_a_row_of_a_kind_this_vibey_does_not_know_reads_back_intact(
     stranger = events[1]
     assert stranger.kind == UnrecognizedEventKind("FutureKindX")
     assert stranger.payload == payload
-    assert stranger.digest == digest_event(payload)
+    assert stranger.digest == Ledger.digest_event(payload)
     assert stranger.phase is Phase.BUILD
     assert stranger.engine_id is not None
     assert stranger.engine_id.value == "claudeloop"
@@ -269,7 +273,7 @@ async def test_a_row_of_a_kind_this_vibey_does_not_know_reads_back_intact(
     # A window over it reads it too, and folds to the digest of the full read.
     window = await repo.range(project_id, from_seq=1, to_seq=3)
     assert window == events
-    assert digest_range(window) == digest_range(events)
+    assert Ledger.digest_range(window) == Ledger.digest_range(events)
     assert await repo.latest_seq(project_id) == 3
 
 
@@ -277,7 +281,7 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     """Writers stay strict: vibey reads a newer kind but never writes one."""
-    from vibey.infrastructure.db.ledger_repository import to_drafts
+    from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
     repo = PostgresLedgerRepository(migrated_pool)
     await _append_as_a_newer_vibey(migrated_pool, project_id, "FutureKindX", {})
@@ -285,4 +289,40 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
     events = await repo.all_for_project(project_id)
 
     with pytest.raises(ValueError, match="'FutureKindX', which this vibey does not know"):
-        to_drafts(events)
+        LedgerRepository.to_drafts(events)
+
+
+async def test_the_orm_append_keeps_the_pinned_digest(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    """The digest the raw asyncpg append stored for this payload, computed 2026-09-22."""
+    payload: dict[str, object] = {
+        "note": "ORM pin",
+        "n": 3,
+        "nested": {"b": [1, 2.5, None], "a": True},
+    }
+    repo = PostgresLedgerRepository(orm)
+    draft = replace(_draft(orm_project_id), payload=payload, digest=Ledger.digest_event(payload))
+
+    stored = await repo.append(draft)
+    (read,) = await repo.range(orm_project_id, from_seq=stored.seq, to_seq=stored.seq)
+
+    pinned = "fbf86dc2c85ebc7755319ebe4d308be9148a8a0f9cae0e54f8b5bf540bab3ed4"
+    assert (stored.digest, read.digest, Ledger.digest_event(read.payload)) == (pinned,) * 3
+    assert read.payload == payload
+
+
+async def test_range_and_all_for_project_read_through_the_seam(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    repo = PostgresLedgerRepository(orm)
+    appended = tuple([await repo.append(_draft(orm_project_id)) for _ in range(3)])
+
+    assert await repo.all_for_project(orm_project_id) == appended
+    assert await repo.range(orm_project_id, from_seq=2, to_seq=3) == appended[1:]
+
+
+async def test_latest_seq_is_zero_for_an_empty_ledger(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    assert await PostgresLedgerRepository(orm).latest_seq(orm_project_id) == 0

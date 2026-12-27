@@ -1,7 +1,7 @@
 ---
 id: skill-25-hunting-law-ethics-safety-be476ebf06
 purpose: 25 hunting law ethics safety
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-wildlife-management-and-hunting/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-wildlife-management-and-hunting/SKILL.md
 requires: ["skill-24-wildlife-management-8f725f295c"]
 links: ["skill-26-shot-placement-and-recovery-4611df1882"]
 ---

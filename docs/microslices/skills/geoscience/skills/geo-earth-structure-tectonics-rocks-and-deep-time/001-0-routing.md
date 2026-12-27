@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-8e28e88eac
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
+source: plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
 requires: []
 links: ["skill-1-earth-structure-and-plate-tectonics-f8e1f2696a"]
 ---

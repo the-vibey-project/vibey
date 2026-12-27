@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-0a92840fb3
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-ea6b93725b"]
 links: ["skill-19-quick-reference-4a63153f92"]
 ---

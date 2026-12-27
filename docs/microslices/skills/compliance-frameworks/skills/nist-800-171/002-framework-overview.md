@@ -1,7 +1,7 @@
 ---
 id: skill-framework-overview-c4b60e976d
 purpose: framework overview
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-what-this-skill-does-d68e277239"]
 links: ["skill-the-14-control-families-ad18b18d3c"]
 ---

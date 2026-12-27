@@ -1,7 +1,7 @@
 ---
 id: skill-2-components-5120f88214
 purpose: 2 components
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
 requires: ["skill-1-the-cycle-in-practice-ebd45501e3"]
 links: ["skill-3-refrigerants-properties-and-classification-4854506300"]
 ---

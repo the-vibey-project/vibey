@@ -1,7 +1,7 @@
 ---
 id: skill-16-numbers-and-formulas-6e3e616848
 purpose: 16 numbers and formulas
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
 requires: ["skill-15-misconceptions-the-consolidated-list-1ef3e846c0"]
 links: ["skill-17-books-4b2c2f3558"]
 ---

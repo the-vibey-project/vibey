@@ -1,7 +1,7 @@
 ---
 id: skill-python-backend-architecture-7c85633100
 purpose: python backend architecture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-api-style-selection-8790618ccd"]
 links: ["skill-next-js-typescript-frontend-architecture-2a271c4136"]
 ---

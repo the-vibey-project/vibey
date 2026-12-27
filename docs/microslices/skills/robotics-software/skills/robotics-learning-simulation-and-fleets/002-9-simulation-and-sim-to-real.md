@@ -1,7 +1,7 @@
 ---
 id: skill-9-simulation-and-sim-to-real-42fee9aa6e
 purpose: 9 simulation and sim to real
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-learning-simulation-and-fleets/SKILL.md
+source: plugins/robotics-software/skills/robotics-learning-simulation-and-fleets/SKILL.md
 requires: ["skill-8-the-learning-layer-1149b8d707"]
 links: ["skill-10-multi-robot-and-fleets-7933322c6d"]
 ---

@@ -1,0 +1,3 @@
+[mcp_servers.vibey]
+command = "/opt/vibey/bin/vibey"
+args = ["mcp"]

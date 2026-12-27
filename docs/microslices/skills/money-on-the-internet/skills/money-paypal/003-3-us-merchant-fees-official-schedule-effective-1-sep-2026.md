@@ -1,7 +1,7 @@
 ---
 id: skill-3-us-merchant-fees-official-schedule-effective-1-sep-2026-d95fc8d254
 purpose: 3 us merchant fees official schedule effective 1 sep 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-paypal/SKILL.md
+source: plugins/money-on-the-internet/skills/money-paypal/SKILL.md
 requires: ["skill-2-using-it-3a38ccd9b5"]
 links: ["skill-4-the-crypto-layer-pyusd-and-the-2026-strategy-versioned-8327f03de7"]
 ---

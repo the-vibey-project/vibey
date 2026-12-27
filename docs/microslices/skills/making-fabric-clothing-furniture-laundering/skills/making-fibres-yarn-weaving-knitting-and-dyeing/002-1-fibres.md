@@ -1,7 +1,7 @@
 ---
 id: skill-1-fibres-578af867c0
 purpose: 1 fibres
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: ["skill-0-routing-a7356ae67b"]
 links: ["skill-2-yarn-and-spinning-39c0994f8f"]
 ---

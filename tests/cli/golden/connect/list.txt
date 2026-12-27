@@ -1,0 +1,7 @@
+claude_code      Claude Code      (project, mcp) Project-scoped `.mcp.json` read by Claude Code in this repository.
+claude_desktop   Claude Desktop   (user, mcp) User-level `claude_desktop_config.json` for the Claude Desktop app.
+codex            OpenAI Codex     (user, mcp) User-level `~/.codex/config.toml` (`[mcp_servers.vibey]`) for Codex CLI and app.
+cursor           Cursor           (user, mcp) User-level `~/.cursor/mcp.json` for Cursor IDE.
+vscode           VS Code          (project, mcp) Workspace `.vscode/mcp.json` (`servers.vibey` with `type: stdio`).
+gemini_cli       Gemini CLI       (user, mcp) User-level `~/.gemini/settings.json` for Gemini CLI and Code Assist.
+zed              Zed              (user, acp) User-level `~/.config/zed/settings.json` (`agent_servers.vibey`) registers `vibey acp` as an external agent.

@@ -2,7 +2,7 @@
 ci: every tenant's floor row also runs on Arch Linux
 
 ## Why
-8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) makes Arch Linux the default sovereign OS,
+8.h (`docs/governance/doctrines.md:326-333`) makes Arch Linux the default sovereign OS,
 and every change must be proven on it. The `tools` job (`.github/workflows/ci.yml:195-690`)
 cannot simply gain Arch rows. Arch needs a container, and it cannot use
 `actions/setup-python` (`:568-570`), whose prebuilt interpreters target Ubuntu. So a sibling job

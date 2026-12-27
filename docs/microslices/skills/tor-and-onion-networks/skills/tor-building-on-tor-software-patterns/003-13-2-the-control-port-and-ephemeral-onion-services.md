@@ -1,7 +1,7 @@
 ---
 id: skill-13-2-the-control-port-and-ephemeral-onion-services-de20ae4049
 purpose: 13 2 the control port and ephemeral onion services
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
 requires: ["skill-13-1-the-socks-interface-the-boring-correct-way-23c7b573ee"]
 links: ["skill-13-3-long-lived-onion-services-torrc-e06d718545"]
 ---

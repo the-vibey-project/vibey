@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-architecture-ea924d1aca
 purpose: 1 the architecture
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
 requires: ["skill-0-routing-a8d5d0d78b"]
 links: ["skill-2-dimensional-modelling-0fe3e94485"]
 ---

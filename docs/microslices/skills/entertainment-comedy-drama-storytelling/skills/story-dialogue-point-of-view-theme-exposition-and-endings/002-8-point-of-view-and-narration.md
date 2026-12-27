@@ -1,7 +1,7 @@
 ---
 id: skill-8-point-of-view-and-narration-ce06830531
 purpose: 8 point of view and narration
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
 requires: ["skill-7-dialogue-e926dd1b24"]
 links: ["skill-9-theme-20009ee789"]
 ---

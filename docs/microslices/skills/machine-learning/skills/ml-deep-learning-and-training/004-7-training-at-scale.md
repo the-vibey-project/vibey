@@ -1,7 +1,7 @@
 ---
 id: skill-7-training-at-scale-9b995b1d59
 purpose: 7 training at scale
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
+source: plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
 requires: ["skill-6-the-ecosystem-60b0974906"]
 links: ["skill-8-fine-tuning-and-adaptation-fc6de13deb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-incremental-compilation-and-ide-support-617ae6487f
 purpose: 11 incremental compilation and ide support
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
+source: plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
 requires: ["skill-10-diagnostics-2bcb23ad28"]
 links: ["skill-12-testing-and-verification-e923e8e202"]
 ---

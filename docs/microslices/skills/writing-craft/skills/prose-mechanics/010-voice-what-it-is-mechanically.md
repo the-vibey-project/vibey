@@ -1,7 +1,7 @@
 ---
 id: skill-voice-what-it-is-mechanically-5fbe565aaa
 purpose: voice what it is mechanically
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-overriding-ai-prose-defaults-e0871599e3"]
 links: []
 ---

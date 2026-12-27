@@ -1,7 +1,7 @@
 ---
 id: skill-11-minimization-8b7ee9f5cc
 purpose: 11 minimization
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-standard-cells-boolean-minimization-and-arithmetic/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-standard-cells-boolean-minimization-and-arithmetic/SKILL.md
 requires: ["skill-10-boolean-algebra-c97637a5eb"]
 links: ["skill-12-combinational-building-blocks-018455c32e"]
 ---

@@ -4,7 +4,7 @@ feat(config): an `[api]` table declares where `vibey server` listens and which v
 ## Why
 Issue #143 (rewrite: `issue-audit/updates/143.md`, Scope 1 "token auth, loopback-bound by default";
 "Proposed child issues" 1 "Token auth, bound to 127.0.0.1"). Sub-doctrine 12.c
-(`src/vibey_tools/gh/docs/doctrines.md:455`): "a hard-coded value that could have been a key is a
+(`docs/governance/doctrines.md:455`): "a hard-coded value that could have been a key is a
 decision taken away from the next human adopter" — so the address, port, token variable, page size
 and stream pace are keys, each with a default. The coordinator's ruling for this wave is one
 operator on loopback; whether the API may serve other hosts or users is #143's open question 1

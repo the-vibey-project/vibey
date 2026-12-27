@@ -1,7 +1,7 @@
 ---
 id: skill-10-engineering-the-system-ea23bd2dd7
 purpose: 10 engineering the system
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-9-verifiable-inference-beyond-tees-6972b55a95"]
 links: ["skill-11-updates-rotation-and-incident-response-9783d82355"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-24-individual-and-recurring-giving-eb07dafd3d
 purpose: 24 individual and recurring giving
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
 requires: ["skill-23-capital-campaigns-af407fe6ad"]
 links: ["skill-25-metrics-and-the-overhead-myth-7c22de1c34"]
 ---

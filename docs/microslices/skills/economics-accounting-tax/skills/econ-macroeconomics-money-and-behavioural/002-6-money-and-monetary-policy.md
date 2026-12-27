@@ -1,7 +1,7 @@
 ---
 id: skill-6-money-and-monetary-policy-27af5eedc7
 purpose: 6 money and monetary policy
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
 requires: ["skill-5-macroeconomics-24d6b8df82"]
 links: ["skill-7-fiscal-policy-and-debt-6bb2021479"]
 ---

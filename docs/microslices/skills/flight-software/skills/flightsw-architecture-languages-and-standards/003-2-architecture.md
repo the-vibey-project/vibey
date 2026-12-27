@@ -1,7 +1,7 @@
 ---
 id: skill-2-architecture-edea7adb23
 purpose: 2 architecture
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-architecture-languages-and-standards/SKILL.md
+source: plugins/flight-software/skills/flightsw-architecture-languages-and-standards/SKILL.md
 requires: ["skill-1-what-makes-it-different-526bb94bc8"]
 links: ["skill-3-languages-and-coding-standards-cfe8781196"]
 ---

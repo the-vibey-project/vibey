@@ -487,7 +487,7 @@ matches its own term. Multi-node clusters should use `ReadWriteMany`.
 
 ### 14. Where the code lives, and the new dependency
 
-Family first (10.e). `src/vibey_tools/bootstrap` has **no AMQP client**. It does have
+Family first (10.e). `src/vibey/infrastructure/bootstrap` has **no AMQP client**. It does have
 five things this design uses:
 
 - the Service Bus settle vocabulary: complete, abandon, dead-letter, classified by

@@ -1,7 +1,7 @@
 ---
 id: skill-6-tiling-bfc76d418b
 purpose: 6 tiling
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-indexing-databases-tiling-and-rendering/SKILL.md
+source: plugins/geospatial-software/skills/gis-indexing-databases-tiling-and-rendering/SKILL.md
 requires: ["skill-5-spatial-databases-36767c2936"]
 links: ["skill-7-rendering-4e314a674b"]
 ---

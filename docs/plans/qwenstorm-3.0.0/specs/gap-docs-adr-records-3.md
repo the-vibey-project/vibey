@@ -4,7 +4,7 @@ docs(adr): decision records for 7.a (the searchable ledger) and the forward-comp
 ## Why
 Sub-doctrine 12.b and ADR-0020 require a decision record beside every ratified rule, and
 `issue-audit/gaps.md` M8 (lines 684-692) found two missing:
-- **7.a, the searchable ledger** (`src/vibey_tools/gh/docs/doctrines.md:72-78`): "the ledger
+- **7.a, the searchable ledger** (`docs/governance/doctrines.md:72-78`): "the ledger
   always has a way for anyone — no matter who — to search it … One standard for every
   searcher: no privileged reader, no gated truth." It is implemented by `vibey ledger search`
   (`src/vibey/cli/ledger_search.py:2`), `vibey ledger export` and `vibey ledger site`

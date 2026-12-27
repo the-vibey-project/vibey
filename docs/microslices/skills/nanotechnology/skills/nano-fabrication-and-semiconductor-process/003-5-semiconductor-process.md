@@ -1,7 +1,7 @@
 ---
 id: skill-5-semiconductor-process-4b8a6a5e49
 purpose: 5 semiconductor process
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-fabrication-and-semiconductor-process/SKILL.md
+source: plugins/nanotechnology/skills/nano-fabrication-and-semiconductor-process/SKILL.md
 requires: ["skill-4-bottom-up-synthesis-and-self-assembly-42e4a1d919"]
 links: []
 ---

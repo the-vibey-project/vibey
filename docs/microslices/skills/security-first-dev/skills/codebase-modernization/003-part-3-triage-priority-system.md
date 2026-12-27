@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-triage-priority-system-e89e7ec4d1
 purpose: part 3 triage priority system
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-2-modernization-prime-directive-1f99f5803e"]
 links: ["skill-part-4-phase-0-codebase-assessment-run-before-touching-anything-8b8d8c01be"]
 ---

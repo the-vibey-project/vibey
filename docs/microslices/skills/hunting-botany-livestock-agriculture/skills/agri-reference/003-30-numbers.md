@@ -1,7 +1,7 @@
 ---
 id: skill-30-numbers-9628c0ed48
 purpose: 30 numbers
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-reference/SKILL.md
 requires: ["skill-29-misconceptions-dcb544eb17"]
 links: ["skill-31-books-a239dab2f4"]
 ---

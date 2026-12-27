@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-data-foundation-and-the-knowledge-base-step-5-4324e589cf
 purpose: part 3 data foundation and the knowledge base step 5
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-2-the-four-functional-layers-f8328be3f9"]
 links: ["skill-part-4-integration-architecture-step-7-d2839e78d5"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-complete-pipeline-summary-f23c5c74d0
 purpose: complete pipeline summary
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: ["skill-phase-14-quality-gates-61500ef8f7"]
 links: []
 ---

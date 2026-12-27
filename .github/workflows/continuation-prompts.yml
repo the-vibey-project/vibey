@@ -111,7 +111,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install the repository-owned tooling
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e .
       - name: Render, then check every guarantee
         run: |
           set -euo pipefail
@@ -212,7 +212,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install vibey (the runner and its tools)
-        run: python -m pip install --quiet -e . -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e .
       # The agent's shell runs with a filtered environment, and `setup-python`'s Python finds
       # its libpython through LD_LIBRARY_PATH, which that filter drops: every `python` the
       # agent ran died with "libpython3.12.so.1.0: cannot open shared object file", and
@@ -223,7 +223,7 @@ jobs:
         run: |
           set -euo pipefail
           /usr/bin/python3 -m venv .venv
-          .venv/bin/python -m pip install --quiet -e ".[dev]" -e src/vibey_tools/gh
+          .venv/bin/python -m pip install --quiet -e ".[dev]"
           env -i .venv/bin/python -m pytest --version
       # The host machine already serves the model: check it answers and has the model, and
       # say so loudly if not -- the heartbeat says the machine is up, not that Ollama is.
@@ -369,7 +369,7 @@ jobs:
       # download in `report` goes to the same place it came from (tests/meta/test_workflow_artifacts.py).
       - name: Upload
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: continuation-${{ matrix.prompt.id }}
           path: ${{ runner.temp }}/out/
@@ -397,7 +397,7 @@ jobs:
       - name: Take the agent's log and patch
         id: take
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: continuation-${{ matrix.prompt.id }}
           path: ${{ runner.temp }}/out/

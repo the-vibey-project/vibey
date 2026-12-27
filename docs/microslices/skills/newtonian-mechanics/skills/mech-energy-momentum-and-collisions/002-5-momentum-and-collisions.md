@@ -1,7 +1,7 @@
 ---
 id: skill-5-momentum-and-collisions-1e3703ff6d
 purpose: 5 momentum and collisions
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-energy-momentum-and-collisions/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-energy-momentum-and-collisions/SKILL.md
 requires: ["skill-4-work-energy-power-15d7336605"]
 links: []
 ---

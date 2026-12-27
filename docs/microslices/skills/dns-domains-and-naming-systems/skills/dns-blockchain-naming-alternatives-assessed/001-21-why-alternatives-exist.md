@@ -1,7 +1,7 @@
 ---
 id: skill-21-why-alternatives-exist-42c735f785
 purpose: 21 why alternatives exist
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
 requires: []
 links: ["skill-22-ens-8341303122"]
 ---

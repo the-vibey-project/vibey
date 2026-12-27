@@ -5,7 +5,7 @@ feat(gh): the forge adapter reads a change request's text, comment bodies and ch
 
 ## Why
 Sub-doctrine 8.b makes self-hosted Forgejo the default forge
-(`src/vibey_tools/gh/docs/doctrines.md:138`), and every forge call must go through
+(`docs/governance/doctrines.md:138`), and every forge call must go through
 `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Three more reads are still raw `gh`:
 
 - promotion reads a pull request's title and body with `gh pr view N --json title,body`
@@ -175,9 +175,9 @@ repository sees.
 5. No consumer changes (`promote.py`, `merge_train.py` stay as they are).
 
 ## Where to change
-Every path in this spec is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package
 `vibey_gh`) unless it starts with `src/` or `.github/`; the check block starts with
-`cd src/vibey_tools/gh`. The adapter modules were edited by every earlier forge lane, so find each
+`cd src/vibey/infrastructure/gh`. The adapter modules were edited by every earlier forge lane, so find each
 anchor by the method name given here and read the file's tail before appending. Call-site anchors
 in other modules are those of the storm integration branch at `4317cff6`.
 
@@ -197,7 +197,7 @@ implement it in the same change:
       `test_github_comment_bodies_return_stdout_and_stderr_together` and
       `test_github_changed_paths_page_with_gh_placeholders` pin the exact GitHub argv and cwd.
 - [ ] `test_every_text_read_passes_a_problem_through` passes for every forge × verb.
-- [ ] `python -m pytest -q` (run in `src/vibey_tools/gh`) passes with 100% line and branch
+- [ ] `python -m pytest -q` (run in `src/vibey/infrastructure/gh`) passes with 100% line and branch
       coverage of `vibey_gh`; black, isort, mypy, ruff check and ruff format --check are clean.
 
 ## Tests to write first (TDD)
@@ -356,7 +356,7 @@ Tests:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_change_request_text.py test/test_forge_change_request_reads.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

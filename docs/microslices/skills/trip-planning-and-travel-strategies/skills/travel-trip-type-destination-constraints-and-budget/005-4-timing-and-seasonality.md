@@ -1,7 +1,7 @@
 ---
 id: skill-4-timing-and-seasonality-d0867ce421
 purpose: 4 timing and seasonality
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
 requires: ["skill-3-constraints-first-planning-62ac586a8d"]
 links: ["skill-5-budgeting-dcc0d18d44"]
 ---

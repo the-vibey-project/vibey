@@ -23,16 +23,14 @@ jobs:
       github.event.pull_request.head.ref != 'develop' &&
       github.event.pull_request.head.ref != 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Reject unsafe or stale targets
+      - name: Reject unsafe targets
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          REPO: ${{ github.repository }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           INTEGRATION_BRANCH: develop
           RELEASE_BRANCH: main
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           case "$HEAD_REF" in
@@ -41,8 +39,6 @@ jobs:
               exit 1
               ;;
           esac
-          actual=$(gh pr view "${{ github.event.pull_request.number }}" --repo "$REPO" --json headRefOid --jq .headRefOid)
-          test "$actual" = "$HEAD_SHA"
       - name: Check out trusted automation
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -59,21 +55,40 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="src/vibey_tools/gh"
+          self="."
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             echo "this repository provides the tooling — installing from source"
             python -m pip install --quiet -e "$self"
           else
-            python -m pip install --quiet "vibey-engine==0.3.0"
+            python -m pip install --quiet "vibey-engine==0.4.0"
           fi
+      # Before anything of the topic head is fetched: the head this run was opened for must
+      # still be the head.
+      - name: Reject a stale head
+        env:
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request view --help >/dev/null 2>&1; then
+            actual=$(vibey-gh forge change-request view "$PR" --repo "$REPO" --field headRefOid)
+          else
+            # bootstrap-fallback: begin
+            actual=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+            # bootstrap-fallback: end
+          fi
+          test "$actual" = "$HEAD_SHA"
       - name: Check out exact topic head without executing it
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

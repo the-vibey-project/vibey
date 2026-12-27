@@ -1,7 +1,7 @@
 ---
 id: skill-13-icann-and-the-root-7106d185d8
 purpose: 13 icann and the root
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-icann-tlds-registries-and-registration/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-icann-tlds-registries-and-registration/SKILL.md
 requires: []
 links: ["skill-14-tld-types-d5bad7f0d3"]
 ---

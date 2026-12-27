@@ -1,7 +1,7 @@
 ---
 id: skill-15-modernism-to-contemporary-ae8edd730e
 purpose: 15 modernism to contemporary
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-history-modernism-and-the-canon/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-history-modernism-and-the-canon/SKILL.md
 requires: ["skill-14-a-skeleton-936cbe5c35"]
 links: ["skill-16-the-canon-problem-c9722989a3"]
 ---

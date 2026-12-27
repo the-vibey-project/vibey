@@ -1,7 +1,7 @@
 ---
 id: skill-16-facility-basics-ed669b8217
 purpose: 16 facility basics
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
 requires: []
 links: ["skill-17-power-distribution-cfeaf2dd41"]
 ---

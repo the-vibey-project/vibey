@@ -5,20 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError, PublishConfig, load_config_from_string
-from vibey.domain.publish import (
-    BODY_LIMIT,
-    CHOICES,
-    DESCRIPTION_LIMIT,
-    TITLE_LIMIT,
-    PublishAnswerError,
-    PublishKind,
-    PublishPlan,
-    PublishTarget,
-    decide,
-    default_plan,
-    slug,
-)
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.publish_answer_error import PublishAnswerError
+from vibey.domain.engine.models.publish_kind import PublishKind
+from vibey.domain.engine.models.publish_target import PublishTarget
+from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.publish import Publish
+from vibey.domain.engine.services.publish_config import PublishConfig
+from vibey.domain.engine.services.publish_plan import PublishPlan
 
 REPO = Path("/work/project")
 
@@ -34,7 +28,7 @@ def _target(*, remote: str | None = "git@github.com:me/x.git", default: str | No
 
 
 def _plan(*, remote: str | None = "git@github.com:me/x.git", **settings: object) -> PublishPlan:
-    return default_plan(
+    return Publish.default_plan(
         project_name="Ministry Section 2",
         objective="Fold Humbleberger Ministries into the site.\nWith a Hebrew twin.",
         criteria=("C1", "C2"),
@@ -76,7 +70,7 @@ def test_every_setting_is_read_from_the_table() -> None:
 
 
 def test_the_table_is_also_read_from_a_whole_toml_document() -> None:
-    config = load_config_from_string('[project]\nname = "x"\n[publish]\nmode = "auto"\n')
+    config = Config.load_config_from_string('[project]\nname = "x"\n[publish]\nmode = "auto"\n')
 
     assert config.publish.mode == "auto"
 
@@ -133,7 +127,7 @@ def test_a_checkout_with_no_remote_proposes_a_new_private_repository() -> None:
 
 def test_the_settings_beat_the_checkout_and_the_fallbacks_hold_when_nothing_is_known() -> None:
     chosen = _plan(base="main", draft=False, visibility="public", owner="org")
-    blind = default_plan(
+    blind = Publish.default_plan(
         project_name="p",
         objective="",
         criteria=(),
@@ -153,7 +147,7 @@ def test_the_settings_beat_the_checkout_and_the_fallbacks_hold_when_nothing_is_k
 
 
 def test_a_long_objective_is_cut_to_a_title_and_a_description_that_fit() -> None:
-    plan = default_plan(
+    plan = Publish.default_plan(
         project_name="p",
         objective="word " * 400,
         criteria=(),
@@ -162,8 +156,8 @@ def test_a_long_objective_is_cut_to_a_title_and_a_description_that_fit() -> None
         config=PublishConfig(),
     )
 
-    assert len(plan.title) <= TITLE_LIMIT and plan.title.endswith("\u2026")
-    assert len(plan.description) <= DESCRIPTION_LIMIT
+    assert len(plan.title) <= Publish.TITLE_LIMIT and plan.title.endswith("\u2026")
+    assert len(plan.description) <= Publish.DESCRIPTION_LIMIT
 
 
 def test_the_summary_says_exactly_what_will_happen_in_each_case() -> None:
@@ -184,7 +178,7 @@ def test_the_summary_says_exactly_what_will_happen_in_each_case() -> None:
     [("Ministry Section 2", "ministry-section-2"), ("  --A/b!! ", "a-b"), ("???", "project")],
 )
 def test_a_project_name_becomes_a_repository_name(name: str, expected: str) -> None:
-    assert slug(name) == expected
+    assert Publish.slug(name) == expected
 
 
 # -- answers -----------------------------------------------------------------------------
@@ -193,14 +187,14 @@ def test_a_project_name_becomes_a_repository_name(name: str, expected: str) -> N
 def test_accepting_the_defaults_publishes_the_proposal_and_so_does_no_choice_at_all() -> None:
     plan = _plan()
 
-    assert decide(plan, {"choice": "accept_defaults"}).plan == plan
-    assert decide(plan, {}).plan == plan
-    assert decide(plan, None).plan == plan
-    assert not decide(plan, None).skipped
+    assert Publish.decide(plan, {"choice": "accept_defaults"}).plan == plan
+    assert Publish.decide(plan, {}).plan == plan
+    assert Publish.decide(plan, None).plan == plan
+    assert not Publish.decide(plan, None).skipped
 
 
 def test_skipping_publishes_nothing_and_says_why() -> None:
-    decision = decide(_plan(), {"choice": "SKIP"})
+    decision = Publish.decide(_plan(), {"choice": "SKIP"})
 
     assert decision.skipped and decision.plan is None
     assert decision.reason == "the operator chose not to publish"
@@ -209,7 +203,7 @@ def test_skipping_publishes_nothing_and_says_why() -> None:
 def test_a_custom_answer_changes_only_the_fields_it_names() -> None:
     plan = _plan(remote=None)
 
-    decision = decide(
+    decision = Publish.decide(
         plan,
         {
             "choice": "custom",
@@ -242,7 +236,7 @@ def test_a_custom_answer_changes_only_the_fields_it_names() -> None:
 def test_a_custom_answer_naming_nothing_changes_nothing() -> None:
     plan = _plan()
 
-    assert decide(plan, {"choice": "custom"}).plan == plan
+    assert Publish.decide(plan, {"choice": "custom"}).plan == plan
 
 
 @pytest.mark.parametrize(
@@ -252,9 +246,9 @@ def test_a_custom_answer_naming_nothing_changes_nothing() -> None:
         ({"choice": "custom", "colour": "red"}, "'colour' is not a field"),
         ({"choice": "custom", "title": ""}, "title must be some text"),
         ({"choice": "custom", "title": 3}, "title must be some text"),
-        ({"choice": "custom", "title": "x" * (TITLE_LIMIT + 1)}, "title is"),
+        ({"choice": "custom", "title": "x" * (Publish.TITLE_LIMIT + 1)}, "title is"),
         ({"choice": "custom", "title": "a\nb"}, "title must be one line"),
-        ({"choice": "custom", "body": "x" * (BODY_LIMIT + 1)}, "body is"),
+        ({"choice": "custom", "body": "x" * (Publish.BODY_LIMIT + 1)}, "body is"),
         ({"choice": "custom", "base": "--force"}, "base must be a plain name"),
         ({"choice": "custom", "owner": "a b"}, "owner must be a plain name"),
         ({"choice": "custom", "repo": ".."}, "repo must be a plain repository name"),
@@ -268,15 +262,15 @@ def test_an_answer_that_cannot_be_used_is_refused_naming_what_to_fix(
     answer: dict[str, object], complaint: str
 ) -> None:
     with pytest.raises(PublishAnswerError, match=complaint):
-        decide(_plan(), answer)
+        Publish.decide(_plan(), answer)
 
 
 def test_the_gate_offers_exactly_these_choices() -> None:
-    assert CHOICES == ("accept_defaults", "custom", "skip")
+    assert Publish.CHOICES == ("accept_defaults", "custom", "skip")
 
 
 def test_an_empty_remote_from_an_earlier_attempt_is_pushed_to_and_the_summary_says_so() -> None:
-    plan = default_plan(
+    plan = Publish.default_plan(
         project_name="Demo",
         objective="Ship it",
         criteria=("C1",),

@@ -1,7 +1,7 @@
 ---
 id: skill-24-safety-1a95b52650
 purpose: 24 safety
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
 requires: ["skill-23-economics-13c744fdb6"]
 links: ["skill-25-closure-and-legacy-11dd12b445"]
 ---

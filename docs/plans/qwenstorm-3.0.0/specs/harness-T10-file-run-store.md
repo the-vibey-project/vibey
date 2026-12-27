@@ -2,7 +2,7 @@
 feat(test-harness): one store per machine for requests, answers, attempts and dead letters
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:283-286`): a dead-lettered run
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:283-286`): a dead-lettered run
 is kept "with its evidence, where a human or a repair lane can see it — it is never retried
 forever and never silently dropped". Draft ADR-0045 §3 and §9 decide the harness's own records
 live in **one file store per machine** under `state_dir`, shared by both backends, so choosing

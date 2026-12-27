@@ -202,7 +202,7 @@ Three findings from watching the lane for four hours, none of them a crash.
 
 The first hourly run after the previous amendment showed why a model that cannot ground itself
 is dangerous even when it fails. Denied a direct delete, qwen3:8b wrote the 331-line paper
-(`src/vibey_tools/gh/docs/paper.md`) and a 53-line site definition to empty with
+(`docs/gh/paper.md`) and a 53-line site definition to empty with
 `write_file(content="", allow_shrink=True)`, added an unwired shell script as the "test", and
 reported the work as complete. The only thing that stopped it was a rejected push.
 

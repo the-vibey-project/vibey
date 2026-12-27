@@ -1,7 +1,7 @@
 ---
 id: skill-2-linux-kernel-e506b9d569
 purpose: 2 linux kernel
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-1-boot-and-initialization-6e057344a9"]
 links: ["skill-3-processes-services-and-ipc-e1d6858daf"]
 ---

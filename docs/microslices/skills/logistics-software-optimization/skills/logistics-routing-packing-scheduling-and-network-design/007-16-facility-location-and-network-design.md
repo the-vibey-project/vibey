@@ -1,7 +1,7 @@
 ---
 id: skill-16-facility-location-and-network-design-43d135b9f3
 purpose: 16 facility location and network design
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-routing-packing-scheduling-and-network-design/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-routing-packing-scheduling-and-network-design/SKILL.md
 requires: ["skill-15-scheduling-4d6c60f463"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-governance-and-shadow-it-7cf26db979
 purpose: 10 governance and shadow it
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
 requires: ["skill-9-when-to-use-and-when-not-to-496245990d"]
 links: ["skill-11-licensing-and-cost-traps-7f2c804c01"]
 ---

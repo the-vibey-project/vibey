@@ -1,7 +1,7 @@
 ---
 id: skill-9-minerals-45c6a59761
 purpose: 9 minerals
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: ["skill-8-vitamins-80276c9c0a"]
 links: ["skill-10-supplements-2c7279620a"]
 ---

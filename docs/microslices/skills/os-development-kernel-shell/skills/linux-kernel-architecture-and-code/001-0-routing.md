@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-18ce400993
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
 requires: []
 links: ["skill-1-kernel-architecture-23112f1bb4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-forecasting-b865482847
 purpose: 18 forecasting
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
 requires: ["skill-17-inventory-d3f15f7bcc"]
 links: ["skill-19-the-landscape-0cc4cb5c6a"]
 ---

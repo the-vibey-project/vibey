@@ -1,7 +1,7 @@
 ---
 id: skill-4-interests-positions-and-issues-3703017c33
 purpose: 4 interests positions and issues
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
 requires: ["skill-3-batna-reservation-value-and-zopa-d951553f94"]
 links: ["skill-5-preparation-13574de791"]
 ---

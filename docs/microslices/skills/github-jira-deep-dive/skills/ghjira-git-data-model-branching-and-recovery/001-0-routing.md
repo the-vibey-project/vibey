@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-51588c7d35
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-git-data-model-branching-and-recovery/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-git-data-model-branching-and-recovery/SKILL.md
 requires: []
 links: ["skill-1-the-tool-is-not-the-process-4da4e2e372"]
 ---

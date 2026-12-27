@@ -1,7 +1,7 @@
 ---
 id: skill-9-verifiable-inference-beyond-tees-6972b55a95
 purpose: 9 verifiable inference beyond tees
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-8-transparency-logs-reproducible-builds-and-binary-transparency-dadaab3f53"]
 links: ["skill-10-engineering-the-system-ea23bd2dd7"]
 ---

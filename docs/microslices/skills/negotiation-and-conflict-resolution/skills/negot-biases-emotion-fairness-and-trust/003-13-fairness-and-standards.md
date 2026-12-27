@@ -1,7 +1,7 @@
 ---
 id: skill-13-fairness-and-standards-abf0985723
 purpose: 13 fairness and standards
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-biases-emotion-fairness-and-trust/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-biases-emotion-fairness-and-trust/SKILL.md
 requires: ["skill-12-emotion-c7b49a6e1c"]
 links: ["skill-14-trust-and-reputation-b5933dca97"]
 ---

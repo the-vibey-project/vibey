@@ -1,7 +1,7 @@
 ---
 id: skill-11-observation-ec7d1e1c01
 purpose: 11 observation
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
+source: plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
 requires: []
 links: ["skill-12-numerical-weather-prediction-23f2b2eb55"]
 ---

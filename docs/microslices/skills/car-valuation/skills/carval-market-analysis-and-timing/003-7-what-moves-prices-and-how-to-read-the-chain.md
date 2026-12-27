@@ -1,7 +1,7 @@
 ---
 id: skill-7-what-moves-prices-and-how-to-read-the-chain-4a2e62d913
 purpose: 7 what moves prices and how to read the chain
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
+source: plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
 requires: ["skill-6-indicators-definitions-and-how-each-lies-736ac4d1af"]
 links: ["skill-8-segmentation-never-average-across-segments-3357f327ff"]
 ---

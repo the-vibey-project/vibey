@@ -1,7 +1,7 @@
 ---
 id: skill-17-search-and-shortlist-02946a8f73
 purpose: 17 search and shortlist
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
 requires: ["skill-16-define-the-decision-budget-financing-and-total-cost-5b4fd8b105"]
 links: ["skill-18-value-the-target-and-build-the-offer-8d2662ece0"]
 ---

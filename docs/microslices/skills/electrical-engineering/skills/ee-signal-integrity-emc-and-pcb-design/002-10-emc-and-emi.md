@@ -1,7 +1,7 @@
 ---
 id: skill-10-emc-and-emi-78a5c114b2
 purpose: 10 emc and emi
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-signal-integrity-emc-and-pcb-design/SKILL.md
+source: plugins/electrical-engineering/skills/ee-signal-integrity-emc-and-pcb-design/SKILL.md
 requires: ["skill-9-signal-integrity-and-grounding-466f144f2e"]
 links: ["skill-11-pcb-design-7c047d7c19"]
 ---

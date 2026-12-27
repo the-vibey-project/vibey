@@ -6,7 +6,7 @@ feat(deploy): a deploy.rollback job re-applies the last verified deployment stat
 AzureClientPort.delete_resource or any other real rollback operation"). Gap C5
 (`issue-audit/gaps.md:232-241`): rollback "returns to the last accepted deployment state", through
 `CloudClientPort`, writing ledger events and parking a gate on ambiguity. Sub-doctrine 10.d
-(`src/vibey_tools/gh/docs/doctrines.md:395-410` at `d3b4a388`) makes recoverability a clearance
+(`docs/governance/doctrines.md:395-410` at `d3b4a388`) makes recoverability a clearance
 criterion; ADR-0013 (`docs/architecture/decisions/0013-deployment-is-a-three-phase-stage-set.md:78-80`)
 says to "roll back … only according to the accepted recovery policy".
 

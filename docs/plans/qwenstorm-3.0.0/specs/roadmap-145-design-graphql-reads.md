@@ -9,20 +9,20 @@ and projects." #136 lists "discussions" among the classes a forge holds (S3, "Gr
 classes after #145's GraphQL design"). The gap, verified at integration `4317cff6`:
 - Four classes are excluded only because GraphQL is unread: `review-thread` ("exists only in
   the GraphQL API"), `discussion`, `project`, `pinned-issue`
-  (`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:142`, `:152`, `:153`, `:170`).
+  (`src/vibey/infrastructure/gh/forge_snapshot.py:142`, `:152`, `:153`, `:170`).
 - The transport has no GraphQL answer: `GhTransport` offers `run`, `json`, `probe`, `survey`,
   "each ... the extraction of a runner that exists today"
-  (`src/vibey_tools/gh/vibey_gh/gh_transport.py:1-17`, `:33-115`;
+  (`src/vibey/infrastructure/gh/gh_transport.py:1-17`, `:33-115`;
   `vibey_gh/interfaces/gh_transport_interface.py:27-100`).
 - GraphQL is already walked by hand, once per capability: `flatten.py`'s review-thread walk
   builds its own query, `--raw-field` variables, `errors` handling, `hasNextPage`/`endCursor`
-  endings and a page bound (`src/vibey_tools/gh/vibey_gh/flatten.py:127-132`, `:152-168`,
+  endings and a page bound (`src/vibey/infrastructure/gh/flatten.py:127-132`, `:152-168`,
   `:610-754`), and `github_state.upsert_comment` builds a mutation by hand
-  (`src/vibey_tools/gh/vibey_gh/github_state.py:117-131`). A third and fourth copy for
+  (`src/vibey/infrastructure/gh/github_state.py:117-131`). A third and fourth copy for
   Discussions and Projects is what the issue forbids.
 
 Ratified law: 8.b, every surface speaks one vibey-owned protocol, "Nothing in vibey's core ever
-couples to a platform's native dialect" (`src/vibey_tools/gh/docs/doctrines.md:168-177`), and a
+couples to a platform's native dialect" (`docs/governance/doctrines.md:168-177`), and a
 declared GitHub relays through the sovereign Forgejo (`doctrines.md:138`, `:179-186`); 10.e, the
 family's one implementation, never a second (`doctrines.md:417`); 10.f, a walk that stopped
 early is unknown, never complete (`doctrines.md:419`); 9.b (`doctrines.md:349`). GraphQL is
@@ -36,17 +36,17 @@ The lane writes exactly one file, the draft ADR at the absolute path
 
 Before writing, read every file:line below in the integration clone (your working directory)
 and cite only lines you read; where a line has moved, cite where the text is now:
-`src/vibey_tools/gh/vibey_gh/gh_transport.py:1-17`, `:33-47`, `:94-115`;
-`src/vibey_tools/gh/vibey_gh/interfaces/gh_transport_interface.py:27-100`;
-`src/vibey_tools/gh/vibey_gh/interfaces/forge_transport_interface.py:26-42`;
-`src/vibey_tools/gh/vibey_gh/interfaces/forge_adapter_interface.py:37-123` (the forge-neutral
-verbs; none is GraphQL); `src/vibey_tools/gh/vibey_gh/flatten.py:127-132`, `:152-168`, `:610-754`
+`src/vibey/infrastructure/gh/gh_transport.py:1-17`, `:33-47`, `:94-115`;
+`src/vibey/infrastructure/gh/interfaces/gh_transport_interface.py:27-100`;
+`src/vibey/infrastructure/gh/interfaces/forge_transport_interface.py:26-42`;
+`src/vibey/infrastructure/gh/interfaces/forge_adapter_interface.py:37-123` (the forge-neutral
+verbs; none is GraphQL); `src/vibey/infrastructure/gh/flatten.py:127-132`, `:152-168`, `:610-754`
 (in particular `:660-662` `--raw-field`, `:691-695` `errors`, `:727-742` the two page endings);
-`src/vibey_tools/gh/vibey_gh/github_state.py:117-131`;
-`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:142`, `:152-153`, `:170`, `:200-207` (the
-GitHub reader); `src/vibey_tools/gh/docs/forge-snapshot.md:284`, `:294-295`, `:312`;
-`src/vibey_tools/gh/docs/adr/0001-forge-neutral-nouns.md` and
-`src/vibey_tools/gh/docs/adr/0002-forgejo-is-the-sovereign-default-forge.md`; the doctrine
+`src/vibey/infrastructure/gh/github_state.py:117-131`;
+`src/vibey/infrastructure/gh/forge_snapshot.py:142`, `:152-153`, `:170`, `:200-207` (the
+GitHub reader); `docs/gh/forge-snapshot.md:284`, `:294-295`, `:312`;
+`docs/architecture/decisions/gh/0001-forge-neutral-nouns.md` and
+`docs/architecture/decisions/gh/0002-forgejo-is-the-sovereign-default-forge.md`; the doctrine
 lines above; and `STORM/issue-audit/updates/145.md`.
 Also read `STORM/specs/fakes-tenant-gh-1.md` (its
 `ScriptedGhTransport`, the fake every GraphQL test will use).

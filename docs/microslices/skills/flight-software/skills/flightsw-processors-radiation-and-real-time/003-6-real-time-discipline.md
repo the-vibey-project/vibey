@@ -1,7 +1,7 @@
 ---
 id: skill-6-real-time-discipline-67ad62c7a8
 purpose: 6 real time discipline
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-processors-radiation-and-real-time/SKILL.md
+source: plugins/flight-software/skills/flightsw-processors-radiation-and-real-time/SKILL.md
 requires: ["skill-5-radiation-effects-in-software-terms-305dc6a1b1"]
 links: ["skill-7-rtos-1e63e15db9"]
 ---

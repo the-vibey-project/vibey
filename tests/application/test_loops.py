@@ -3,18 +3,18 @@
 alone: which loop each engine sits in, the model and what chooses it at every effort, the
 by-effort order, and the ladder."""
 
-from vibey.application.dto import EffortChoice, EngineContext
-from vibey.application.interfaces.loops import LoopCatalogInterface
-from vibey.application.loops import LOOP_CATALOG, LoopCatalog
-from vibey.domain.effort import BUILD_LADDER, BUILD_LADDER_EXHAUSTED, PHASE_BASE_EFFORT, Effort
-from vibey.domain.engine import (
-    RENAMED_ENGINES,
-    EngineDescriptor,
-    EngineId,
-    EngineInvocation,
-    EngineTier,
-    Loop,
-)
+from vibey.application.engine.contracts.effort_choice import EffortChoice
+from vibey.application.engine.contracts.engine_context import EngineContext
+from vibey.application.engine.services.interfaces.loop_catalog_interface import LoopCatalogInterface
+from vibey.application.engine.services.loop_catalog import LoopCatalog
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_invocation import EngineInvocation
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.services.effort_support import EffortSupport
+from vibey.domain.engine.services.engine import Engine
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 
 
 def _descriptor(
@@ -66,7 +66,7 @@ def _every(argv: tuple[str, ...], *, notes: str = "") -> dict[Effort, EngineInvo
 
 
 def test_the_shared_catalog_satisfies_its_interface() -> None:
-    assert isinstance(LOOP_CATALOG, LoopCatalogInterface)
+    assert isinstance(LoopCatalog.loop_catalog(), LoopCatalogInterface)
 
 
 def test_the_sovereign_default_comes_first_and_each_engine_sits_in_its_tiers_loop() -> None:
@@ -75,18 +75,18 @@ def test_the_sovereign_default_comes_first_and_each_engine_sits_in_its_tiers_loo
 
     report = LoopCatalog().report([_context(paid), _context(local)])
 
-    sovereign, paidloop = report.loops
-    assert (sovereign.loop, sovereign.tier, sovereign.default, sovereign.declared_only) == (
-        Loop.SOVEREIGN,
-        EngineTier.LOCAL,
+    paidloop, sovereign = report.loops
+    assert (paidloop.loop, paidloop.tier, paidloop.default, paidloop.declared_only) == (
+        Loop.PAIDLOOP,
+        EngineTier.PAID,
         True,
         False,
     )
-    assert (paidloop.loop, paidloop.tier, paidloop.default, paidloop.declared_only) == (
-        Loop.PAID,
-        EngineTier.PAID,
+    assert (sovereign.loop, sovereign.tier, sovereign.default, sovereign.declared_only) == (
+        Loop.SOVEREIGNLOOP,
+        EngineTier.LOCAL,
         False,
-        True,
+        False,
     )
     assert [e.descriptor.engine_id for e in sovereign.engines] == [EngineId.QWENLOOP]
     assert [e.descriptor.engine_id for e in paidloop.engines] == [EngineId.CLAUDELOOP]
@@ -96,11 +96,11 @@ def test_the_report_names_the_efforts_the_default_loop_the_paid_default_and_the_
     report = LoopCatalog().report([])
 
     assert report.efforts == tuple(Effort)
-    assert report.default_loop is Loop.SOVEREIGN
+    assert report.default_loop is Loop.PAIDLOOP
     assert report.paid_default_engine is EngineId.CLAUDELOOP
-    assert report.ladder.phase_base == PHASE_BASE_EFFORT
-    assert report.ladder.build_attempts == BUILD_LADDER
-    assert report.ladder.exhausted_after == BUILD_LADDER_EXHAUSTED == 6
+    assert report.ladder.phase_base == EffortSupport.PHASE_BASE_EFFORT
+    assert report.ladder.build_attempts == EffortSupport.BUILD_LADDER
+    assert report.ladder.exhausted_after == EffortSupport.BUILD_LADDER_EXHAUSTED == 6
     assert report.ladder.rotates_when_effort_rises is True
 
 
@@ -114,7 +114,7 @@ def test_a_repealed_engine_stays_listed_and_nothing_selects_it_by_effort() -> No
     ]
     catalog = LoopCatalog(repealed=frozenset({EngineId.CLAUDELOOP_LOCAL}))
 
-    sovereign = catalog.report([_context(d) for d in engines]).loops[0]
+    sovereign = catalog.report([_context(d) for d in engines]).loops[1]
 
     assert [(e.descriptor.engine_id, e.repealed) for e in sovereign.engines] == [
         (EngineId.CLAUDELOOP_LOCAL, True),
@@ -127,7 +127,7 @@ def test_a_repealed_engine_stays_listed_and_nothing_selects_it_by_effort() -> No
 def test_a_loop_with_no_engines_is_still_listed_with_an_empty_view_per_effort() -> None:
     report = LoopCatalog().report([_context(_descriptor(EngineId.CLAUDELOOP))])
 
-    sovereign = report.loops[0]
+    sovereign = report.loops[1]
     assert sovereign.engines == ()
     assert dict(sovereign.by_effort) == {effort: () for effort in Effort}
 
@@ -148,7 +148,7 @@ def test_the_state_the_resolvers_gave_passes_through_untouched() -> None:
                 )
             ]
         )
-        .loops[0]
+        .loops[1]
         .engines
     )
 
@@ -166,16 +166,16 @@ def test_an_engine_whose_name_changed_meaning_says_what_it_became() -> None:
     """ADR-0064: qwenloop is the Qwen engine now; the gpt-oss engine is gptossloop."""
     local = _descriptor(EngineId.QWENLOOP, tier=EngineTier.LOCAL)
 
-    (engine,) = LoopCatalog().report([_context(local)]).loops[0].engines
+    (engine,) = LoopCatalog().report([_context(local)]).loops[1].engines
 
-    assert engine.notes == (RENAMED_ENGINES[EngineId.QWENLOOP],)
+    assert engine.notes == (Engine.renamed_engines()[EngineId.QWENLOOP],)
     assert "gptossloop" in engine.notes[0]
 
 
 def test_a_model_flag_names_the_model() -> None:
     codex = _descriptor(EngineId.CODEXLOOP, projection=_every(("--model", "gpt-5.5")))
 
-    (engine,) = LoopCatalog().report([_context(codex)]).loops[1].engines
+    (engine,) = LoopCatalog().report([_context(codex)]).loops[0].engines
 
     run = engine.efforts[0]
     assert (run.model, run.chosen_by, run.notes) == ("gpt-5.5", None, "")
@@ -186,7 +186,7 @@ def test_the_model_vibey_chooses_is_used_where_no_flag_names_one() -> None:
         EngineId.QWENLOOP, tier=EngineTier.LOCAL, projection=_every(("--max-turns", "8"))
     )
 
-    (engine,) = LoopCatalog().report([_context(qwen, model="gpt-oss:20b")]).loops[0].engines
+    (engine,) = LoopCatalog().report([_context(qwen, model="gpt-oss:20b")]).loops[1].engines
 
     run = engine.efforts[0]
     assert (run.effort, run.argv, run.achieved, run.model, run.notes) == (
@@ -241,7 +241,7 @@ def test_by_effort_puts_exact_then_higher_then_lower_and_breaks_ties_by_price_th
         _descriptor(EngineId.QWENLOOP, cost_out=1.0, projection=achieving(Effort.STANDARD)),
     ]
 
-    paidloop = LoopCatalog().report([_context(d) for d in engines]).loops[1]
+    paidloop = LoopCatalog().report([_context(d) for d in engines]).loops[0]
 
     assert paidloop.by_effort[Effort.STANDARD] == (
         EffortChoice(EngineId.CLAUDELOOP, None, Effort.STANDARD),
@@ -256,7 +256,7 @@ def test_an_engine_the_canon_repeals_is_reported_as_the_code_says_with_a_note() 
     local = _descriptor(EngineId.CLAUDELOOP_LOCAL, tier=EngineTier.LOCAL)
     catalog = LoopCatalog(repealed=frozenset({EngineId.CLAUDELOOP_LOCAL}))
 
-    (engine,) = catalog.report([_context(local)]).loops[0].engines
+    (engine,) = catalog.report([_context(local)]).loops[1].engines
 
     assert engine.repealed is True
     assert engine.notes == (

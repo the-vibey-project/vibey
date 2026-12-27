@@ -1,7 +1,7 @@
 ---
 id: skill-11-troubleshooting-methodology-97d77938b6
 purpose: 11 troubleshooting methodology
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
 requires: ["skill-10-observability-and-performance-603b4f80c2"]
 links: ["skill-12-containers-and-namespaces-f5fa36b2a7"]
 ---

@@ -5,7 +5,7 @@ docs(skills): the vibey-releasing skill teaches the Article V.4 yank workflow an
 The `vibey-releasing` skill (`.claude/skills/vibey-releasing/SKILL.md`) predates two changes
 (`issue-audit/gaps.md` M3, lines 639-642):
 - `:187-189` says a ratified canon change requires every prior release to be yanked
-  (Article V.4, `src/vibey_tools/gh/docs/constitution.md`) but names no mechanism. After
+  (Article V.4, `docs/governance/constitution.md`) but names no mechanism. After
   `gap-release-yank-workflow-2`, `.github/workflows/release.yml` runs
   `vibey-gh report-superseded … --governance-since … --checklist-out yank.md` after every
   publish (jobs `superseded-testpypi` and `superseded-pypi`) and, for a range that carries a
@@ -25,13 +25,13 @@ The same text lives in `.agents/skills/vibey-releasing/SKILL.md`,
    - V4. `old` (three lines, copied from `:187-189`):
      ```
      A ratified change to the doctrine canon is also a release event: Article V.4 of
-     the constitution (`src/vibey_tools/gh/docs/constitution.md`) requires every prior
+     the constitution (`docs/governance/constitution.md`) requires every prior
      release to be yanked. See the `vibey-architecture` skill.
      ```
      `new`:
      ```
      A ratified change to the doctrine canon is also a release event: Article V.4 of
-     the constitution (`src/vibey_tools/gh/docs/constitution.md`) requires every prior
+     the constitution (`docs/governance/constitution.md`) requires every prior
      release to be yanked. After each publish, `release.yml`'s `superseded-testpypi`
      (on `develop`) and `superseded-pypi` (on `main`) jobs run
      `vibey-gh report-superseded --governance-since <the previous head> --checklist-out yank.md`.

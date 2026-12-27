@@ -1,7 +1,7 @@
 ---
 id: skill-4-nash-equilibrium-b13656c708
 purpose: 4 nash equilibrium
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
+source: plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
 requires: ["skill-3-dominance-e50d2256fa"]
 links: ["skill-5-the-classic-games-6c4d30e2ca"]
 ---

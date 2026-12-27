@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-18fbc49110
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
 requires: ["skill-18-books-c523e824dc"]
 links: ["skill-20-method-49a09fe19f"]
 ---

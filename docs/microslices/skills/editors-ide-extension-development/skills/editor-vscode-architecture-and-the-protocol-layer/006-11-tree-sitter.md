@@ -1,7 +1,7 @@
 ---
 id: skill-11-tree-sitter-875860f7df
 purpose: 11 tree sitter
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
 requires: ["skill-10-dap-3e74b8b457"]
 links: []
 ---

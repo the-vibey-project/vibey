@@ -1,7 +1,7 @@
 ---
 id: skill-5-5-voice-video-and-real-time-the-webrtc-layer-you-inherit-fundamentals-stable-6b873310b7
 purpose: 5 5 voice video and real time the webrtc layer you inherit fundamentals stable
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-5-the-unglamorous-80-b86b84f9aa"]
 links: ["skill-6-libraries-and-starting-points-all-actively-maintained-as-of-2026-c6f821b674"]
 ---

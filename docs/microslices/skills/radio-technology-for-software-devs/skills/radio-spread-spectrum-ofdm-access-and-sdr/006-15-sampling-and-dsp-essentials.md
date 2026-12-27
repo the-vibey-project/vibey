@@ -1,7 +1,7 @@
 ---
 id: skill-15-sampling-and-dsp-essentials-c59f03228b
 purpose: 15 sampling and dsp essentials
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
 requires: ["skill-14-sdr-and-iq-sampling-6577dfeb0e"]
 links: ["skill-16-sdr-toolchain-9ce2b4f6ae"]
 ---

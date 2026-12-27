@@ -1,7 +1,7 @@
 ---
 id: skill-7-reaction-classes-84fb678694
 purpose: 7 reaction classes
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
 requires: ["skill-6-mechanisms-31cd0a672d"]
 links: ["skill-8-aromaticity-ecadd972ac"]
 ---

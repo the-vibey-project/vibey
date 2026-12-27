@@ -1,7 +1,7 @@
 ---
 id: skill-18-books-and-tools-ed79645aac
 purpose: 18 books and tools
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-reference/SKILL.md
+source: plugins/geospatial-software/skills/gis-reference/SKILL.md
 requires: ["skill-17-numbers-71efa8cf31"]
 links: ["skill-19-quick-reference-8a8f7dff43"]
 ---

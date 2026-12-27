@@ -1,7 +1,7 @@
 ---
 id: skill-3-quantum-field-theory-dbc5ffc09a
 purpose: 3 quantum field theory
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
+source: plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
 requires: ["skill-2-solved-systems-and-structure-1c9821f41d"]
 links: []
 ---

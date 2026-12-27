@@ -7,7 +7,7 @@ ADR-0046 lane L18g (slug `loops-chart-sovereignloop-names`).
 Draft ADR-0046's *Migration* table (`specs/ADR-two-loops.md`): the chart's
 `ollama.qwenloopFeature`, `worker.provider=qwenloop` and `worker.engines=qwenloop` become
 `ollama.sovereignloopFeature` and `sovereignloop`, the old ones "honoured when the new key is
-unset", through all of 3.x. 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) keeps the chart
+unset", through all of 3.x. 12.c (`docs/governance/doctrines.md:455`) keeps the chart
 declared and never less configurable.
 
 At integration `d3b4a388`:

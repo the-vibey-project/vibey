@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-35225fa05c
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-what-the-field-establishes-power-the-state-and-theory/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-what-the-field-establishes-power-the-state-and-theory/SKILL.md
 requires: []
 links: ["skill-1-what-political-science-can-and-cannot-establish-a91c7f755b"]
 ---

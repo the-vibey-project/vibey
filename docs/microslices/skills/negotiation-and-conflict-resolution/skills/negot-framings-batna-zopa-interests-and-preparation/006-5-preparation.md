@@ -1,7 +1,7 @@
 ---
 id: skill-5-preparation-13574de791
 purpose: 5 preparation
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
 requires: ["skill-4-interests-positions-and-issues-3703017c33"]
 links: []
 ---

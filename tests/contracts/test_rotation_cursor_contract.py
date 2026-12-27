@@ -2,39 +2,36 @@
 """Contract test: FakeRotationCursorRepository behaves like
 PostgresRotationCursorRepository for the same inputs.
 
-Parametrized over [fake, postgres] so a broken fake that silently
+Parametrized over [memory, postgres] so a broken fake that silently
 diverges from the real implementation breaks this test instead of
 letting a false-green propagate through every faked-mode test.
 """
 
 from uuid import UUID
 
-import asyncpg
 import pytest
+import pytest_asyncio
 
+from tests.contracts.conftest import NewProject
 from tests.fakes import FakeRotationCursorRepository
-from vibey.application.dto import RotationCursor
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from tests.infrastructure.db.migrated_database import MigratedDatabase
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 
-@pytest.fixture()
-def fake_repo() -> FakeRotationCursorRepository:
-    return FakeRotationCursorRepository()
+@pytest.fixture
+def repo(database: MigratedDatabase | None) -> object:
+    if database is None:
+        return FakeRotationCursorRepository()
+    return PostgresRotationCursorRepository(database)
 
 
-@pytest.fixture()
-def pg_repo(migrated_pool: asyncpg.Pool) -> PostgresRotationCursorRepository:
-    return PostgresRotationCursorRepository(migrated_pool)
-
-
-@pytest.fixture(params=["fake", "postgres"])
-def repo(
-    request: pytest.FixtureRequest,
-    fake_repo: FakeRotationCursorRepository,
-    pg_repo: PostgresRotationCursorRepository,
-) -> object:
-    return fake_repo if request.param == "fake" else pg_repo
+@pytest_asyncio.fixture
+async def project_id(new_project: NewProject) -> UUID:
+    return await new_project()
 
 
 async def test_get_returns_none_initially(repo: object, project_id: UUID) -> None:

@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-it-actually-is-2c978e9cfb
 purpose: 1 what it actually is
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-paypal/SKILL.md
+source: plugins/money-on-the-internet/skills/money-paypal/SKILL.md
 requires: []
 links: ["skill-2-using-it-3a38ccd9b5"]
 ---

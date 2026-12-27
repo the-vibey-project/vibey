@@ -1,7 +1,7 @@
 ---
 id: skill-17-numbers-7486a122f7
 purpose: 17 numbers
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-reference/SKILL.md
+source: plugins/electrical-engineering/skills/ee-reference/SKILL.md
 requires: ["skill-16-anti-patterns-b8125847db"]
 links: ["skill-18-books-cde493c143"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-small-groups-facilitation-and-questioning-d67ddd5c63
 purpose: 16 small groups facilitation and questioning
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
 requires: ["skill-the-framing-for-part-iv-6f9a37cf4d"]
 links: ["skill-17-discipleship-the-discipleship-process-and-spiritual-disciplines-53a2ab1c5d"]
 ---

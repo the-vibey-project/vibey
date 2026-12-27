@@ -1,7 +1,7 @@
 ---
 id: skill-13-testing-and-debugging-dsp-71e8245439
 purpose: 13 testing and debugging dsp
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-implementation-tools-and-testing/SKILL.md
+source: plugins/signal-processing/skills/dsp-implementation-tools-and-testing/SKILL.md
 requires: ["skill-12-tools-1df57576ad"]
 links: ["skill-14-sensors-and-physical-signals-c188047cd9"]
 ---

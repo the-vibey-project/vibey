@@ -1,7 +1,7 @@
 ---
 id: skill-3-file-formats-and-what-each-one-loses-5c85d515ca
 purpose: 3 file formats and what each one loses
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
 requires: ["skill-2-kernels-12a8cd9ef7"]
 links: ["skill-4-code-cad-and-scripting-a3254bd0fb"]
 ---

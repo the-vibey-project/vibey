@@ -1,7 +1,7 @@
 ---
 id: skill-refactoring-and-evolution-63da9eabd9
 purpose: refactoring and evolution
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-quality-metrics-and-anti-patterns-f2e46a0ea3"]
 links: ["skill-benchmarks-that-should-change-your-approach-4b199a0b89"]
 ---

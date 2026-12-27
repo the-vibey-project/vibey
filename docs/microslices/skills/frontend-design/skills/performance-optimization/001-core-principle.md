@@ -1,7 +1,7 @@
 ---
 id: skill-core-principle-3f97d4b15f
 purpose: core principle
-source: src/vibey_tools/skills/plugins/frontend-design/skills/performance-optimization/SKILL.md
+source: plugins/frontend-design/skills/performance-optimization/SKILL.md
 requires: []
 links: ["skill-python-performance-059ab084a9"]
 ---

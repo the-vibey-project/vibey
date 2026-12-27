@@ -1,7 +1,7 @@
 ---
 id: skill-16-voter-behaviour-a48453636e
 purpose: 16 voter behaviour
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
 requires: ["skill-15-parties-and-party-systems-a90e910e1c"]
 links: ["skill-17-public-opinion-and-measurement-a25347c0b0"]
 ---

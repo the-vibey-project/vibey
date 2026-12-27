@@ -1,7 +1,7 @@
 ---
 id: skill-mlflow-production-patterns-be157f33f1
 purpose: mlflow production patterns
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-feature-stores-012d8cc2ed"]
 links: ["skill-ml-modeling-best-practices-0d85ee4a54"]
 ---

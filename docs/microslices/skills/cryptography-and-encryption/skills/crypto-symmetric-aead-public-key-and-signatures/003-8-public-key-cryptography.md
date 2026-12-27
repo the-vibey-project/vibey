@@ -1,7 +1,7 @@
 ---
 id: skill-8-public-key-cryptography-65e7e246a3
 purpose: 8 public key cryptography
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-symmetric-aead-public-key-and-signatures/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-symmetric-aead-public-key-and-signatures/SKILL.md
 requires: ["skill-7-aead-af3e1a31c4"]
 links: ["skill-9-key-exchange-and-forward-secrecy-dc113217e0"]
 ---

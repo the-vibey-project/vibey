@@ -4,17 +4,17 @@ refactor(gh): the fit journal becomes a declared class — one writer and one re
 ## Why
 Issue #134 (rewrite: `issue-audit/updates/134.md`, "Proposed child issues" 4: "keep a rolling series
 in the fit journal"). The fit journal is the JSONL file at `$VIBEY_GH_FIT_JOURNAL`, else
-`~/.local/state/vibey-gh/fit.jsonl` (`src/vibey_tools/gh/vibey_gh/fitloop.py:64-65`, `:173-178`).
+`~/.local/state/vibey-gh/fit.jsonl` (`src/vibey/infrastructure/gh/fitloop.py:64-65`, `:173-178`).
 Today its only writer is a private method of `FitLoop` (`FitLoop._write`, `fitloop.py:294-304`) and
 its only reader is `recorded_observations` (`:74-110`), which reads one kind (`observation`). The
 hardware series (`roadmap-134-hardware-series-p3`) must append and read back its own kind,
-`hardware_sample`. Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`) forbids a second
+`hardware_sample`. Sub-doctrine 10.e (`docs/governance/doctrines.md:417`) forbids a second
 writer of the same file: the capability gap is closed by teaching ours, so the write moves, whole,
 into a class both callers use. 9.b (`doctrines.md:349`): that class has an interface beside it and
 an in-memory fake from the first day. 7.c (`doctrines.md:82-91`): the journal stays append-only;
 nothing here rewrites a line.
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **`FitJournal`** in `vibey_gh/fitloop.py`, inserted directly before `class FitLoop` (after
@@ -139,10 +139,10 @@ Append to `test/test_fakes.py`:
   kind, with and without `last`, and `last=0` is `[]`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_fitloop.py test/test_fit.py test/test_operation_estimate.py test/test_fakes.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_fitloop.py test/test_fit.py test/test_operation_estimate.py test/test_fakes.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

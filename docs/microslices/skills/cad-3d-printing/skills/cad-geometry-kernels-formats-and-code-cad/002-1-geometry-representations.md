@@ -1,7 +1,7 @@
 ---
 id: skill-1-geometry-representations-5ccb3c3ff3
 purpose: 1 geometry representations
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
 requires: ["skill-0-routing-8fb9182b3c"]
 links: ["skill-2-kernels-12a8cd9ef7"]
 ---

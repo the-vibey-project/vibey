@@ -1,7 +1,7 @@
 ---
 id: skill-4-clinical-ml-technicals-ae0529a008
 purpose: 4 clinical ml technicals
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-clinical-data-ml-and-bioinformatics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-clinical-data-ml-and-bioinformatics/SKILL.md
 requires: ["skill-3-clinical-data-structures-b716fe480d"]
 links: ["skill-5-bioinformatics-5e53cd6565"]
 ---

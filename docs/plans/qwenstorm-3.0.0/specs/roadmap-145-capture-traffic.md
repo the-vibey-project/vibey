@@ -6,9 +6,9 @@ Issue #145 (rewrite: `issue-audit/updates/145.md`, "Proposed child issues" 6, an
 "insights (traffic, clones and referrers, a rolling 14-day window, so it must be captured on a
 schedule or it is lost)") asks for a `traffic` class. Today it is excluded:
 `("traffic", "Traffic views are a rolling fourteen-day window.")`
-(`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:167` at integration `4317cff6`). Every day
+(`src/vibey/infrastructure/gh/forge_snapshot.py:167` at integration `4317cff6`). Every day
 not captured is gone for good, which is the gap 7.c names: "What the ledger does not hold is a
-gap to be closed" (`src/vibey_tools/gh/docs/doctrines.md:82-91`). Traffic is a GitHub-only
+gap to be closed" (`docs/governance/doctrines.md:82-91`). Traffic is a GitHub-only
 surface (a declared paid relay under 8.b, `doctrines.md:138`, `:179-186`), so only
 `GithubForgeReader` serves it; any other reader answers "could not look" for it.
 
@@ -22,7 +22,7 @@ capture as a workflow belongs to the template design of the gaps.md §L8 lane an
 host-specific code: the suite runs unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
 
 ## Required behaviour
-All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise. This lane runs
+All in `src/vibey/infrastructure/gh/forge_snapshot.py` unless named otherwise. This lane runs
 after `roadmap-145-capture-rules`; anchors are text.
 1. `CLASSES`: replace `)\n\nEXCLUDED: tuple[tuple[str, str], ...] = (` with
    ```python
@@ -79,7 +79,7 @@ after `roadmap-145-capture-rules`; anchors are text.
    ```
    Native ids: `views`, `clones`, `referrer:<referrer>`, `path:<path>`. A window that moved is
    a new record of that id; one that did not is `unchanged`.
-5. `src/vibey_tools/gh/docs/forge-snapshot.md` (rows only; the schema-document test
+5. `docs/gh/forge-snapshot.md` (rows only; the schema-document test
    `test/test_forge_snapshot.py:1143-1153` owns them):
    - replace `\n\nA few things about GitHub that the files keep rather than hide:` with a newline,
      this row, and the same text:
@@ -89,9 +89,9 @@ after `roadmap-145-capture-rules`; anchors are text.
    - delete the row `| `traffic` | A rolling fourteen-day window the forge discards. |`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 1-4).
-- `src/vibey_tools/gh/docs/forge-snapshot.md` (behaviour 5, two rows only).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py` — fixture edits, then append the tests.
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 1-4).
+- `docs/gh/forge-snapshot.md` (behaviour 5, two rows only).
+- `tests/infrastructure/gh/test_forge_snapshot.py` — fixture edits, then append the tests.
   Use `edit_file`; each anchor is unique:
   1. `World` fields: directly above `\n    @classmethod\n    def seeded(cls, per_page: int = 100) -> World:` insert
      `    traffic: dict[str, Any] = field(default_factory=dict)`.
@@ -127,7 +127,7 @@ after `roadmap-145-capture-rules`; anchors are text.
      `    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")` with
      `        "traffic": (4, 0, 4),\n    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")`.
   Change no other existing test.
-- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey_tools/gh`.
+- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey/infrastructure/gh`.
 
 ## Acceptance criteria
 - [ ] `traffic` is a captured class, gone from `EXCLUDED`, and in the docs table.
@@ -137,12 +137,12 @@ after `roadmap-145-capture-rules`; anchors are text.
 - [ ] A 403 on any of the four answers, and a popular listing of the wrong shape, are
       `could-not-look` with the exact message, and nothing is written.
 - [ ] `vibey-gh forge-snapshot --classes traffic` captures traffic alone and exits 0.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
+Append to `tests/infrastructure/gh/test_forge_snapshot.py`:
 - `test_traffic_is_captured_as_views_clones_referrers_and_paths` — `capture(classes=["traffic"])`:
   native ids `["views", "clones", "referrer:github.com", "path:/acme/widgets"]`, payloads
   `[world.traffic["views"], world.traffic["clones"], world.traffic["referrers"][0],
@@ -167,7 +167,7 @@ Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

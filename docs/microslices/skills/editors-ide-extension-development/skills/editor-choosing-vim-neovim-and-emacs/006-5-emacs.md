@@ -1,7 +1,7 @@
 ---
 id: skill-5-emacs-2eeefb2f8f
 purpose: 5 emacs
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
 requires: ["skill-4-configuring-vim-and-neovim-8cb86ecfc9"]
 links: []
 ---

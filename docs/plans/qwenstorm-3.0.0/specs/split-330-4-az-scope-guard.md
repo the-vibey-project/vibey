@@ -3,7 +3,7 @@
 feat(azure): the az adapter refuses a target scope for another provider
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137`) makes self-hosted OpenStack the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137`) makes self-hosted OpenStack the
 cloud default and Azure declared-only, and ADR-0042
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:58-64`)
 makes every target scope carry its provider. `AzCliClientAdapter`

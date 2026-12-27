@@ -1,7 +1,7 @@
 ---
 id: skill-authentication-bac6dacddc
 purpose: authentication
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-state-management-581ec0a9f1"]
 links: ["skill-typescript-patterns-3bcffc072b"]
 ---

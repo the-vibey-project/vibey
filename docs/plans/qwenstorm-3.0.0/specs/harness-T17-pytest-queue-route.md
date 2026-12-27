@@ -6,7 +6,7 @@ Draft ADR-0045 §10. With `vibey_harness_route = queue`, a plain `uv run pytest 
 from its own argv and working directory, puts it on the harness, prints the answer and exits with
 its code; pytest itself runs nothing in the requester. That is how a storm lane's model, a reviewer,
 or `build.verify` in a vibey worktree reaches the queue **without knowing** (8.e, ratified,
-`src/vibey_tools/gh/docs/doctrines.md:274-276`: "a storm lane … put[s] [its] run on the queue").
+`docs/governance/doctrines.md:274-276`: "a storm lane … put[s] [its] run on the queue").
 
 The plugin short-circuits in `pytest_cmdline_main` with `tryfirst=True` (harness-T07), so no
 conftest's `pytest_configure` runs in the requester, and nothing is set up for a run answered from

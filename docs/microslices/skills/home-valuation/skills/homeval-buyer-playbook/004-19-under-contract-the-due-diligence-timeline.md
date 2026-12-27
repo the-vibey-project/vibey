@@ -1,7 +1,7 @@
 ---
 id: skill-19-under-contract-the-due-diligence-timeline-7a1dd26ae0
 purpose: 19 under contract the due diligence timeline
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
 requires: ["skill-18-value-the-target-and-build-the-offer-8d2662ece0"]
 links: ["skill-20-decision-rules-for-common-buyer-situations-162aceda78"]
 ---

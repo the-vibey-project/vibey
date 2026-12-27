@@ -1,7 +1,7 @@
 ---
 id: skill-14-desert-adda0f813d
 purpose: 14 desert
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
+source: plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
 requires: ["skill-13-cold-environments-e9d61d0dd2"]
 links: ["skill-15-tropical-b5c1521f0f"]
 ---

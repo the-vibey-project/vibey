@@ -1,7 +1,7 @@
 ---
 id: skill-10-cutting-and-layout-cd69f76271
 purpose: 10 cutting and layout
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
 requires: ["skill-9-pattern-drafting-and-ease-f64c04987e"]
 links: ["skill-11-seams-and-stitches-47b7011003"]
 ---

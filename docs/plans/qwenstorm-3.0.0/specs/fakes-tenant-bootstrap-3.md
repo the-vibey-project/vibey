@@ -69,7 +69,7 @@ of R04's `vibey_bootstrap.amqp.memory.InMemoryAmqpClient`, which ships in the pa
   - `test_event_hub_enforces_batch_limit`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/bootstrap && pytest test/ --cov=vibey_bootstrap --cov-report=term
+    cd src/vibey/infrastructure/bootstrap && pytest test/ --cov=vibey_bootstrap --cov-report=term
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

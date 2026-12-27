@@ -1,7 +1,7 @@
 ---
 id: skill-model-selection-d0917f5661
 purpose: model selection
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: []
 links: ["skill-requirements-engineering-in-the-sdlc-f1b5518a27"]
 ---

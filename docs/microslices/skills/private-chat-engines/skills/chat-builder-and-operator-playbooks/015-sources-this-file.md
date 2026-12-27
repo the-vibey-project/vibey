@@ -1,7 +1,7 @@
 ---
 id: skill-sources-this-file-89cba2beb3
 purpose: sources this file
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-12-the-signalgate-lesson-generalised-b2e61a8654"]
 links: []
 ---

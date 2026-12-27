@@ -54,7 +54,7 @@ a file: it is rendered into the incoming engine's seed prompt
 wind-down ([ADR-0007](0007-rotate-at-boundaries.md)).
 
 Skills are not copied into the worktree. The in-tree `vibey-skills` marketplace
-(`src/vibey_tools/skills`, formerly `vibe-engineering-skills`) is reached as a
+(`src/vibey/infrastructure/skills`, formerly `vibe-engineering-skills`) is reached as a
 separate process: when a project enables `skills_context` at `vibey new`, it
 compiles a bounded packet per implement job and, in `inject` mode, appends it to the
 engine's prompt ([ADR-0031](0031-skills-context-packets-over-a-process-boundary.md)).

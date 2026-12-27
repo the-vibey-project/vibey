@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-9dc5577ce1
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-development-reference/SKILL.md
+source: plugins/video-game-development/skills/game-development-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-d746dd890f"]
 links: ["skill-19-quick-reference-f4b6eaff7e"]
 ---

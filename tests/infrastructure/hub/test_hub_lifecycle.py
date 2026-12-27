@@ -12,25 +12,23 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
-from vibey.domain.errors import (
-    LifecycleConflict,
-    LifecycleFailed,
-    LifecycleInvalid,
-    LifecycleUnavailable,
+from vibey.application.engine.services.interfaces.project_lifecycle_interface import (
+    ProjectLifecycleInterface,
 )
-from vibey.infrastructure.hub.interfaces.lifecycle_interface import (
+from vibey.domain.engine.models.lifecycle_conflict import LifecycleConflict
+from vibey.domain.engine.models.lifecycle_failed import LifecycleFailed
+from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.lifecycle_unavailable import LifecycleUnavailable
+from vibey.infrastructure.engine.controllers.cli_project_lifecycle import CliProjectLifecycle
+from vibey.infrastructure.engine.controllers.git_project_folders import GitProjectFolders
+from vibey.infrastructure.engine.controllers.lifecycle import Lifecycle
+from vibey.infrastructure.engine.controllers.subprocess_vibey_runner import SubprocessVibeyRunner
+from vibey.infrastructure.engine.models.hub_command_result import HubCommandResult
+from vibey.infrastructure.engine.services.interfaces.project_folders_interface import (
     ProjectFoldersInterface,
-    VibeyCommandRunnerInterface,
 )
-from vibey.infrastructure.hub.lifecycle import (
-    COMMAND_SECONDS,
-    SHOWN_CHARS,
-    CliProjectLifecycle,
-    CommandResult,
-    GitProjectFolders,
-    SubprocessVibeyRunner,
-    refusal,
+from vibey.infrastructure.engine.services.interfaces.vibey_command_runner_interface import (
+    VibeyCommandRunnerInterface,
 )
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
@@ -40,13 +38,13 @@ CREATED = json.dumps({"project_id": str(PID), "name": "greeter", "outcome": "des
 class Runner:
     """Records every command line and answers each by its first word."""
 
-    def __init__(self, **answers: CommandResult) -> None:
+    def __init__(self, **answers: HubCommandResult) -> None:
         self.answers = answers
         self.calls: list[list[str]] = []
 
-    def run(self, args: Sequence[str]) -> CommandResult:
+    def run(self, args: Sequence[str]) -> HubCommandResult:
         self.calls.append(list(args))
-        return self.answers.get(args[0], CommandResult(0, "", ""))
+        return self.answers.get(args[0], HubCommandResult(0, "", ""))
 
 
 class Folders:
@@ -75,7 +73,7 @@ def test_the_adapters_meet_their_declared_seams() -> None:
 
 
 async def test_a_project_is_made_in_its_own_folder_then_created_and_given_a_worker() -> None:
-    runner, folders = Runner(new=CommandResult(0, CREATED, "")), Folders()
+    runner, folders = Runner(new=HubCommandResult(0, CREATED, "")), Folders()
     document = await _lifecycle(runner, folders).create("greeter", "a greeting page")
 
     assert document["project_id"] == str(PID)
@@ -95,13 +93,13 @@ async def test_a_project_is_made_in_its_own_folder_then_created_and_given_a_work
 
 
 async def test_with_no_intake_none_is_passed() -> None:
-    runner = Runner(new=CommandResult(0, CREATED, ""))
+    runner = Runner(new=HubCommandResult(0, CREATED, ""))
     await _lifecycle(runner).create("greeter", "")
     assert "--intake" not in runner.calls[0]
 
 
 async def test_a_reply_without_a_project_id_starts_no_worker() -> None:
-    runner = Runner(new=CommandResult(0, json.dumps({"name": "greeter"}), ""))
+    runner = Runner(new=HubCommandResult(0, json.dumps({"name": "greeter"}), ""))
     await _lifecycle(runner).create("greeter", "")
     assert [call[0] for call in runner.calls] == ["new"]
 
@@ -133,21 +131,21 @@ async def test_a_folder_that_cannot_be_made_is_a_failure_in_the_hosts_words() ->
 async def test_a_creation_reply_that_is_not_a_json_object_is_a_failure(
     stdout: str, said: str
 ) -> None:
-    runner = Runner(new=CommandResult(0, stdout, ""))
+    runner = Runner(new=HubCommandResult(0, stdout, ""))
     with pytest.raises(LifecycleFailed, match=said):
         await _lifecycle(runner).create("greeter", "")
 
 
 async def test_a_failed_creation_reads_as_the_commands_own_refusal() -> None:
-    runner = Runner(new=CommandResult(3, "", "checkout /x is held by live project p"))
+    runner = Runner(new=HubCommandResult(3, "", "checkout /x is held by live project p"))
     with pytest.raises(LifecycleConflict):
         await _lifecycle(runner).create("greeter", "")
 
 
 async def test_start_and_pause_run_exactly_the_scoped_commands() -> None:
     runner = Runner(
-        retry=CommandResult(0, "worker started (pid 7)\n", ""),
-        recover=CommandResult(0, "stopped\n", ""),
+        retry=HubCommandResult(0, "worker started (pid 7)\n", ""),
+        recover=HubCommandResult(0, "stopped\n", ""),
     )
     lifecycle = _lifecycle(runner)
     assert await lifecycle.start_work(PID) == {"message": "worker started (pid 7)"}
@@ -160,14 +158,14 @@ async def test_start_and_pause_run_exactly_the_scoped_commands() -> None:
 
 async def test_a_pause_a_shared_worker_blocks_says_why_in_the_commands_words() -> None:
     said = "left running, because it serves more than this project:\n--include-shared"
-    runner = Runner(recover=CommandResult(1, said, ""))
+    runner = Runner(recover=HubCommandResult(1, said, ""))
     with pytest.raises(LifecycleConflict, match="--include-shared"):
         await _lifecycle(runner).pause_work(PID)
 
 
 async def test_an_unwind_is_recorded_under_the_caller_and_may_be_a_dry_run() -> None:
     document = {"project_id": str(PID), "dry_run": True}
-    runner = Runner(abandon=CommandResult(0, json.dumps(document), ""))
+    runner = Runner(abandon=HubCommandResult(0, json.dumps(document), ""))
     lifecycle = _lifecycle(runner)
     assert await lifecycle.abandon(PID, "not needed", by="device:phone", dry_run=True) == document
     await lifecycle.abandon(PID, "not needed", by="device:phone", dry_run=False)
@@ -178,23 +176,26 @@ async def test_an_unwind_is_recorded_under_the_caller_and_may_be_a_dry_run() -> 
 @pytest.mark.parametrize(
     ("result", "kind"),
     [
-        (CommandResult(75, "", "the Sabbath rests this"), LifecycleUnavailable),
-        (CommandResult(3, "held by live project", ""), LifecycleConflict),
-        (CommandResult(1, "left running", ""), LifecycleConflict),
-        (CommandResult(2, "", "bad option"), LifecycleInvalid),
-        (CommandResult(127, "", "vibey could not be run"), LifecycleFailed),
-        (CommandResult(9, "", ""), LifecycleFailed),
+        (HubCommandResult(75, "", "the Sabbath rests this"), LifecycleUnavailable),
+        (HubCommandResult(3, "held by live project", ""), LifecycleConflict),
+        (HubCommandResult(1, "left running", ""), LifecycleConflict),
+        (HubCommandResult(2, "", "bad option"), LifecycleInvalid),
+        (HubCommandResult(127, "", "vibey could not be run"), LifecycleFailed),
+        (HubCommandResult(9, "", ""), LifecycleFailed),
     ],
 )
 def test_each_exit_code_reads_as_its_kind_of_refusal(
-    result: CommandResult, kind: type[Exception]
+    result: HubCommandResult, kind: type[Exception]
 ) -> None:
-    assert type(refusal("x", result)) is kind
+    assert type(Lifecycle.refusal("x", result)) is kind
 
 
 def test_a_refusal_is_in_the_commands_words_or_names_the_command_and_is_bounded() -> None:
-    assert str(refusal("pause", CommandResult(9, "", ""))) == "vibey pause failed"
-    assert len(str(refusal("x", CommandResult(2, "", "w" * 5000)))) == SHOWN_CHARS
+    assert str(Lifecycle.refusal("pause", HubCommandResult(9, "", ""))) == "vibey pause failed"
+    assert (
+        len(str(Lifecycle.refusal("x", HubCommandResult(2, "", "w" * 5000))))
+        == Lifecycle.SHOWN_CHARS
+    )
 
 
 def test_the_runner_runs_the_vibey_it_was_given_and_reports_what_it_printed() -> None:
@@ -206,9 +207,9 @@ def test_the_runner_runs_the_vibey_it_was_given_and_reports_what_it_printed() ->
 
     result = SubprocessVibeyRunner(executable="/x/vibey", run=run).run(["status", "--json"])
 
-    assert result == CommandResult(4, "out", "err")
+    assert result == HubCommandResult(4, "out", "err")
     assert seen["argv"] == ["/x/vibey", "status", "--json"]
-    assert seen["timeout"] == COMMAND_SECONDS and seen["check"] is False
+    assert seen["timeout"] == Lifecycle.COMMAND_SECONDS and seen["check"] is False
 
 
 def test_a_command_that_takes_too_long_or_cannot_start_is_a_result_not_a_crash() -> None:

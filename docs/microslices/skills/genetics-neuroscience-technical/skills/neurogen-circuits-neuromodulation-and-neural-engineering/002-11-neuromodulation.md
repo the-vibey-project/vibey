@@ -1,7 +1,7 @@
 ---
 id: skill-11-neuromodulation-eb61e40061
 purpose: 11 neuromodulation
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
 requires: ["skill-10-circuit-architectures-1482088851"]
 links: ["skill-12-development-and-glia-562461fb01"]
 ---

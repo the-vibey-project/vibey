@@ -1,7 +1,7 @@
 ---
 id: skill-16-social-capital-b2c85fb3c1
 purpose: 16 social capital
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
+source: plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
 requires: []
 links: ["skill-17-networks-and-belonging-298dec8f05"]
 ---

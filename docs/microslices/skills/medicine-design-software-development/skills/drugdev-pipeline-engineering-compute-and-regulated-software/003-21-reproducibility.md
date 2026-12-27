@@ -1,7 +1,7 @@
 ---
 id: skill-21-reproducibility-41703d4009
 purpose: 21 reproducibility
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-engineering-compute-and-regulated-software/SKILL.md
 requires: ["skill-20-compute-9980680245"]
 links: ["skill-22-gxp-validation-and-the-regulated-context-6768e4834f"]
 ---

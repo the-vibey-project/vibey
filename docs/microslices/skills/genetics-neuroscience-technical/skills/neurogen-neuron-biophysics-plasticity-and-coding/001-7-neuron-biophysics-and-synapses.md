@@ -1,7 +1,7 @@
 ---
 id: skill-7-neuron-biophysics-and-synapses-a3bccd6f39
 purpose: 7 neuron biophysics and synapses
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-neuron-biophysics-plasticity-and-coding/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-neuron-biophysics-plasticity-and-coding/SKILL.md
 requires: []
 links: ["skill-8-plasticity-f49ae19a33"]
 ---

@@ -2,7 +2,7 @@
 feat(config): `[notifications]` declares the sovereign channels — the Matrix room by default, and explicit email and SMS recipients
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-194`) makes Matrix, SMTP and Kannel
+Sub-doctrine 8.b (`docs/governance/doctrines.md:120-194`) makes Matrix, SMTP and Kannel
 the sovereign messaging, email and SMS surfaces, but operator notifications reach only desktop
 alerts and webhooks (`src/vibey/infrastructure/notify/service.py:14-26`); no production code uses
 any surface (gap K2; ADR-0047 `specs/ADR-surface-lanes.md:38-46`, "Who calls them: nobody yet").

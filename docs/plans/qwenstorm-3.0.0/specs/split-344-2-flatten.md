@@ -3,9 +3,9 @@
 feat(gh): flatten asks the forge adapter for unresolved review threads
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the default forge, with GitHub and GitLab declared-only; `[platform] kind` defaults to `forgejo` (`vibey_gh/config.py:288`), and every forge call goes through `ForgeAdapterInterface` (`doctrines.md:168-176`). Before a flatten orphans review comments, `Flattener._review_threads` (`vibey_gh/flatten.py:609-752`) walks the branch's unresolved review threads through raw `gh`: `github_state.repository()` on the first page (`flatten.py:659`) and `github_state.gh_json("api", "graphql", "--raw-field", "query=<_THREADS_QUERY>", "--raw-field", "owner=<o>", "--raw-field", "name=<n>", "--raw-field", "branch=<b>"[, "--raw-field", "after=<cursor>"])` per page (`flatten.py:656-684`, query and page size at `flatten.py:131,152-169`). It ignores `[platform]`, so on the sovereign default it asks GitHub about a Forgejo repository. `split-336-4-review-threads` added `review_thread_page(head_ref, cursor)`, which answers the same GraphQL envelope on every forge, so the walk after the call (`flatten.py:685-752`) stays exactly as it is. Its tests (`test/test_flatten.py`, 1994 lines) substitute the forge by patching `github_state.gh_json` (`test/test_flatten.py:181`), which 9.b (`doctrines.md:349`: "Substitution happens at the declared seam, never by patching an import") forbids; this lane gives `Flattener` and `cli._flatten` declared seams instead.
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the default forge, with GitHub and GitLab declared-only; `[platform] kind` defaults to `forgejo` (`vibey_gh/config.py:288`), and every forge call goes through `ForgeAdapterInterface` (`doctrines.md:168-176`). Before a flatten orphans review comments, `Flattener._review_threads` (`vibey_gh/flatten.py:609-752`) walks the branch's unresolved review threads through raw `gh`: `github_state.repository()` on the first page (`flatten.py:659`) and `github_state.gh_json("api", "graphql", "--raw-field", "query=<_THREADS_QUERY>", "--raw-field", "owner=<o>", "--raw-field", "name=<n>", "--raw-field", "branch=<b>"[, "--raw-field", "after=<cursor>"])` per page (`flatten.py:656-684`, query and page size at `flatten.py:131,152-169`). It ignores `[platform]`, so on the sovereign default it asks GitHub about a Forgejo repository. `split-336-4-review-threads` added `review_thread_page(head_ref, cursor)`, which answers the same GraphQL envelope on every forge, so the walk after the call (`flatten.py:685-752`) stays exactly as it is. Its tests (`test/test_flatten.py`, 1994 lines) substitute the forge by patching `github_state.gh_json` (`test/test_flatten.py:181`), which 9.b (`doctrines.md:349`: "Substitution happens at the declared seam, never by patching an import") forbids; this lane gives `Flattener` and `cli._flatten` declared seams instead.
 
-This is child lane 2 of 2 of #344 (part 6 of the forge-adapter wave). Every path below is relative to `src/vibey_tools/gh/` (package `vibey_gh`) unless it starts with `src/`.
+This is child lane 2 of 2 of #344 (part 6 of the forge-adapter wave). Every path below is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`) unless it starts with `src/`.
 
 ## Required behaviour
 1. `Flattener` (`vibey_gh/flatten.py:257`) gains, directly after its class docstring:
@@ -124,7 +124,7 @@ Substitute only at declared seams: `Flattener(forge)` and `cli._flatten(args, fl
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_flatten.py test/test_gh_cli.py test/test_forge_review_threads.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh
@@ -132,8 +132,8 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat   # only vibey_gh/flatten.py, vibey_gh/cli.py and test/test_flatten.py
 ```
 Nothing here is platform-specific: the same commands prove the change on macOS (the lane host) and on Linux (CI's `tools` job), per 8.h.
@@ -153,7 +153,7 @@ Nothing here is platform-specific: the same commands prove the change on macOS (
 **C6 — how this module calls the adapter.** Resolve with `ForgeSelector().resolve(forge, cfg)`: it returns the injected forge, else `select(cfg)`, else `select(load_config())`. Bind where today's code called `github_state.repository()`: `name, problem = forge.repository_name()`, then `forge.for_repository(name)`. A site that returned a problem instead of raising returns it (here: `return None, (), problem`).
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`). Focused runs need `--no-cov`.
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`). Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass the forge to `Flattener(...)` and the flattener to `cli._flatten(...)`. Never `monkeypatch.setattr` a module or class attribute, never `mock.patch`, `MagicMock` or `AsyncMock`. `monkeypatch.setenv/delenv/chdir` are fine.
 - `test/test_flatten.py` keeps its own `Forge` double (it is the file's recorded conversion of flatten's old `gh` failures); it does not need `RecordingForge`.
 - No test leaves the machine unless marked `network` (`test/conftest.py:22-40`). Never touch `test/conftest.py`.

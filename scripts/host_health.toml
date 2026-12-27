@@ -5,7 +5,7 @@
 # schedule the weekly host-health run uses is here, with the reason beside it. Nothing in the
 # script has a default of its own: a key missing from this file is an error, not a value.
 #
-# What it answers: how healthy is the machine vibey and krypton run on, and how long until it
+# What it answers: how healthy is the machine vibey runs on, and how long until it
 # needs replacing. The probes run ON THE HOST (a launchd agent or a systemd user timer that
 # `python scripts/host_health.py install` renders from [host_health.schedule]), because the
 # self-hosted GitHub runner is a Linux container on that host and cannot see its SSD, its

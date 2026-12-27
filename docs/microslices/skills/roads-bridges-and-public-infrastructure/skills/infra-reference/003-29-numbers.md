@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-4a12612fb3
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-reference/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-reference/SKILL.md
 requires: ["skill-28-misconceptions-d45677acba"]
 links: ["skill-30-sources-5bb0007b9d"]
 ---

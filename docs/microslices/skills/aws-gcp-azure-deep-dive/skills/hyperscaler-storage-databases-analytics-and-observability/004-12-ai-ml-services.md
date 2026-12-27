@@ -1,7 +1,7 @@
 ---
 id: skill-12-ai-ml-services-607931e3af
 purpose: 12 ai ml services
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
 requires: ["skill-11-analytics-e379175f99"]
 links: ["skill-13-observability-3dad571535"]
 ---

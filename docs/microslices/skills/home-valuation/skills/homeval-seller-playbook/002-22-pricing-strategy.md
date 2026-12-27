@@ -1,7 +1,7 @@
 ---
 id: skill-22-pricing-strategy-19f77c4af2
 purpose: 22 pricing strategy
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
 requires: ["skill-21-decide-to-sell-net-timing-and-taxes-503d0fedd8"]
 links: ["skill-23-prep-and-renovation-roi-17df870c4a"]
 ---

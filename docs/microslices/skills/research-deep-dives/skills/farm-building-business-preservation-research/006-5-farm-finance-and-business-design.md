@@ -1,7 +1,7 @@
 ---
 id: skill-5-farm-finance-and-business-design-f6903852f3
 purpose: 5 farm finance and business design
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-4-insurance-and-risk-management-c2a80e8884"]
 links: ["skill-6-food-and-resource-preservation-b94da73f4b"]
 ---

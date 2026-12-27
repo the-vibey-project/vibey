@@ -1,7 +1,7 @@
 ---
 id: skill-13-pki-and-certificates-98f42e4dfc
 purpose: 13 pki and certificates
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
 requires: ["skill-12-tls-c7dfa7b3e8"]
 links: ["skill-14-end-to-end-encrypted-messaging-1f39b77ae2"]
 ---

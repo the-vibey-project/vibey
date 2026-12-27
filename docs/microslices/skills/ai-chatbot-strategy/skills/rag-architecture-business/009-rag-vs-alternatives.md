@@ -1,7 +1,7 @@
 ---
 id: skill-rag-vs-alternatives-93c8f8cf91
 purpose: rag vs alternatives
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-three-generations-of-rag-architecture-3e1541e503"]
 links: ["skill-real-world-rag-applications-by-industry-d861b15219"]
 ---

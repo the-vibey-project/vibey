@@ -1,0 +1,15 @@
+diff --git a/check.sh b/check.sh
+index 4f35194..c2dbe69 100644
+--- a/check.sh
++++ b/check.sh
+@@ -1,2 +1,2 @@
+ set -eu
+-test "$(sh src/greet.sh)" = "hello"
++test "$(sh src/greet.sh)" = "hello, forge"
+diff --git a/src/greet.sh b/src/greet.sh
+index 09990d4..e1df65d 100644
+--- a/src/greet.sh
++++ b/src/greet.sh
+@@ -1 +1 @@
+-echo "hello"
++echo "hello, forge"

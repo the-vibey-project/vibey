@@ -1,7 +1,7 @@
 ---
 id: skill-vogler-s-12-stages-and-8-archetypes-the-working-version-ceb3c90054
 purpose: vogler s 12 stages and 8 archetypes the working version
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-the-jungian-substrate-why-it-works-21e04858fc"]
 links: ["skill-blake-snyder-s-save-the-cat-15-beats-00313e6d6d"]
 ---

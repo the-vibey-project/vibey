@@ -1,7 +1,7 @@
 ---
 id: skill-brief-structure-template-16e3ef75e0
 purpose: brief structure template
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-10-overcoming-the-pro-se-credibility-gap-b478814cc0"]
 links: ["skill-quick-reference-research-citations-2f1c0ca97c"]
 ---

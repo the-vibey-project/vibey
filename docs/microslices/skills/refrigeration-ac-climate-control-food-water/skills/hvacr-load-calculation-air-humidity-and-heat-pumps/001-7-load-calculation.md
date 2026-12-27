@@ -1,7 +1,7 @@
 ---
 id: skill-7-load-calculation-aaf560940e
 purpose: 7 load calculation
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
 requires: []
 links: ["skill-8-air-distribution-9acdb984ec"]
 ---

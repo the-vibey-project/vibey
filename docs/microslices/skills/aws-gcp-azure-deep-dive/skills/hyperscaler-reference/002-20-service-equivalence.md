@@ -1,7 +1,7 @@
 ---
 id: skill-20-service-equivalence-f4861e878c
 purpose: 20 service equivalence
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: ["skill-19-anti-patterns-758bf8cf72"]
 links: ["skill-21-what-moved-verified-august-2026-88c6f1660d"]
 ---

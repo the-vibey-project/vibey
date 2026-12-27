@@ -1,7 +1,7 @@
 ---
 id: skill-dating-a-claim-910f97afa4
 purpose: dating a claim
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
+source: plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
 requires: ["skill-source-tiers-b4921561f5"]
 links: ["skill-recording-provenance-3e26945010"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-section-6-judicial-cognition-research-e072ea9c28
 purpose: section 6 judicial cognition research
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-5-structural-architecture-of-elite-briefs-dfa26aac29"]
 links: ["skill-section-7-the-fluency-effect-a398be378c"]
 ---

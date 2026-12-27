@@ -1,7 +1,7 @@
 ---
 id: skill-4-lockfiles-0d030f855d
 purpose: 4 lockfiles
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
 requires: ["skill-3-dependency-resolution-the-hard-part-d02d370a89"]
 links: []
 ---

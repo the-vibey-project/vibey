@@ -1,7 +1,7 @@
 ---
 id: skill-2-water-management-4296b45b44
 purpose: 2 water management
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: ["skill-1-land-and-soil-management-8a0d56ff2d"]
 links: ["skill-3-air-management-c3fcfc33e7"]
 ---

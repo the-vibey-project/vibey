@@ -1,7 +1,7 @@
 ---
 id: skill-26-anti-patterns-b8c3562f0a
 purpose: 26 anti patterns
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
 requires: ["skill-25-what-s-live-verified-august-2026-c2fd83c536"]
 links: ["skill-27-misconceptions-5ee43cf33f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-tcp-three-way-handshake-129c809616
 purpose: the tcp three way handshake
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-layer-4-tcp-vs-udp-reliability-vs-speed-7f7ba1edb6"]
 links: ["skill-layers-5-7-tls-http-dns-d019076848"]
 ---

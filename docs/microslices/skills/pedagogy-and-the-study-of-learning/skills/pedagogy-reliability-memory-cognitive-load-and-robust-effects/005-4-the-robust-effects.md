@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-robust-effects-b8515e41df
 purpose: 4 the robust effects
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
 requires: ["skill-3-cognitive-load-theory-f4060e7528"]
 links: ["skill-5-prior-knowledge-schemas-and-expertise-8795b765ee"]
 ---

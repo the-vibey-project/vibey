@@ -1,7 +1,7 @@
 ---
 id: skill-20-the-official-position-7bcc15f1a1
 purpose: 20 the official position
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-official-position-qrng-quantum-threat-and-choosing/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-official-position-qrng-quantum-threat-and-choosing/SKILL.md
 requires: []
 links: ["skill-21-quantum-random-number-generation-0d13076d04"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-framing-for-part-iv-6f9a37cf4d
 purpose: the framing for part iv
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
 requires: []
 links: ["skill-16-small-groups-facilitation-and-questioning-d67ddd5c63"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-the-problem-of-evil-0890fd1cd4
 purpose: 9 the problem of evil
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-evil-objections-and-worldview/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-evil-objections-and-worldview/SKILL.md
 requires: []
 links: ["skill-10-responding-to-common-objections-f8bd691a8e"]
 ---

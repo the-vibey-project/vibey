@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-measurement-problem-2c281b5a17
 purpose: 3 the measurement problem
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-epistemics-study-design-and-measurement/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-epistemics-study-design-and-measurement/SKILL.md
 requires: ["skill-2-confounding-and-study-design-60e06a4da9"]
 links: []
 ---

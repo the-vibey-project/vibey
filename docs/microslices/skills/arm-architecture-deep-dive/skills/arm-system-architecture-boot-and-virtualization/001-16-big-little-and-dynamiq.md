@@ -1,7 +1,7 @@
 ---
 id: skill-16-big-little-and-dynamiq-8ac7aa694f
 purpose: 16 big little and dynamiq
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
 requires: []
 links: ["skill-17-interrupts-and-timers-031b369577"]
 ---

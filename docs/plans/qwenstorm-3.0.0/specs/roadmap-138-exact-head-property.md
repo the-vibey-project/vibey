@@ -5,7 +5,7 @@ test(gh): a seeded property test proves, on every adapted forge, that a verdict 
 Issue #138 (rewrite: `issue-audit/updates/138.md`, Scope 3: "Exact-head semantics survive
 translation on every adapter. A verdict binds to a SHA, never to a change request's moving head.
 There is one property test per adapter"; "Proposed child issues" 4). The Constitution's exact-head
-review (Article V.1) is the promise; sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`,
+review (Article V.1) is the promise; sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`,
 `:168-177`) says every forge speaks the one protocol, so the promise must hold on GitHub, GitLab
 and the default Forgejo alike.
 
@@ -25,7 +25,7 @@ After the forge wave, the `pr` mapping `evaluate` reads comes from the adapter v
 values each adapter produces. This lane adds that proof; it changes no production code.
 
 ## Required behaviour
-One new test module, `src/vibey_tools/gh/test/test_exact_head_property.py`, parametrized over
+One new test module, `tests/infrastructure/gh/test_exact_head_property.py`, parametrized over
 the three adapted kinds `("github", "gitlab", "forgejo")`:
 
 1. **The forge double.** For each kind, a helper `forge_at(kind, head: str, *, draft=False)`
@@ -67,7 +67,7 @@ the three adapted kinds `("github", "gitlab", "forgejo")`:
    above. Module-level test functions are fine (pytest collects functions).
 
 ## Where to change
-- New `src/vibey_tools/gh/test/test_exact_head_property.py` only (provenance header copied from
+- New `tests/infrastructure/gh/test_exact_head_property.py` only (provenance header copied from
   `test/test_forge_adapters.py:1`). No production file changes. If a property fails, do not
   "fix" production code in this lane: mark nothing xfail, stop, and report the failing kind,
   seed and heads.
@@ -86,9 +86,9 @@ The three tests above are the deliverable:
 `test_the_lineage_restarts_on_every_head_move`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_exact_head_property.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_exact_head_property.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

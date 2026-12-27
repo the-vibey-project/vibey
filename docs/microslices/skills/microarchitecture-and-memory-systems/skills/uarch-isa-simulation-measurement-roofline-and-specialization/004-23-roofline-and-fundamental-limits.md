@@ -1,7 +1,7 @@
 ---
 id: skill-23-roofline-and-fundamental-limits-abf5a4bc78
 purpose: 23 roofline and fundamental limits
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
 requires: ["skill-22-measuring-it-407fbb402b"]
 links: ["skill-24-specialization-9433486afc"]
 ---

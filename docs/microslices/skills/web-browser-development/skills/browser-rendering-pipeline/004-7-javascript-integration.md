@@ -1,7 +1,7 @@
 ---
 id: skill-7-javascript-integration-aca3e44e21
 purpose: 7 javascript integration
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
+source: plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
 requires: ["skill-6-layout-paint-and-compositing-762ef5074f"]
 links: []
 ---

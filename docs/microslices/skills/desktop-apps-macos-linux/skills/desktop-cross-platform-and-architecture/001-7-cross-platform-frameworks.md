@@ -1,7 +1,7 @@
 ---
 id: skill-7-cross-platform-frameworks-137f615b20
 purpose: 7 cross platform frameworks
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-cross-platform-and-architecture/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-cross-platform-and-architecture/SKILL.md
 requires: []
 links: ["skill-8-application-architecture-and-patterns-1b88ff0dc8"]
 ---

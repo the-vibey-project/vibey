@@ -1,7 +1,7 @@
 ---
 id: skill-5-fundamentals-950a6b184b
 purpose: 5 fundamentals
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-marketing-evidence-brand-and-attribution/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-marketing-evidence-brand-and-attribution/SKILL.md
 requires: []
 links: ["skill-6-what-the-evidence-actually-shows-200d4b4f4f"]
 ---

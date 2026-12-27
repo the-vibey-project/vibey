@@ -1,7 +1,7 @@
 ---
 id: skill-6-engine-management-and-closed-loop-control-436f37558f
 purpose: 6 engine management and closed loop control
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-5-ignition-and-knock-d8530843eb"]
 links: ["skill-7-cooling-and-lubrication-15ffd9790b"]
 ---

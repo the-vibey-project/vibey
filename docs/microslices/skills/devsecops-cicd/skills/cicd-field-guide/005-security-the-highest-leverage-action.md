@@ -1,7 +1,7 @@
 ---
 id: skill-security-the-highest-leverage-action-d281b75233
 purpose: security the highest leverage action
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-branching-strategy-a377b868dd"]
 links: ["skill-gitops-and-progressive-delivery-kubernetes-standard-bbc74c9386"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-core-api-mechanics-durable-f081efc547
 purpose: 2 core api mechanics durable
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: ["skill-1-what-it-actually-is-aa07846846"]
 links: ["skill-3-integration-patterns-easiest-most-control-d7482527af"]
 ---

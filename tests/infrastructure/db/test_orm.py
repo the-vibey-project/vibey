@@ -1,19 +1,21 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Contract tests for the Pydantic-backed SQLModel database projection."""
 
+import importlib
+import pathlib
 from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
 from sqlmodel import SQLModel, select
 
-from vibey.infrastructure.db.interfaces import PostgresOrmInterface
-from vibey.infrastructure.db.orm import PostgresOrm, _asyncpg_url
-from vibey.infrastructure.db.orm_models import (
-    ORM_TABLE_MODELS,
-    ORM_TABLE_NAMES,
-    ProjectOrm,
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
+from vibey.infrastructure.engine.models.project_orm import ProjectOrm
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.orm_models import OrmModels
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 
 EXPECTED_TABLE_NAMES = frozenset(
     {
@@ -31,6 +33,14 @@ EXPECTED_TABLE_NAMES = frozenset(
         "artifact",
         "budget_ledger",
         "schema_migration",
+        "surface_operation",
+        "surface_dead_letter",
+        "job_outbox",
+        "ledger_segment",
+        "forge_record",
+        "forge_capture",
+        "acp_session",
+        "acp_session_event",
     }
 )
 
@@ -44,12 +54,12 @@ EXPECTED_TABLE_NAMES = frozenset(
     ],
 )
 def test_postgres_dsn_is_normalized_for_asyncpg(dsn: str, expected: str) -> None:
-    assert _asyncpg_url(dsn) == expected
+    assert AsyncEngineFactory().url(dsn) == expected
 
 
 def test_every_migrated_relation_has_a_pydantic_orm_model() -> None:
-    assert ORM_TABLE_NAMES == EXPECTED_TABLE_NAMES
-    assert {model.__tablename__ for model in ORM_TABLE_MODELS} == EXPECTED_TABLE_NAMES
+    assert OrmModels.orm_table_names() == EXPECTED_TABLE_NAMES
+    assert {model.__tablename__ for model in OrmModels.orm_table_models()} == EXPECTED_TABLE_NAMES
     assert set(SQLModel.metadata.tables) >= EXPECTED_TABLE_NAMES
 
     project = ProjectOrm(name="demo", repo_path="/tmp/demo", config={})
@@ -64,7 +74,7 @@ async def test_orm_session_round_trips_a_project(
     # The ORM projection is a tool for the schema's owner, not an application path:
     # it maps every relation, including those the application role has no grant on.
     del owner_pool
-    orm = PostgresOrm(database_url)
+    orm = PostgresOrm.from_dsn(database_url)
     assert isinstance(orm, PostgresOrmInterface)
     assert orm.engine.url.drivername == "postgresql+asyncpg"
     project = ProjectOrm(
@@ -88,6 +98,10 @@ async def test_orm_session_round_trips_a_project(
 async def test_orm_columns_match_every_migrated_relation(
     owner_pool: asyncpg.Pool,
 ) -> None:
+    # One class per file: the tables exist in the metadata only once their modules are imported.
+    for module in sorted(pathlib.Path("src/vibey").rglob("*.py")):
+        if "table=True" in module.read_text(encoding="utf-8"):
+            importlib.import_module(".".join(module.with_suffix("").parts[1:]))
     rows = await owner_pool.fetch(
         """
         SELECT table_name, column_name

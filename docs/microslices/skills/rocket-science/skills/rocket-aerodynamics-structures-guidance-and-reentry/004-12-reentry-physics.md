@@ -1,7 +1,7 @@
 ---
 id: skill-12-reentry-physics-cc017e9e2d
 purpose: 12 reentry physics
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
+source: plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
 requires: ["skill-11-guidance-and-control-dec9815c71"]
 links: ["skill-13-instabilities-and-failure-physics-33fd2fd295"]
 ---

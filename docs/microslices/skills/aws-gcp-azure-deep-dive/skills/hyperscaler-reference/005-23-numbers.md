@@ -1,7 +1,7 @@
 ---
 id: skill-23-numbers-09cc6570a0
 purpose: 23 numbers
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: ["skill-22-misconceptions-0fcd67b324"]
 links: ["skill-24-resources-4326d8d739"]
 ---

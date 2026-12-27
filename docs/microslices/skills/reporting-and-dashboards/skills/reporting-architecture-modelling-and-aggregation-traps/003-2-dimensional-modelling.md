@@ -1,7 +1,7 @@
 ---
 id: skill-2-dimensional-modelling-0fe3e94485
 purpose: 2 dimensional modelling
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
 requires: ["skill-1-the-architecture-ea924d1aca"]
 links: ["skill-3-the-aggregation-traps-6b8b4375cd"]
 ---

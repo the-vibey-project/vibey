@@ -7,14 +7,14 @@ together"), and the Acceptance line "Cost shows both lanes" (rewrite
 `issue-audit/updates/134.md`). This is lane 3 of 4 of `roadmap-134-cost-integral`.
 
 The paper defines the cost of an operation as `C(o) = ∫₀^{T(o)} c(x(t)) dt` over its duration
-`T(o) = T₀(o) ∏ φᵢ(dᵢ)` (`docs/paper.md:1254-1256`). φ is unspecified (`src/vibey_tools/gh/vibey_gh/feasibility.py:31-33`),
+`T(o) = T₀(o) ∏ φᵢ(dᵢ)` (`docs/paper.md:1254-1256`). φ is unspecified (`src/vibey/infrastructure/gh/feasibility.py:31-33`),
 and it is a separate design spike (`roadmap-134-design-phi-gradient`). So `C(o)` cannot be
-computed yet, and sub-doctrine 10.f (`src/vibey_tools/gh/docs/doctrines.md:419`) forbids
+computed yet, and sub-doctrine 10.f (`docs/governance/doctrines.md:419`) forbids
 inventing it. What can be measured is the integrand's history: what the paid lane spent, and
 what the local lane computed, over the billing ledger's window.
 
 Today the report has only `"cost": {"value": None, "reason": COST_REASON}`
-(`src/vibey_tools/gh/vibey_gh/estimate_report.py:117`) and one line (`:134`), and COST_REASON
+(`src/vibey/infrastructure/gh/estimate_report.py:117`) and one line (`:134`), and COST_REASON
 still says nothing reaches the command (`:38-41`). The two lanes are shown apart, each in
 its own unit, and never added. No exchange rate between a dollar and a generation-second is
 declared, and a default would invent an operator decision (12.c, `doctrines.md:455`). This
@@ -70,10 +70,10 @@ lane only holds and renders; the reading is `-p4`. `estimate_report.py` performs
    `from vibey_gh.interfaces.estimate_report_interface import MeasuredCostInterface`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/estimate_report.py` (203 lines: `edit_file` only).
-- New `src/vibey_tools/gh/vibey_gh/interfaces/estimate_report_interface.py`. Line 1 is the
+- `src/vibey/infrastructure/gh/estimate_report.py` (203 lines: `edit_file` only).
+- New `src/vibey/infrastructure/gh/interfaces/estimate_report_interface.py`. Line 1 is the
   provenance header, copied byte-for-byte from `vibey_gh/interfaces/operation_estimator_interface.py:1`.
-- `src/vibey_tools/gh/test/test_operation_estimate.py`:
+- `tests/infrastructure/gh/test_operation_estimate.py`:
   - add `NO_MEASURED_COST` and `MeasuredCost` to the import at `:14-20`, and add the imports
     `import dataclasses` and
     `from vibey_gh.interfaces.estimate_report_interface import MeasuredCostInterface`
@@ -89,7 +89,7 @@ lane only holds and renders; the reading is `-p4`. `estimate_report.py` performs
 - [ ] The whole vibey-gh suite passes at its 100% branch floor.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_operation_estimate.py`:
+Append to `tests/infrastructure/gh/test_operation_estimate.py`:
 - `test_measured_cost_shows_both_lanes_apart`: the first acceptance criterion.
 - `test_measured_cost_says_which_lane_is_unknown`: `MeasuredCost(None, 2.0, None, Path("b.jsonl")).describe()`
   contains `paid lane unknown` and `an untimed window`. `MeasuredCost(2.5, None, 60.0, Path("b.jsonl"))`
@@ -108,12 +108,12 @@ Append to `src/vibey_tools/gh/test/test_operation_estimate.py`:
 - `test_measured_cost_satisfies_its_seam`: `isinstance(NO_MEASURED_COST, MeasuredCostInterface)`.
 
 ## Checks the lane must run (all must pass)
-The focused run passes `--no-cov`: the tenant's `addopts` (`src/vibey_tools/gh/pyproject.toml:66-71`)
+The focused run passes `--no-cov`: the tenant's `addopts` (`pyproject.toml:66-71`)
 enforce the 100% floor, which only the whole suite can meet.
 
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_operation_estimate.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_operation_estimate.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
 

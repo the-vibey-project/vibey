@@ -1,7 +1,7 @@
 ---
 id: skill-4-cpted-crime-prevention-through-environmental-design-38d45e2924
 purpose: 4 cpted crime prevention through environmental design
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
 requires: ["skill-3-layered-defense-the-5-ds-r-5988dbbea9"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-6416c77530"]
 ---

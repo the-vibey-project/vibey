@@ -1,7 +1,7 @@
 ---
 id: skill-what-ramsey-s-approach-gets-right-and-where-reduced-income-changes-the-math-baba6703c0
 purpose: what ramsey s approach gets right and where reduced income changes the math
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
 requires: ["skill-the-three-paths-solve-different-problems-754ca22490"]
 links: ["skill-a-decision-framework-built-from-the-evidence-d5fbc8cc61"]
 ---

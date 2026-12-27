@@ -1,7 +1,7 @@
 ---
 id: skill-5-materials-selection-26499488da
 purpose: 5 materials selection
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
 requires: ["skill-4-fatigue-0774e72a3e"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-25-what-s-live-verified-august-2026-1917266cea
 purpose: 25 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
 requires: []
 links: ["skill-26-misconceptions-fac101d625"]
 ---

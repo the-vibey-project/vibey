@@ -1,7 +1,7 @@
 ---
 id: skill-3-central-banks-and-reserves-93cdef7644
 purpose: 3 central banks and reserves
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
 requires: ["skill-2-what-a-bank-is-88a8678db6"]
 links: ["skill-4-the-payment-system-taxonomy-d6abd02f7b"]
 ---

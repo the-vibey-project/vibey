@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-fundraising-actually-is-19b4cc815e
 purpose: 1 what fundraising actually is
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
 requires: ["skill-0-routing-3220d08616"]
 links: ["skill-2-the-universal-structure-f85bca7d8a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-charge-and-coulomb-s-law-50d0077c8a
 purpose: 2 charge and coulomb s law
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
 requires: ["skill-1-the-abstraction-ladder-1f8f1ff37c"]
 links: ["skill-3-fields-and-gauss-s-law-6ac440696e"]
 ---

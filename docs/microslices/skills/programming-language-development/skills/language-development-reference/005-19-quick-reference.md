@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-5c320698b3
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-development-reference/SKILL.md
+source: plugins/programming-language-development/skills/language-development-reference/SKILL.md
 requires: ["skill-18-the-canon-3e50e94c77"]
 links: ["skill-20-sources-and-method-b57af3a6c1"]
 ---

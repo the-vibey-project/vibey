@@ -1,7 +1,7 @@
 ---
 id: skill-when-not-to-build-a-chatbot-ba3e0d6c93
 purpose: when not to build a chatbot
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-the-four-pillars-of-chatbot-readiness-458e0953a1"]
 links: ["skill-defining-organizational-goals-the-smart-framework-applied-703dd41cf0"]
 ---

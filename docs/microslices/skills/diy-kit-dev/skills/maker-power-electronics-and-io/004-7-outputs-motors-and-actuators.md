@@ -1,7 +1,7 @@
 ---
 id: skill-7-outputs-motors-and-actuators-c3a03ec9b8
 purpose: 7 outputs motors and actuators
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
 requires: ["skill-6-sensors-and-inputs-36883d5d02"]
 links: []
 ---

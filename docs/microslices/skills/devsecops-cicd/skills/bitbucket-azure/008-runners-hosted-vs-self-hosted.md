@@ -1,7 +1,7 @@
 ---
 id: skill-runners-hosted-vs-self-hosted-e79a3588ad
 purpose: runners hosted vs self hosted
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-yaml-anchors-for-in-repo-reuse-8cab47e16f"]
 links: ["skill-pricing-may-2026-atlassian-list-c3a16ac651"]
 ---

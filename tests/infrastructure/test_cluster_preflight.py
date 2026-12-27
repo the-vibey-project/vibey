@@ -1,35 +1,32 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Cluster preflight checks.
 
-The database arms run against real Postgres, never a mock: a check whose
-whole job is to notice a misconfigured connection is worthless if the
-connection is faked.
+The database verdicts themselves are pinned in `test_database_check.py`. Here the sweep is
+given an in-memory engine factory through the declared seam, and one `integration` test runs
+the whole of it against a real database, because a check whose job is to notice a
+misconfigured connection is only proven by one.
 """
 
 import os
 from pathlib import Path
 
-import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.cluster_preflight import (
-    ENGINE_API_KEY_ENVS,
-    ClusterCheck,
-    ClusterPreflight,
-    EngineAuthCheck,
-    all_ok,
-    check_database,
-    check_dsn_resolves_cluster_wide,
-    check_migrations,
-    check_not_root,
-    check_workspace_writable,
+from tests.fakes.database_engines import InMemoryDatabaseEngines
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
+from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.services.cluster_preflight import ClusterPreflight
+from vibey.infrastructure.engine.services.database_check import DatabaseCheck
+from vibey.infrastructure.engine.services.engine_auth_check import EngineAuthCheck
+from vibey.infrastructure.engine.services.interfaces.cluster_preflight_interface import (
+    ClusterPreflightInterface,
 )
-from vibey.infrastructure.interfaces import ClusterPreflightInterface, EngineAuthCheckInterface
-
-pytestmark = pytest.mark.integration
+from vibey.infrastructure.engine.services.interfaces.engine_auth_check_interface import (
+    EngineAuthCheckInterface,
+)
 
 
 def _test_dsn() -> str:
@@ -39,8 +36,7 @@ def _test_dsn() -> str:
     )
 
 
-# An unroutable port on loopback: refused immediately rather than hanging.
-_DEAD_DSN = "postgresql://nobody@127.0.0.1:1/nothing"
+_PROBE_DSN = "postgresql://probe@db.ns.svc.cluster.local:5432/vibey"
 
 
 def _every_binary(binary: str) -> str:
@@ -73,33 +69,33 @@ def test_dsn_qualification_is_judged_by_cross_namespace_resolvability(
 ) -> None:
     """The bare-name case is the one that shipped: it works for the worker,
     which is in the namespace, and fails for KEDA's operator, which is not."""
-    assert check_dsn_resolves_cluster_wide(dsn).ok is expected_ok
+    assert ClusterPreflight.check_dsn_resolves_cluster_wide(dsn).ok is expected_ok
 
 
 def test_dsn_without_a_host_is_a_failure_not_a_crash() -> None:
-    check = check_dsn_resolves_cluster_wide("postgresql:///vibey")
+    check = ClusterPreflight.check_dsn_resolves_cluster_wide("postgresql:///vibey")
     assert not check.ok
     assert "no host" in check.detail
 
 
 def test_bare_host_failure_names_the_fix() -> None:
-    check = check_dsn_resolves_cluster_wide("postgresql://u@vibey-postgres:5432/v")
+    check = ClusterPreflight.check_dsn_resolves_cluster_wide("postgresql://u@vibey-postgres:5432/v")
     assert "svc" in check.detail
 
 
 def test_root_fails_and_any_other_uid_passes() -> None:
-    assert not check_not_root(0).ok
-    assert check_not_root(10001).ok
+    assert not ClusterPreflight.check_not_root(0).ok
+    assert ClusterPreflight.check_not_root(10001).ok
 
 
 def test_workspace_writable(tmp_path: Path) -> None:
-    assert check_workspace_writable(tmp_path).ok
+    assert ClusterPreflight.check_workspace_writable(tmp_path).ok
 
 
 def test_workspace_unwritable_reports_the_reason(tmp_path: Path) -> None:
     """A read-only or wrongly-owned volume fails at the first worktree,
     long after the pod reports Ready."""
-    check = check_workspace_writable(tmp_path / "does-not-exist")
+    check = ClusterPreflight.check_workspace_writable(tmp_path / "does-not-exist")
     assert not check.ok
     assert "does-not-exist" in check.detail
 
@@ -141,7 +137,10 @@ def test_without_an_allow_list_every_key_present_names_no_gap() -> None:
 
 def test_without_an_allow_list_a_deployment_supplied_key_map_is_honoured() -> None:
     """The port stays generic: a deployment may name its own credential for an engine."""
-    api_key_envs = {**ENGINE_API_KEY_ENVS, EngineId.CODEXLOOP: ("CODEX_MOUNTED_KEY",)}
+    api_key_envs = {
+        **ClusterPreflight.ENGINE_API_KEY_ENVS,
+        EngineId.CODEXLOOP: ("CODEX_MOUNTED_KEY",),
+    }
     environ = {k: v for k, v in _EVERY_KEY.items() if not k.startswith("OPENAI")}
     check = EngineAuthCheck(which=_every_binary, api_key_envs=api_key_envs).check(
         {**environ, "CODEX_MOUNTED_KEY": "mounted"}
@@ -266,174 +265,21 @@ def test_the_classes_satisfy_their_declared_interfaces() -> None:
     assert isinstance(ClusterPreflight(engine_auth=engine_auth), ClusterPreflightInterface)
 
 
-async def test_database_check_connects_and_hands_back_the_connection() -> None:
-    check, conn = await check_database(_test_dsn())
-    assert check.ok
-    assert conn is not None
-    await conn.close()
-
-
-async def test_database_check_reports_an_unreachable_host() -> None:
-    check, conn = await check_database(_DEAD_DSN)
-    assert not check.ok
-    assert conn is None
-    assert "cannot connect" in check.detail
-
-
-async def test_database_check_reports_an_unsupported_server(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class OldServer:
-        async def fetchval(self, _query: str) -> str:
-            return "130023"
-
-        async def close(self) -> None:
-            pass
-
-    async def connect(_dsn: str) -> OldServer:
-        return OldServer()
-
-    monkeypatch.setattr("vibey.infrastructure.cluster_preflight.asyncpg.connect", connect)
-
-    check, conn = await check_database("postgresql://old/db")
-
-    assert not check.ok
-    assert conn is not None
-    assert "below" in check.detail
-
-
-async def test_database_check_reports_an_unreadable_server_version(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class UnreadableServer:
-        async def fetchval(self, _query: str) -> str:
-            return "unknown"
-
-        async def close(self) -> None:
-            pass
-
-    async def connect(_dsn: str) -> UnreadableServer:
-        return UnreadableServer()
-
-    monkeypatch.setattr("vibey.infrastructure.cluster_preflight.asyncpg.connect", connect)
-
-    check, conn = await check_database("postgresql://unknown/db")
-
-    assert not check.ok
-    assert conn is not None
-    assert "unreadable" in check.detail
-
-
-async def test_database_check_closes_when_version_query_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class BrokenServer:
-        async def fetchval(self, _query: str) -> str:
-            raise asyncpg.PostgresError("version query failed")
-
-        async def close(self) -> None:
-            self.closed = True
-
-    broken = BrokenServer()
-
-    async def connect(_dsn: str) -> BrokenServer:
-        return broken
-
-    monkeypatch.setattr("vibey.infrastructure.cluster_preflight.asyncpg.connect", connect)
-
-    check, conn = await check_database("postgresql://broken/db")
-
-    assert not check.ok
-    assert conn is None
-    assert "version check failed" in check.detail
-    assert broken.closed is True
-
-
-async def test_migrations_report_applied_versions_after_bootstrap() -> None:
-    # Explicit url: build_app() otherwise reads VIBEY_PG_URL, which this
-    # module does not set, and the fallback silently targets a database
-    # named after the current user -- which happens to work on a dev box
-    # with a trusting local Postgres and fails on CI.
-    async with build_app(url=_test_dsn()):
-        pass
-    conn = await asyncpg.connect(_test_dsn())
-    try:
-        check = await check_migrations(conn, migrations_dir())
-    finally:
-        await conn.close()
-    assert check.ok, check.detail
-    assert "applied" in check.detail
-
-
-async def test_migrations_flag_a_version_the_database_has_not_seen(tmp_path: Path) -> None:
-    """An image newer than its database is a real deployment state: the
-    worker applies migrations at startup, so a pending one means startup
-    did not finish."""
-    # Explicit url: build_app() otherwise reads VIBEY_PG_URL, which this
-    # module does not set, and the fallback silently targets a database
-    # named after the current user -- which happens to work on a dev box
-    # with a trusting local Postgres and fails on CI.
-    async with build_app(url=_test_dsn()):
-        pass
-    for sql in sorted(migrations_dir().glob("*.sql")):
-        (tmp_path / sql.name).write_text(sql.read_text())
-    (tmp_path / "9999_from_a_newer_image.sql").write_text("SELECT 1;")
-
-    conn = await asyncpg.connect(_test_dsn())
-    try:
-        check = await check_migrations(conn, tmp_path)
-    finally:
-        await conn.close()
-    assert not check.ok
-    assert "9999_from_a_newer_image" in check.detail
-
-
-async def test_migrations_without_any_files_is_a_failure(tmp_path: Path) -> None:
-    conn = await asyncpg.connect(_test_dsn())
-    try:
-        check = await check_migrations(conn, tmp_path)
-    finally:
-        await conn.close()
-    assert not check.ok
-    assert "no migrations found" in check.detail
-
-
-async def test_migrations_on_a_database_with_no_schema_migration_table() -> None:
-    """The state a database is in before anything has ever migrated it.
-
-    Staged inside a transaction that is always rolled back: this suite runs
-    under xdist against a per-worker database, and dropping the table for
-    real would leave every test scheduled after this one on the same worker
-    looking at a half-migrated schema.
-    """
-    conn = await asyncpg.connect(_test_dsn())
-    try:
-        tx = conn.transaction()
-        await tx.start()
-        try:
-            await conn.execute("DROP TABLE IF EXISTS schema_migration")
-            check = await check_migrations(conn, migrations_dir())
-        finally:
-            await tx.rollback()
-    finally:
-        await conn.close()
-    assert not check.ok
-    assert "unreadable" in check.detail
-
-
+@pytest.mark.integration
 async def test_full_preflight_against_a_live_database(tmp_path: Path) -> None:
     # Explicit url: build_app() otherwise reads VIBEY_PG_URL, which this
     # module does not set, and the fallback silently targets a database
     # named after the current user -- which happens to work on a dev box
     # with a trusting local Postgres and fails on CI.
-    async with build_app(url=_test_dsn()):
+    async with BootstrapSupport.build_app(url=_test_dsn()):
         pass
     # Every engine on PATH and no key: the default chart install on the
     # ADR-0037 image, which must pass the whole sweep. The sweep connects as the
     # application role, as the chart's workloads do (ADR-0055); whether the server
     # admits a password-less owner depends on the machine, so that probe is stubbed.
-    from vibey.infrastructure.cluster_preflight import DatabaseSecurityChecks
-    from vibey.infrastructure.db.local_auth import AuthVerdict, LocalAuthFinding
+    from vibey.infrastructure.engine.models.auth_verdict import AuthVerdict
+    from vibey.infrastructure.engine.models.local_auth_finding import LocalAuthFinding
+    from vibey.infrastructure.engine.services.database_security_checks import DatabaseSecurityChecks
 
     class _Refused:
         def endpoints(self, app_url: str) -> tuple[tuple[str, int], ...]:
@@ -447,7 +293,9 @@ async def test_full_preflight_against_a_live_database(tmp_path: Path) -> None:
     # test runs the sweep as that role, so it puts them back first, as every test that runs as
     # the application role after one of those must. Without it, the test passed or failed on
     # which tests xdist happened to schedule before it on the same worker.
-    await TestDatabaseRoles.from_environ(os.environ).restore(_test_dsn(), migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        _test_dsn(), BootstrapSupport.migrations_dir()
+    )
     app_dsn = os.environ.get("VIBEY_TEST_APP_DATABASE_URL", _test_dsn())
     preflight = ClusterPreflight(
         engine_auth=EngineAuthCheck(which=_every_binary),
@@ -456,11 +304,11 @@ async def test_full_preflight_against_a_live_database(tmp_path: Path) -> None:
     checks = await preflight.run(
         dsn=app_dsn,
         workspace=tmp_path,
-        migrations_dir=migrations_dir(),
+        migrations_dir=BootstrapSupport.migrations_dir(),
         environ={},
         uid=10001,
     )
-    assert all_ok(checks), [c for c in checks if not c.ok]
+    assert ClusterPreflight.all_ok(checks), [c for c in checks if not c.ok]
     assert {c.name for c in checks} == {
         "dsn-host",
         "non-root",
@@ -478,18 +326,70 @@ async def test_preflight_skips_the_migration_check_when_the_database_is_unreacha
 ) -> None:
     """No connection means no migration verdict -- reporting one anyway
     would be inventing a fact about a database nobody reached."""
-    preflight = ClusterPreflight(engine_auth=EngineAuthCheck(which=_no_binary))
+    server = InMemoryDatabaseEngines(reachable=False)
+    preflight = ClusterPreflight(
+        engine_auth=EngineAuthCheck(which=_no_binary),
+        database=DatabaseCheck(engines=server),
+    )
     checks = await preflight.run(
-        dsn=_DEAD_DSN,
+        dsn=_PROBE_DSN,
         workspace=tmp_path,
-        migrations_dir=migrations_dir(),
+        migrations_dir=BootstrapSupport.migrations_dir(),
         environ={},
         uid=10001,
     )
-    assert not all_ok(checks)
+    assert not ClusterPreflight.all_ok(checks)
     assert "migrations" not in {c.name for c in checks}
 
 
+class _PassingDatabaseSecurity:
+    """The ledger-guard and local-auth checks read pg_catalog; the probe server does not
+    answer those, so the sweep is given a double that reports both as passing."""
+
+    async def run(self, conn: object, dsn: str) -> tuple[ClusterCheck, ...]:
+        return (
+            ClusterCheck("ledger-guard", True, "in force"),
+            ClusterCheck("local-auth", True, "ok"),
+        )
+
+
+async def test_full_preflight_against_the_probe_server(tmp_path: Path) -> None:
+    versions = {m.version for m in Migrator.discover_migrations(BootstrapSupport.migrations_dir())}
+    server = InMemoryDatabaseEngines(applied=versions)
+    preflight = ClusterPreflight(
+        engine_auth=EngineAuthCheck(which=_every_binary),
+        database_security=_PassingDatabaseSecurity(),
+        database=DatabaseCheck(engines=server),
+    )
+    checks = await preflight.run(
+        dsn=_PROBE_DSN,
+        workspace=tmp_path,
+        migrations_dir=BootstrapSupport.migrations_dir(),
+        environ={},
+        uid=10001,
+    )
+    assert ClusterPreflight.all_ok(checks), [c for c in checks if not c.ok]
+    assert [c.name for c in checks] == [
+        "dsn-host",
+        "non-root",
+        "workspace-writable",
+        "engine-auth",
+        "database",
+        "migrations",
+        "ledger-guard",
+        "local-auth",
+    ]
+    assert server.connections[0].closed is True
+
+
 def test_all_ok_is_false_when_any_check_failed() -> None:
-    assert all_ok([ClusterCheck("a", True), ClusterCheck("b", True)])
-    assert not all_ok([ClusterCheck("a", True), ClusterCheck("b", False)])
+    assert ClusterPreflight.all_ok([ClusterCheck("a", True), ClusterCheck("b", True)])
+    assert not ClusterPreflight.all_ok([ClusterCheck("a", True), ClusterCheck("b", False)])
+
+
+def test_the_preflight_reads_paidloop_in_the_allow_list_as_claudeloop_alone() -> None:
+    check = EngineAuthCheck.for_worker(engines="paidloop", provider=None, which=_every_binary)
+
+    assert check.check({"ANTHROPIC_API_KEY": "x"}) == EngineAuthCheck.for_worker(
+        engines="claudeloop", provider=None, which=_every_binary
+    ).check({"ANTHROPIC_API_KEY": "x"})

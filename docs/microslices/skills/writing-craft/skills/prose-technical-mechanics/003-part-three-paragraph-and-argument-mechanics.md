@@ -1,7 +1,7 @@
 ---
 id: skill-part-three-paragraph-and-argument-mechanics-eaeb199c24
 purpose: part three paragraph and argument mechanics
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
 requires: ["skill-part-two-word-placement-and-sentence-mechanics-1e1b70a570"]
 links: ["skill-part-four-masters-and-their-mechanics-f313e757cb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-verification-and-validation-d6a52a674f
 purpose: 13 verification and validation
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
+source: plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
 requires: ["skill-12-gnc-software-69c4c07d58"]
 links: ["skill-14-ground-segment-6abbbf1445"]
 ---

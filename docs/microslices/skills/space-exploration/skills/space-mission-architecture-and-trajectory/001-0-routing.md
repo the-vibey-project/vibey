@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-79daa6ac2c
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-mission-architecture-and-trajectory/SKILL.md
+source: plugins/space-exploration/skills/space-mission-architecture-and-trajectory/SKILL.md
 requires: []
 links: ["skill-1-mission-architecture-c4b20ceb50"]
 ---

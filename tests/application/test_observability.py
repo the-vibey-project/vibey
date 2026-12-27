@@ -5,12 +5,12 @@ import logging
 
 import pytest
 
-from vibey.application.interfaces import Logger
-from vibey.application.observability import StandardLibraryLogger
+from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
+from vibey.application.engine.services.standard_library_logger import StandardLibraryLogger
 
 
 def test_it_satisfies_the_logger_seam() -> None:
-    assert isinstance(StandardLibraryLogger("vibey.test"), Logger)
+    assert isinstance(StandardLibraryLogger("vibey.test"), LoggerInterface)
 
 
 def test_an_event_with_no_fields_renders_as_just_the_event(

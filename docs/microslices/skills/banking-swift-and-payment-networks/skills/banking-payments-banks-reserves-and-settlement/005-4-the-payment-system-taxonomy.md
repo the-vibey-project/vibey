@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-payment-system-taxonomy-d6abd02f7b
 purpose: 4 the payment system taxonomy
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
 requires: ["skill-3-central-banks-and-reserves-93cdef7644"]
 links: ["skill-5-clearing-netting-and-settlement-risk-2fd7a7e9dc"]
 ---

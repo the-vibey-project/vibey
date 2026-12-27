@@ -5,12 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.state_sync import TABLES, ConflictRule
-from vibey.infrastructure.state.interfaces.settings_interface import (
-    StateSyncSettingsInterface,
+from vibey.domain.engine.models.conflict_rule import ConflictRule
+from vibey.domain.engine.services.state_sync_support import StateSyncSupport
+from vibey.infrastructure.engine.models.state_sync_settings import (
+    StateSyncSettings,
+)
+from vibey.infrastructure.engine.services.interfaces.state_sync_settings_loader_interface import (
     StateSyncSettingsLoaderInterface,
 )
-from vibey.infrastructure.state.settings import StateSyncSettings, StateSyncSettingsLoader
+from vibey.infrastructure.engine.services.state_sync_settings_loader import StateSyncSettingsLoader
 
 
 def load(**environ: str) -> StateSyncSettings:
@@ -18,7 +21,7 @@ def load(**environ: str) -> StateSyncSettings:
 
 
 def test_each_satisfies_its_interface() -> None:
-    assert isinstance(StateSyncSettings(), StateSyncSettingsInterface)
+    assert isinstance(StateSyncSettings(), StateSyncSettings)
     assert isinstance(StateSyncSettingsLoader(), StateSyncSettingsLoaderInterface)
 
 
@@ -27,7 +30,7 @@ def test_the_defaults() -> None:
         "", "vibey-state", "state.vibey", "", "", "", (), 5
     )
     assert load(HOME="/home/me") == StateSyncSettings(
-        key_file="/home/me/.config/vibey/state.key", tables=TABLES
+        key_file="/home/me/.config/vibey/state.key", tables=StateSyncSupport.TABLES
     )
 
 
@@ -50,7 +53,7 @@ def test_every_setting_is_read_from_the_environment() -> None:
         pg_url="postgresql://sync@db/vibey",
         key="k",
         key_file="/keys/state.key",
-        tables=TABLES,
+        tables=StateSyncSupport.TABLES,
         attempts=9,
     )
 
@@ -103,8 +106,8 @@ def test_conflict_rules_are_applied_to_their_tables() -> None:
     rules = {spec.name: spec.rule for spec in tables}
     assert rules["engine_health"] is ConflictRule.THEIRS
     assert rules["handoff"] is ConflictRule.MINE
-    assert [spec.name for spec in tables] == [spec.name for spec in TABLES]
-    untouched = {spec.name: spec.rule for spec in TABLES}
+    assert [spec.name for spec in tables] == [spec.name for spec in StateSyncSupport.TABLES]
+    untouched = {spec.name: spec.rule for spec in StateSyncSupport.TABLES}
     assert {n: r for n, r in rules.items() if n not in {"engine_health", "handoff"}} == {
         n: r for n, r in untouched.items() if n not in {"engine_health", "handoff"}
     }

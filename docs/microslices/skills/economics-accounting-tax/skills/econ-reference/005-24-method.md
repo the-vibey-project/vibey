@@ -1,7 +1,7 @@
 ---
 id: skill-24-method-87972a062e
 purpose: 24 method
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-reference/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-reference/SKILL.md
 requires: ["skill-23-quick-reference-4fc4ebe2e5"]
 links: []
 ---

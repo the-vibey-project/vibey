@@ -8,12 +8,16 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.git.branch_ownership import PROJECT_KEY, GitBranchOwnership
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.git.errors import WorktreeError
-from vibey.infrastructure.git.interfaces import GitBranchOwnershipInterface
+from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.worktree_error import WorktreeError
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.git_branch_ownership import GitBranchOwnership
+from vibey.infrastructure.engine.services.interfaces.git_branch_ownership_interface import (
+    GitBranchOwnershipInterface,
+)
 
 PROJECT = UUID("893c4fc1-542e-411e-a10a-3aef784b1540")
 BRANCH = "vibey/893c4fc1/1/ws"
@@ -112,4 +116,4 @@ async def test_a_record_that_cannot_be_written_raises(tmp_path: Path) -> None:
 
     with pytest.raises(WorktreeError, match="could not lock config") as raised:
         await ownership.record(BRANCH, project_id=PROJECT, base="abc")
-    assert f"branch.{BRANCH}.{PROJECT_KEY}" in raised.value.argv
+    assert f"branch.{BRANCH}.{GitBranchOwnership.PROJECT_KEY}" in raised.value.argv

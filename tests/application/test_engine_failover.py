@@ -9,22 +9,32 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import EngineFailoverDecision
-from vibey.application.engine_failover import EngineFailoverService
-from vibey.application.handoff_orchestration import HandoffOutcome
-from vibey.application.interfaces.failover import (
+from vibey.application.engine.contracts.engine_failover_decision import EngineFailoverDecision
+from vibey.application.engine.services.engine_failover_service import EngineFailoverService
+from vibey.application.engine.services.handoff_outcome import HandoffOutcome
+from vibey.application.engine.services.interfaces.engine_failover_service_interface import (
     EngineFailoverServiceInterface,
-    FailoverEventStore,
 )
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.capacity import AuthenticationFailed, CreditsExhausted, WindowExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.errors import HandbackRefused
-from vibey.domain.failover import FailoverSettings
-from vibey.domain.handoff import GateMode, GateResult, HandoffBrief, LedgerRef
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
+from vibey.application.engine.services.interfaces.failover_event_store_interface import (
+    FailoverEventStoreInterface,
+)
+from vibey.domain.engine.models.authentication_failed import AuthenticationFailed
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failover_settings import FailoverSettings
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.gate_result import GateResult
+from vibey.domain.engine.models.handback_refused import HandbackRefused
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.domain.engine.services.budget_ledger import BudgetLedger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
 
 T0 = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 PROJECT = uuid4()
@@ -124,7 +134,7 @@ async def _back(service: EngineFailoverService) -> EngineFailoverDecision:
 def test_interfaces() -> None:
     service, ledger, _ = _service()
     assert isinstance(service, EngineFailoverServiceInterface)
-    assert isinstance(Store(ledger), FailoverEventStore)
+    assert isinstance(Store(ledger), FailoverEventStoreInterface)
 
 
 async def test_credits_fail_over_to_gptossloop_at_ultra_with_the_engine_excluded() -> None:

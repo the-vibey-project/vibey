@@ -1,7 +1,7 @@
 ---
 id: skill-25-what-s-live-verified-august-2026-621bbf5cd6
 purpose: 25 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
 requires: []
 links: ["skill-26-misconceptions-76b7cf4189"]
 ---

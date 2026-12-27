@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-value-means-ea7410edc3
 purpose: 1 what value means
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-0-how-to-use-this-reference-router-a89824bc3c"]
 links: ["skill-2-the-three-approaches-and-a-fourth-lens-f75eb98547"]
 ---

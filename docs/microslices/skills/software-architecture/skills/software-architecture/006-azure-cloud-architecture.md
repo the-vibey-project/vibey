@@ -1,7 +1,7 @@
 ---
 id: skill-azure-cloud-architecture-6770e0d67a
 purpose: azure cloud architecture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-next-js-typescript-frontend-architecture-2a271c4136"]
 links: ["skill-cqrs-and-event-sourcing-34cdbf3349"]
 ---

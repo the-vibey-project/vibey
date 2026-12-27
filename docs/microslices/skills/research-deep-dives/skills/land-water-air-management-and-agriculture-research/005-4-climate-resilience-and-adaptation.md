@@ -1,7 +1,7 @@
 ---
 id: skill-4-climate-resilience-and-adaptation-4e262c09fd
 purpose: 4 climate resilience and adaptation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: ["skill-3-air-management-c3fcfc33e7"]
 links: ["skill-5-farm-planning-framework-67cf16d75c"]
 ---

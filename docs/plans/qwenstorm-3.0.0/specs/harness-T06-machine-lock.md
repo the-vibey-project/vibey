@@ -2,7 +2,7 @@
 feat(test-harness): one test run at a time on a machine, held by every process of the run
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:271-277`): the harness runs "one
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:271-277`): the harness runs "one
 test run at a time on one machine … Nothing starts a second test run beside a running one".
 Draft ADR-0045 §2 makes an exclusive `flock` on `<state_dir>/machine.lock` the floor that both
 backends and the pytest plugin take.

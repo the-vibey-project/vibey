@@ -1,7 +1,7 @@
 ---
 id: skill-the-critical-azure-oidc-gap-e299adaabb
 purpose: the critical azure oidc gap
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-tl-dr-decision-guide-02c53ea61c"]
 links: ["skill-mitigation-options-for-azure-authentication-38f22c0d8d"]
 ---

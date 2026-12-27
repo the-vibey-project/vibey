@@ -1,7 +1,7 @@
 ---
 id: skill-sources-this-file-8aa87b2f99
 purpose: sources this file
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-13-policy-annex-the-rules-that-shape-everything-above-verified-a880f3d028"]
 links: []
 ---

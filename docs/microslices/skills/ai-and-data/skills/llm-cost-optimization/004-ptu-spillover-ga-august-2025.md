@@ -1,7 +1,7 @@
 ---
 id: skill-ptu-spillover-ga-august-2025-4b13d2dd89
 purpose: ptu spillover ga august 2025
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-azure-pricing-models-ecbfa2d9cf"]
 links: ["skill-prompt-caching-the-cache-golden-rule-a106b67d1b"]
 ---

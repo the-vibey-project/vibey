@@ -1,7 +1,7 @@
 ---
 id: skill-5-cheminformatics-toolkits-8954017c08
 purpose: 5 cheminformatics toolkits
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-representation-cheminformatics-data-quality-and-leakage/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-representation-cheminformatics-data-quality-and-leakage/SKILL.md
 requires: ["skill-4-molecular-representation-4afd15eaca"]
 links: ["skill-6-data-sources-and-their-quality-3f8edd33f7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-45f0df2400
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
 requires: ["skill-27-misconceptions-3ef42f831c"]
 links: ["skill-29-sources-ea6514bdf3"]
 ---

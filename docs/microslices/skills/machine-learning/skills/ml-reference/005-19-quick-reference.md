@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-aef714759f
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-reference/SKILL.md
+source: plugins/machine-learning/skills/ml-reference/SKILL.md
 requires: ["skill-18-the-canon-68b71760fe"]
 links: ["skill-20-sources-and-method-f33a0dcc89"]
 ---

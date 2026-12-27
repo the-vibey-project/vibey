@@ -1,7 +1,7 @@
 ---
 id: skill-debt-settlement-legal-fee-rules-heavy-collateral-damage-and-a-tax-bill-9fdfac7550
 purpose: debt settlement legal fee rules heavy collateral damage and a tax bill
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-nonprofit-debt-management-plans-real-rate-relief-with-south-carolina-price-caps-cdc0296c36"]
 links: ["skill-student-loans-medical-debt-and-tax-debt-follow-their-own-rules-7ee5bf2c78"]
 ---

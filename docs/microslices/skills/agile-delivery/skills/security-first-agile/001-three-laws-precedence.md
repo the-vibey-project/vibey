@@ -1,7 +1,7 @@
 ---
 id: skill-three-laws-precedence-50aba028b9
 purpose: three laws precedence
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: []
 links: ["skill-scrum-fundamentals-f233a9bb68"]
 ---

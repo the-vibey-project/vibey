@@ -1,7 +1,7 @@
 ---
 id: skill-18-meaning-and-happiness-come-apart-bc360009ca
 purpose: 18 meaning and happiness come apart
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
 requires: ["skill-17-procrastination-72139e38b0"]
 links: ["skill-19-sources-of-meaning-4d006934ed"]
 ---

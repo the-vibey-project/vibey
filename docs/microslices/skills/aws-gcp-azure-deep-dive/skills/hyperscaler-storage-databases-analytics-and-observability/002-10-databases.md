@@ -1,7 +1,7 @@
 ---
 id: skill-10-databases-1e4a91b933
 purpose: 10 databases
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
 requires: ["skill-9-storage-1db28501f2"]
 links: ["skill-11-analytics-e379175f99"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-turbomachinery-engine-cycles-and-cooling-ca34e541a4
 purpose: 9 turbomachinery engine cycles and cooling
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
 requires: ["skill-8-nozzle-thermodynamics-the-c-c-f-factorization-and-the-combustion-chamber-eaf6cdcfc6"]
 links: ["skill-10-propellants-and-density-impulse-5ffc757a7d"]
 ---

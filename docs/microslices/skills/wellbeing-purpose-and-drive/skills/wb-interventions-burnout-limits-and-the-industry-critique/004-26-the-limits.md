@@ -1,7 +1,7 @@
 ---
 id: skill-26-the-limits-a1cb1ed957
 purpose: 26 the limits
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
 requires: ["skill-25-self-criticism-and-self-compassion-7c67e1879a"]
 links: ["skill-27-the-industry-critique-7e693e22aa"]
 ---

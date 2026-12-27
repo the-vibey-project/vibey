@@ -2,7 +2,7 @@
 build(image): an Arch Linux variant of the runnable image, contract-tested like the Debian one
 
 ## Why
-8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`): "Arch Linux is always the default
+8.h (`docs/governance/doctrines.md:326-333`): "Arch Linux is always the default
 sovereign operating system vibey supports". The runnable image is Debian bookworm
 (`deploy/docker/Dockerfile:27`, `uv:0.9-python3.12-bookworm-slim` build stage; `:157`,
 `python:3.12-slim-bookworm` runtime). Whether OCI images are exempt from 8.h is **the

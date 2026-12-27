@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-a96421ed2b
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
 requires: ["skill-27-books-82fd353647"]
 links: ["skill-29-quick-reference-db17c0caee"]
 ---

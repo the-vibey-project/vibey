@@ -1,7 +1,7 @@
 ---
 id: skill-19-under-contract-f-i-inspection-and-closing-d175b1a228
 purpose: 19 under contract f i inspection and closing
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
 requires: ["skill-18-value-the-target-and-build-the-offer-4c3b78076f"]
 links: ["skill-20-decision-rules-for-common-buyer-situations-1b9930c7db"]
 ---

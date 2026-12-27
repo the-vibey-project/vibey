@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-36449183b0
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
 requires: ["skill-19-quick-reference-ccc69a2397"]
 links: []
 ---

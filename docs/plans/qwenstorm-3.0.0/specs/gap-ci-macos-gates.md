@@ -1,8 +1,14 @@
 ## Title
 ci: the seven-gate sweep runs on macOS on every change
 
+**Decided 2026-12-26 (operator, in chat).** The sweep may have a PostgreSQL, Homebrew's
+`postgresql@17`, in place of "no service" below. The suite runs in shards, so "the same gate steps
+as `gates`, byte for byte" reads as in `gap-ci-arch-gates`: `tests-macos` runs the suite in the
+shards, and `gates-macos` runs every `Gate` step with the same `run` text. The text below is the
+plan as first written.
+
 ## Why
-Sub-doctrine 8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) makes macOS the default paid
+Sub-doctrine 8.h (`docs/governance/doctrines.md:326-333`) makes macOS the default paid
 operating system "with the same standing, so a change that works on one but not the other is
 not done". vibey's gates never run on macOS. Only codexloop's tenant rows do
 (`.github/workflows/ci.yml:405-440`; `issue-audit/gaps.md` F2, lines 349-354). GitHub's macOS

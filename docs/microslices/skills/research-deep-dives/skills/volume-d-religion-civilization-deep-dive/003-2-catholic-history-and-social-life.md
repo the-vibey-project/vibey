@@ -1,7 +1,7 @@
 ---
 id: skill-2-catholic-history-and-social-life-36b6bdd487
 purpose: 2 catholic history and social life
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-1-catholic-doctrine-5372dfb93c"]
 links: ["skill-3-greek-orthodox-doctrine-df6d8af921"]
 ---

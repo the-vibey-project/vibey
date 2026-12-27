@@ -1,7 +1,7 @@
 ---
 id: skill-chapter-7-and-chapter-13-the-other-end-of-the-spectrum-f442c67fa4
 purpose: chapter 7 and chapter 13 the other end of the spectrum
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-collection-law-and-bankruptcy/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-collection-law-and-bankruptcy/SKILL.md
 requires: ["skill-south-carolina-collection-law-decides-how-much-leverage-creditors-actually-have-eb5cca512d"]
 links: []
 ---

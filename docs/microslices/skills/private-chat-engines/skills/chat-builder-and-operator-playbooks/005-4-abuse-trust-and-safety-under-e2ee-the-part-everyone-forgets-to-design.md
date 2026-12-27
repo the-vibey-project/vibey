@@ -1,7 +1,7 @@
 ---
 id: skill-4-abuse-trust-and-safety-under-e2ee-the-part-everyone-forgets-to-design-6d5499f734
 purpose: 4 abuse trust and safety under e2ee the part everyone forgets to design
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-3-the-metadata-budget-every-service-must-fill-this-table-5dc70bdbf5"]
 links: ["skill-5-the-unglamorous-80-b86b84f9aa"]
 ---

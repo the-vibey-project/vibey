@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-a6fd17f4a8
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-reference/SKILL.md
+source: plugins/automotive-software/skills/auto-reference/SKILL.md
 requires: ["skill-18-books-and-resources-090f94313f"]
 links: ["skill-20-method-3e9d0a9702"]
 ---

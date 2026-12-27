@@ -1,7 +1,7 @@
 ---
 id: skill-18-investigation-checklist-58ba8be378
 purpose: 18 investigation checklist
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-17-progressive-curriculum-1f8a6eac31"]
 links: ["skill-19-myths-and-failure-modes-52de210112"]
 ---

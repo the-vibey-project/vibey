@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-2dd61e90a8
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
 requires: ["skill-18-the-canon-9b5a2f6566"]
 links: ["skill-20-sources-and-method-509813b24b"]
 ---

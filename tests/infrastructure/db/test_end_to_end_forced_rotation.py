@@ -10,21 +10,30 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from vibey.application.dto import RunSpec
-from vibey.application.handoff_orchestration import produce_and_verify_handoff
-from vibey.application.ports import BriefProducer
-from vibey.application.seed_prompt import closable_ids_in_brief, render_seed_prompt
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.domain.handoff import BudgetSnapshot, GateMode, HandoffBrief, Violation
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.tailer import translate_run_iter
-from vibey.infrastructure.ledger.full_ledger_writer import write_full_ledger
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.services.handoff_outcome import HandoffOutcome
+from vibey.application.engine.services.interfaces.brief_producer_interface import (
+    BriefProducerInterface,
+)
+from vibey.application.engine.services.seed_prompt import SeedPrompt
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.violation import Violation
+from vibey.domain.engine.services.briefing import Briefing
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.ledger_lines import LedgerLines
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.tailer import Tailer
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -51,7 +60,7 @@ async def test_forced_rotation_after_engine_a_dies_carries_every_open_item_to_b(
 
     # --- Engine A: 40 turns into an outbox relay, then credits run out ----
     engine_a = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine-a",
         script=[
             {"kind": "SessionSeeded", "at": NOW.isoformat(), "payload": {"seed_digest": "d1"}},
@@ -118,12 +127,12 @@ async def test_forced_rotation_after_engine_a_dies_carries_every_open_item_to_b(
     correlation_id = uuid4()
     drafts = [
         d
-        async for d in translate_run_iter(
+        async for d in Tailer.translate_run_iter(
             engine_a.tail(handle_a),
             project_id=project_id,
             cycle=1,
             phase=Phase.BUILD,
-            engine_id=CLAUDELOOP.engine_id,
+            engine_id=ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id,
             job_id=None,
             correlation_id=correlation_id,
         )
@@ -135,14 +144,14 @@ async def test_forced_rotation_after_engine_a_dies_carries_every_open_item_to_b(
     assert len(ledger_events) == len(drafts)
 
     # --- The floor: vibey produces a brief itself, no model involved ------
-    floor_brief = build_deterministic_brief(ledger_events)
-    ledger_ref = write_full_ledger(
+    floor_brief = Briefing.build_deterministic_brief(ledger_events)
+    ledger_ref = LedgerLines.write_full_ledger(
         ledger_events, tmp_path / "worktree-b" / ".vibey" / "handoff" / "ledger.jsonl"
     )
     zero_budget = BudgetSnapshot(turns_spent=0, dollars_spent=0.0, max_turns=None, max_dollars=None)
 
-    producer: BriefProducer = _DeterministicFloorProducer(floor_brief)
-    outcome = await produce_and_verify_handoff(
+    producer: BriefProducerInterface = _DeterministicFloorProducer(floor_brief)
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer,
         ledger=ledger_events,
         ref=ledger_ref,
@@ -156,13 +165,15 @@ async def test_forced_rotation_after_engine_a_dies_carries_every_open_item_to_b(
     assert outcome.result.attempts == 1
 
     # --- Work continues on engine B ----------------------------------------
-    seed_prompt = render_seed_prompt(outcome.brief)
+    seed_prompt = SeedPrompt.render_seed_prompt(outcome.brief)
     expected_ids = {"q_7f3a", "d_44a1", "a_0c2f", "f_21c9"}
-    assert expected_ids <= closable_ids_in_brief(outcome.brief)
+    assert expected_ids <= SeedPrompt.closable_ids_in_brief(outcome.brief)
     for item_id in expected_ids:
         assert item_id in seed_prompt, f"{item_id} missing from B's first prompt"
 
-    engine_b = ScriptedEngine(descriptor=CODEXLOOP, base_dir=tmp_path / "engine-b")
+    engine_b = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CODEXLOOP, base_dir=tmp_path / "engine-b"
+    )
     handle_b = await engine_b.start(
         RunSpec(
             run_id=uuid4(),
@@ -175,10 +186,10 @@ async def test_forced_rotation_after_engine_a_dies_carries_every_open_item_to_b(
     assert handle_b.run_dir.exists()
 
     # --- Zero dropped items, checked independently of the gate's own ok ---
-    from vibey.domain.projections import build_open_items
+    from vibey.domain.engine.services.projections import Projections
 
-    open_before = build_open_items(ledger_events)
-    still_carried = closable_ids_in_brief(outcome.brief)
+    open_before = Projections.build_open_items(ledger_events)
+    still_carried = SeedPrompt.closable_ids_in_brief(outcome.brief)
     for qid in open_before.questions:
         assert qid in still_carried
     for did in open_before.decisions:
@@ -196,12 +207,12 @@ async def test_forced_rotation_asserts_result_would_fail_if_an_item_were_dropped
     caught by the gate rather than silently accepted -- proof the passing
     result above is a real property, not an artifact of a gate that always
     says yes."""
-    from vibey.domain.handoff import LedgerRef
-    from vibey.domain.ledger import digest_range
+    from vibey.domain.engine.services.ledger import Ledger
+    from vibey.domain.engine.services.ledger_ref import LedgerRef
 
     ledger_repo = PostgresLedgerRepository(migrated_pool)
     engine_a = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine-a",
         script=[
             {
@@ -223,12 +234,12 @@ async def test_forced_rotation_asserts_result_would_fail_if_an_item_were_dropped
     correlation_id = uuid4()
     drafts = [
         d
-        async for d in translate_run_iter(
+        async for d in Tailer.translate_run_iter(
             engine_a.tail(handle_a),
             project_id=project_id,
             cycle=1,
             phase=Phase.BUILD,
-            engine_id=CLAUDELOOP.engine_id,
+            engine_id=ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id,
             job_id=None,
             correlation_id=correlation_id,
         )
@@ -237,17 +248,19 @@ async def test_forced_rotation_asserts_result_would_fail_if_an_item_were_dropped
         await ledger_repo.append(d)
     ledger_events = await ledger_repo.all_for_project(project_id)
 
-    broken_brief = build_deterministic_brief([])  # built from an empty range -- drops the finding
+    broken_brief = Briefing.build_deterministic_brief(
+        []
+    )  # built from an empty range -- drops the finding
     ref = LedgerRef(
         uri="u",
         from_seq=ledger_events[0].seq,
         to_seq=ledger_events[-1].seq,
         event_count=len(ledger_events),
-        digest=digest_range(ledger_events),
+        digest=Ledger.digest_range(ledger_events),
     )
 
-    producer: BriefProducer = _DeterministicFloorProducer(broken_brief)
-    outcome = await produce_and_verify_handoff(
+    producer: BriefProducerInterface = _DeterministicFloorProducer(broken_brief)
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer,
         ledger=ledger_events,
         ref=ref,

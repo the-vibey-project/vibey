@@ -1,7 +1,7 @@
 ---
 id: skill-11-magnetic-confinement-8391164954
 purpose: 11 magnetic confinement
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
 requires: ["skill-10-fusion-physics-9faa027cb1"]
 links: ["skill-12-inertial-confinement-778170fa92"]
 ---

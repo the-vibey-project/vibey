@@ -1,7 +1,7 @@
 ---
 id: skill-21-corruption-4ce00f44a6
 purpose: 21 corruption
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
 requires: ["skill-20-state-capacity-a29216e6b9"]
 links: ["skill-22-ir-theory-f07683e5f0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-incident-playbooks-worth-pre-writing-571500c70f
 purpose: 10 incident playbooks worth pre writing
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-9-operating-communities-on-other-people-s-platforms-9db839c422"]
 links: ["skill-11-budget-intuition-from-public-numbers-verified-anchors-c7f6182f5a"]
 ---

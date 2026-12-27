@@ -1,15 +1,19 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import asyncio
 import json
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey import __version__
-from vibey.cli import main as cli_main
-from vibey.cli.main import app
-from vibey.domain.errors import InvalidAnswer
+from tests.fakes.app import InMemoryApp
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
+from vibey.domain.engine.models.invalid_answer import InvalidAnswer
+from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
 # (typer/rich_utils.py), which CI always has and a local shell never does.
@@ -18,57 +22,37 @@ from vibey.domain.errors import InvalidAnswer
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
 
-def _krypton_app_version(monkeypatch: pytest.MonkeyPatch, version: str | None) -> None:
-    """Make `importlib.metadata.version("krypton-app")` answer `version`, or say it is absent."""
-    import importlib.metadata as metadata
+async def _project(app: InMemoryApp, repo: Path) -> UUID:
+    async with app.open_app() as resources:
+        project = await resources.projects.create("demo", repo, max_cycles=1, config={})
+        return project.project_id
 
-    real = metadata.version
 
-    def fake(name: str) -> str:
-        if name != "krypton-app":
-            return real(name)
-        if version is None:
-            raise metadata.PackageNotFoundError(name)
-        return version
-
-    monkeypatch.setattr(metadata, "version", fake)
+async def _jobs(app: InMemoryApp, project_id: UUID) -> list[JobRecord]:
+    async with app.open_app() as resources:
+        project = await resources.projects.get(project_id)
+        assert project is not None
+        return list(
+            await resources.jobs.list_for_cycle(
+                project_id, cycle=project.cycle, kind="design.interview"
+            )
+        )
 
 
 @pytest.mark.parametrize("flag", ["--version", "-v"])
-def test_version_and_dash_v_print_both_versions(flag: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    _krypton_app_version(monkeypatch, "9.8.7")
-
-    result = runner.invoke(app, [flag])
+def test_version_and_dash_v_print_the_engine_version(flag: str) -> None:
+    result = runner.invoke(Main.app, [flag])
 
     assert result.exit_code == 0
-    assert result.stdout.splitlines() == [f"vibey-engine {__version__}", "krypton-app 9.8.7"]
+    assert result.stdout.splitlines() == [f"vibey-engine {VibeyVersion.CURRENT}"]
 
 
-def test_dash_v_with_a_subcommand_prints_the_version_and_stops(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_dash_v_with_a_subcommand_prints_the_version_and_stops() -> None:
     """`-v` is eager like `--version`: it answers before the subcommand is parsed or run."""
-    _krypton_app_version(monkeypatch, "1.2.3")
-
-    result = runner.invoke(app, ["-v", "status", "--help"])
+    result = runner.invoke(Main.app, ["-v", "status", "--help"])
 
     assert result.exit_code == 0
-    assert result.stdout.splitlines() == [f"vibey-engine {__version__}", "krypton-app 1.2.3"]
-
-
-def test_krypton_app_not_installed_is_named_not_a_traceback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _krypton_app_version(monkeypatch, None)
-
-    result = runner.invoke(app, ["--version"])
-
-    assert result.exit_code == 0
-    assert result.stdout.splitlines() == [
-        f"vibey-engine {__version__}",
-        "krypton-app not installed",
-    ]
-    assert "Traceback" not in result.output
+    assert result.stdout.splitlines() == [f"vibey-engine {VibeyVersion.CURRENT}"]
 
 
 @pytest.mark.parametrize(
@@ -79,28 +63,27 @@ def test_dash_d_counts_like_the_old_verbose(
     argv: list[str], level_args: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen: list[int] = []
-    real = cli_main.resolve_log_plan
+    real = EngineVerbosity.resolve_log_plan
 
     def spy(*, verbose: int, quiet: bool, log_level: str | None) -> object:
         seen.append(verbose)
         return real(verbose=verbose, quiet=quiet, log_level=log_level)
 
-    monkeypatch.setattr(cli_main, "resolve_log_plan", spy)
     monkeypatch.setenv("VIBEY_LLM_WIRE_LOG", "x")
 
-    result = runner.invoke(app, [*argv, "sabbath"])
+    result = runner.invoke(Main.app, [*argv, "sabbath"], obj=CliComposition(log_plan=spy))
 
     assert seen == [level_args], result.output
 
 
 def test_no_args_shows_help() -> None:
-    result = runner.invoke(app, [])
+    result = runner.invoke(Main.app, [])
 
     assert "vibey" in result.stdout
 
 
 def test_cli_commands_are_exposed() -> None:
-    result = runner.invoke(app, ["--help"])
+    result = runner.invoke(Main.app, ["--help"])
     assert result.exit_code == 0
     assert "new" in result.stdout
     assert "design" in result.stdout
@@ -114,37 +97,33 @@ def test_cli_commands_are_exposed() -> None:
     assert "deploy" in result.stdout
 
 
-def test_design_command_enqueues_interview(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    project_id = uuid4()
+def test_design_command_enqueues_interview(tmp_path: Path) -> None:
+    app = InMemoryApp()
+    project_id = asyncio.run(_project(app, tmp_path))
 
-    async def fake_enqueue(received, *, priority):  # type: ignore[no-untyped-def]
-        assert received == project_id
-        assert priority is False
-        return "job-1"
+    result = runner.invoke(Main.app, ["design", "resume", str(project_id)], obj=app.composition())
 
-    monkeypatch.setattr(cli_main, "_enqueue_design", fake_enqueue)
-    result = runner.invoke(app, ["design", "resume", str(project_id)])
-    assert result.exit_code == 0
-    assert "design job job-1" in result.stdout
+    assert result.exit_code == 0, result.output
+    (job,) = asyncio.run(_jobs(app, project_id))
+    assert f"design job {job.id}" in result.stdout
 
 
-def test_work_command_runs_one_queue_item(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    project_id = uuid4()
+def test_work_command_runs_one_queue_item(tmp_path: Path) -> None:
+    app = InMemoryApp()
+    project_id = asyncio.run(_project(app, tmp_path))
+    runner.invoke(Main.app, ["design", "resume", str(project_id)], obj=app.composition())
+    (queued,) = asyncio.run(_jobs(app, project_id))
 
-    async def fake_work(received, provider, max_turns, max_dollars, ollama_model):  # type: ignore[no-untyped-def]
-        assert received == project_id
-        # Unstated: the default is resolved once the project's own config is known
-        # (sovereign when a local engine is on, else scripted -- ADR-0038).
-        assert provider is None
-        assert max_turns == 1
-        assert max_dollars == 0.25
-        assert ollama_model is None
-        return True
+    result = runner.invoke(
+        Main.app,
+        ["work", str(project_id), "--provider", "scripted", "--ignore-sabbath"],
+        obj=app.composition(),
+    )
 
-    monkeypatch.setattr(cli_main, "_work_once", fake_work)
-    result = runner.invoke(app, ["work", str(project_id)])
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.output
     assert "processed one job" in result.stdout
+    states = {job.id: job.state for job in asyncio.run(_jobs(app, project_id))}
+    assert states[queued.id] != queued.state
 
 
 def test_load_spec_json(tmp_path: Path) -> None:
@@ -169,7 +148,7 @@ def test_load_spec_json(tmp_path: Path) -> None:
             }
         )
     )
-    spec = cli_main._load_spec(path)
+    spec = Main._load_spec(path)
     assert spec.is_buildable() == ()
     assert spec.hard_constraints() == ("Offline",)
 
@@ -188,7 +167,7 @@ def test_load_spec_json_keeps_the_research_gaps_it_was_given(tmp_path: Path) -> 
             }
         )
     )
-    spec = cli_main._load_spec(path)
+    spec = Main._load_spec(path)
     assert [gap.statement() for gap in spec.research_gaps] == [
         "prior-art: not researched. no web access"
     ]
@@ -196,7 +175,7 @@ def test_load_spec_json_keeps_the_research_gaps_it_was_given(tmp_path: Path) -> 
     path.write_text(
         json.dumps({"objective": "Ship", "criteria": [criterion], "walking_skeleton": "one"})
     )
-    assert cli_main._load_spec(path).research_gaps == ()
+    assert Main._load_spec(path).research_gaps == ()
 
 
 def test_load_spec_json_refuses_a_research_gap_that_gives_no_reason(tmp_path: Path) -> None:
@@ -214,11 +193,11 @@ def test_load_spec_json_refuses_a_research_gap_that_gives_no_reason(tmp_path: Pa
         )
     )
     with pytest.raises(ValueError, match="says why"):
-        cli_main._load_spec(path)
+        Main._load_spec(path)
 
 
 def test_parse_question_answers_builds_the_handler_payload() -> None:
-    assert cli_main._parse_question_answers(("q-1=Ship it", "q-2=default=allowed")) == {
+    assert Main._parse_question_answers(("q-1=Ship it", "q-2=default=allowed")) == {
         "answers": {"q-1": "Ship it", "q-2": "default=allowed"}
     }
 
@@ -227,4 +206,4 @@ def test_parse_question_answers_rejects_unkeyed_text() -> None:
     """A VibeyError, not a bare ValueError, so the CLI guard can render it as
     a sentence instead of an asyncio traceback."""
     with pytest.raises(InvalidAnswer, match="QUESTION_ID=ANSWER"):
-        cli_main._parse_question_answers(("Ship it",))
+        Main._parse_question_answers(("Ship it",))

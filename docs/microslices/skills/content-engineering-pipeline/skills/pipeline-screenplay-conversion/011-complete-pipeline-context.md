@@ -1,7 +1,7 @@
 ---
 id: skill-complete-pipeline-context-2628d3af1d
 purpose: complete pipeline context
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-your-governing-postulates-4881d5bf99"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-metrology-and-inspection-a91354f730
 purpose: 18 metrology and inspection
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-integration-yield-metrology-test-and-packaging/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-integration-yield-metrology-test-and-packaging/SKILL.md
 requires: ["skill-17-yield-eb314ca3c3"]
 links: ["skill-19-test-f91287a331"]
 ---

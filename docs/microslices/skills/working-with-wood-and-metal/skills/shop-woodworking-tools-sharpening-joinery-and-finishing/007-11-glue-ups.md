@@ -1,7 +1,7 @@
 ---
 id: skill-11-glue-ups-7c6bb6204c
 purpose: 11 glue ups
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: ["skill-10-joinery-technique-9160a1c06c"]
 links: ["skill-12-wood-finishing-93554d877e"]
 ---

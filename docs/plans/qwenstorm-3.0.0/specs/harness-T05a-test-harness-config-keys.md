@@ -2,7 +2,7 @@
 feat(config): declare the test harness's keys in vibey.toml's [test_harness] table
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`): "a hard-coded value that could
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`): "a hard-coded value that could
 have been a key is a decision taken away from the next human adopter". Draft ADR-0045 §14 lists
 the harness's keys. This lane declares and validates them in the pure configuration model; the
 next lane (harness-T05-test-harness-config) resolves them against the environment. Nothing reads
@@ -106,6 +106,13 @@ Do not push, open a pull request or change remotes. Commit locally with the Titl
   - In test files import modules, not `Test*` names.
   - Never `monkeypatch.setattr`, `mock.patch` or `MagicMock`; default-tier tests need nothing outside the process (ADR-0045 amendment A1; lane fakes-isolation-guard's audit hook fails a default-tier test that reaches out).
   - Edit existing files with `edit_file`, never rewrite a test file (`EDITING-RULES.md`).
+
+## Where it landed
+
+Issue #448. `TestHarnessConfig` is in `src/vibey/domain/engine/services/test_harness_config.py`
+with its interface beside it, and `Config._parse_test_harness` reads the table. The class checks
+types as well as ranges, so the parser only turns TOML arrays into tuples.
+`docs/reference/configuration.md` is left to the docs lane.
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

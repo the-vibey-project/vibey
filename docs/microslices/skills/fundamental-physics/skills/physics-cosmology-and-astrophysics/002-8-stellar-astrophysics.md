@@ -1,7 +1,7 @@
 ---
 id: skill-8-stellar-astrophysics-adbed39b83
 purpose: 8 stellar astrophysics
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
+source: plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
 requires: ["skill-7-cosmology-27bba8be7e"]
 links: ["skill-9-compact-objects-b7c7e679a3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-decision-rules-for-common-buyer-situations-162aceda78
 purpose: 20 decision rules for common buyer situations
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
 requires: ["skill-19-under-contract-the-due-diligence-timeline-7a1dd26ae0"]
 links: ["skill-20a-buyer-checklists-a0bd1efc7d"]
 ---

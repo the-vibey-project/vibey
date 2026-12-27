@@ -2,11 +2,11 @@
 feat(gh): [platform] kind = "paid" resolves to github, 8.b's default paid forge, and vibey-gh doctor says so
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139` and `:188-194` at integration HEAD
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139` and `:188-194` at integration HEAD
 `d3b4a388`) makes self-hosted Forgejo the forge default, GitHub and GitLab declared-only, and
 fixes **GitHub** as the forge an unnamed paid declaration reaches. Gap C2
 (`issue-audit/gaps.md:189-200`): `PlatformConfig.kind` accepts only concrete forges
-(`src/vibey_tools/gh/vibey_gh/config.py:288-296`), so "a paid forge, whichever is the default" cannot
+(`src/vibey/infrastructure/gh/config.py:288-296`), so "a paid forge, whichever is the default" cannot
 be written, and nothing would show the resolution.
 
 **Where the forge default lives.** vibey-gh cannot import vibey (it is a dependency-free tenant;
@@ -66,21 +66,21 @@ defaults to `forgejo`, and only the exact word `"paid"` resolves.
    `kind = "forgejo"        # the sovereign, self-hosted default forge; github/gitlab declared-only; "paid" is github`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/config.py` (behaviours 1-4, 6) — `edit_file` only; the file is over
+- `src/vibey/infrastructure/gh/config.py` (behaviours 1-4, 6) — `edit_file` only; the file is over
   1,800 lines. `ForgeKind`, `tomllib`, `Path` and `CONFIG_NAME` are already imported or defined
   (`:44-53`).
-- `src/vibey_tools/gh/vibey_gh/doctor.py` (behaviour 5) — `PlatformConfig` is already imported (`:43`).
-- `src/vibey_tools/gh/test/test_platform.py` — append the tests below (never rewrite it; its
+- `src/vibey/infrastructure/gh/doctor.py` (behaviour 5) — `PlatformConfig` is already imported (`:43`).
+- `tests/infrastructure/gh/test_platform.py` — append the tests below (never rewrite it; its
   `_config(root, text)` helper at `:38-40` writes `.vibey-gh.toml` and loads it).
 
 ## Acceptance criteria
-- [ ] `(cd src/vibey_tools/gh && python -m pytest -q)` passes at the tenant's 100% floor.
+- [ ] `(cd src/vibey/infrastructure/gh && python -m pytest -q)` passes at the tenant's 100% floor.
 - [ ] The existing tests in `test/test_platform.py` and `test/test_doctor.py` pass unedited.
 - [ ] `git diff --stat` names only `config.py`, `doctor.py` and `test/test_platform.py`.
-- [ ] `grep -n "import vibey\b\|from vibey\." src/vibey_tools/gh/vibey_gh/config.py` prints nothing (the tenant never imports vibey).
+- [ ] `grep -n "import vibey\b\|from vibey\." src/vibey/infrastructure/gh/config.py` prints nothing (the tenant never imports vibey).
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_platform.py` (no patching; `tmp_path` only):
+Append to `tests/infrastructure/gh/test_platform.py` (no patching; `tmp_path` only):
 - `test_paid_declares_the_default_paid_forge` — `_config(tmp_path, '[platform]\nkind = "paid"\n').platform.kind == "github"`.
 - `test_paid_resolves_in_the_constructor_too` — `PlatformConfig(kind="paid") == PlatformConfig(kind="github")`.
 - `test_paid_keeps_the_rest_of_the_table` — `[platform]\nkind = "paid"\nhost = "ghe.example.com"\nrepository = "o/n"\n`
@@ -102,8 +102,8 @@ Append to `src/vibey_tools/gh/test/test_platform.py` (no patching; `tmp_path` on
   on these.)
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     uv run pytest -q -p no:cacheprovider tests/meta
@@ -116,7 +116,7 @@ Append to `src/vibey_tools/gh/test/test_platform.py` (no patching; `tmp_path` on
 - The forge adapters and `ForgeSelector` (the forge wave, `forge-0a`…`forge-6`); the selector sees
   only the resolved `"github"`.
 - Any relay from a sovereign Forgejo host (gap C3, `gap-spike-relay`).
-- CHANGELOG.md, docs/ (including `src/vibey_tools/gh/docs/`), ADRs, CLAUDE.md, AGENTS.md, GEMINI.md
+- CHANGELOG.md, docs/ (including `docs/gh/`), ADRs, CLAUDE.md, AGENTS.md, GEMINI.md
   and the skill trees.
 
 Commit as `feat(gh): [platform] kind = "paid" resolves to github, 8.b's default paid forge`. Do not push.

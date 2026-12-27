@@ -1,7 +1,7 @@
 ---
 id: skill-18-resources-2205de41e0
 purpose: 18 resources
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-8f7cddb53f"]
 links: ["skill-19-quick-reference-6bc8a12809"]
 ---

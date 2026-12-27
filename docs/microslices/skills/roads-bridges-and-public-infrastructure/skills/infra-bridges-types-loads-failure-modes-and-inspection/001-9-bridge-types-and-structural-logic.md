@@ -1,7 +1,7 @@
 ---
 id: skill-9-bridge-types-and-structural-logic-e21793d2fd
 purpose: 9 bridge types and structural logic
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-bridges-types-loads-failure-modes-and-inspection/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-bridges-types-loads-failure-modes-and-inspection/SKILL.md
 requires: []
 links: ["skill-10-loads-and-load-rating-b32bc8790b"]
 ---

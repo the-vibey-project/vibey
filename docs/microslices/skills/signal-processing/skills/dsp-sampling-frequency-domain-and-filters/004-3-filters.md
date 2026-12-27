@@ -1,7 +1,7 @@
 ---
 id: skill-3-filters-383232bb66
 purpose: 3 filters
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
+source: plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
 requires: ["skill-2-the-frequency-domain-8aebb3502f"]
 links: []
 ---

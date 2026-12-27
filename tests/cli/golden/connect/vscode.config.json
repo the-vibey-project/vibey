@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "vibey": {
+      "type": "stdio",
+      "command": "/opt/vibey/bin/vibey",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

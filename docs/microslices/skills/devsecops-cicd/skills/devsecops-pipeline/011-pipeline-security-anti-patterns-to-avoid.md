@@ -1,7 +1,7 @@
 ---
 id: skill-pipeline-security-anti-patterns-to-avoid-f4e59c21dc
 purpose: pipeline security anti patterns to avoid
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-dependency-management-dependabot-snyk-renovate-7a4b1f604f"]
 links: []
 ---

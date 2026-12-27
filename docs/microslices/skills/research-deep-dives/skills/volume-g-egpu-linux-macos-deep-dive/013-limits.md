@@ -1,7 +1,7 @@
 ---
 id: skill-limits-e0756c1d46
 purpose: limits
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-12-sources-2bc0b162f6"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-define-the-decision-budget-financing-and-total-cost-5b4fd8b105
 purpose: 16 define the decision budget financing and total cost
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
 requires: []
 links: ["skill-17-search-and-shortlist-02946a8f73"]
 ---

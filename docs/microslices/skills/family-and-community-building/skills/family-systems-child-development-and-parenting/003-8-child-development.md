@@ -1,7 +1,7 @@
 ---
 id: skill-8-child-development-edc16004ee
 purpose: 8 child development
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
+source: plugins/family-and-community-building/skills/family-systems-child-development-and-parenting/SKILL.md
 requires: ["skill-7-family-roles-and-life-stages-83c7345047"]
 links: ["skill-9-parenting-4283f55326"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-what-moved-verified-august-2026-f534542668
 purpose: 16 what moved verified august 2026
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-reference/SKILL.md
+source: plugins/geospatial-software/skills/gis-reference/SKILL.md
 requires: ["skill-15-misconceptions-014a617bc3"]
 links: ["skill-17-numbers-71efa8cf31"]
 ---

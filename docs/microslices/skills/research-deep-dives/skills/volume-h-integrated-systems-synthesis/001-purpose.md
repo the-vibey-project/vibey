@@ -1,7 +1,7 @@
 ---
 id: skill-purpose-81916827ab
 purpose: purpose
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: []
 links: ["skill-1-a-shared-systems-vocabulary-5e1769a912"]
 ---

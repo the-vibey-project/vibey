@@ -9,7 +9,7 @@ Draft ADR-0046 §2 (`specs/ADR-two-loops.md:122-126`): the outer rotation layer,
 from `EngineSelector.weighted_candidates`, which is extracted from `select_engine` unchanged",
 and whenever it chooses paidloop, vibey writes `PaidFallbackDeclared` naming "every sovereign
 adapter in the pool and why that adapter could not take the job". Sub-doctrine 8.a
-(`src/vibey_tools/gh/docs/doctrines.md:99-112`) requires that a paid fallback be "declared loudly
+(`docs/governance/doctrines.md:99-112`) requires that a paid fallback be "declared loudly
 to a human", and 7.c (`doctrines.md:82`) asks the ledger to record as much as possible.
 
 At integration `d3b4a388` the reasons are thrown away. `EngineSelector.select_engine`

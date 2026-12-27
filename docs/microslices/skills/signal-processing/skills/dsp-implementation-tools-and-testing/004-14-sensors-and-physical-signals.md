@@ -1,7 +1,7 @@
 ---
 id: skill-14-sensors-and-physical-signals-c188047cd9
 purpose: 14 sensors and physical signals
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-implementation-tools-and-testing/SKILL.md
+source: plugins/signal-processing/skills/dsp-implementation-tools-and-testing/SKILL.md
 requires: ["skill-13-testing-and-debugging-dsp-71e8245439"]
 links: []
 ---

@@ -1,0 +1,12 @@
+{
+  "agent_servers": {
+    "vibey": {
+      "type": "custom",
+      "command": "/opt/vibey/bin/vibey",
+      "args": [
+        "acp"
+      ],
+      "env": {}
+    }
+  }
+}

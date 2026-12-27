@@ -1,7 +1,7 @@
 ---
 id: skill-9-virtual-memory-and-translation-e74ba766dd
 purpose: 9 virtual memory and translation
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
 requires: ["skill-8-memory-consistency-models-70d54fc854"]
 links: ["skill-10-prefetching-f2d157a49c"]
 ---

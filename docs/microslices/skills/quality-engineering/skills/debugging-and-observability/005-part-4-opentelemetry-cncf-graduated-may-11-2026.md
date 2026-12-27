@@ -1,7 +1,7 @@
 ---
 id: skill-part-4-opentelemetry-cncf-graduated-may-11-2026-4ef5a9c8ef
 purpose: part 4 opentelemetry cncf graduated may 11 2026
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-3-structured-logging-deb8d5dabc"]
 links: ["skill-part-5-the-four-observability-signals-cd3a363134"]
 ---

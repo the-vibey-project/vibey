@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-50b477e6d8
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
 requires: ["skill-28-misconceptions-f03ed0ae90"]
 links: ["skill-30-sources-190dfb31a7"]
 ---

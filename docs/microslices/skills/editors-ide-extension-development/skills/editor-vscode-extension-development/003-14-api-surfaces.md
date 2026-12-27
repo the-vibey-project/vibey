@@ -1,7 +1,7 @@
 ---
 id: skill-14-api-surfaces-9a67059403
 purpose: 14 api surfaces
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
 requires: ["skill-13-contribution-points-and-activation-409a216508"]
 links: ["skill-15-webviews-0948050610"]
 ---

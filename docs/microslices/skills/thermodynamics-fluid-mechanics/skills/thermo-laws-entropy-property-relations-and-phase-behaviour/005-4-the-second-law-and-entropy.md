@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-second-law-and-entropy-4954e7540e
 purpose: 4 the second law and entropy
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
 requires: ["skill-3-the-first-law-00d548ab88"]
 links: ["skill-5-property-relations-0da03a2da2"]
 ---

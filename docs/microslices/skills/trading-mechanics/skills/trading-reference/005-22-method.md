@@ -1,7 +1,7 @@
 ---
 id: skill-22-method-0c1d23b8fa
 purpose: 22 method
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-reference/SKILL.md
+source: plugins/trading-mechanics/skills/trading-reference/SKILL.md
 requires: ["skill-21-quick-reference-b72811d616"]
 links: []
 ---

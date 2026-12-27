@@ -1,7 +1,7 @@
 ---
 id: skill-ui-ux-standards-a9854f381a
 purpose: ui ux standards
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
+source: plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
 requires: []
 links: ["skill-accessibility-is-now-a-legal-requirement-not-optional-171f33df18"]
 ---

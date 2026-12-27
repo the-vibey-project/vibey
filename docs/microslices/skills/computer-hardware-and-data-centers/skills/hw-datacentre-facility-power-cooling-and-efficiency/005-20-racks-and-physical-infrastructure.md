@@ -1,7 +1,7 @@
 ---
 id: skill-20-racks-and-physical-infrastructure-770ecf8670
 purpose: 20 racks and physical infrastructure
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
 requires: ["skill-19-efficiency-metrics-763a202e00"]
 links: []
 ---

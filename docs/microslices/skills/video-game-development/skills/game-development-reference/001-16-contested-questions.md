@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-a0e8d0119e
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-development-reference/SKILL.md
+source: plugins/video-game-development/skills/game-development-reference/SKILL.md
 requires: []
 links: ["skill-17-currency-snapshot-verified-august-2026-d746dd890f"]
 ---

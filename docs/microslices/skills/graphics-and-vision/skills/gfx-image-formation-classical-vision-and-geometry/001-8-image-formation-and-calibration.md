@@ -1,7 +1,7 @@
 ---
 id: skill-8-image-formation-and-calibration-ea1be9776e
 purpose: 8 image formation and calibration
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-image-formation-classical-vision-and-geometry/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-image-formation-classical-vision-and-geometry/SKILL.md
 requires: []
 links: ["skill-9-classical-computer-vision-35e5debbe6"]
 ---

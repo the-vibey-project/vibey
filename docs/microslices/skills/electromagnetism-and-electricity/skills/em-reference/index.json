@@ -2,7 +2,7 @@
   {
     "id": "skill-26-what-s-live-verified-august-2026-1edda19ada",
     "purpose": "26 what s live verified august 2026",
-    "source": "src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
+    "source": "plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
     "output": "docs/microslices/skills/electromagnetism-and-electricity/skills/em-reference/001-26-what-s-live-verified-august-2026.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-27-misconceptions-cec75af1c4",
     "purpose": "27 misconceptions",
-    "source": "src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
+    "source": "plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
     "output": "docs/microslices/skills/electromagnetism-and-electricity/skills/em-reference/002-27-misconceptions.md",
     "requires": [
       "skill-26-what-s-live-verified-august-2026-1edda19ada"
@@ -24,7 +24,7 @@
   {
     "id": "skill-28-numbers-96e1bc833d",
     "purpose": "28 numbers",
-    "source": "src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
+    "source": "plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
     "output": "docs/microslices/skills/electromagnetism-and-electricity/skills/em-reference/003-28-numbers.md",
     "requires": [
       "skill-27-misconceptions-cec75af1c4"
@@ -36,7 +36,7 @@
   {
     "id": "skill-29-books-98429f3645",
     "purpose": "29 books",
-    "source": "src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
+    "source": "plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
     "output": "docs/microslices/skills/electromagnetism-and-electricity/skills/em-reference/004-29-books.md",
     "requires": [
       "skill-28-numbers-96e1bc833d"
@@ -48,7 +48,7 @@
   {
     "id": "skill-30-quick-reference-5a51faf466",
     "purpose": "30 quick reference",
-    "source": "src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
+    "source": "plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
     "output": "docs/microslices/skills/electromagnetism-and-electricity/skills/em-reference/005-30-quick-reference.md",
     "requires": [
       "skill-29-books-98429f3645"
@@ -60,7 +60,7 @@
   {
     "id": "skill-31-method-95ce896a33",
     "purpose": "31 method",
-    "source": "src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
+    "source": "plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md",
     "output": "docs/microslices/skills/electromagnetism-and-electricity/skills/em-reference/006-31-method.md",
     "requires": [
       "skill-30-quick-reference-5a51faf466"

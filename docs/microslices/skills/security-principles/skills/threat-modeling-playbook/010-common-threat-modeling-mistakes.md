@@ -1,7 +1,7 @@
 ---
 id: skill-common-threat-modeling-mistakes-293309546c
 purpose: common threat modeling mistakes
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-risk-rating-using-cvss-and-epss-together-c875d533c2"]
 links: ["skill-quick-reference-when-to-use-which-methodology-cc081e5a01"]
 ---

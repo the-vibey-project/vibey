@@ -1,7 +1,7 @@
 ---
 id: skill-14-testing-telemetry-and-shipping-9a178cbf61
 purpose: 14 testing telemetry and shipping
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
+source: plugins/web-browser-development/skills/browser-extensions-platform-and-standards/SKILL.md
 requires: ["skill-13-standards-and-interop-0cb5fe5d58"]
 links: []
 ---

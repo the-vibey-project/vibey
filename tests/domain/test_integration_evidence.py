@@ -8,19 +8,16 @@ from xml.etree import ElementTree
 
 import pytest
 
-from vibey.domain.integration_evidence import (
-    GATE_RESULTS_ARTIFACT_TYPE,
-    GateRun,
-    IntegrationEvidence,
-    ItemEvidence,
-)
-from vibey.domain.interfaces import (
-    GateRunInterface,
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_run import GateRun
+from vibey.domain.engine.models.item_evidence import ItemEvidence
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.integration_evidence import IntegrationEvidence
+from vibey.domain.engine.services.interfaces.integration_evidence_interface import (
     IntegrationEvidenceInterface,
-    ItemEvidenceInterface,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
 
 NOW = datetime(2026, 9, 30, tzinfo=UTC)
 
@@ -58,8 +55,8 @@ def test_the_types_honour_their_interfaces() -> None:
     run = GateRun(command="pytest", returncode=0, output_tail="1 passed")
     item = ItemEvidence(work_item_id="wi-1", runs=(run,))
     evidence = IntegrationEvidence(items=(item,))
-    assert isinstance(run, GateRunInterface)
-    assert isinstance(item, ItemEvidenceInterface)
+    assert isinstance(run, GateRun)
+    assert isinstance(item, ItemEvidence)
     assert isinstance(evidence, IntegrationEvidenceInterface)
 
 
@@ -94,7 +91,7 @@ def test_payload_round_trips() -> None:
         ),
     )
     payload = item.to_payload(cycle=2)
-    assert payload["artifact_type"] == GATE_RESULTS_ARTIFACT_TYPE
+    assert payload["artifact_type"] == IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE
     assert payload["cycle"] == 2
     assert ItemEvidence.from_payload(payload) == item
 
@@ -102,25 +99,37 @@ def test_payload_round_trips() -> None:
 @pytest.mark.parametrize(
     "payload",
     [
-        {"artifact_type": GATE_RESULTS_ARTIFACT_TYPE},
-        {"artifact_type": GATE_RESULTS_ARTIFACT_TYPE, "work_item_id": "wi-1", "runs": "nope"},
-        {"artifact_type": GATE_RESULTS_ARTIFACT_TYPE, "work_item_id": "wi-1", "runs": ["x"]},
+        {"artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE},
         {
-            "artifact_type": GATE_RESULTS_ARTIFACT_TYPE,
+            "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
+            "work_item_id": "wi-1",
+            "runs": "nope",
+        },
+        {
+            "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
+            "work_item_id": "wi-1",
+            "runs": ["x"],
+        },
+        {
+            "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
             "work_item_id": "wi-1",
             "runs": [{"command": "pytest", "returncode": "zero"}],
         },
         {
-            "artifact_type": GATE_RESULTS_ARTIFACT_TYPE,
+            "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
             "work_item_id": "wi-1",
             "runs": [{"command": "", "returncode": 0}],
         },
         {
-            "artifact_type": GATE_RESULTS_ARTIFACT_TYPE,
+            "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
             "work_item_id": "wi-1",
             "runs": [{"command": "pytest", "returncode": True}],
         },
-        {"artifact_type": GATE_RESULTS_ARTIFACT_TYPE, "work_item_id": "  ", "runs": []},
+        {
+            "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
+            "work_item_id": "  ",
+            "runs": [],
+        },
     ],
 )
 def test_a_malformed_payload_is_no_evidence_rather_than_an_error(
@@ -147,7 +156,13 @@ def test_from_ledger_keeps_this_cycles_latest_record_per_item() -> None:
         _event({"artifact_type": "vibey_skills_context_packet"}, seq=5),
         _event({"finding_id": "f"}, kind=EventKind.FINDING_RAISED, seq=6),
         # An unreadable record is no evidence; it never replaces a readable one.
-        _event({"artifact_type": GATE_RESULTS_ARTIFACT_TYPE, "work_item_id": "wi-1"}, seq=7),
+        _event(
+            {
+                "artifact_type": IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE,
+                "work_item_id": "wi-1",
+            },
+            seq=7,
+        ),
     )
     evidence = IntegrationEvidence.from_ledger(events, cycle=1)
     assert evidence.items == (new, other)

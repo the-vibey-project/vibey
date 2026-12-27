@@ -8,13 +8,13 @@ anymore". Publication already follows that: the one workflow GitHub runs,
 `.github/workflows/release-surfaces.yml`, selects `config=properdocs.yml` at the repository root
 (`release-surfaces.yml:210-221`), builds the book with `vibey-gh book --config-file .properdocs-channel.yml`
 (`:405-410`), and renders the paper only `if … [ -f docs/paper.md ]` with `vibey-gh paper`
-(`:434-450`), whose `--source` defaults to `docs/paper.md` (`src/vibey_tools/gh/vibey_gh/cli.py:1760`).
+(`:434-450`), whose `--source` defaults to `docs/paper.md` (`src/vibey/cli/gh/cli.py:1760`).
 But the tree still tracks eight tenant `docs/paper.md` and eight tenant `properdocs.yml`
 (`git ls-files '*properdocs.yml' '*docs/paper.md'`), and nothing stops a later edit from publishing
 one of them. Their fate (fold, appendix or delete) is #155 open question 1 and is not decided here;
-this lane only pins the publishing wiring, which is doctrine 6 (`src/vibey_tools/gh/docs/doctrines.md:60-63`)
+this lane only pins the publishing wiring, which is doctrine 6 (`docs/governance/doctrines.md:60-63`)
 and 7 "the never-lost reader" (`doctrines.md:65-70`). Nested workflows under a tenant
-(`src/vibey_tools/gh/.github/workflows/release-surfaces.yml`) are never read by GitHub — the CI
+(`.github/workflows/release-surfaces.yml`) are never read by GitHub — the CI
 comment at `.github/workflows/ci.yml:225-229` records that tenants' nested workflows "never fired in
 this repository (#263)" — so the root directory is the only one checked.
 
@@ -43,8 +43,8 @@ imported by `tests/meta/test_tools_matrix_covers_every_package.py`):
 
 ## Acceptance criteria
 - [ ] The four tests pass on the integration tree.
-- [ ] Adding `working-directory: src/vibey_tools/gh` to the paper step (try locally, then revert)
-      fails test 4; replacing `config=properdocs.yml` with `config=src/vibey_tools/gh/properdocs.yml`
+- [ ] Adding `working-directory: src/vibey/infrastructure/gh` to the paper step (try locally, then revert)
+      fails test 4; replacing `config=properdocs.yml` with `config=src/vibey/infrastructure/gh/properdocs.yml`
       fails test 2. Record both probes in the commit body; do not commit them.
 - [ ] The module needs no network and no database.
 

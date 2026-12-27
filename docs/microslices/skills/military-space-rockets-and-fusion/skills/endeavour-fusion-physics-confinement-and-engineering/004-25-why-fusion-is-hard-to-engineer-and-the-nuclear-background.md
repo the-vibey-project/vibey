@@ -1,7 +1,7 @@
 ---
 id: skill-25-why-fusion-is-hard-to-engineer-and-the-nuclear-background-8b7dbe5f6e
 purpose: 25 why fusion is hard to engineer and the nuclear background
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-fusion-physics-confinement-and-engineering/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-fusion-physics-confinement-and-engineering/SKILL.md
 requires: ["skill-24-magnetic-and-inertial-confinement-2657877a5e"]
 links: []
 ---

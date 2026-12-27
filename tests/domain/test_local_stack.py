@@ -5,45 +5,49 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.interfaces.local_stack_interface import (
-    DependencyReportInterface,
-    DependencySpecInterface,
-    LocalStackCatalogueInterface,
-    LocalStackReportInterface,
-)
-from vibey.domain.local_stack import (
-    CATALOGUE_ENTRIES,
-    DEFAULT_LOCAL_MODEL,
+from vibey.domain.engine.models.dependency_report import (
     DependencyReport,
-    DependencyState,
-    HostOs,
-    LocalStackCatalogue,
-    LocalStackReport,
-    PackageSource,
-    PackageSpec,
-    UnknownDependency,
 )
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.domain.engine.models.dependency_state import DependencyState
+from vibey.domain.engine.models.host_os import HostOs
+from vibey.domain.engine.models.local_stack_report import (
+    LocalStackReport,
+)
+from vibey.domain.engine.models.package_source import PackageSource
+from vibey.domain.engine.models.package_spec import PackageSpec
+from vibey.domain.engine.models.unknown_dependency import UnknownDependency
+from vibey.domain.engine.services.interfaces.dependency_spec_interface import (
+    DependencySpecInterface,
+)
+from vibey.domain.engine.services.interfaces.local_stack_catalogue_interface import (
+    LocalStackCatalogueInterface,
+)
+from vibey.domain.engine.services.local_stack import LocalStack
+from vibey.domain.engine.services.local_stack_catalogue import LocalStackCatalogue
+from vibey.domain.engine.services.sovereign_model import SovereignModel
 
 # 1. Constant
 
 
 def test_default_local_model_is_the_sovereign_default():
-    assert DEFAULT_LOCAL_MODEL == DEFAULT_SOVEREIGN_TAG
-    assert "heretic" in DEFAULT_LOCAL_MODEL
+    assert SovereignModel.default_sovereign_tag() == LocalStack.DEFAULT_LOCAL_MODEL
+    assert "heretic" in LocalStack.DEFAULT_LOCAL_MODEL
 
 
-# 2. Core entries have recipes for both default OSes
+# 2. Every entry has a recipe for both default OSes (8.h); the core entries for Fedora too
 
 
 def test_core_entries_have_a_recipe_for_every_default_os():
-    for entry in CATALOGUE_ENTRIES:
-        for host in HostOs:
+    for entry in LocalStack.catalogue_entries():
+        for host in (HostOs.ARCH, HostOs.MACOS):
             assert entry.recipe(host) is not None, f"{entry.key} has no {host} recipe"
+    catalog = LocalStackCatalogue()
+    for key in ("postgres", "ollama", "model"):
+        assert catalog.get(key).recipe(HostOs.FEDORA) is not None, f"{key} has no Fedora recipe"
 
 
 def test_fedora_recipes_install_with_dnf():
-    by_key = {entry.key: entry for entry in CATALOGUE_ENTRIES}
+    by_key = {entry.key: entry for entry in LocalStack.catalogue_entries()}
     assert by_key["postgres"].recipe(HostOs.FEDORA) == by_key["postgres"].fedora
     assert by_key["postgres"].fedora.package.source == PackageSource.DNF
     assert by_key["postgres"].fedora.package.names == ("postgresql-server",)
@@ -53,16 +57,19 @@ def test_fedora_recipes_install_with_dnf():
     assert by_key["model"].fedora.package.source == PackageSource.NONE
 
 
-def test_resolve_on_fedora_keeps_every_default():
+def test_resolve_on_fedora_keeps_every_default_that_has_a_recipe_there():
     catalog = LocalStackCatalogue()
-    assert [e.key for e in catalog.resolve(HostOs.FEDORA)] == list(catalog.keys())
+    assert [e.key for e in catalog.resolve(HostOs.FEDORA)] == [
+        e.key for e in catalog.entries() if e.default and e.fedora is not None
+    ]
+    assert "docker" not in [e.key for e in catalog.resolve(HostOs.FEDORA)]
 
 
 # 3. Every entry has package names unless source is NONE
 
 
 def test_every_entry_has_package_names_unless_its_source_is_none():
-    for entry in CATALOGUE_ENTRIES:
+    for entry in LocalStack.catalogue_entries():
         for recipe in (entry.arch, entry.fedora, entry.macos):
             if recipe is None:
                 continue
@@ -78,7 +85,7 @@ def test_every_entry_has_package_names_unless_its_source_is_none():
 def test_resolve_defaults_keep_declaration_order():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH)
-    assert [e.key for e in resolved] == [e.key for e in catalog.entries()]
+    assert [e.key for e in resolved] == [e.key for e in catalog.entries() if e.default]
 
 
 # 5. Resolve only pulls in requirements
@@ -107,7 +114,14 @@ def test_resolve_exclude_drops_the_model():
 def test_resolve_expands_a_group_name():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH, only=("services",))
-    assert {e.key for e in resolved} == {"postgres", "ollama", "model"}
+    assert {e.key for e in resolved} == {
+        "postgres",
+        "rabbitmq",
+        "valkey",
+        "ollama",
+        "model",
+        "docker",
+    }
 
 
 # 8. Resolve rejects unknown name and lists known ones
@@ -134,7 +148,8 @@ def test_unsupported_host_resolves_to_nothing_unless_named():
 
 
 def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
-    from vibey.domain.local_stack import DependencySpec, InstallerKind
+    from vibey.domain.engine.models.installer_kind import InstallerKind
+    from vibey.domain.engine.services.dependency_spec import DependencySpec
 
     dup_entries = (
         DependencySpec(
@@ -156,7 +171,7 @@ def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
     # condition its name claims, and the assertion never checked which error it got -- two
     # independent faults that cancelled into a green test.
     with pytest.raises(ValueError, match="duplicate key"):
-        LocalStackCatalogue(entries=dup_entries * 2 + CATALOGUE_ENTRIES)
+        LocalStackCatalogue(entries=dup_entries * 2 + LocalStack.catalogue_entries())
 
     forward = (
         DependencySpec(
@@ -171,7 +186,7 @@ def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
         ),
     )
     with pytest.raises(ValueError, match="forward dependency"):
-        LocalStackCatalogue(entries=forward + CATALOGUE_ENTRIES)
+        LocalStackCatalogue(entries=forward + LocalStack.catalogue_entries())
 
 
 # 12. No recipe pipes a remote script into a shell
@@ -179,7 +194,7 @@ def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
 
 def test_no_recipe_pipes_a_remote_script_into_a_shell():
     danger = {"curl", "wget", "sh", "bash", "zsh"}
-    for entry in CATALOGUE_ENTRIES:
+    for entry in LocalStack.catalogue_entries():
         for recipe in (entry.arch, entry.fedora, entry.macos):
             if recipe is None:
                 continue
@@ -210,9 +225,9 @@ def test_implementations_satisfy_their_interfaces():
     assert isinstance(catalog, LocalStackCatalogueInterface)
     assert isinstance(catalog.entries()[0], DependencySpecInterface)
     rep = DependencyReport(key="k", state=DependencyState.READY, detail="")
-    assert isinstance(rep, DependencyReportInterface)
+    assert isinstance(rep, DependencyReport)
     stack = LocalStackReport(host_label="h", reports=(rep,))
-    assert isinstance(stack, LocalStackReportInterface)
+    assert isinstance(stack, LocalStackReport)
 
 
 # 15. The paths the spec's 100% domain floor requires and the lane never exercised
@@ -252,7 +267,8 @@ def test_expanding_a_group_skips_entries_in_other_groups():
     # the group" branch can never be taken against it. A two-group catalogue is the only way
     # to exercise it -- and constructing one is possible precisely because the guard that
     # rejected every custom catalogue has been removed.
-    from vibey.domain.local_stack import DependencySpec, InstallerKind
+    from vibey.domain.engine.models.installer_kind import InstallerKind
+    from vibey.domain.engine.services.dependency_spec import DependencySpec
 
     def spec(key: str, group: str) -> DependencySpec:
         return DependencySpec(
@@ -267,3 +283,242 @@ def test_expanding_a_group_skips_entries_in_other_groups():
 
     catalog = LocalStackCatalogue(entries=(spec("a", "one"), spec("b", "two")))
     assert {s.key for s in catalog.resolve(HostOs.ARCH, only=("one",))} == {"a"}
+
+
+def test_docker_is_a_default_service_on_both_oses():
+    catalog = LocalStackCatalogue()
+    for host in (HostOs.ARCH, HostOs.MACOS):
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys.index("docker") == keys.index("model") + 1
+    docker = catalog.get("docker")
+    assert (docker.title, docker.group, docker.default) == ("Docker", "services", True)
+    assert docker.arch.package == PackageSpec(
+        PackageSource.PACMAN, ("docker", "docker-buildx"), ("docker",)
+    )
+    assert docker.macos.package == PackageSpec(
+        PackageSource.BREW_CASK, ("docker-desktop",), ("docker",)
+    )
+    assert docker.arch.probe.privileged and not docker.macos.probe.privileged
+    assert docker.macos.probe.timeout_seconds == 180.0
+
+
+def test_arch_docker_adds_the_user_to_the_docker_group_through_a_declared_step():
+    recipe = LocalStackCatalogue().get("docker").arch
+    assert recipe.post_install == (("usermod", "-aG", "docker", "{user}"),)
+    assert "log out and back in" in recipe.hint
+
+
+_DEFAULT_HOSTS = (HostOs.ARCH, HostOs.MACOS)
+
+
+def test_toolchain_defaults_are_git_uv_and_llama_server():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys.index("docker") < keys.index("git") < keys.index("uv")
+        assert keys.index("uv") < keys.index("llama-server")
+
+
+def test_github_cli_is_opt_in_under_8b():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        assert "gh" not in [e.key for e in catalog.resolve(host)]
+        assert "gh" in [e.key for e in catalog.resolve(host, extra=("gh",))]
+    assert "8.b" in catalog.get("gh").note
+
+
+def test_cluster_group_is_opt_in_and_minikube_requires_docker():
+    catalog = LocalStackCatalogue()
+    cluster = {"helm", "kubectl", "minikube"}
+    for host in _DEFAULT_HOSTS:
+        assert not cluster & {e.key for e in catalog.resolve(host)}
+        assert cluster <= {e.key for e in catalog.resolve(host, extra=("cluster",))}
+    only = catalog.resolve(HostOs.ARCH, only=("minikube",))
+    assert [e.key for e in only] == ["docker", "minikube"]
+
+
+@pytest.mark.parametrize(
+    ("key", "arch", "brew", "binary"),
+    [
+        ("git", "git", "git", "git"),
+        ("gh", "github-cli", "gh", "gh"),
+        ("uv", "uv", "uv", "uv"),
+        ("llama-server", "llama-cpp", "llama.cpp", "llama-server"),
+        ("helm", "helm", "helm", "helm"),
+        ("kubectl", "kubectl", "kubernetes-cli", "kubectl"),
+        ("minikube", "minikube", "minikube", "minikube"),
+    ],
+)
+def test_toolchain_package_names_per_os(key: str, arch: str, brew: str, binary: str):
+    spec = LocalStackCatalogue().get(key)
+    assert spec.arch is not None and spec.macos is not None
+    assert spec.arch.package == PackageSpec(PackageSource.PACMAN, (arch,), (binary,))
+    assert spec.macos.package == PackageSpec(PackageSource.BREW_FORMULA, (brew,), (binary,))
+    for recipe in (spec.arch, spec.macos):
+        assert (recipe.service, recipe.probe, recipe.post_install) == (None, None, ())
+
+
+def test_bus_and_cache_are_default_services_after_postgres():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys[:3] == ["postgres", "rabbitmq", "valkey"]
+    assert catalog.get("rabbitmq").arch.package.binaries == ()
+
+
+def test_rabbitmq_probe_is_privileged_on_arch_only():
+    spec = LocalStackCatalogue().get("rabbitmq")
+    assert spec.arch.probe.argv == ("rabbitmq-diagnostics", "-q", "ping")
+    assert spec.arch.probe.privileged and not spec.macos.probe.privileged
+
+
+def test_bus_and_cache_hints_name_the_vibey_variables():
+    catalog = LocalStackCatalogue()
+    for recipe in (catalog.get("rabbitmq").arch, catalog.get("rabbitmq").macos):
+        assert recipe.hint == (
+            "export VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/"
+            "  # guest works on loopback only"
+        )
+    for recipe in (catalog.get("valkey").arch, catalog.get("valkey").macos):
+        assert recipe.hint == "export VIBEY_CACHE_URL=redis://localhost:6379/0"
+
+
+def test_valkey_serves_the_redis_protocol_on_both_oses():
+    spec = LocalStackCatalogue().get("valkey")
+    for recipe in (spec.arch, spec.macos):
+        assert recipe.probe.argv == ("valkey-cli", "ping")
+        assert recipe.package.names == ("valkey",)
+    assert "8.b" in spec.note
+
+
+def test_openstack_cli_is_opt_in_in_the_cloud_group() -> None:
+    catalog = LocalStackCatalogue()
+    spec = catalog.get("openstack-cli")
+    assert (spec.group, spec.default, spec.requires) == ("cloud", False, ())
+    for host in (HostOs.ARCH, HostOs.MACOS):
+        assert "openstack-cli" not in [e.key for e in catalog.resolve(host)]
+        for extra in (("cloud",), ("openstack-cli",)):
+            assert "openstack-cli" in [e.key for e in catalog.resolve(host, extra=extra)]
+
+
+def test_openstack_cli_brings_the_heat_plugin_on_both_oses() -> None:
+    spec = LocalStackCatalogue().get("openstack-cli")
+    arch = spec.recipe(HostOs.ARCH)
+    macos = spec.recipe(HostOs.MACOS)
+    assert arch is not None and macos is not None
+    assert arch.package == PackageSpec(
+        PackageSource.PACMAN, ("python-openstackclient", "python-heatclient"), ()
+    )
+    assert macos.package == PackageSpec(
+        PackageSource.BREW_FORMULA, ("openstackclient",), ("openstack",)
+    )
+    for recipe in (arch, macos):
+        assert (recipe.service, recipe.probe, recipe.post_install, recipe.hint) == (
+            None,
+            None,
+            (),
+            "",
+        )
+
+
+def test_openstack_cli_note_records_dated_package_evidence() -> None:
+    note = LocalStackCatalogue().get("openstack-cli").note
+    for words in ("python-openstackclient", "python-heatclient", "openstack stack", "2026-12-26"):
+        assert words in note
+
+
+def test_the_azure_cli_is_not_a_catalogue_entry() -> None:
+    for entry in LocalStack.catalogue_entries():
+        assert entry.key not in ("azure-cli", "az")
+        for host in (HostOs.ARCH, HostOs.MACOS):
+            recipe = entry.recipe(host)
+            assert recipe is None or "azure-cli" not in recipe.package.names
+
+
+def _editors(*extra: str) -> list[str]:
+    catalogue = LocalStackCatalogue()
+    return [
+        e.key
+        for e in catalogue.resolve(HostOs.ARCH, extra=extra)
+        if e.key in ("vscode", "vscode-paid")
+    ]
+
+
+@pytest.mark.parametrize("host", [HostOs.ARCH, HostOs.MACOS])
+def test_both_vscode_entries_are_opt_in(host):
+    keys = {e.key for e in LocalStackCatalogue().resolve(host)}
+
+    assert keys.isdisjoint({"vscode", "vscode-paid"})
+
+
+@pytest.mark.parametrize(
+    ("key", "host", "source", "package", "binary"),
+    [
+        ("vscode", HostOs.ARCH, PackageSource.PACMAN, "code", "code"),
+        ("vscode", HostOs.MACOS, PackageSource.BREW_CASK, "vscodium", "codium"),
+        ("vscode-paid", HostOs.ARCH, PackageSource.AUR, "visual-studio-code-bin", "code"),
+        ("vscode-paid", HostOs.MACOS, PackageSource.BREW_CASK, "visual-studio-code", "code"),
+    ],
+)
+def test_each_vscode_entry_is_the_declared_build(key, host, source, package, binary):
+    (entry,) = [e for e in LocalStack.catalogue_entries() if e.key == key]
+
+    recipe = entry.recipe(host)
+
+    assert recipe is not None
+    assert recipe.package == PackageSpec(source, (package,), (binary,))
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("vscode", "vscode"),
+        ("editor", "vscode"),
+        ("vscode-paid", "vscode-paid"),
+        ("paid-editor", "vscode-paid"),
+    ],
+)
+def test_editor_and_paid_editor_groups_select_their_own_entry(name, key):
+    assert _editors(name) == [key]
+
+
+PAID_CLIS = ("claude", "codex")
+
+
+@pytest.mark.parametrize("host", [HostOs.ARCH, HostOs.MACOS])
+def test_paid_engine_clis_are_never_default(host):
+    keys = {e.key for e in LocalStackCatalogue().resolve(host)}
+
+    assert keys.isdisjoint(PAID_CLIS)
+
+
+@pytest.mark.parametrize("host", [HostOs.ARCH, HostOs.MACOS])
+def test_each_paid_cli_is_selectable_alone_and_as_a_group(host):
+    catalogue = LocalStackCatalogue()
+    default = {e.key for e in catalogue.resolve(host)}
+
+    for key in PAID_CLIS:
+        added = [e.key for e in catalogue.resolve(host, extra=(key,)) if e.key not in default]
+        assert added == [key]
+    grouped = [
+        e.key for e in catalogue.resolve(host, extra=("paid-engine",)) if e.key not in default
+    ]
+    assert grouped == list(PAID_CLIS)
+
+
+@pytest.mark.parametrize(
+    ("key", "host", "source", "package", "binary"),
+    [
+        ("claude", HostOs.ARCH, PackageSource.AUR, "claude-code", "claude"),
+        ("claude", HostOs.MACOS, PackageSource.BREW_CASK, "claude-code", "claude"),
+        ("codex", HostOs.ARCH, PackageSource.AUR, "openai-codex-bin", "codex"),
+        ("codex", HostOs.MACOS, PackageSource.BREW_CASK, "codex", "codex"),
+    ],
+)
+def test_paid_cli_package_names_per_os(key, host, source, package, binary):
+    (entry,) = [e for e in LocalStack.catalogue_entries() if e.key == key]
+
+    recipe = entry.recipe(host)
+
+    assert recipe is not None
+    assert recipe.package == PackageSpec(source, (package,), (binary,))

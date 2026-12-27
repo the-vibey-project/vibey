@@ -1,7 +1,7 @@
 ---
 id: skill-15-misconceptions-93a37dbaf7
 purpose: 15 misconceptions
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
 requires: []
 links: ["skill-16-what-moved-verified-august-2026-d357a1e0f2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-25-induced-demand-b5ba4aea28
 purpose: 25 induced demand
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
 requires: ["skill-24-resilience-and-climate-adaptation-2989133899"]
 links: ["skill-26-the-distributional-legacy-a692394d6a"]
 ---

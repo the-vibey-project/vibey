@@ -1,7 +1,7 @@
 ---
 id: skill-make-vs-buy-vs-configure-083116781f
 purpose: make vs buy vs configure
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-event-driven-vs-request-response-628cab3d73"]
 links: ["skill-conway-s-law-8fd789c39a"]
 ---

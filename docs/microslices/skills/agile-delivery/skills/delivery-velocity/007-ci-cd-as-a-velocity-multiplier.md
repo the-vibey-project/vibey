@@ -1,7 +1,7 @@
 ---
 id: skill-ci-cd-as-a-velocity-multiplier-79a5ea6ac8
 purpose: ci cd as a velocity multiplier
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-team-size-5-2-people-864bca810e"]
 links: ["skill-decision-latency-the-1-delivery-killer-4164f4ab7a"]
 ---

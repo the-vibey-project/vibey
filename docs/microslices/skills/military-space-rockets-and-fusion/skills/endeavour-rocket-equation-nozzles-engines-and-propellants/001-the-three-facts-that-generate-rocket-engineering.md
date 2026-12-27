@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-facts-that-generate-rocket-engineering-76672f2c79
 purpose: the three facts that generate rocket engineering
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-rocket-equation-nozzles-engines-and-propellants/SKILL.md
 requires: []
 links: ["skill-7-the-rocket-equation-staging-and-thrust-859667a789"]
 ---

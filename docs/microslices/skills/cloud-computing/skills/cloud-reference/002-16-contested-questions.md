@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-e5029064d0
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-reference/SKILL.md
+source: plugins/cloud-computing/skills/cloud-reference/SKILL.md
 requires: ["skill-15-anti-patterns-e8cb9db57b"]
 links: ["skill-17-currency-snapshot-verified-august-2026-1ee5929748"]
 ---

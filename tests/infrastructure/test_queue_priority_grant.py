@@ -9,17 +9,19 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.domain.config import ConfigError
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import Caller
-from vibey.infrastructure.interfaces import (
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.models.queue_priority_grant import QueuePriorityGrant
+from vibey.infrastructure.engine.services.interfaces.process_caller_interface import (
     ProcessCallerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.project_priority_grant_reader_interface import (
     ProjectPriorityGrantReaderInterface,
 )
-from vibey.infrastructure.queue_priority_grant import (
-    CONFIG_NAME,
-    ProcessCaller,
+from vibey.infrastructure.engine.services.process_caller import ProcessCaller
+from vibey.infrastructure.engine.services.project_priority_grant_reader import (
     ProjectPriorityGrantReader,
 )
 
@@ -52,16 +54,20 @@ def test_the_reader_and_the_caller_satisfy_their_seams() -> None:
 def test_the_grant_is_the_projects_own_config_and_its_owner_is_the_operator(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / CONFIG_NAME).write_text('[queue.priority]\nsources = ["storm"]\n')
+    (tmp_path / QueuePriorityGrant.CONFIG_NAME).write_text(
+        '[queue.priority]\nsources = ["storm"]\n'
+    )
     elsewhere = tmp_path / "cwd"
     elsewhere.mkdir()
-    (elsewhere / CONFIG_NAME).write_text('[queue.priority]\nsources = ["intruder"]\n')
+    (elsewhere / QueuePriorityGrant.CONFIG_NAME).write_text(
+        '[queue.priority]\nsources = ["intruder"]\n'
+    )
     monkeypatch.chdir(elsewhere)
 
     grant = ProjectPriorityGrantReader().read(_project(tmp_path))
 
     assert grant.declared == frozenset({"storm"}), "never the working directory's file"
-    assert grant.anchor == str(tmp_path / CONFIG_NAME)
+    assert grant.anchor == str(tmp_path / QueuePriorityGrant.CONFIG_NAME)
     assert grant.decide(None, _me()).admitted
     assert grant.decide("storm", _me()).admitted
     assert not grant.decide(None, Caller(uid=os.getuid() + 1, name="other")).admitted
@@ -79,7 +85,7 @@ def test_a_repository_that_is_not_there_admits_nobody(tmp_path: Path) -> None:
 
 
 def test_a_malformed_grant_is_an_error_not_an_empty_one(tmp_path: Path) -> None:
-    (tmp_path / CONFIG_NAME).write_text("[queue.priority\n")
+    (tmp_path / QueuePriorityGrant.CONFIG_NAME).write_text("[queue.priority\n")
     with pytest.raises(ConfigError, match="is not valid TOML"):
         ProjectPriorityGrantReader().read(_project(tmp_path))
 
@@ -108,7 +114,7 @@ _ROOT = os.getuid() == 0
 def test_a_repository_it_cannot_search_is_an_error_not_a_grant(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / CONFIG_NAME).write_text('[queue.priority]\nsources = ["storm"]\n')
+    (repo / QueuePriorityGrant.CONFIG_NAME).write_text('[queue.priority]\nsources = ["storm"]\n')
     repo.chmod(0)
     try:
         with pytest.raises(ConfigError, match="cannot be read"):
@@ -119,7 +125,7 @@ def test_a_repository_it_cannot_search_is_an_error_not_a_grant(tmp_path: Path) -
 
 @pytest.mark.skipif(_ROOT, reason="root reads through a 0000 mode")
 def test_a_config_it_cannot_read_is_an_error_not_a_grant(tmp_path: Path) -> None:
-    config = tmp_path / CONFIG_NAME
+    config = tmp_path / QueuePriorityGrant.CONFIG_NAME
     config.write_text('[queue.priority]\nsources = ["storm"]\n')
     config.chmod(0)
     try:
@@ -130,7 +136,7 @@ def test_a_config_it_cannot_read_is_an_error_not_a_grant(tmp_path: Path) -> None
 
 
 def test_a_config_that_is_not_text_is_an_error_not_a_grant(tmp_path: Path) -> None:
-    (tmp_path / CONFIG_NAME).write_bytes(b"\xff\xfe[queue]\n")
+    (tmp_path / QueuePriorityGrant.CONFIG_NAME).write_bytes(b"\xff\xfe[queue]\n")
     with pytest.raises(ConfigError, match="cannot be read"):
         ProjectPriorityGrantReader().read(_project(tmp_path))
 

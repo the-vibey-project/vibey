@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-core-truths-170fd88f9f
 purpose: the three core truths
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: []
 links: ["skill-owasp-llm-top-10-2025-edition-6ec23902cb"]
 ---

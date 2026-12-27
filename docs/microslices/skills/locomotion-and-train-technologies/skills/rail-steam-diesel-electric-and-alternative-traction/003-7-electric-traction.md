@@ -1,7 +1,7 @@
 ---
 id: skill-7-electric-traction-d953b97410
 purpose: 7 electric traction
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-steam-diesel-electric-and-alternative-traction/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-steam-diesel-electric-and-alternative-traction/SKILL.md
 requires: ["skill-6-diesel-traction-7a194fa82f"]
 links: ["skill-8-power-electronics-and-regeneration-29c356578d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-diagnostics-2bcb23ad28
 purpose: 10 diagnostics
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
+source: plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
 requires: []
 links: ["skill-11-incremental-compilation-and-ide-support-617ae6487f"]
 ---

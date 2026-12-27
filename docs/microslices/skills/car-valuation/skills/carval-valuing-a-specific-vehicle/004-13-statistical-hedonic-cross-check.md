@@ -1,7 +1,7 @@
 ---
 id: skill-13-statistical-hedonic-cross-check-08977b682c
 purpose: 13 statistical hedonic cross check
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
+source: plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
 requires: ["skill-12-time-season-and-the-asking-to-sale-gap-0a97015647"]
 links: ["skill-14-guides-special-vehicle-types-and-collectors-f4d4228a4b"]
 ---

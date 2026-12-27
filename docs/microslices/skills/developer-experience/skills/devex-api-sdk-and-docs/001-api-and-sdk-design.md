@@ -1,7 +1,7 @@
 ---
 id: skill-api-and-sdk-design-cf8d7a15ef
 purpose: api and sdk design
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-api-sdk-and-docs/SKILL.md
+source: plugins/developer-experience/skills/devex-api-sdk-and-docs/SKILL.md
 requires: []
 links: ["skill-documentation-64c297e083"]
 ---

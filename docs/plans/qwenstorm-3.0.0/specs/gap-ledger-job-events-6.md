@@ -2,7 +2,7 @@
 feat(ledger): every RabbitMQ dispatch written to the outbox is a JobDispatched event in the same transaction
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks for every job transition,
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks for every job transition,
 "written as it happens". In the RabbitMQ backend (ADR-0044 §4) a job becomes deliverable when a
 dispatch generation is written to the `job_outbox` table in the same transaction as the job
 change. Every such write goes through one seam, `DispatchOutboxWriterInterface.write(conn,

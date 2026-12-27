@@ -1,7 +1,7 @@
 ---
 id: skill-6-constraint-programming-b804171bbf
 purpose: 6 constraint programming
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-constraint-programming-metaheuristics-and-bounds/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-constraint-programming-metaheuristics-and-bounds/SKILL.md
 requires: []
 links: ["skill-7-metaheuristics-e8b810036e"]
 ---

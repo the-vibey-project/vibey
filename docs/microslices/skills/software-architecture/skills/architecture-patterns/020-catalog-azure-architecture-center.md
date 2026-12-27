@@ -1,7 +1,7 @@
 ---
 id: skill-catalog-azure-architecture-center-791795e9f3
 purpose: catalog azure architecture center
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-load-balancing-decision-matrix-75537f2ba4"]
 links: ["skill-high-availability-b781d238b7"]
 ---

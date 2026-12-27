@@ -1,7 +1,7 @@
 ---
 id: skill-9-the-desktop-idioms-what-makes-an-app-feel-native-39eaf1e604
 purpose: 9 the desktop idioms what makes an app feel native
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-cross-platform-and-architecture/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-cross-platform-and-architecture/SKILL.md
 requires: ["skill-8-application-architecture-and-patterns-1b88ff0dc8"]
 links: []
 ---

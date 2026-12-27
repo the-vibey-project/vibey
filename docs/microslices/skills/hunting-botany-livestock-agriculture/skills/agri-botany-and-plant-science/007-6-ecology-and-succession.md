@@ -1,7 +1,7 @@
 ---
 id: skill-6-ecology-and-succession-c601716929
 purpose: 6 ecology and succession
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-5-reproduction-and-pollination-619b5c8ced"]
 links: ["skill-7-identification-and-a-hard-limit-aa7f203392"]
 ---

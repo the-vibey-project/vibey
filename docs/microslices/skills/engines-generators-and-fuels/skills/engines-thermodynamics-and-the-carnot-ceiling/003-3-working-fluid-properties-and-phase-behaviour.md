@@ -1,7 +1,7 @@
 ---
 id: skill-3-working-fluid-properties-and-phase-behaviour-6b9f4504d6
 purpose: 3 working fluid properties and phase behaviour
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-thermodynamics-and-the-carnot-ceiling/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-thermodynamics-and-the-carnot-ceiling/SKILL.md
 requires: ["skill-2-the-carnot-efficiency-ceiling-419b437e89"]
 links: ["skill-quick-reference-cd7759deb7"]
 ---

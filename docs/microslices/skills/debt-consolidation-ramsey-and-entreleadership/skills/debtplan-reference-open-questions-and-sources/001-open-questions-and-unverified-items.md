@@ -1,7 +1,7 @@
 ---
 id: skill-open-questions-and-unverified-items-bf4c1f5f15
 purpose: open questions and unverified items
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
 requires: []
 links: ["skill-glossary-9c31b0e353"]
 ---

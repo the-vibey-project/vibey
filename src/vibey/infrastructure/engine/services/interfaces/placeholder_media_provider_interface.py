@@ -1,0 +1,27 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""What `PlaceholderMediaProvider` offers: the signatures of its public methods; interfaces declare, they never consume."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from vibey.domain.engine.models.cost_estimate import CostEstimate
+    from vibey.domain.engine.models.media_artifact import MediaArtifact
+    from vibey.domain.engine.models.media_job import MediaJob
+    from vibey.domain.engine.models.moderation_result import ModerationResult
+
+
+@runtime_checkable
+class PlaceholderMediaProviderInterface(Protocol):
+    async def is_available(self) -> bool: ...
+
+    async def estimate_cost(self, request: Any) -> CostEstimate: ...
+
+    async def generate(self, request: Any, *, idempotency_key: str) -> MediaJob: ...
+
+    async def poll_or_resume(self, job: MediaJob) -> MediaJob: ...
+
+    async def download(self, job: MediaJob) -> MediaArtifact: ...
+
+    async def moderate(self, artifact: MediaArtifact) -> ModerationResult: ...

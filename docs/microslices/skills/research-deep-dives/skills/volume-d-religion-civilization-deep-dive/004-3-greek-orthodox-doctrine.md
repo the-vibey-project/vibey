@@ -1,7 +1,7 @@
 ---
 id: skill-3-greek-orthodox-doctrine-df6d8af921
 purpose: 3 greek orthodox doctrine
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-2-catholic-history-and-social-life-36b6bdd487"]
 links: ["skill-4-greek-orthodox-history-and-social-life-1ef7ba8e0e"]
 ---

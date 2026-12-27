@@ -1,7 +1,7 @@
 ---
 id: skill-11-decision-matrix-ff18b33204
 purpose: 11 decision matrix
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-10-security-and-maintenance-c340490a33"]
 links: ["skill-12-sources-2bc0b162f6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-conversion-rationale-87a6fb48dc
 purpose: the conversion rationale
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-your-governing-postulates-13259e927b"]
 links: ["skill-phase-6-entry-conditions-b3fdf491be"]
 ---

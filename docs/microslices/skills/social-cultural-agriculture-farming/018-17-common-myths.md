@@ -1,7 +1,7 @@
 ---
 id: skill-17-common-myths-37f03606e9
 purpose: 17 common myths
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-16-practical-design-principles-for-equitable-agriculture-730536c568"]
 links: ["skill-research-note-12f9df93dc"]
 ---

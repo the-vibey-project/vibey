@@ -1,0 +1,75 @@
+{
+  "schema": "vibey-gh.local-review/1",
+  "code": "reviewed",
+  "reason": "reviewed in one request",
+  "scope": "diff-groundable",
+  "role": "sovereign",
+  "head_sha": "528da35a018fce9e54312b999925c0d26a1889f1",
+  "parts": 1,
+  "attempts": 1,
+  "model": "gpt-oss:20b",
+  "runner": {},
+  "requests": [
+    {
+      "kind": "slot_probe",
+      "part": 1,
+      "of": 1,
+      "attempt": 1,
+      "at_seconds": 0.007,
+      "finished": true,
+      "elapsed_seconds": 26.751,
+      "code": null,
+      "answered": true,
+      "ollama": {
+        "prompt_eval_count": 71,
+        "eval_count": 1,
+        "prompt_eval_seconds": 0.559,
+        "eval_seconds": 0.0,
+        "load_seconds": 25.08,
+        "total_seconds": 26.436,
+        "prompt_tokens_per_second": 127.013,
+        "output_tokens_per_second": null,
+        "done_reason": "length"
+      },
+      "num_ctx": 17560,
+      "num_predict": 1,
+      "deadline_seconds": 900
+    },
+    {
+      "kind": "request",
+      "part": 1,
+      "of": 1,
+      "attempt": 1,
+      "at_seconds": 26.795,
+      "finished": true,
+      "elapsed_seconds": 16.719,
+      "code": "reviewed",
+      "answered": true,
+      "ollama": {
+        "prompt_eval_count": 795,
+        "eval_count": 324,
+        "prompt_eval_seconds": 1.235,
+        "eval_seconds": 14.939,
+        "load_seconds": 0.057,
+        "total_seconds": 16.515,
+        "prompt_tokens_per_second": 643.725,
+        "output_tokens_per_second": 21.688,
+        "done_reason": "stop"
+      },
+      "chars": 3527,
+      "prompt_tokens_estimated": 1176,
+      "num_ctx": 17560,
+      "num_predict": 16384,
+      "slot_waited_seconds": 26.708,
+      "deadline_seconds": 826,
+      "deadline": {
+        "scaled": true,
+        "floor_seconds": 600,
+        "prompt_tokens_per_second": 200,
+        "output_tokens_per_second": 20,
+        "prompt_tokens": 1176,
+        "output_tokens": 16384
+      }
+    }
+  ]
+}

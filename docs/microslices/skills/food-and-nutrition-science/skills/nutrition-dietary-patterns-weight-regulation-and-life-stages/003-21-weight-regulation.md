@@ -1,7 +1,7 @@
 ---
 id: skill-21-weight-regulation-9d2358c7e6
 purpose: 21 weight regulation
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
 requires: ["skill-20-popular-diets-assessed-331befc8b8"]
 links: ["skill-22-disordered-eating-77cf919992"]
 ---

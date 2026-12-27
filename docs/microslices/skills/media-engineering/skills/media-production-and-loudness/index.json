@@ -2,7 +2,7 @@
   {
     "id": "skill-4-audio-production-b8575d9dad",
     "purpose": "4 audio production",
-    "source": "src/vibey_tools/skills/plugins/media-engineering/skills/media-production-and-loudness/SKILL.md",
+    "source": "plugins/media-engineering/skills/media-production-and-loudness/SKILL.md",
     "output": "docs/microslices/skills/media-engineering/skills/media-production-and-loudness/001-4-audio-production.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-5-video-production-fa47cb0483",
     "purpose": "5 video production",
-    "source": "src/vibey_tools/skills/plugins/media-engineering/skills/media-production-and-loudness/SKILL.md",
+    "source": "plugins/media-engineering/skills/media-production-and-loudness/SKILL.md",
     "output": "docs/microslices/skills/media-engineering/skills/media-production-and-loudness/002-5-video-production.md",
     "requires": [
       "skill-4-audio-production-b8575d9dad"
@@ -24,7 +24,7 @@
   {
     "id": "skill-6-loudness-62eb01dcd5",
     "purpose": "6 loudness",
-    "source": "src/vibey_tools/skills/plugins/media-engineering/skills/media-production-and-loudness/SKILL.md",
+    "source": "plugins/media-engineering/skills/media-production-and-loudness/SKILL.md",
     "output": "docs/microslices/skills/media-engineering/skills/media-production-and-loudness/003-6-loudness.md",
     "requires": [
       "skill-5-video-production-fa47cb0483"

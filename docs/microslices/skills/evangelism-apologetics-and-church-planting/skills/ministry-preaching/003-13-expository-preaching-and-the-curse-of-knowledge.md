@@ -1,7 +1,7 @@
 ---
 id: skill-13-expository-preaching-and-the-curse-of-knowledge-f61f0e3d71
 purpose: 13 expository preaching and the curse of knowledge
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
 requires: ["skill-12-sermon-structure-and-the-patterns-that-work-4c97d3ed6b"]
 links: ["skill-14-delivery-and-speech-anxiety-a131f63186"]
 ---

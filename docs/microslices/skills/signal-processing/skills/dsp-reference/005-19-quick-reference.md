@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-7f9cab3790
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-reference/SKILL.md
+source: plugins/signal-processing/skills/dsp-reference/SKILL.md
 requires: ["skill-18-the-canon-ce48fe0a1b"]
 links: ["skill-20-sources-and-method-4d71d07fe8"]
 ---

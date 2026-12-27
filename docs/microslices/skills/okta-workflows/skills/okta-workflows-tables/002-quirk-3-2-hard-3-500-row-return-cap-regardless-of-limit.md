@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-3-2-hard-3-500-row-return-cap-regardless-of-limit-0fddceda8d
 purpose: quirk 3 2 hard 3 500 row return cap regardless of limit
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-tables/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-tables/SKILL.md
 requires: ["skill-quirk-3-1-search-rows-searchrows2-is-case-sensitive-38a1887416"]
 links: ["skill-quirk-3-3-table-hard-limits-8a775175e3"]
 ---

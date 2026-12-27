@@ -7,7 +7,7 @@ service the CLI uses -- never a query of its own.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,28 +15,27 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import (
-    GateAnswerOutcome,
-    HubPrincipal,
-    HumanGateRecord,
-    ProjectRecord,
-)
-from vibey.application.hub.hub_service import (
-    HUB_QUEUE_SOURCE,
-    MAX_INTAKE,
-    MAX_REASON,
-    HubService,
-)
-from vibey.application.hub.interfaces.hub_service_interface import (
+from vibey.application.engine.contracts.gate_answer_outcome import GateAnswerOutcome
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.hub_service import HubService
+from vibey.application.engine.services.interfaces.hub_documents_interface import (
     HubDocumentsInterface,
-    HubProbesInterface,
-    HubServiceInterface,
 )
-from vibey.application.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
-from vibey.domain.errors import LifecycleInvalid, UnknownGate, UnknownProject
-from vibey.domain.hub_scope import HubForbidden, HubScope
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
+from vibey.application.engine.services.interfaces.hub_probes_interface import HubProbesInterface
+from vibey.application.engine.services.interfaces.hub_service_interface import HubServiceInterface
+from vibey.application.engine.services.interfaces.project_lifecycle_interface import (
+    ProjectLifecycleInterface,
+)
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 
 AT = datetime(2026, 9, 25, 12, 0, tzinfo=UTC)
 EVERYTHING = HubPrincipal(name="host", scopes=frozenset(HubScope))
@@ -372,7 +371,7 @@ async def test_a_bump_is_requested_as_the_declared_hub_source() -> None:
     world.projects = [project]
     job = uuid4()
     assert await _service(world).bump(EVERYTHING, project.project_id, job) == ("bumped", "change")
-    assert ("bump", (project.project_id, job, HUB_QUEUE_SOURCE)) in world.asked
+    assert ("bump", (project.project_id, job, HubService.HUB_QUEUE_SOURCE)) in world.asked
 
 
 async def test_an_answer_is_recorded_under_the_principals_name() -> None:
@@ -401,6 +400,25 @@ async def test_a_spending_gate_needs_spend_as_well_as_answer() -> None:
     spender = HubPrincipal(name="device:phone", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
     assert await service.answer_gate(
         spender, gate.gate_id, {"choice": "resume"}, request_id=None
+    ) == ("answered", gate.gate_id)
+
+
+async def test_the_deployment_opt_in_needs_spend_though_it_is_a_choice_gate() -> None:
+    """An agent holding `answer` alone must not be able to opt a project into provisioning
+    real infrastructure over MCP: the opt-in is a generic `choice` gate, so its options
+    (`local_only`, `deploy`) are what mark it as one that spends."""
+    world = World()
+    project = _project()
+    gate = replace(_gate(project, kind="choice"), options=HubScopeSupport.DEPLOYMENT_OPT_IN_OPTIONS)
+    world.projects, world.gates = [project], [gate]
+    service = _service(world)
+    agent = HubPrincipal(name="agent", scopes=frozenset({HubScope.ANSWER, HubScope.RUN}))
+    with pytest.raises(HubForbidden):
+        await service.answer_gate(agent, gate.gate_id, {"choice": "deploy"}, request_id=None)
+    assert not [entry for entry in world.asked if entry[0] == "answer"]
+    host = HubPrincipal(name="host", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
+    assert await service.answer_gate(
+        host, gate.gate_id, {"choice": "local_only"}, request_id=None
     ) == ("answered", gate.gate_id)
 
 
@@ -507,9 +525,9 @@ async def test_a_project_name_that_could_name_a_path_or_a_flag_is_refused(name: 
 
 async def test_an_intake_longer_than_the_cap_is_refused() -> None:
     world = World()
-    await _service(world).create_project(RUNNER, "ok", "x" * MAX_INTAKE)
-    with pytest.raises(LifecycleInvalid, match=str(MAX_INTAKE)):
-        await _service(world).create_project(RUNNER, "ok", "x" * (MAX_INTAKE + 1))
+    await _service(world).create_project(RUNNER, "ok", "x" * HubService.MAX_INTAKE)
+    with pytest.raises(LifecycleInvalid, match=str(HubService.MAX_INTAKE)):
+        await _service(world).create_project(RUNNER, "ok", "x" * (HubService.MAX_INTAKE + 1))
 
 
 async def test_pause_and_start_act_on_a_project_that_exists_and_no_other() -> None:
@@ -541,7 +559,7 @@ async def test_an_unwind_is_recorded_under_the_principals_name_with_its_reason()
         await service.abandon_project(RUNNER, uuid4(), "why", dry_run=False)
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "x" * (MAX_REASON + 1)])
+@pytest.mark.parametrize("reason", ["", "   ", "x" * (HubService.MAX_REASON + 1)])
 async def test_an_unwind_needs_a_reason_of_a_sensible_length(reason: str) -> None:
     world = World()
     project = _project()

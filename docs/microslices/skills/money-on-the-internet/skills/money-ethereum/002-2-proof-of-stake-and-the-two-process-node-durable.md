@@ -1,7 +1,7 @@
 ---
 id: skill-2-proof-of-stake-and-the-two-process-node-durable-5419876112
 purpose: 2 proof of stake and the two process node durable
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
+source: plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
 requires: ["skill-1-the-mental-model-c002de618f"]
 links: ["skill-3-upgrades-what-s-shipped-what-s-next-heavily-dated-ee59412b9e"]
 ---

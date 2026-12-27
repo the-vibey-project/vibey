@@ -1,7 +1,7 @@
 ---
 id: skill-17-the-canon-600cf8c87f
 purpose: 17 the canon
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
 requires: ["skill-16-currency-snapshot-verified-august-2026-155d46963e"]
 links: ["skill-18-quick-reference-e41f8c5e7b"]
 ---

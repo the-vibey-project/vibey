@@ -37,34 +37,26 @@ kind = "github"
 # `pyproject.toml` is in `code_paths` because the root manifest now decides what ships --
 # which packages, which console scripts, which extras -- so a change confined to it must
 # still reach a release. Precedent: vibey-bootstrap's own standalone .vibey-gh.toml, inert
-# here and removed under #189 (`git show 4e9adf18:src/vibey_tools/bootstrap/.vibey-gh.toml`).
+# here and removed under #189 (`git show 4e9adf18:src/vibey/infrastructure/bootstrap/.vibey-gh.toml`).
 [version]
 # CITATION.cff is here because GitHub renders it as "Cite this repository" and citation
 # managers read it directly, so it is the most visible number the project has -- and it
 # sat at 0.6.0 through two releases because nothing managed it. `apply_version` bumps the
 # top-level `version:` only, never `cff-version:`, which is the FORMAT version.
-files         = ["pyproject.toml", "src/vibey/__init__.py", "CITATION.cff"]
-# Pre-1.0 until the operator says otherwise: a breaking-change marker derives a minor
-# (0.Y.0 -> 0.(Y+1).0), never 1.0.0. Delete this key to lift the cap.
-max_major     = 0
+files         = ["pyproject.toml", "src/vibey/domain/engine/models/vibey_version.py", "CITATION.cff"]
+# The line is 1.x until the operator says otherwise: a breaking-change marker derives a minor
+# (1.Y.0 -> 1.(Y+1).0), never 2.0.0. Raise or delete this key to lift the cap.
+max_major     = 1
 content_paths = [
   "src/vibey/",
-  "src/vibey_runners/claude/src/",
-  "src/vibey_runners/codex/src/",
-  "src/vibey_runners/qwen/src/",
-  "src/vibey_runners/common/src/",
-  "src/vibey_tools/gh/vibey_gh/",
-  "src/vibey_tools/gh/docs/stylesheets/",
-  "src/vibey_tools/gh/docs/javascripts/",
-  "src/vibey_tools/bootstrap/vibey_bootstrap/",
-  "src/vibey_tools/skills/src/",
-  "src/vibey_tools/skills/plugins/",
-  "src/vibey_tools/skills/.claude-plugin/marketplace.json",
+  "plugins/",
+  "packaging/marketplace.packaged.json",
+  "docs/stylesheets/",
+  "docs/javascripts/",
 ]
-# clients/: since #1317 every release attaches the client apps' binaries (desktop, mobile, web,
-# VS Code), so a client change is releasable content. Without it a client-only change derived
-# "nothing to release" -- no bump, no Release run, no binaries (found preparing 3.4.0).
-code_paths    = ["src/vibey/", "pyproject.toml", "clients/"]
+# `clients/` was listed here while the krypton clients shipped binaries with every release; they
+# were retired (ADR-0108), so a change there is no longer releasable content.
+code_paths    = ["src/vibey/", "pyproject.toml"]
 # Files that embed the version and are re-derived in the release commit itself. The
 # continuation prompts' state blocks name the version they were rendered at, and 4.1.0's
 # release commit left them at 4.0.0: CI's meta-test failed on that commit and on every
@@ -75,6 +67,197 @@ regenerate    = [["python", "scripts/continuation_prompts.py", "render"]]
 [branches]
 integration = "develop"
 release     = "main"
+
+# The graduated gate ladder (sub-doctrine 9.m, ADR-0120): the earlier a step runs, the less it
+# asks, and every level holds all of the level below it. Declared once; scripts/prepush_tier.py
+# runs the local commands, ci.yml asks `vibey-gh gates level` which level an event earns, and
+# tests/meta/test_gate_ladder.py fails when a hook or a job drifts from this table. A level is
+# only what it ADDS. A doubt (an unknown event or base branch) earns the top level.
+[gates]
+levels = ["commit", "push", "feature", "integration", "release"]
+# How many runners the whole suite is split across at the full tier, and each interpreter's.
+test_shards = 4
+compatibility_shards = 3
+
+[gates.adds]
+commit = ["ruff-check", "ruff-format", "secret-scan", "commit-message"]
+push = ["import-contract", "mypy", "mypy-other-trees", "affected-tests", "provenance"]
+feature = [
+  "uv-lock", "workflow-audit", "npm-advisories", "typescript-artifacts", "corpus-index",
+  "marketplace",
+]
+integration = [
+  "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
+  "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
+  "arch-gates", "macos-gates",
+]
+release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
+
+# A pull request's level follows its base branch: `[branches] release`, `[branches] integration`,
+# and every other base is a feature branch. Promotion and a patch both target the release branch.
+[gates.triggers]
+pre-commit = "commit"
+pre-push = "push"
+pull-request-feature = "feature"
+pull-request-integration = "integration"
+pull-request-release = "release"
+push = "release"
+schedule = "release"
+workflow_dispatch = "release"
+merge_group = "release"
+
+[gates.check.ruff-check]
+precommit = "ruff"
+local = [["uv", "run", "--extra", "dev", "ruff", "check", "."]]
+ci = ["ci.yml:lint:Gate 1 - ruff check"]
+
+[gates.check.ruff-format]
+precommit = "ruff-format"
+local = [["uv", "run", "--extra", "dev", "ruff", "format", "--check", "."]]
+ci = ["ci.yml:lint:Gate 2 - ruff format --check"]
+
+[gates.check.secret-scan]
+precommit = "secret-scan"
+local = [["uv", "run", "--extra", "dev", "python", "scripts/secret_scan.py"]]
+ci = ["ci.yml:lint:Gate 0 - secret scan"]
+
+[gates.check.commit-message]
+precommit = "conventional-pre-commit"
+ci = ["conventional-commits.yml:enforce"]
+
+[gates.check.import-contract]
+local = [["uv", "run", "--extra", "dev", "lint-imports"]]
+ci = ["ci.yml:lint:Gate 5 - lint-imports (onion contract)"]
+
+[gates.check.mypy]
+local = [["uv", "run", "--extra", "dev", "mypy", "--strict", "src/vibey"]]
+when = ["src/vibey/**/*.py", "pyproject.toml"]
+ci = ["ci.yml:lint:Gate 3 - mypy --strict"]
+
+[gates.check.mypy-other-trees]
+local = [["uv", "run", "--extra", "dev", "python", "scripts/static_gates.py"]]
+when = ["**/*.py", "pyproject.toml"]
+unless = ["src/vibey/**"]
+ci = ["ci.yml:lint:Gate 3b - mypy --strict on the other declared trees"]
+
+# The tests the change can affect (the whole suite for any doubt), with every changed line and
+# branch covered. `{base}` is what the push or pull request is measured against.
+[gates.check.affected-tests]
+stream = true
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "cover-changed", "--base", "{base}", "--run-selection"]]
+ci = ["ci.yml:gates:Affected tests and diff coverage (T2)"]
+
+[gates.check.provenance]
+hook = ".githooks/pre-push"
+ci = ["provenance.yml:provenance"]
+
+[gates.check.uv-lock]
+local = [["uv", "lock", "--check"]]
+ci = ["ci.yml:uv-lock"]
+
+[gates.check.workflow-audit]
+local = [["uv", "run", "--extra", "dev", "python", "scripts/workflow_lint.py"]]
+ci = ["ci.yml:lint:Audit the workflows with zizmor"]
+
+[gates.check.npm-advisories]
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "advisory-check", "--workspace", "."]]
+ci = ["ci.yml:lint:No high-severity advisory in the npm lockfile, but a declared, unexpired exception"]
+
+[gates.check.typescript-artifacts]
+local = [["python3", "scripts/typescript_artifacts.py", "--check"]]
+ci = ["ci.yml:lint:Gate 0a - committed JavaScript is generated from TypeScript"]
+
+[gates.check.corpus-index]
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "corpus-index", "--check"]]
+ci = ["ci.yml:lint:Gate 0 - governance corpus index"]
+
+[gates.check.marketplace]
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "marketplace", "--check"]]
+ci = ["ci.yml:lint:Gate 0 - marketplace manifests match their members"]
+
+[gates.check.bandit]
+local = [
+  ["uv", "run", "--extra", "dev", "bandit", "-q", "-c", "pyproject.toml", "-r", "src/vibey", "--exclude", "src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap"],
+  ["uv", "run", "--extra", "dev", "bandit", "-q", "-c", "pyproject.toml", "-ll", "-s", "B101,B404,B603,B607", "-r", "src/vibey/infrastructure/gh", "src/vibey/cli/gh", "src/vibey/infrastructure/bootstrap"],
+]
+ci = ["ci.yml:gates:Gate 6 - bandit"]
+
+[gates.check.pip-audit]
+local = [["uv", "run", "--extra", "dev", "pip-audit", "--skip-editable"]]
+ci = ["ci.yml:gates:Gate 7 - pip-audit"]
+
+[gates.check.skip-markers]
+ci = ["skip-markers.yml:check"]
+
+[gates.check.noloss]
+ci = ["ci.yml:noloss:No-loss property suite at 10,000 examples per property"]
+
+[gates.check.postgres-compatibility]
+ci = ["ci.yml:postgres-compatibility:Run PostgreSQL compatibility suite"]
+
+[gates.check.python-compatibility]
+ci = ["ci.yml:python-compatibility:Run the suite on Python ${{ matrix.python }}"]
+
+[gates.check.linux-platform]
+ci = ["ci.yml:linux-platform:Run the suite on ${{ matrix.distro }}"]
+
+[gates.check.docs]
+ci = ["ci.yml:docs:Build the site, strictly"]
+
+[gates.check.container-image]
+ci = ["ci.yml:image:Build amd64", "ci.yml:image-arm64:Build arm64"]
+
+[gates.check.chart]
+ci = ["ci.yml:chart:Chart - lint and render every profile against its golden"]
+
+[gates.check.cluster-smoke]
+ci = ["ci.yml:cluster-smoke:helm install"]
+
+# Sub-doctrine 8.h: the same gates on Arch Linux, the whole suite whatever the diff (#500).
+[gates.check.arch-gates]
+ci = ["ci.yml:tests-arch:Run test suite with coverage", "ci.yml:gates-arch:Gate 4a - pytest domain layer (100% coverage)"]
+
+# Sub-doctrine 8.h: the same gates on macOS (#502).
+[gates.check.macos-gates]
+ci = ["ci.yml:tests-macos:Run test suite with coverage", "ci.yml:gates-macos:Gate 4a - pytest domain layer (100% coverage)"]
+
+# The whole suite runs inside it, so it stands for the lower levels' selected tests. Locally it
+# records coverage for the floors and the diff gate that follow.
+[gates.check.full-suite]
+stream = true
+stands_for = ["affected-tests"]
+local = [["uv", "run", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider", "--cov=vibey", "--cov-branch", "--cov-report="]]
+ci = ["ci.yml:tests:Run test suite with coverage"]
+
+[gates.check.layer-floors]
+after = "full-suite"
+local = [
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/domain/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/application/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/infrastructure/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/cli/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/capabilities/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/jsonrpc/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/mcp/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/bootstrap/*", "--fail-under=100"],
+]
+ci = [
+  "ci.yml:gates:Gate 4a - pytest domain layer (100% coverage)",
+  "ci.yml:gates:Gate 4b - pytest application layer (100% coverage)",
+  "ci.yml:gates:Gate 4c - pytest infrastructure layer (100% coverage)",
+  "ci.yml:gates:Gate 4d - pytest CLI layer (100% coverage)",
+  "ci.yml:gates:Gate 4e - pytest capabilities layer (100% coverage)",
+  "ci.yml:gates:Gate 4f - pytest JSON-RPC layer (100% coverage)",
+  "ci.yml:gates:Gate 4g - pytest MCP layer (100% coverage)",
+  "ci.yml:gates:Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)",
+]
+
+# The floors skip `tui/` (a recorded exemption), so the changed-line gate of the lower levels is
+# held here too, against the full run's own data: nothing the lower levels check is dropped.
+[gates.check.diff-coverage-full-run]
+after = "full-suite"
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "cover-changed", "--base", "{base}", "--data", ".coverage"]]
+ci = ["ci.yml:gates:Diff coverage of the full run (T3)"]
 
 # Promotion follows every successful merge train; these are the clocks it also keeps. The
 # weekly one is the backstop for a week the train has nothing to merge. The monthly one
@@ -127,21 +310,16 @@ protected_paths = [
 ]
 
 [install]
-# This repository vendors the tooling at src/vibey_tools/gh. Declared rather than
+# This repository IS the tooling (src/vibey). Declared rather than
 # discovered: a workflow that searched the tree for a pyproject declaring
-# `name = "vibey-gh"` would read a pull request's own files and install what it found.
-self_source = "src/vibey_tools/gh"
+# `name = "vibey-engine"` would read a pull request's own files and install what it found.
+self_source = "."
 # Pin every rendered template to the version that rendered it. Unpinned, a runner adopts
 # whatever is newest -- the failure mode that took vibey-skills' CI red for two days.
 pin_version = true
-# TRANSITIONAL, set 2026-11-14 while 0.4.0 is staged: `[project] version` names 0.4.0, which
-# is not on PyPI yet, so the pin rendered from it would break every managed workflow, and an
-# unpinned install would hand the privileged ones (publish, review, promote, merge train)
-# whatever is newest. This holds them at 0.3.0, the last published release, while 0.4.0 is
-# staged and unpublished. Order: publish 0.4.0; then delete this line and re-render
-# (`vibey-gh install`); only after that re-render has landed on main may 0.3.0 be
-# considered superseded.
-pin = "0.3.0"
+# 1.0.1 is staged before it is on PyPI, so the rendered workflows keep installing the last
+# published release. Remove this key once 1.0.1 is published.
+pin = "0.4.0"
 # github-release.yml: the immutable tag and GitHub Release for every version promoted to
 # main. Releases stopped at v0.1.2 when release-please was retired (#77) and nothing took
 # over the tagging; the book and the paper are attached to each Release from here on.
@@ -159,6 +337,13 @@ pin = "0.3.0"
 # ruleset stood beside the declared one unremarked. See [skip_markers] and [branch_health].
 # changelog.yml: `vibey-gh changelog check` on every pull request into develop. See
 # [changelog].
+#
+# conversation.yml (the `@vibey` mention answerer) is left out on purpose (#1590), for the
+# reasons docs/architecture/decisions/0081-vibey-chat-on-github.md records or implies: the
+# handle `@vibey` belongs to an unrelated GitHub user; this repository already answers
+# `/vibey` through chat.yml on an open-weights model; and the template calls a paid model
+# that nothing here declares for it (8.b; `paid_review` declares the reviewer alone). Add it
+# once a `vibey` identity of this project's own exists and that paid use is declared.
 workflows = ["merge-train.yml", "promote-to-main.yml", "provenance.yml", "release-surfaces.yml", "repository-profile.yml", "pr-evaluate.yml", "pr-review.yml", "automation-bootstrap.yml", "github-release.yml", "conventional-commits.yml", "skip-markers.yml", "branch-health.yml", "ruleset-drift.yml", "changelog.yml"]
 # No path merges with the `union` driver. The changelog it existed for is written as
 # fragments now ([changelog]), and the driver never helped where it mattered: GitHub's
@@ -179,9 +364,9 @@ union_merge_paths = []
 # browse by: the words a stranger would search for, each true of the project (sub-doctrine
 # 7.d, ADR-0076). GitHub allows twenty topics. Reconciled by repository-profile.yml after a
 # release, never set by hand.
-description = "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
+description = "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
 topics = [
-  "ai-agents", "coding-agents", "agent-orchestration", "autonomous-agents",
+  "ai-software-engineer", "coding-agents", "agent-orchestration", "copilot",
   "autonomous-software-delivery", "llm", "local-llm", "ollama", "sovereign-ai",
   "human-in-the-loop", "event-sourcing", "audit-log", "postgresql", "job-queue",
   "workload-identity", "supply-chain-security", "devsecops", "claude-code",
@@ -198,10 +383,23 @@ squash_merge_commit_message = "PR_BODY"
 [rulesets]
 enabled = true
 
+# The rules Forgejo's branch protection cannot express, and what this repository does about
+# each (ADR-0096, #668 item 7). Mapped rules go to the nearest Forgejo setting, which is
+# approximate and not yet verified on a live Forgejo; waived ones are given up in writing; a
+# rule in neither is refused. Nothing applies this yet (#538).
+[rulesets.forgejo]
+map = ["require_last_push_approval", "require_code_owner_review"]
+
+[rulesets.forgejo.waive]
+required_linear_history = "the merge train squashes and promotion rebases (ADR-0028); history stays linear by construction"
+merge_queue = "vibey-gh merge-train is this repository's merge queue"
+required_review_thread_resolution = "the merge train re-reads review state before merging"
+bypass_actors = "Forgejo push/merge whitelists are managed as a follow-up"
+
 # `gates` is the whole 7-gate sweep in one job, which is why one check covers it. Bypass is
-# OrganizationAdmin plus RepositoryRole:5 (admin): the merge train needs a seat that can
-# land a green PR, and a ruleset the automation cannot satisfy is a ruleset somebody
-# switches off.
+# OrganizationAdmin plus the repository roles admin (5), maintain (2) and write (4), on both
+# rulesets: the merge train needs a seat that can land a green PR, and a ruleset the
+# automation cannot satisfy is a ruleset somebody switches off.
 #
 # The no-loss lane is the second check: ci.yml's job of that exact name runs the no-loss
 # property suite at the 10,000 examples the definition of done asks for (#213). `gates`
@@ -209,24 +407,36 @@ enabled = true
 # This list also renders into automation-bootstrap.yml, so re-run `vibey-gh install`
 # after changing it.
 [rulesets.integration]
-# The two VS Code extension jobs joined once they had run green on develop (0823cdfd),
-# as ADR-0059 owed: a krypton client that breaks is a failed merge, not a later surprise.
+# The two VS Code extension jobs were required here from 0823cdfd until the extension was
+# retired (ADR-0108); a check that no job produces would block every merge, so they left first.
 # "No skip markers" is skip-markers.yml's job: a skip-ci marker in a commit, or in the title
 # or body a squash merge commits, never reaches a permanent branch unrefused.
+# The two OS gates are required under sub-doctrine 8.h (#503), here and on release below.
+# Apply this only once both jobs are on develop: a required check no job reports blocks
+# every merge.
 required_checks  = [
-  "gates", "Lint and static gates", "No-loss property suite (10,000 examples)",
-  "VS Code extension (ubuntu-latest)", "VS Code extension (macos-latest)",
-  "No skip markers",
+  "gates", "gates (Arch Linux)", "gates (macOS)", "Lint and static gates", "No-loss property suite (10,000 examples)",
+  "No skip markers", "CI result",
 ]
 required_approvals = 1
 # The owner in .github/CODEOWNERS must approve a change to a protected path.
 require_code_owner_review = true
-bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5"]
+# The bypass list (2026-12-19, the operator's decision, reversing the 2026-11-15 "no bypass"
+# on develop): organization admin, repository admin, maintain and write, always allowed. It is
+# declared here, not set in the settings page, because `vibey-gh rulesets` writes the whole
+# ruleset every run and erases a bypass actor added by hand, so a list kept only in the UI
+# lasts until the next reconcile. The repository-role ids are GitHub's: 2 maintain, 4 write,
+# 5 admin. The standing rule for automation is unchanged and is not a ruleset matter: no
+# agent uses `--admin` or any other route around a gate (CLAUDE.md, SD-01 section 6); the
+# bypass is the operator's seat, not a licence. "CI result" is the aggregate job in ci.yml, red
+# when any job is red, cancelled or never ran.
+bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5", "RepositoryRole:2", "RepositoryRole:4"]
 # No `minimum_coverage` here, on purpose (2026-11-12). GitHub's code-coverage rule is
-# evaluated on every push to the branch, and the merge queue pushes a commit, not a pull
-# request: the rule suite for every queue push read "Code coverage checks require a pull
-# request." and failed, so the queue removed each entry (`branch_protection_failure`)
-# seconds after its last required check passed, and nothing ever landed through it. The
+# evaluated on every push to the branch, and the merge queue (since removed, #1989) pushed a
+# commit, not a pull request: the rule suite for every queue push read "Code coverage checks
+# require a pull request." and failed, so the queue removed each entry
+# (`branch_protection_failure`) seconds after its last required check passed, and nothing
+# ever landed through it. The
 # rule also measured nothing: this repository uploads no coverage data to GitHub. The 100%
 # floor is held where it is measured, by the `gates` job's four layer gates (ADR-0023), and
 # `gates` is a required check above.
@@ -235,29 +445,19 @@ bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5"]
 # `rulesets --check` fails if somebody adds it back.
 absent_rules = ["code_coverage"]
 
-# The queue exists because a green pull request is not a green merge: its checks ran
-# against the base as it stood then, and nothing between that base and develop's tip was
-# ever built with it. `strict_required_status_checks_policy` already refuses to merge a
-# stale branch, so without a queue that proof is bought by hand, one rebase at a time,
-# with the base moving underneath -- which is how twelve open pull requests came to have
-# ten unmergeable. SQUASH because feature pull requests squash into develop (ADR-0028);
-# ALLGREEN because a group that merges on its head alone can land a member that was never
-# green. Takes effect when `vibey-gh rulesets` runs: by the operator, or automatically by
-# repository-profile.yml after a successful Release surfaces run (ADR-0036).
-[rulesets.integration.merge_queue]
-enabled = true
+# Merges are direct: `vibey-gh merge-train` merges one pull request at a time with `gh pr merge`.
+# There is no merge queue (the integration rule declared one until #1989 removed it).
 
 # main additionally pins the lock: every other CI job `needs` the uv-lock job, so a release
 # branch that drifts there is a release branch whose gates never ran.
 [rulesets.release]
 required_checks  = [
-  "gates", "Lint and static gates", "No-loss property suite (10,000 examples)", "uv.lock is in sync with pyproject.toml",
-  "VS Code extension (ubuntu-latest)", "VS Code extension (macos-latest)",
+  "gates", "gates (Arch Linux)", "gates (macOS)", "Lint and static gates", "No-loss property suite (10,000 examples)", "uv.lock is in sync with pyproject.toml",
   "No skip markers",
 ]
 required_approvals = 1
 require_code_owner_review = true
-bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5"]
+bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5", "RepositoryRole:2", "RepositoryRole:4"]
 # The same floor the hand-made "main" ruleset carries, moved into the declared one so that
 # ruleset can be deleted without losing it (see [rulesets.integration]).
 minimum_coverage = 100
@@ -277,7 +477,7 @@ enabled = false
 # A GitHub skip marker (the bracketed skip-ci spellings, or a `skip-checks: true` trailer)
 # is refused in every commit of a pull request into develop or main and in its title and
 # body, by skip-markers.yml, which gates the PR automation ("Skip markers" in scan_workflows)
-# and the merge queue ("No skip markers" in required_checks).
+# and the required checks ("No skip markers" in required_checks).
 #
 # Nothing is exempt. The one automation that ever wrote the marker on purpose,
 # delivery-estimate.yml, stopped on 2026-09-24: its commits now go through a pull request
@@ -289,7 +489,7 @@ enabled = true
 exempt_authors = []
 
 # CI's dependency-advisory gate is `vibey-gh advisory-check`, run in place of
-# `npm audit --audit-level=high` for every npm lockfile (the root workspace, clients/app):
+# `npm audit --audit-level=high` for every npm lockfile (the root workspace):
 # it fails on every advisory at `audit_level` or worse, exactly as npm audit does, except one
 # declared in `exceptions_file`. An exception is a reviewed, expiring decision that the
 # vulnerable code is not reached -- never a silent skip. Every run prints each exception it
@@ -330,15 +530,8 @@ enabled = true
 skip_label = "no-changelog"
 require_for = [
   "src/vibey/*",
-  "src/vibey_runners/claude/src/*",
-  "src/vibey_runners/codex/src/*",
-  "src/vibey_runners/qwen/src/*",
-  "src/vibey_runners/common/src/*",
-  "src/vibey_tools/gh/vibey_gh/*",
-  "src/vibey_tools/bootstrap/vibey_bootstrap/*",
-  "src/vibey_tools/skills/src/*",
-  "src/vibey_tools/skills/plugins/*",
-  "src/vibey_tools/skills/.claude-plugin/marketplace.json",
+  "plugins/*",
+  "packaging/marketplace.packaged.json",
   "pyproject.toml",
 ]
 
@@ -349,7 +542,7 @@ changelog = "CHANGELOG.md"
 # vibey-gh's own: everything is recorded under `## Unreleased`, and the releases are the
 # GitHub Releases it links to, so a release folds fragments in and cuts nothing.
 [[changelog.files]]
-changelog = "src/vibey_tools/gh/CHANGELOG.md"
+changelog = "docs/history/gh-changelog.md"
 unreleased = "Unreleased"
 versioned = false
 
@@ -371,30 +564,47 @@ enabled = true
 "Lint and static gates :: Gate 2 - ruff format --check" = "uv run ruff format --check ."
 "Lint and static gates :: Gate 3 - mypy --strict" = "uv run mypy --strict src/vibey"
 "Lint and static gates :: Gate 3b - mypy --strict on the other declared trees" = "uv run python scripts/static_gates.py"
-"gates :: Run test suite with coverage" = "uv run pytest {test} -q -p no:cacheprovider"
+# The shards run the suite (ADR-0120); a lost shard turns the required check red at this step.
+"gates :: Require the test shards" = "uv run pytest -q -p no:cacheprovider"
 "gates :: Gate 4a - pytest domain layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/domain/*' --fail-under=100"
 "gates :: Gate 4b - pytest application layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/application/*' --fail-under=100"
 "gates :: Gate 4c - pytest infrastructure layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100"
 "gates :: Gate 4d - pytest CLI layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/cli/*' --fail-under=100"
 "Lint and static gates :: Gate 5 - lint-imports (onion contract)" = "uv run lint-imports"
-"gates :: Gate 6 - bandit" = "uv run bandit -q -r src/vibey"
+"gates :: Gate 6 - bandit" = "uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap && uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap"
 "gates :: Gate 7 - pip-audit" = "uv run pip-audit --skip-editable"
 "No-loss property suite (10,000 examples)" = "uv run pytest -m noloss --hypothesis-profile=noloss -p no:cacheprovider"
 
+# `vibey-gh pin-actions --refresh` moves the commit pins of the hand-written workflows, which
+# Dependabot cannot (its ignore list protects the managed templates and is by dependency, not
+# file); pin-freshness.yml keeps one issue open while any pin is stale. `hold` leaves an
+# `owner/repo` on its current commit; `labels` must already exist.
+[pin_actions]
+hold = []
+labels = []
+
+# The Claude Code CLI is the default engine (ADR-0107), and every AI step authenticates with
+# the operator's SUBSCRIPTION, not a per-token API key: `claude setup-token` makes the token,
+# stored as the repository secret named below. The secret must exist before the review jobs
+# can run; until it does they fail closed ("review incomplete"), never approve.
+[ai]
+auth = "oauth"
+auth_secret = "CLAUDE_CODE_OAUTH_TOKEN"
+
 [pr_automation]
-# The review, repair and conflict jobs load this tree's own vibey-skills marketplace, read
+# The review, repair and conflict jobs load this tree's own marketplace (named vibey, carrying the vibey-skills), read
 # from the trusted default-branch checkout. It used to be cloned from
 # github.com/the-vibey-project/vibey-skills, which the monorepo absorption retired; that
 # clone 404'd and failed every review with no verdict (ADR-0017: the family's own copy).
-plugin_marketplaces = ["src/vibey_tools/skills"]
+plugin_marketplaces = ["."]
 plugins = [
-  "quality-engineering@vibey-skills",
-  "security-principles@vibey-skills",
-  "engineering-process@vibey-skills",
-  "software-architecture@vibey-skills",
+  "quality-engineering@vibey",
+  "security-principles@vibey",
+  "engineering-process@vibey",
+  "software-architecture@vibey",
   # The journal-publishability-criteria skill: its reviewer rubric is applied to any
   # change to docs/paper.md, and each unmet criterion is reported as a finding.
-  "writing-craft@vibey-skills",
+  "writing-craft@vibey",
 ]
 # This repository's real PR-triggered workflows. The default set names "Docs", which
 # nothing here answers to -- a gate waiting on a scan that can never complete never posts.
@@ -424,58 +634,21 @@ normalise_commit_subjects = true
 # an outside author, a fork, or one arriving while the sovereign runner has no fresh
 # heartbeat -- gets no automated pass and is told plainly that it needs a human review.
 # Setting it true is the declaration: the two-lane review returns exactly as it was.
-paid_review = false
+paid_review = true
+# Claude, signed in with the CLAUDE_CODE_OAUTH_TOKEN secret, is this repository's exact-head
+# reviewer (operator, 2026-12-22). A large pull request has taken 118 turns, and a review
+# over the limit is discarded, so the limit is well above that.
+review_max_turns = 200
+# Go straight to Claude: with the token defined, the local model's review is skipped
+# (operator, 2026-12-22). It took up to 30 minutes before Claude could start. Without the
+# token the local lane goes first again, as sub-doctrine 8.a has it. If Claude gives no
+# verdict, the local lane runs after it.
+paid_review_first = true
 # Repair and conflict resolution call the paid model too, so they are declared the same way,
 # and by the same instruction are not: undeclared, neither job is scheduled, and a failing
 # scan or a merge conflict is reported as needing a human.
 paid_repair = false
 paid_conflict_resolution = false
-
-# Agent-Field pr-af is this repository's DECLARED DEFAULT exact-head reviewer (operator,
-# 2026-10-22). It is a paid counterparty -- its model is served through OpenRouter -- so
-# sub-doctrine 8.b makes it declared-only, which is exactly this table. The sovereign lane
-# still runs beside it as the second opinion, and the gate falls back to that lane whenever
-# pr-af produces no verdict (a missing secret, an unreachable control plane, a spent
-# budget), so infrastructure never becomes a hard stop on every pull request.
-#
-# Why a third-party reviewer when the family ships review lanes: those lanes are not yet a
-# whole-pull-request exact-head reviewer -- the sovereign lane sees the diff only and
-# refuses a diff it cannot see in full. pr-af reviews the whole pull request at its head
-# today. That is a capability gap in ours, not a preference, and it stays declared and
-# pinned until ours closes it (ADR-0017, ADR-0090).
-#
-# `ref` is a full commit SHA, never a branch: the job checks third-party code out with a
-# token that can write the pull request, so updating the reviewer is a reviewed commit
-# here. `runs_on` is the hosted venue; set `host_enabled = true` to prefer the operator's
-# own runner while its heartbeat is fresh (the hosted job runs whenever it is not).
-[pr_automation.pr_af]
-enabled = true
-default = true
-repository = "Agent-Field/pr-af"
-ref = "421fbd23bf1c5a2c3916d7046c97b5273958e1f4"
-model = "deepseek/deepseek-v4-flash-0731"
-runs_on = "ubuntu-latest"
-# The host venue is the sovereign lane's own runner: its label and heartbeat come from
-# [pr_automation.fallback], so the readiness probe describes the machine the job uses.
-host_enabled = false
-# The venue chooses the model (ADR-0090, amended), which is how cost and independence are
-# balanced: while the operator's machine is up pr-af can review there on the local model the
-# sovereign lane already serves -- free -- and otherwise on a hosted runner through
-# OpenRouter's inexpensive `model` above. A hosted runner cannot reach the operator's machine,
-# so it is only ever the router. To turn the local venue on, uncomment these three lines (and
-# set hosted_enabled = false to run with no OpenRouter key at all):
-#
-#   host_enabled = true
-#   host_provider = "local"
-#   local_verdict_passes = false   # a local model may BLOCK the gate; the fallback decides passes
-#
-# NOT ENABLED HERE, deliberately, on measured evidence (2026-10-22): on gpt-oss:20b on the
-# operator's Mac a one-file dependency bump (#1658, depth quick, no findings) was still in
-# phase 6 of 7 after 45 minutes -- 8 agent calls, 68 minutes of summed agent time, with 12
-# more consistency-verify agents queued -- past pr-af's own 3600 s cap. Capped, it is "no
-# verdict" and the fallback decides, never a pass, but the gate would wait that long on every
-# pull request. Enable it once a faster model or a smaller review profile has been measured.
-hosted_enabled = true
 
 # How many runs of one local model run at once on a device (sub-doctrines 8.c and 8.j,
 # ADR-0058). Declared here, checked by `vibey-gh slots allowed` against THAT device's own
@@ -494,14 +667,44 @@ concurrent_runs = "measured"
 model = "gpt-oss:20b"
 context_window = 65536
 
-# The delivery forecast is a repository-owned, append-only projection.  The workflow
-# refreshes it on integration changes, issue/PR changes and a schedule; these paths and
+# The delivery forecast is a repository-owned, append-only projection, published from the
+# operator's machine (#1560); the hourly workflow only reads. These paths and
 # the four phi constants are still keys so another adopter can keep the same calculator
 # while choosing a different archive or empirical dilation.
+# When a fitted duration dilation is trusted (ADR gh/0005). N = 30 graded runs is the
+# operator's ruling (#1561); the other two are starting values, not measurements.
+# `vibey-gh estimate` (#134). The versions compared for `software.stability` are the ones
+# uv.lock resolved for the tools the gates run, so no version is written twice.
+[estimate]
+locked_pins = [
+    "bandit", "import-linter", "mypy", "pip-audit", "pytest", "pytest-cov", "ruff",
+]
+
+# What `software`, `network` and the rest of the path reach, per stage. Each is a host this
+# repository already depends on: the forge ([platform]), the package index the toolchain
+# comes from, and the two indexes .github/workflows/vibey-engine.yml publishes to. Offline
+# (the default) none is contacted; `--online` samples them.
+[estimate.endpoints]
+install = ["https://pypi.org/simple/", "https://github.com"]
+develop = ["https://api.github.com"]
+develop-deployment = ["https://test.pypi.org/legacy/"]
+develop-validation = ["https://test.pypi.org/simple/"]
+main = ["https://api.github.com"]
+main-deployment = ["https://upload.pypi.org/legacy/"]
+main-validation = ["https://pypi.org/simple/"]
+
+[estimate.phi]
+min_graded_runs = 30
+min_varied = 8
+ridge = 1.0
+
 [estimate.forecast]
 ledger = ".vibey/delivery-estimates.jsonl"
 report = "docs/estimate.md"
 billing_ledger = ".vibey/billing-ledger.jsonl"
+# The operator's ruling (#1560): the forecast runs where the billing ledger is, and no dollar
+# or turn total is published.
+publish_billing = false
 phi_floor = 0.1
 phi_epsilon = 0.01
 phi_exponent = 1.0
@@ -512,7 +715,13 @@ size_weights = { xs = 0.5, s = 1.0, m = 3.0, l = 6.0, xl = 12.0 }
 # Reviews with a local model when the paid path returns NO VERDICT AT ALL. It never
 # overrides a review that ran, `trusted_only` keeps fork PRs off the self-hosted runner,
 # and the verdict is labelled as the degraded path.
+# Back on, bounded (operator's decision, 2026-12-19, for testing). The paid review is declared
+# `needs: review-sovereign`, and this CPU lane once ran ~9420 s to a timeout, so the paid
+# verdict that decides the gate sat behind it. `job_timeout_minutes` below caps the whole job,
+# which caps that wait: a job that hits it yields no verdict and the paid review runs anyway
+# under its `always()` guard. Raise it only with a measured reason.
 enabled = true
+job_timeout_minutes = 30
 runner_label = "vibey-local-vibey"
 # Every CI job on a GitHub-hosted runner (the operator's decision, 2026-10-03): the review
 # pulls the model onto a hosted arm runner (4 vCPU, 16 GB; gpt-oss:20b is ~13 GB) instead of
@@ -646,13 +855,19 @@ tag_prefix = "vibey-v"
 # Code registers one marketplace per name per user and the PyPI-packaged vibey-skills
 # still ships its manifest as `vibey-skills`.
 name = "vibey"
-members = ["src/vibey_tools/skills", "src/vibey_tools/gh"]
+members = ["plugins"]
+# The wheel's default marketplace: the same manifest with every source flattened to
+# `./plugins/<name>`, because the wheel ships both members' plugin trees side by side under
+# `vibey_skills/marketplace/plugins/`. Rendered, never hand-kept, so every install carries
+# exactly the root's plugins (SP-LOOPS Phase 3c, operator ruling OR-4). It lives under `/src`
+# because the sdist includes only `/src`, and `uv build` builds the wheel from the sdist.
+packaged = "packaging/marketplace.packaged.json"
 
 [documentation]
 # Governance in plain sight (sub-doctrine 7.b): the canon is published on every channel site,
 # in the book, and linked from every page, from its single source in the absorbed vibey-gh.
-governance_source = "src/vibey_tools/gh/docs"
-corpus_index = "src/vibey_tools/gh/corpus-index.json"
+governance_source = "docs/governance"
+corpus_index = "docs/governance/corpus-index.json"
 # The research paper and the architecture pages carry LaTeX; render it on the site.
 math = true
 # The named author of the published paper, the book and every page's metadata. Unset, the
@@ -662,7 +877,7 @@ author = "Adam Matthew Steinberger"
 # beside the revision it was rendered from and the time it was rendered.
 author_email = "adam@matthewsteinberger.com"
 author_affiliation = "The Vibey Project"
-# The living-roadmap doctrine (Doctrine 11, src/vibey_tools/gh/docs/doctrines.md) defaults
+# The living-roadmap doctrine (Doctrine 11, docs/governance/doctrines.md) defaults
 # require_roadmap to true.
 # The operator has twice declined roadmap drafts for this repository and owns the decision on its shape; the check stays off until they write the roadmap they want.
 # The exact-head review still judges roadmap liveness on every head.
@@ -746,8 +961,8 @@ require_all_gates = true
 
 forbidden_paths = [
   # The governance corpus, and the index that proves it has not been altered.
-  "src/vibey_tools/gh/docs/**",
-  "src/vibey_tools/gh/corpus-index.json",
+  "docs/governance/**",
+  "docs/governance/corpus-index.json",
 
   # This grant. An approver may not widen its own mandate.
   ".vibey-gh.toml",
@@ -769,17 +984,17 @@ forbidden_paths = [
   # The gates as they are WRITTEN. `.github/workflows/**` is generated from these templates,
   # so forbidding only the rendered copy leaves the gate editable through its source -- the
   # same rendering relationship that made the merge-train trigger fix non-autonomous.
-  "src/vibey_tools/gh/vibey_gh/templates/**",
+  "src/vibey/infrastructure/gh/templates/**",
 
   # The machinery that decides what a gate means: what the train requires, what a review
   # must answer, how this very grant is parsed, and what provenance is checked.
-  "src/vibey_tools/gh/vibey_gh/merge_train.py",
-  "src/vibey_tools/gh/vibey_gh/review_contract.py",
-  "src/vibey_tools/gh/vibey_gh/config.py",
-  "src/vibey_tools/gh/vibey_gh/fingerprints.py",
+  "src/vibey/infrastructure/gh/merge_train.py",
+  "src/vibey/infrastructure/gh/review_contract.py",
+  "src/vibey/infrastructure/gh/config.py",
+  "src/vibey/infrastructure/gh/fingerprints.py",
 
   # The approver's own enforcement: everything that can execute when the approver runs
-  # `python -m vibey_gh.approval_check` -- the check and the TRANSITIVE closure of the
+  # `vibey-approval-check` -- the check and the TRANSITIVE closure of the
   # vibey_gh modules it imports, interfaces and package `__init__`s included. A change to
   # any of them could make the check say yes to what this grant refuses, then weaken every
   # check after it. test_approve_check.py computes that closure from the entry point and
@@ -787,29 +1002,15 @@ forbidden_paths = [
   # merge_train.py, review_contract.py and fingerprints.py are in the closure too, and are
   # listed above.) `cli.py` is deliberately NOT here: the approver never runs through it,
   # and the closure test also asserts the entry point does not reach it.
-  "src/vibey_tools/gh/vibey_gh/__init__.py",
-  "src/vibey_tools/gh/vibey_gh/approval_check.py",
-  "src/vibey_tools/gh/vibey_gh/automation_bootstrap.py",
-  "src/vibey_tools/gh/vibey_gh/debugging.py",
-  "src/vibey_tools/gh/vibey_gh/dependabot.py",
-  "src/vibey_tools/gh/vibey_gh/estimation.py",
-  "src/vibey_tools/gh/vibey_gh/fallback_pin.py",
-  "src/vibey_tools/gh/vibey_gh/feasibility.py",
-  "src/vibey_tools/gh/vibey_gh/fit.py",
-  "src/vibey_tools/gh/vibey_gh/flatten.py",
-  "src/vibey_tools/gh/vibey_gh/forge.py",
-  "src/vibey_tools/gh/vibey_gh/gh_transport.py",
-  "src/vibey_tools/gh/vibey_gh/github_state.py",
-  "src/vibey_tools/gh/vibey_gh/hook_inspector.py",
-  "src/vibey_tools/gh/vibey_gh/hooks_self_source.py",
-  "src/vibey_tools/gh/vibey_gh/install.py",
-  "src/vibey_tools/gh/vibey_gh/issue_automation.py",
-  "src/vibey_tools/gh/vibey_gh/pr_af_local.py",
-  "src/vibey_tools/gh/vibey_gh/pr_automation.py",
-  "src/vibey_tools/gh/vibey_gh/protected_paths.py",
-  "src/vibey_tools/gh/vibey_gh/reconcile.py",
-  "src/vibey_tools/gh/vibey_gh/versioning.py",
-  "src/vibey_tools/gh/vibey_gh/interfaces/**",
+  # The tree is one package with a closed folder vocabulary (ADR-0115, ADR-0118), so the closure is
+  # named by directory, not by file: every folder of the gh context's infrastructure layer, and the
+  # runners' probe, are forbidden to the approver, `__init__`s and interfaces included.
+  "src/vibey/__init__.py",
+  # The version constant `[version] files` rewrites on a release: the approver never edits it.
+  "src/vibey/domain/engine/models/vibey_version.py",
+  "src/vibey/infrastructure/__init__.py",
+  "src/vibey/infrastructure/runners/**",
+  "src/vibey/infrastructure/gh/**",
 
   # The local gates, and the hooks that invoke them.
   ".pre-commit-config.yaml",
@@ -845,19 +1046,19 @@ forbidden_paths = [
   # the sovereign lane's reviewer, how its verdict is composed and recorded, and the
   # heartbeat that decides whether the lane is offered at all. A change here changes the
   # verdict every later approval rests on, so it is a gate by another name.
-  "src/vibey_tools/gh/vibey_gh/local_review.py",
-  "src/vibey_tools/gh/vibey_gh/review_composition.py",
-  "src/vibey_tools/gh/vibey_gh/review_outcome.py",
-  "src/vibey_tools/gh/vibey_gh/sovereign_runner.py",
-  "src/vibey_tools/gh/vibey_gh/heartbeat_clone.py",
-  "src/vibey_tools/gh/vibey_gh/heartbeat_timer.py",
+  "src/vibey/infrastructure/gh/local_review.py",
+  "src/vibey/infrastructure/gh/review_composition.py",
+  "src/vibey/infrastructure/gh/review_outcome.py",
+  "src/vibey/infrastructure/gh/sovereign_runner.py",
+  "src/vibey/infrastructure/gh/heartbeat_clone.py",
+  "src/vibey/infrastructure/gh/heartbeat_timer.py",
 
   # WHAT AN AGENT MAY DO: what an engine session or a gate command sees of the worker's
   # environment and credentials (the 2026-09-30 safety scan's top gap), and claudeloop's
   # own permission defaults.
   "src/vibey/infrastructure/process/child_environment.py",
   "src/vibey/infrastructure/engines/engine_environment.py",
-  "src/vibey_runners/claude/src/claudeloop/infrastructure/config.py",
+  "src/vibey/infrastructure/claudeloop/config.py",
 
   # The non-negotiables the code holds, and the tests that prove them: the ledger's
   # append-only triggers and the credits CHECK live in the migrations; the ledger guard;
@@ -898,21 +1099,15 @@ accept_draft = true
 
 [[unattended_approval.lanes.tiers]]
 name = "engine"
-paths = ["src/vibey/**", "src/vibey_runners/**"]
+paths = ["src/vibey/**"]
 max_files = 5
-paired_tests = ["tests/**", "src/vibey_runners/*/tests/**"]
+paired_tests = ["tests/**"]
 
 [[unattended_approval.lanes.tiers]]
-name = "tools"
-paths = ["src/vibey_tools/**"]
+name = "scripts"
+paths = ["scripts/**"]
 max_files = 5
-paired_tests = ["tests/**", "src/vibey_tools/*/test/**", "src/vibey_tools/*/tests/**"]
-
-[[unattended_approval.lanes.tiers]]
-name = "scripts-and-clients"
-paths = ["scripts/**", "clients/**"]
-max_files = 5
-paired_tests = ["tests/**", "clients/**/*test*", "clients/**/*spec*"]
+paired_tests = ["tests/**"]
 
 [[unattended_approval.lanes.tiers]]
 name = "tests"
@@ -930,7 +1125,7 @@ max_files = 30
 name = "everything-else"
 paths = ["**"]
 max_files = 3
-paired_tests = ["tests/**", "src/vibey_tools/*/test/**"]
+paired_tests = ["tests/**"]
 
 # The operator's standing grant, given 2026-09-30 and ratified by the operator's merge of the
 # pull request that carries it (this file is on the approver's forbidden list above, so no

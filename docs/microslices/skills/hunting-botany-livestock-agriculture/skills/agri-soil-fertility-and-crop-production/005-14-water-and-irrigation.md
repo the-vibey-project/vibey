@@ -1,7 +1,7 @@
 ---
 id: skill-14-water-and-irrigation-9668f340f4
 purpose: 14 water and irrigation
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
 requires: ["skill-13-integrated-pest-management-116d278652"]
 links: ["skill-15-breeding-and-genetics-473c8322af"]
 ---

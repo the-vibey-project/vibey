@@ -1,7 +1,7 @@
 ---
 id: skill-5-materials-in-construction-7b804cad89
 purpose: 5 materials in construction
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-envelope-and-building-physics/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-envelope-and-building-physics/SKILL.md
 requires: ["skill-4-envelope-and-building-physics-where-buildings-actually-fail-9c2c5ee806"]
 links: ["skill-where-this-connects-f19fb024fc"]
 ---

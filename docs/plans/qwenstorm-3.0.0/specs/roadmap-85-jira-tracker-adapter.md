@@ -4,7 +4,7 @@ feat(tracker): a declared-only Jira adapter on `IssueTrackerPort`, built but nev
 ## Why
 Issue #85 (rewrite: `issue-audit/updates/85.md`, Scope 2 "**Jira**: a declared relay adapter on
 `IssueTrackerPort`. Plane stays the source of truth (8.b)", "Proposed child issues" 2). Sub-doctrine
-8.b (`src/vibey_tools/gh/docs/doctrines.md:140-142`) makes ticketing default to self-hosted Plane,
+8.b (`docs/governance/doctrines.md:140-142`) makes ticketing default to self-hosted Plane,
 with Jira declared-only; `:168-177` realises every surface as one vibey-owned protocol with one
 adapter per platform; `:179-186` says a declared paid platform "relays through the sovereign host
 rather than replacing it". Today the tracker surface has only the sovereign adapter and the fake:

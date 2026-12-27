@@ -1,7 +1,7 @@
 ---
 id: skill-5-agriculture-specific-systems-9eceb17de1
 purpose: 5 agriculture specific systems
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-4-resistance-management-70ef63f559"]
 links: ["skill-6-ecology-and-tradeoffs-3a57c5b2a6"]
 ---

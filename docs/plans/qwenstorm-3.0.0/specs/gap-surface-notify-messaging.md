@@ -2,7 +2,7 @@
 feat(notify): operator notifications go to the Matrix room, and to declared email and SMS recipients, through their sovereign ports
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-194`) makes Matrix, SMTP and Kannel
+Sub-doctrine 8.b (`docs/governance/doctrines.md:120-194`) makes Matrix, SMTP and Kannel
 the sovereign messaging, email and SMS surfaces. `NotificationService` delivers gate, park,
 budget and phase notifications (`src/vibey/application/worker.py:314-347`,
 `src/vibey/infrastructure/db/project_repository.py:265-297`) only to desktop alerts and webhooks

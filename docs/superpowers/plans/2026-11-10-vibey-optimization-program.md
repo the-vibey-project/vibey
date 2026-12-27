@@ -1,643 +1,256 @@
-# vibey Optimization Program Implementation Plan
+# vibey Optimization Program: What Is Left
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Each sub-plan is written in full with superpowers:writing-plans right before it starts, and lands as its own PRs through the merge train. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Make vibey measurably better (quality first, performance second), make its CI
-cheaper and faster, and finish the four workstreams already under way: the security audit,
-the sovereign model study, the Krypton chat and the Feynman docs.
+**Goal:** Make vibey measurably better (quality first, performance second), make its CI cheaper and faster, finish the workstreams under way (security audit, sovereign failover-model study, Krypton chat, Feynman docs), and let a driver LLM fully drive vibey through ACP.
 
-**Architecture:** A master plan made of twelve sub-plans (SP0 to SP11). Each sub-plan is
-written in full with superpowers:writing-plans immediately before it starts. Each one lands
-as its own series of PRs through the merge train. This document fixes the order, the
-evidence found, the decisions and the acceptance checks. Every change follows CDD: SDD for
-intent, TDD for checks, then converge against the tracked repository. It also follows the
-CLAUDE.md non-negotiables.
+**BLUF:** SP-ACP and SP-LOOPS phases 1 to 6 are merged. SP0 to SP11 are mostly untouched: about a dozen items landed (table below) and the rest is open. The next work is the cheap first step of each sub-plan, in the order under "Left". The checkboxes in the older sub-plan files are all unticked even where the work landed; trust this file and the code, not those boxes.
 
-**Tech Stack:**
-- Python 3.12+ uv workspace: asyncpg, PostgreSQL 14 to 18, Starlette hub, Textual TUI
-- Ollama and llama.cpp
-- TypeScript: `@vibey/core`, the Expo app, the VS Code extension
-- C/GTK4 desktop, built with meson
-- GitHub Actions on a public repository on the Free plan
+**Status as of:** 2026-12-18, `origin/develop` at `9b60994d2` (#1989). The first scan was 2026-11-10 at `010ebc70`; the previous rewrite of this file was 2026-11-20 at `903bfbde2` (#1931). Live-forge facts (rulesets, workflows, releases, Dependabot) are from read-only `gh` calls made during the 2026-12-18 scan and are not re-checked here.
 
-**Spec:** this document and the operator's brief of 2026-11-10 (see Context).
+**Architecture and stack:** A master plan of sub-plans. Every change follows CDD (SDD for intent, TDD for checks, converge against the tracked repository) and the CLAUDE.md non-negotiables. Python 3.12+ uv workspace (asyncpg, PostgreSQL 14 to 18, Starlette hub, Textual TUI), Ollama and llama.cpp, TypeScript (`@vibey/core`, the Expo app, the VS Code extension), a C/GTK4 desktop built with meson, GitHub Actions on a public repository on the Free plan.
 
-**Saved to:** `docs/superpowers/plans/2026-11-10-vibey-optimization-program.md`, on approval.
-It is committed on its own `docs/` branch through the merge train.
+## Landed
 
-## Context
+Verified against `origin/develop`. Nothing in this table is repeated below.
 
-Scanned 2026-11-10 at `origin/develop` `010ebc70` plus PR #1866. Sources:
-- three read-only scans: quality, performance, CI with measured run data
-- one independent critique of the draft
-- the earlier session scans
-
-Every item below has a file reference or a measurement. Two critique claims were re-verified
-by hand: the telemetry leak and the duplicate index.
-
-The operator asked for four things:
-1. Every way to optimize the codebase, quality first and then performance. Use the vibey
-   skills as the yardstick and leave no stone unturned.
-2. Workflows optimized for cost and time. A feature PR into `develop` should run far less
-   than a promotion PR from `develop` into `main`.
-3. The four planned workstreams (D security, B model study, A Krypton, C docs), carried in.
-4. A hold on model tests. The calibration run that was already going stopped by itself on a
-   busy host after 3 of 10 trials (see SP9).
-
-**Headline findings:**
-- **Correctness:**
-  - The events tail drops half-written lines.
-  - The develop channel has failed to publish 19 times out of 20.
-  - Every scheduled workflow is disabled.
-  - The merge queue has had zero runs in 17 days.
-  - In-process telemetry grows without bound.
-  - One codexloop 100% coverage floor is hollowed out by 30 `no cover` pragmas.
-- **Quality:**
-  - 13.7k lines of storm tools and 31k lines of scripts sit outside mypy, and in part outside ruff.
-  - Ollama has 11 hand-written clients and secrets have about 9 redactors.
-  - About 2,000 lines of orphaned modules exist.
-  - 168 functions exceed complexity 10.
-  - About 320 suppressions carry no stated reason.
-  - 4 checks are required on `develop`, so `tools`, `postgres-compatibility`, `desktop` and `image` can fail and still merge.
-- **Performance:**
-  - The whole ledger is read at 42 call sites, some of them once per second.
-  - Each append costs two round trips.
-  - The lane feed walks the filesystem every second.
-  - `num_ctx` changes per request.
-  - Each DB test re-runs 22 migrations (876 uses).
-- **CI:**
-  - Billing is $0. The real costs are queueing (20 jobs, 5 macOS) and wall time.
-  - About 7,500 job-min/week.
-  - All 45 cells run on every PR.
-  - The open promotion PR re-runs the full matrix on every develop push.
+| Item | PR or evidence |
+|---|---|
+| SP0 events tail by byte offset, bounded telemetry buffers, smaller sdist, loud failed-publish | #1869, `tests/meta/test_release_failure_is_loud.py` |
+| SP0 CI cost baseline script and committed baseline | #1869, `scripts/ci_cost_baseline.py`, `docs/architecture/evidence/ci-cost-baseline-20261110T192053Z.json` |
+| SP0 develop publishing confirmed | Release runs on develop `9864f698c` and `17155db6d`: "Publish to TestPyPI" and "Verify the TestPyPI artifact" succeeded (scan, 2026-12-18). Newer runs were still in progress. |
+| Merge path: no admin bypass declared, `CI result` required, `code_coverage` rule dropped | #1911, #1897 |
+| SP1-A, SP1-B, SP1-C: `ci-result`, `lint` first, `plan` job, small PR matrix, nightly, job time limits, pinned actions, bases and hooks, actionlint and zizmor ratchet | #1872, #1874, #1879, #1914, #1918 to #1930 |
+| CI-E strict docs build on pull requests | #1931 |
+| Release binaries: Android job fixed and binaries attached to `vibey-v0.4.0` | `gh release view vibey-v0.4.0` lists `krypton-android-0.4.0.apk` and `krypton-ios-0.4.0.ipa` beside the desktop, web, `.vsix` and wheel assets (verified 2026-12-18) |
+| SP2-A query budgets, contracts, state machines, censuses | #1881, #1882, #1884, #1885, #1886, #1891 |
+| SP2 hygiene: the 21 assertion-free tests | #1885; `tests/meta/assertion_free_tests.toml` has no entries, enforced by `tests/meta/test_tests_assert_something.py` |
+| SP4-A and SP4-B: scripts, storm tools and three tenants under mypy strict, with a census | #1892, #1893, #1894, #1896 |
+| Pre-1.0 versioning (`[version] max_major = 0`) and the 0.4.0 release | #1898, #1899, #1909 |
+| Paper release counts from a tracked ledger | #1913 |
+| SP5 architecture review written into the plan | #1895, #1917 |
+| SP-ACP Tasks 1 to 10, 9b, 9c, 9d | #1936 to #1946, #1948, #1949, #1953 |
+| SP-ACP Task 11a security sweep | #1956 |
+| SP-ACP Task 11b UX and cleanup nits | #1958 (11b-i), #1962 (11b-ii) |
+| SP-ACP engine sessions through the hub, per-session web-only principal | #1979, ADR-0106 |
+| Canon sub-doctrine 12.q (merged by the operator) | #1944 |
+| SP-LOOPS Phase 1 descriptors tell the truth | #1957 |
+| SP-LOOPS Phase 2 bundle, marketplace reader, lock, resolver, `vibey loops` commands | #1959, #1963, #1964 |
+| SP-LOOPS Phase 3 run input set (all but Task 7), 3c store, doctor, handoff, 157-plugin marketplace | #1966, #1968, #1970, ADR-0104, ADR-0105 |
+| SP-LOOPS Phase 4 claudeloop and claudeloop-local apply the snapshot | #1972 |
+| SP-LOOPS Phase 5 local runner applies the snapshot | #1974 |
+| SP-LOOPS Phase 6 per-session web-only principal | #1979, ADR-0106 |
+| SP11 first slice: README, guides and runbooks rewritten (81 files), `docs/style-guide.md` | #1980 |
+| Claude Code CLI is the default engine; local engines opt-in; `gptossloop` is the failover (status still proposed) | #1987, #1988, ADR-0107 |
+| Merge queue removed from the declared config | #1989 |
 
 ## Global Constraints
 
-- Quality is never traded for speed unless the task says why it has to be. A performance
-  change ships with:
-  - proof that behaviour is identical (the existing suite plus a test of the changed path)
-  - a deterministic measure where one exists: query count, syscall count, import time,
-    memory after N jobs
-  - wall-clock before and after numbers, taken only on a quiet host
-- Non-negotiables (CLAUDE.md):
-  - domain purity
-  - the ledger is append-only
-  - credits exhausted is not a rate limit
-  - jobs are idempotent under replay
-  - a worker never blocks on a human
-  - new and changed classes get an interface
-  - TypeScript only
-  - everything-as-code and configurable
-  - dogfood the family: reuse first, and write a capability-gap reason at any site that cannot
+- Quality is never traded for speed unless the task says why. A performance change ships with proof that behaviour is identical (the existing suite plus a test of the changed path), a deterministic measure where one exists (query count, syscall count, import time, memory after N jobs), and wall-clock before and after numbers taken only on a quiet host.
+- Non-negotiables (CLAUDE.md): domain purity, an append-only ledger, credits exhausted is not a rate limit, jobs are idempotent under replay, a worker never blocks on a human, new and changed classes get an interface, TypeScript only, everything-as-code and configurable, dogfood the family (reuse first, and write a capability-gap reason at any site that cannot).
 - 100% branch coverage on `domain/`, `application/`, `infrastructure/` and `cli/`.
-- Every structural rule gets a **ratchet**: a `tests/meta` census whose baseline is a TOML
-  number that may only fall.
-- Required checks change only through `.vibey-gh.toml` and its reconciler. A rendered
-  workflow changes at its template (`src/vibey_tools/gh/vibey_gh/templates/workflows/`).
+- Every structural rule gets a **ratchet**: a `tests/meta` census whose baseline is a TOML number that may only fall.
+- Required checks change only through `.vibey-gh.toml` and its reconciler. A rendered workflow changes at its template (`src/vibey/infrastructure/gh/templates/workflows/`).
 - `ci.yml` has a single owner: every change to it is queued into SP1.
 - Migrations are only ever added, never edited.
 - Governance canon changes go in a separate PR that the operator merges.
-- Work lives in the storm home. Draft PRs are pushed every 30 to 45 minutes. Commits use
-  Conventional Commits. `git commit` and `git push` run in the foreground.
-- No model tests run until SP9. They then run on a quiet host with no other sessions.
+- Work lives in the storm home. Draft PRs are pushed every 30 to 45 minutes. Commits use Conventional Commits. `git commit` and `git push` run in the foreground.
+- No model tests run until SP9, and then only on a quiet host.
 
 ## Review Focus
 
-1. A narrowed ledger read returns exactly what the full read plus the Python filter did,
-   including across a superseding correction event.
-2. On every PR, the aggregate CI check fails when any job fails, is cancelled, or the `plan`
-   job fails. It never goes green with nothing run. A docs-only PR never hangs on a pending
-   required check.
-3. A rounded `num_ctx` never truncates a prompt that the unrounded value would have fit.
-4. The events tail never drops a half-written last line and never emits one twice.
-5. A per-test database reset leaves no state behind: sequences, advisory locks, LISTEN
-   channels, rows. That holds after a failed test too, and an application role can never
-   use the owner's TRUNCATE bypass.
+1. A narrowed ledger read returns exactly what the full read plus the Python filter did, including across a superseding correction event (SP7).
+2. A rounded `num_ctx` never truncates a prompt that the unrounded value would have fit (SP9).
+3. A per-test database reset leaves no state behind: sequences, advisory locks, LISTEN channels, rows. That holds after a failed test too, and an application role can never use the owner's TRUNCATE bypass (SP7).
+4. Over ACP, every prompt ends with exactly one stop reason, cancel always resolves pending permission requests, and a spend gate is never offered to the agent.
+5. `ci-result` still fails when any job fails, is cancelled, or the `plan` job fails, after CI-A drops the five older required checks (SP1).
 
----
+## Left
 
-## Order
+Ordered as the 2026-12-18 scan recommends for a fresh session. Hot files keep a fixed order: `src/vibey/infrastructure/hub/app.py` is SP5 split, then SP8, then SP10; `src/vibey/cli/main.py` is the SP5 split, then SP8 (P12); `ollama_chat.py`, `fit.py` and `slots.py` are SP6 (canonical client), then SP9.
 
-SP0 → SP1 → SP2 → SP3 → SP4 → SP5 → SP6 → SP7 → SP8 → SP9 → SP10 → SP11.
+### 0. Wave 1 (decided 2026-12-18, not yet landed)
 
-SP3 (security) runs unattended in parallel from the start. Two writers never touch the same
-files. Hot files keep a fixed order:
-- `hub/app.py`: SP5 split, then SP8 (P5/P6), then SP10 (A1).
-- `cli/main.py`: SP5 split, then SP8 (P12).
-- `ollama_chat.py`, `fit.py`, `slots.py`: SP6 (canonical client), then SP9 (P7/P8).
+- [ ] Docs truth and the VS Code default engine (ADR-0107) land first. The release is cut after this wave, not before (Decision 4 below).
+- [ ] Automatic code review works again, so the operator never reviews code (Decision 5). Tracked outside this plan; a local `vibey-gh approver-run` is being built.
 
-## SP0 Baseline and correctness (first)
+### 1. First, cheap, avoids losing work
 
-- [ ] **Baseline.** Add a `vibey-gh ci-cost` command, which reuses the Actions readers in
-  `branch_health.py` and `review_outcome.py`. It reports job-min per tier, macOS minutes,
-  queue time and wall p50/p90. Commit its baseline before any CI change.
-- [ ] **Events tail.** `infrastructure/engines/loop_process_adapter.py:496-500` re-reads the
-  whole file every 0.5 s. It sets `seen_lines = len(lines)` over an incomplete last line, so
-  that line is lost.
-  - Fix: tail by byte offset and hold back a partial line.
-  - Test: Review Focus 4.
-- [ ] **Telemetry leak.** In `infrastructure/otel.py`, `TelemetryTracer._spans` (:53, :89) and
-  `TelemetryMetrics` (:172-180) grow forever, and nothing else reads them. They are on by
-  default (`bootstrap.py:572-575`).
-  - Fix (Decision 4): the real OpenTelemetry API through `vibey_bootstrap.tracing`, with the
-    OTLP exporter declared in config and off by default.
-  - Test: worker memory stays bounded after N jobs, and nothing is exported while the
-    exporter is unset.
-- [ ] **Develop never publishes.** 19 of 20 `Release` runs on develop fail at "Publish to
-  TestPyPI" (`vibey-engine.yml`), so Release surfaces and GitHub Release are skipped too.
-  - Fix: read the log and fix the root cause.
-  - Make the failure loud: a branch-health signal plus an issue.
-- [ ] **Disabled workflows.** PR evaluate, Merge train, Promote and 11 scheduled workflows are
-  `disabled_manually`.
-  - Record why for each one.
-  - Re-enable the wanted ones behind the release-binaries "unchanged since the last run, so
-    skip" guard.
-  - Retire the rest in code.
-- [ ] **Merge path.** There have been 0 `merge_group` runs in 17 days. The queue applies only
-  after a reconcile (`.vibey-gh.toml:229`), and the admin role is in `bypass_actors` (:213).
-  Decision 2: enforce the queue on `develop` and remove the admin bypass there, then
-  reconcile. Prove it with one PR that lands through a `merge_group` run.
-- [ ] **Hollow floors.**
-  - codexloop `appserver/gateway.py` has 30 `pragma: no cover`: test each path or record why
-    it is unreachable.
-  - vibey_bootstrap's floor is measured by line: make it branch.
+- [ ] **Rescue the model-study commits.** Four commits (`5c2db8d4c`, `c1c298c78`, `77c5d7a09`, `04ea47e6d`: model-quality harness, 30 tasks, Ollama create API fix) exist only on the local coordinator branch `claude/krypton-model-docs-plan-d86642`. They are not ancestors of develop and are on no remote branch. #1866 already carries a harness and 30 task directories, so they may be a rework: compare, then push or discard. (From the scan; not re-checked in this worktree.)
+- [ ] **Reconcile the live rulesets.** `.vibey-gh.toml` declares no bypass actors and no merge queue (#1911, #1989). The live `vibey-gh: develop` ruleset (id 24063170) still had the `merge_queue` rule, 4 bypass actors and 7 required checks at the scan. The `Ruleset drift` workflow is among the 17 disabled workflows, so nothing alerts. Operator-run: `vibey-gh rulesets`.
 
-## SP1 CI pipeline (sole owner of `ci.yml`)
+### 2. SP0 leftovers
 
-**Measured:**
-- 45 cells per run (40 Linux, 5 macOS), about 77 job-min per run.
-- PR wall time p50/p90 is 11.2/26.6 min; push is 19.8/35.5 min. One queue wait was 19.9 min.
-- The promotion PR re-ran 63 of 81 develop pushes. #1704 stayed open 11 days, about 64 full runs.
-- 27 of 77 PR runs failed, after paying for every cell.
-- There are no path filters and no fail-fast ordering. Only 2 of 17 jobs have timeouts.
-- `ci.yml` has no top-level `permissions:`.
-- 90 of 259 `uses:` lines are pinned by tag, including `pypa/gh-action-pypi-publish@release/v1`
-  in the publishing jobs.
-- Tenant suites `pip install` without a lock (`ci.yml:314-548`, :733).
-- The root `properdocs build --strict` runs only after a release (`release-surfaces.yml:426`).
+- [ ] **Telemetry (Decision: real OpenTelemetry through `vibey_bootstrap.tracing`, OTLP off unless a collector is set).** `src/vibey/bootstrap.py` still builds `TelemetryTracer`; `src/vibey/infrastructure/otel.py` is the hand-rolled in-memory tracer, and nothing in `src/vibey` imports `vibey_bootstrap.tracing`. Test: worker memory stays bounded after N jobs, and nothing is exported while the exporter is unset.
+- [ ] **Disabled workflows.** 17 stay off by ruling; `Release binaries` is enabled. Record a reason for each in `docs/architecture/evidence/ci-workflow-state-2026-11-10.md`, which still says "unknown, operator to say" on every row. The operator supplies the reasons; do not infer them. `Merge train`, `Promote`, `PR evaluate` and `Ruleset drift` are disabled although CLAUDE.md describes `vibey-gh merge-train` and `promote` as the merge path; they run by hand.
+- [ ] **Hollow floors.** codexloop `infrastructure/appserver/gateway.py` still has 25 `pragma: no cover` (counted in this worktree): test each path or record why it is unreachable. The `vibey_bootstrap` floor is measured by line (`branch = true` is absent from its coverage config and the CI row has no `--cov-branch`): make it branch, then fill the new misses.
+- [ ] **`vibey-gh ci-cost`.** The baseline exists as a script only. The command lands in CI-L.
 
-**Tiers.** A `plan` job reads a TOML change-area map through a tested vibey-gh command, not
-inline bash. The map yields `full` when `ci.yml`, `pyproject.toml`, `uv.lock`,
-`.node-version` or `package-lock.json` changed. Jobs skip through job-level `if:`. There is
-never a workflow-level `paths:` filter.
+### 3. SP1 CI pipeline (sole owner of `ci.yml`), in this order
 
-| Tier | Runs | Saving per week |
-|---|---|---|
-| (a) feature PR into develop | `uv-lock`, `lint`, `gates`, `noloss`, tools on 3.12 only, `tools-lint`, PG 14 and 18. By path: vscode, core, app, krypton-app, desktop (Ubuntu), chart and amd64 image, docs strict build | about 3,800 job-min, about 600 macOS min |
-| (b) merge_group | tier (a) without path filtering | proves a merge is green |
-| (c) push to develop | `uv-lock`, `gates`, `noloss`, Release; plus a nightly extended run, unless the tip has not changed since the last green run (per Decisions 1) | about 900 net |
-| (d) promotion PR, develop to main | full matrix, all Python and PG versions, desktop x4, both vscode OSes, image amd64 and native arm64, cluster-smoke, chart, corpus validation, lowest-direct dependency run, mutation and fuzz smoke | up to 2,000 while the PR is open |
-| (e) push to main | `uv-lock`, `gates`, `noloss`, Release chain | about 70 |
-| (f) schedules | skip-if-unchanged guard on every schedule; any failure opens an issue (vibey-gh `issue_automation`) | protects future load |
+- [ ] **CI-A remainder.** Drop the five older required checks that `CI result` covers (`gates`, `Lint and static gates`, `No-loss property suite (10,000 examples)`, both `VS Code extension` jobs), keeping `No skip markers` and `CI result`. Edit the list in `.vibey-gh.toml` (it still holds all seven), then `vibey-gh rulesets`. Add a probe that a deliberately broken `plan` job still fails `CI result` (Review Focus 5). Do this before CI-H, which renames jobs.
+- [ ] **CI-D Locked tenant installs.** Only the zizmor job uses `uv export --frozen --require-hashes`; tenant rows still `pip install -e`. Needs its own plan. Move them to locked installs, with a nightly latest-dependency canary and a lowest-direct run at promotion (operator default).
+- [ ] **CI-H Shard the root suite three ways.** Upload `.coverage.*` artifacts; one combine job computes all four floors. Run the vibey-gh suite with `-n auto` once git-fixture isolation is proven.
+- [ ] **CI-I Image built once.** Native arm64 on `ubuntu-24.04-arm` instead of QEMU; cluster-smoke loads the amd64 artifact; attach and attest a CycloneDX SBOM.
+- [ ] **CI-K De-duplicate.** `vibey-gh advisory-check` runs in four jobs; the `.vsix` is built in both the Ubuntu and macOS jobs; `provenance.yml` still triggers on every push (narrow it in its template).
+- [ ] **CI-G One promotion run per attempt.** `vibey-gh promote` opens the PR only when it is ready (template `promote-to-main.yml`, `promote.py`). The `Promote` workflow is currently disabled.
+- [ ] **CI-J Caches, remainder.** uv, npm and Docker gha caches exist. Add pip, Homebrew, ccache, prebuilt Arch and Fedora toolchain images, mypy, Tectonic.
+- [ ] **CI-L Re-measure.** Add `vibey-gh ci-cost` and compare with the SP0 baseline: at least 70% fewer job-minutes per week, at least 85% fewer macOS minutes, PR wall p50 under 9 minutes. Run last.
 
-**Tasks, in order:**
-- [ ] **CI-A Aggregate required check.**
-  - A `ci-result` job that `needs:` every job, runs `if: always()`, and fails on any failure,
-    cancellation or failed `plan`.
-  - It becomes the single required check, through `.vibey-gh.toml` and then reconcile.
-  - A meta test proves every job is in its `needs`. Review Focus 2.
-  - This replaces the fixed-name VS Code workaround.
-- [ ] **CI-B `lint` job first.** It runs `uv lock --check`, ruff, format, `mypy --strict`,
-  lint-imports, the TypeScript artifacts, corpus-index, actionlint and zizmor. Every heavy
-  job `needs: lint`. Move those steps out of `gates` (:124-137).
-- [ ] **CI-C Hygiene ratchets.**
-  - `timeout-minutes` on every job, declared in TOML.
-  - A top-level `permissions:` in every workflow.
-  - Actions pinned by SHA and Docker bases by digest (`deploy/docker/Dockerfile:30,155`).
-  - pre-commit hook repos pinned by SHA.
-- [ ] **CI-D Locked tenant installs** from `uv export --frozen` with hashes. Add a nightly
-  latest-dependency canary and a lowest-direct run at promotion.
-- [ ] **CI-E Strict docs build on PRs**, by path. It must land before SP11.
-- [ ] **CI-F Tiers and the change-area map.**
-  - Update `tests/meta/test_tools_matrix_covers_every_package.py:66` and
-    `test_postgres_support_matrix.py:15-17` to read the union of the tiers.
-  - Reword the CI paragraph in CLAUDE.md at its source, `docs/agents/instructions.toml`.
-- [ ] **CI-G One promotion run per attempt.** `vibey-gh promote` opens the PR only when it is
-  ready (template `promote-to-main.yml`).
-- [ ] **CI-H Shard the root suite three ways.** Upload `.coverage.*` as artifacts; one combine
-  job computes all four floors in a single pass, so P15 lands here. Run the vibey-gh suite
-  with `-n auto` once git-fixture isolation is proven.
-- [ ] **CI-I Image built once.** Native arm64 on `ubuntu-24.04-arm` instead of QEMU;
-  cluster-smoke loads the amd64 artifact. Attach a CycloneDX SBOM and attest it the way
-  `release-binaries.yml:756` does.
-- [ ] **CI-J Caches:** pip, Homebrew, ccache, prebuilt Arch/Fedora toolchain images, mypy,
-  Tectonic (with per-figure hash skip and parallel compile, `release-surfaces.yml:234-243,535-543`).
-- [ ] **CI-K De-duplicate:**
-  - one Linux `advisory` job, not three
-  - build the `.vsix` once and smoke-test it on macOS
-  - one krypton-app test job
-  - narrow provenance's push trigger, in its template
-- [ ] **CI-L Re-measure** with `vibey-gh ci-cost` against the SP0 baseline, and record the
-  result as evidence.
+### 4. SP3 quick wins (unattended, in parallel with 3)
 
-## SP2 Test depth (before any refactor or performance change)
+- [ ] **Compiled-in personal email.** `clients/desktop/src/app/kr-chat-page.c:634` and `clients/app/src/screens/settings.tsx:62` (also SP10 A3).
+- [ ] **Spend-gate parity.** `SPEND_GATE_KINDS` in `src/vibey/domain/hub_scope.py` has five kinds; the VS Code extension (`clients/vscode/src/extension/chat-view-provider.ts`, `panel.ts`, `trees.ts`) checks only `budget_exhausted`.
+- [ ] **Durable gates.** A `tests/meta` scan for secrets and personal data over tracked text, with a provenance-header exemption (it will flag the email above first); bandit on `vibey_gh`, runners-common, `vibey_skills`, `scripts/` and the storm tools.
+- [ ] **Consolidate the redactors, then harden.** About nine redactors (`ledger/redact.py`, `engines/wire_log.py`, `logging.py`, `domain/publication_policy.py`, `vibey_gh/announce.py`, `vibey_bootstrap/alerts/render.py`, and others) merge into one masking module (`vibey_bootstrap/logging/masking.py` is the candidate), with the SP2-A round-trip property. Harden after consolidating, or it is done nine times:
+  - modern key shapes: `DEFAULT_SHAPES` in `redact.py` lacks `gho_`, `ghs_`, `github_pat_`, `ASIA`, lowercase `bearer`, and `sk-ant-` is probably not caught (no match for those strings in the file)
+  - a wire-log Bearer token split across chunks
+  - `RecursionError` on very deep nesting
+  - scan-and-rotate old ledger rows that may hold redaction fragments, as a new superseding event, never an update
+- [ ] **Claude Security scan.** Run "scan codebase" on the whole repository and seed the threat model (compiled-in email, spend-gate mismatch, hub auth and the agent principal, the `ChildEnvironment` allow-list, unlocked installs, release signing, the ACP stdio surface). The report stays on disk, so no record of a run is expected in the repository; ask the operator. Triage with the operator; Dependabot alerts were 8 at the scan (#1986 cleared filelock).
 
-- [ ] **Replay census.** About 13 of 18 `application/*_handler.py` have no replay test. Add one
-  parametrised harness over every job kind: run the job, redeliver it, and assert the
-  projections are unchanged.
-- [ ] **Model-based state machines** in `tests/contracts`, for the job repository (claim, ack,
-  nack, defer, bump, reap) and the ledger, each checked against an in-memory reference.
-  Today only `tests/domain/test_queue_priority.py` uses `RuleBasedStateMachine`.
-- [ ] **Round-trip properties:**
-  - redacting twice equals redacting once
-  - the digest is stable
-  - row to event to row is lossless
-- [ ] **Query-count fixture** using asyncpg `add_query_logger`. Budgets per append, per claim
-  and per hub route are deterministic and ratcheted; P1 to P6 report against them.
-- [ ] **Hub contract.**
-  - Generate the TypeScript types from `docs/reference/hub-api.json`.
-  - A meta test checks that every route and method used by the C client (20 hard-coded) and
-    both TypeScript clients is in the document.
-  - The app moves onto `@vibey/core`: `clients/app/src/core/hub-client.ts`, 549 lines,
-    duplicates `transport.ts`.
-- [ ] **RFC 9457 problem+json** for the 39 free-text hub errors (`hub/app.py:571,628,633,690`),
-  with stable `type` codes from `scripts/error_catalog.py`. This fixes
-  `packages/vibey-core/src/transport.ts:251` mapping 409 to three meanings.
-- [ ] **Promotion and nightly tiers only:**
-  - mutation testing (mutmut) on `domain/noloss.py`, `circuit.py`, `rotation.py`,
-    `ledger_chain.py` and the redactor, with a ratchet on surviving mutants
-  - Schemathesis against a test hub
-  - libFuzzer on `kr-hub-client.c` and `kr-pairing.c`, under the existing ASan/UBSan build
-  - real-process chaos: SIGKILL `vibey worker` subprocesses against Postgres
-  - randomised test order
-  - a reproducible-wheel check (build twice with `SOURCE_DATE_EPOCH`)
-- [ ] **Hypothesis replay:** add `print_blob=True` to the noloss profile
-  (`tests/conftest.py:46-51`) and upload `.hypothesis` when a run fails.
-- [ ] **Test hygiene:**
-  - 85 tests with no assertions get assertions or are deleted.
-  - 20 coverage-fill files become behaviour tests.
-  - Real sleeps (`tests/meta/test_storm_push_gate.py:902`, `test_db_reaper.py:494`, 21 in
-    bootstrap) get injected clocks.
-  - Duplicated fixtures move to `conftest.py`.
+### 5. SP2 remainder
 
-## SP3 Security (D; unattended, starts in parallel with SP0)
+- [ ] **SP2-B Hub contract.** `docs/reference/hub-api.json` and `.md` exist, but: no generated TypeScript types, no meta test that references the document, `clients/app/src/core/hub-client.ts` still duplicates `packages/vibey-core/src/transport.ts`, no `application/problem+json` in `src/vibey`, and `transport.ts` still maps 409 to one three-meaning string. Use `scripts/error_catalog.py` for stable `type` codes. Verify: the contract meta test goes red on an undeclared route; the generated types regenerate with no diff.
+- [ ] **SP2-C Promotion and nightly tiers.** Mutation testing (mutmut) with a ratchet on survivors, Schemathesis (needs SP2-B), libFuzzer on `kr-hub-client.c` and `kr-pairing.c`, SIGKILL chaos against Postgres, randomised test order, a reproducible-wheel check. None is in `pyproject.toml` or the workflows.
+- [ ] **Issue #1883.** A float in jsonb breaks `LedgerChain.verify`. One strict xfail remains: `tests/contracts/test_ledger_repository_contract.py:283` (the plan said three). The ledger is append-only, so old rows must still verify; remove the xfail in the fix PR.
+- [ ] **Hygiene.** Real sleeps become injected clocks: `tests/meta/real_sleeps.toml` has 22 entries (was 23); the count may only fall.
 
-Correction to the original plan: bandit already runs on `claudeloop`, `codexloop`,
-`qwenloop` and `vibey_bootstrap` (`ci.yml:357,425,460,538`). The gaps are elsewhere:
-- **No bandit:** `vibey_gh` (:315), runners-common (:401-413), `vibey_skills`, `scripts/`, the storm tools.
-- **No scanner at all:** the C client, the Expo app, the workflows.
+### 6. SP4 remainder
 
-- [ ] Run the Claude Security **scan codebase** job on the whole repository. Its report and
-  patches stay on disk.
-- [ ] Seed the threat model with these surfaces:
-  - **Compiled-in email:** a personal email is compiled into `clients/desktop/src/app/kr-chat-page.c:631`.
-  - **Spend-gate mismatch:** VS Code's gate check (`chat-view-provider.ts:319`) covers fewer
-    kinds than `SPEND_GATE_KINDS` (`domain/hub_scope.py:155`).
-  - **Hub auth:** pairing, the QR claim, device tokens (`hub/devices.py`) and the scoped
-    `agent` principal.
-  - **Engine sessions:** the `ChildEnvironment` allow-list.
-  - **Unlocked installs:** tenant installs and tag-pinned publish actions (SP1 CI-C, CI-D).
-  - **Workflows and releases:** release signing and `.github/advisory-exceptions.toml`.
-- [ ] Triage with the operator. Each confirmed finding becomes an issue, or a private advisory
-  per `SECURITY.md`, plus a fix PR with a regression test.
-- [ ] Merge the ~9 redactors into one masking module and the 3 structlog setups into one
-  (`vibey_bootstrap/logging/masking.py` is the candidate), with the round-trip property from SP2.
-- [ ] **Durable gates:**
-  - bandit on the uncovered packages
-  - a `tests/meta` scan for secrets and personal data over tracked text: emails, home paths,
-    hostnames, keys
-  - the scan's designed exemption for the provenance header in every file
+- [ ] **Suppression census.** A `type: ignore`, `noqa`, `no cover`, `nosec` or broad `except Exception` needs a reason on the same line or the one before; re-count first (the 2026-11-10 baseline was 162, 50, 71, 39); the baseline ratchets.
+- [ ] **RUF100 and `Any`.** `pyproject.toml` selects `E,F,I,UP,B,SIM`; add RUF100 and ratchet `Any`.
+- [ ] **Floors.** A fifth gate for `src/vibey/bootstrap.py`; a floor for `tui/` or a re-justified exemption (ADR-0023); claudeloop's own `bootstrap.py`; every layer of runners-common (the row covers four).
+- [ ] **`.importlinter`.** The `interfaces` coverage is hand-listed (57 `interfaces` directories under `src`); add a meta test that derives the list.
+- [ ] **TypeScript strictness.** A shared base tsconfig with `exactOptionalPropertyTypes` (ADR-0088 claims it; no tsconfig sets it); `noUnused*`, `noImplicitReturns`, `noFallthroughCasesInSwitch` for `clients/app`; review the `as unknown as` casts.
+- [ ] **C warnings.** `clients/desktop/meson.build` still passes `-Wno-unused-parameter -Wno-missing-field-initializers`; add `-Wconversion`, `-Wnull-dereference`, `-Wvla`.
+- [ ] **Stale facts in all four agent trees,** in one PR: the architecture skill's counts, the `ci.yml` tenant-matrix comment, dead `vibey-bootstrap` repository links (`vibey_bootstrap/__init__.py`, `bootstrap/docs/gen_pages.py`), the testing skill's `tests/unit/`, the quality-gates hook line. Re-verify each first.
 
-## SP4 Static-gate parity (Q1, Q5, Q10)
+### 7. SP5 dead code and structure (decision: plan defaults kept)
 
-- [ ] Bring `docs/plans/qwenstorm-3.0.0/tools/` (39 files, 13.7k lines, including the mandatory
-  `push_gate.py`) under ruff and mypy, as a package or through ruff's include.
-- [ ] `scripts/` (31k lines): add `mypy scripts`, bandit and a scripts coverage floor.
-- [ ] **Tenants to root strength:**
-  - vibey_gh: mypy strict.
-  - bootstrap: `disallow_untyped_defs` and a branch floor.
-  - vibey-skills: coverage and mypy.
-  - runners-common: measure every layer.
-  - claudeloop: cover its own `bootstrap.py`.
-  - Root: a fifth gate for `src/vibey/bootstrap.py` (1,424 lines); bring `tui/` under a floor
-    or re-justify its exemption in ADR-0023's terms.
-- [ ] `.importlinter`: a declare-only contract over all eight `interfaces` packages, generated
-  from `find -name interfaces` so a new package cannot be missed.
-- [ ] **Suppression census.** A `type: ignore`, `noqa`, `no cover`, `nosec` or broad
-  `except Exception` needs a reason on the same line or the one before. Today 162, 50, 71
-  and 39 have none, with 32 and 139 unexplained broad excepts. The baseline ratchets.
-- [ ] RUF100 in `lint` (31 dead `noqa` today). Ratchet `Any` (70 root, 407 tenants).
-- [ ] **TypeScript:**
-  - a shared strict base tsconfig, with `exactOptionalPropertyTypes` (which ADR-0088 claims)
-  - `noUnused*`, `noImplicitReturns` and `noFallthroughCasesInSwitch` for `clients/app`
-  - typescript-eslint, or remove the dead disable at `clients/app/src/ui/kit.tsx:169`
-  - review the 30 `as unknown as` casts
-- [ ] **C:** in `meson.build`, re-enable `-Wunused-parameter` and `-Wmissing-field-initializers`,
-  and add `-Wconversion`, `-Wnull-dereference` and `-Wvla`. Extend coverage to the GTK views.
-- [ ] **Stale facts:**
-  - the vibey-architecture skill's counts and claims
-  - the `ci.yml:376-378` comment
-  - dead `vibey-bootstrap` repository links (`vibey_bootstrap/__init__.py:26`, `bootstrap/docs/gen_pages.py:24`)
-  - the testing skill's missing `tests/unit/`
-  - the quality-gates skill's stale hook line (126-128)
+- [ ] **Orphaned modules.** All nine named modules still exist (checked in this worktree): `infrastructure/db/orm_models.py`, `orm.py`, `application/engine_failover.py`, `verdict_extraction.py`, `infrastructure/ledger/tier_manager.py` (and `tier_store.py`), `domain/command_guard.py`, `domain/media.py`, `infrastructure/aws/adapter.py`. The plan said about 18; recount with an import-graph script. Wire or delete after checking entry points and dynamic loading.
+- [ ] **Dependencies.** `pyproject.toml` still has `sqlmodel`, `sqlalchemy[asyncio]`, `tomli-w` and a runtime `pyyaml`. Drop `tomli-w`, move `pyyaml` to dev, drop the ORM dependencies after the orm modules go.
+- [ ] **Complexity ratchet** (C901, PLR091x): not started.
+- [ ] **Splits.** `src/vibey/cli/main.py` is 3,089 lines (plan: 2,929). `src/vibey/infrastructure/hub/app.py` is 1,142 lines and `build` starts at line 393 (plan: 267). `src/vibey/cli/gh/cli.py` is 3,161 lines. Each class over 500 lines gets a split note.
+- [ ] **ADR-0016 census, architecture review, `scripts/architecture_rules.py`.** Not started. Rulings of 2026-11-15 (Decisions): value types exempt, folder and onion rules bind `src/vibey` first, private helpers may share a file with their single owner. Order: read-only review, the splits, the census gates, and the physical move last. Enforcement is one checker run by a pre-commit hook, the pre-push hook and the CI `lint` job.
 
-  Fix all of these in all four agent trees, in one PR.
+### 8. SP6 family consolidation (before SP9 P7/P8 and SP10 A1)
 
-## SP5 Dead code and structure (Q3, Q4, Q6), before SP6 to SP8
+- [ ] **One canonical Ollama client** in `vibey_runners.common`, dependency-free. Recounted in this worktree: `11434` appears in 42 `.py` files under `src` and `scripts` (the plan said 56). Known clients: root `ollama_models.py`, `ollama_chat.py`, `ollama_residency.py`; vibey_gh `fit.py`, `slots.py`, `local_review.py`; qwenloop `ollama_probe.py`, `inference.py`; claudeloop `doctor_env.py`; scripts `sovereign_probe.py`, `model_quality_study.py`. One default-URL key replaces the constants and the literal. `OllamaChatClient`'s public behaviour stays.
+- [ ] **`MemoryProbe` gains GPU memory.** `common/infrastructure/memory_probe.py` has none. Route `vibey_gh/slots.py`, `scripts/minimum_specs.py`, `scripts/host_health.py` and `qwenloop/cli/app.py` through it.
+- [ ] **Retry and backoff.** About ten `application/` modules hold hand-written loops (`build_*_handler.py`, `driver_failover.py`, `engine_selector.py`, `queue_reaper.py`, `worker.py`, and others). Some are selection loops, not retries: recount the genuine retries, then move them to `vibey_bootstrap.retry` or record the capability gap at the site. Depends on the SP0 telemetry decision landing.
+- [ ] **Runner duplication.** The claude and codex runners share identical files (`forecast.py`, `handoff_marker.py`, `verbosity.py`, `git_savepoints.py`, and others; the plan's 1,862 lines over 72 paths need a recount). Move them into `vibey-runners-common`.
+- [ ] **Hash chains.** Three exist; keep the domain one and record a reason for any other that stays.
+- [ ] **Hard-coded values (12.c).** `claude-sonnet-5` is repeated in `vibey_gh/config.py` (8 times at the scan). `gpt-oss:20b` appears in 34 `.py` files under `src` and `scripts` (48 files of any type; the plan said 39). With ADR-0107 the default model depends on the engine: choose the single source (`domain/sovereign_model.py`) before the meta test that forbids the literal elsewhere. Also the repository slug in 15 files, literal timeouts, ad hoc `tomllib` loads, and `scripts/continuation_prompts.py` hand-parsing `.vibey-gh.toml`.
 
-- [ ] **Orphaned modules.** 18 `src/vibey` modules (about 2,000 lines) have no production
-  importer, for example:
-  - `db/orm_models.py` and `orm.py`, the only reason `sqlmodel` and `sqlalchemy` are runtime dependencies
-  - `application/engine_failover.py`, `verdict_extraction.py`
-  - `ledger/tier_*`, `domain/command_guard.py`, `domain/media.py`, `aws/adapter.py`
+### 9. SP7 database (everything verified open; migrations run 0001 to 0023, so P14's blocker is cleared)
 
-  Wire each one in `bootstrap.py` if a sub-plan here needs it; otherwise delete it, after
-  checking entry points and dynamic loading.
-- [ ] **Dependencies:** drop `tomli-w`, move `pyyaml` to dev, and drop the ORM's dependencies.
-- [ ] **Complexity:** ruff C901 and PLR091x with a ratcheting baseline (168 over 10 today).
-- [ ] **Splits:**
-  - `hub/app.py:267` `build`: complexity 69, 504 lines; split into route modules.
-  - `cli/main.py`: 2,919 lines, with `worker` at 64/731 and `run_worker` at 48; one module
-    per command, which also sets up P12.
-  - `vibey_gh/cli.py:1956` `main`: 1,153 lines.
+- [ ] **P1 Narrowed ledger reads.** `for_project(project_id, *, kinds, after_seq, cycle)` on the repository and its interface, over the `event_kind` index. `all_for_project` has 43 hits under `src` in this worktree (the plan said 47). `ledger_repository.py` still uses `SELECT *`. Review Focus 1.
+- [ ] **P2 One round trip per append:** `append_event` returns `(seq, recorded_at)`.
+- [ ] **P3 Statement-level NOTIFY** with the highest seq, in a new migration replacing the per-row trigger from `0019`. Tests: a multi-row transaction notifies once; a listener catches up after a dropped notification.
+- [ ] **P4 Indexes.** Drop `event_project_seq` (duplicates the primary key); drop `event_payload_gin` only if `pg_stat_user_indexes` shows it unused and no code issues `@>`.
+- [ ] **Ledger partitioning ADR.** Default: keep, revisit when size is measured; it is `RANGE (seq)` with only a DEFAULT partition today.
+- [ ] **Vacuum, fillfactor and retention** for `job` and `event_seq`. Test: claim latency with 100k finished rows.
+- [ ] **Pool and session settings.** `[database.pool]` keys (1..10 is hard-coded in `src/vibey/bootstrap.py`); `application_name`, `statement_timeout`, `idle_in_transaction_session_timeout` per role.
+- [ ] **P14 Per-test reset without re-migrating.** The DB conftests still `DROP SCHEMA public CASCADE` and re-migrate. Replace with `TRUNCATE ... RESTART IDENTITY` and an owner-only append-only bypass; migration tests keep the drop path. Review Focus 3.
 
-  Each of the 12 classes over 500 lines (claudeloop `AutonomousRunner` 1,509, `Flattener`
-  1,115, and so on) gets a split note.
-- [ ] **ADR-0016 census per package.**
-  - Today: 479 module-level functions in src/vibey, about 46 with a reason; codexloop 237 with none.
-  - Value types are exempt (Decision 3): ADR-0016 amendment plus a proposed 9.b wording,
-    in a canon PR the operator merges.
-  - Hot spots: `cli/main.py` (49), `domain/config.py` (31), `claudeloop/bootstrap_ops.py` (46),
-    `vibey_gh/cli.py` (64).
-- [ ] **Architecture review and target layout (added 2026-11-12).** The operator's rule:
-  all code lives in classes; every class has an interface and implements it; one class per
-  file; every source folder is `<folder>/` plus `<folder>/interfaces/` (for example
-  `src/controllers` and `src/controllers/interfaces`); and the architecture beyond that is
-  optimal, onion-layered, with controllers, services and repositories beside everything else.
-  The review comes first and is read-only; nothing moves until the operator rules on it.
-  - **Measured on `origin/develop` (2026-11-12, `src/`, excluding `interfaces/`,
-    `__init__` and templates):** 1,225 files; 380 define more than one class; 496 define no
-    class; 8,519 module-level functions; 195 folders hold code, only 48 have an
-    `interfaces/` folder. `src/vibey` today is `domain`, `application`, `infrastructure`,
-    `cli`, `tui` plus `bootstrap.py`.
-  - **Review step 1, census:** a `tests/meta` report (not yet a gate) of each violation per
-    package: module-level functions, files with 0 or 2+ classes, classes with no interface,
-    interface with no implementer, folders without `interfaces/`, interfaces that consume.
-    Output is a committed TOML baseline per rule that may only fall.
-  - **Review step 2, target architecture:** a written proposal (an ADR draft) that maps the
-    five layers to the onion and names where controllers (`hub` routes, CLI commands, TUI
-    screens), services (`application`), repositories (`infrastructure/db`) and the pure
-    core (`domain`) sit. It must keep the non-negotiables: dependencies point inward,
-    `domain/` stays pure, `bootstrap.py` is the sole composition root, and the layer
-    coverage floors carry over. It says what it costs (import-linter contracts, every
-    import path, the 100% gates, the tenants) and proposes a staged migration, one
-    package per PR, behind the ratchets.
-  - **Open conflicts the operator rules on first:**
-    1. Decision 3 exempts value types (dataclasses, Enums, Exceptions, TypedDicts) from the
-       class-and-interface rule; "every class has an interface" removes that exemption.
-       Recommendation: keep value types exempt from interfaces and module-level functions,
-       but not from one-class-per-file, and say so in the amendment.
-    2. Does the folder rule cover the tenants (`vibey_runners`, `vibey_tools`) and
-       `clients/`, or only `src/vibey`? Recommendation: all Python under `src/`; TypeScript
-       and C follow their own layout rules in SP4.
-    3. Scope of "one class per file" for private helper classes (nested or underscore).
-  - **Enforcement (added 2026-11-12, operator):** the rules are enforced by the git hooks
-    and by CI, not by review. One checker, `scripts/architecture_rules.py` (a class with an
-    interface, per the rule itself), reads the declared rules and baselines from
-    `pyproject.toml` and the TOML baseline files. The same command runs in three places:
-    - **pre-commit hook** on staged `.py` files under `src/`: fails a new or changed file
-      with a module-level function, a second class, a class without an interface, or a
-      folder without `interfaces/`; it never fails on a violation already in the baseline.
-    - **pre-push hook** (next to the SP4-A Gate 3b hook): the full census, failing if any
-      baseline count rose.
-    - **CI `lint` job** (first, before any heavy job, per SP1 CI-B): the same full census,
-      and `tests/meta` holds the baselines so they can only fall. The `ci.yml` step is one
-      commit, owned by SP1.
+### 10. SP8 runtime and clients (after the SP5 split of `hub/app.py`)
 
-    Hooks are declared in `.pre-commit-config.yaml` and described in
-    `docs/agents/instructions.toml` with their rendered copies, so CI's drift check keeps
-    them honest. The checker reports success only for rules it actually evaluated (it
-    prints the rule names and counts), never a silent pass. Until the operator rules on
-    the open conflicts, the hooks run in report-only mode and the rules switch to failing
-    in the same PR that records the ruling.
-  - **Governance:** the rule binds future decisions, so it is a sub-doctrine in the canon
-    (CLAUDE.md "A governing rule is a ratified sub-doctrine"), proposed in a separate canon
-    PR the operator merges, plus an ADR amendment to ADR-0016. The gate is an ordinary
-    `tests/meta` census with a falling baseline, not a one-time rewrite.
-  - **Order:** review and rulings first; then the splits above (which this changes), then
-    the census gates; the physical move of packages is last because it touches every
-    import and the hot-file order (`hub/app.py`, `cli/main.py`) in the Order section.
+- [ ] **P5 Lane feed.** Validate the requested path directly, cache discovery for a TTL declared in TOML, move the work to `asyncio.to_thread` (`lanes.py` has none), share the cache with `GET /lanes`, ratchet the syscall count per tick.
+- [ ] **P6 Device registry cache** keyed on `(st_mtime_ns, st_ino)`; a revocation takes effect on the next request; one `ledger_after` page shared per project and seq.
+- [ ] **P11 Writers.** Runner event files stay open and flush per event; the wire log flushes per message; the skills `index inspect` is memoised by manifest mtime.
+- [ ] **P12 Lazy imports.** Re-measure first (the CLI took about 0.9 s on 2026-11-10 and has grown); add an import-time budget test in `tests/meta`; qwenloop imports `aio_pika` eagerly.
+- [ ] **P13 Clients.** Expo chat (memoised entries, input in its own component, `FlatList`); desktop subscribes to `/projects/{id}/live` instead of polling. Merges into SP10 A2.
+- [ ] **Developer loop.** Shared `MYPY_CACHE_DIR` per base branch; `pip-audit` on push only when `uv.lock` changed; `--durations=50`; keep the full pre-push suite.
 
-## SP6 Family consolidation (Q2, Q7)
+### 11. SP9 failover-model study (quiet host only)
 
-- [ ] **One canonical Ollama client** in `vibey_runners.common`, dependency-free, replacing 11:
-  - root: `ollama_models.py`, `ollama_chat.py`, `ollama_residency.py`
-  - vibey_gh: `fit.py`, `slots.py`, `local_review.py`
-  - qwenloop: `ollama_probe.py`, `inference.py`
-  - claudeloop: `doctor_env.py`
-  - scripts: `sovereign_probe.py`, `minimum_specs.py`, `model_quality_study.py`
+Scope changed 2026-12-18 (Decision 3): the study no longer gates a default model. It provides failover evidence only; ADR-0099 already names Heretic v2.
 
-  One default-URL key replaces today's 3 constants and the 11434 literal in 15 files.
-  `OllamaChatClient`'s public behaviour stays, so A1 can reuse it.
-- [ ] **`MemoryProbe` gains GPU memory.** Route `vibey_gh/slots.py:256,303`,
-  `scripts/minimum_specs.py:407,430`, `scripts/host_health.py:1019` and
-  `qwenloop/cli/app.py:921` through it.
-- [ ] **Retry and backoff.** Move the 5 hand-written loops outside `domain/` to
-  `vibey_bootstrap.retry`, or record the capability gap at each site.
-- [ ] **Runner duplication.** The claude and codex runners share 1,862 identical lines across
-  72 paths (`forecast.py`, `api/params.py`, `handoff_marker.py`, `verbosity.py`,
-  `git_savepoints.py`). Move them into `vibey-runners-common`.
-- [ ] **Hash chains.** Three exist; keep the domain one, and record a reason for any other that stays.
-- [ ] **Bootstrap reuse.** src/vibey uses 5 of about 40 `vibey_bootstrap` modules. Adopt
-  health, exceptions and tracing where SP0's telemetry decision lands.
-- [ ] **Hard-coded values (12.c):**
-  - `"claude-sonnet-5"` appears 6 times in `vibey_gh/config.py`
-  - `"gpt-oss:20b"` is re-defaulted in 5 places outside `domain/sovereign_model.py:35`
-  - the repository slug is written into 15 files
-  - 86 literal timeouts
-  - 30 ad hoc `tomllib` loads
-  - `scripts/continuation_prompts.py:1055` hand-parses `.vibey-gh.toml`
+Done (#1866): the preregistration, `scripts/model_quality_study.py`, the 30-task corpus, a live screen of stock gpt-oss. The calibration ledger is kept outside the repository because it holds a hostname and a home path.
 
-  Each moves to its declared source, and a meta test forbids the literal anywhere else.
+- [ ] Finish calibration to 10 trials on a quiet host.
+- [ ] Candidate field: pull each candidate, read its licence, pull Heretic v2, screen. Then screening, confirmation, and Heretic v2 for the finalists.
+- [ ] Outputs: an evidence file, a paper section through `paper_evidence.py`, a catalogue quality field, and one PR that fixes any drifted pins.
+- [ ] Measurements gated on the quiet host: P7 (`num_ctx` buckets, only if reloads are observed; Review Focus 2), P8 (`keep_alive` in `slots.py`), P9 (llama-server `--parallel 1`, `--cache-reuse`, flash attention), P10 (chunked trimming, shipped only if solve rate does not drop).
 
-## SP7 Database (P1-P4, P14, pool, vacuum)
+### 12. SP10 Krypton chat and polish (reuses the ACP session engine and the SP6 client)
 
-- [ ] **P1 Narrowed ledger reads.** Add `for_project(project_id, *, kinds, after_seq, cycle)`
-  on the repository and its interface, over the `event_kind` index (`0013:56`). Move the 42
-  `all_for_project` callers (`budget_source.py:112`, `engine_failover.py` if it survives SP5,
-  `project_budget.py:135`, `tui/dashboard.py:105` every second, `cli/serve.py:212-220`).
-  Review Focus 1, plus query-count budgets.
-- [ ] **P2 One round trip per append.** `ledger_repository.py:111-136`: `append_event` returns
-  `(seq, recorded_at)`, so the extra `SELECT *` and JSON re-parse go.
-- [ ] **P3 Statement-level NOTIFY** with the highest seq, in a new migration replacing the
-  per-row trigger in `0019`. Tests:
-  - a multi-row transaction notifies once
-  - a listener catches up after a dropped notification
-- [ ] **P4 Indexes.**
-  - Drop `event_project_seq`: it duplicates the primary key `(project_id, seq)` (`0013:33,55`),
-    so every append writes both.
-  - Drop `event_payload_gin` (`0013:58`) if `pg_stat_user_indexes` confirms it is unused and
-    no code issues a `@>` query.
-- [ ] **Ledger partitioning ADR (default: keep, revisit when size is measured).** It is `RANGE (seq)`, `seq` is per project, and
-  only a DEFAULT partition exists, so it gives no benefit today.
-- [ ] **Vacuum and fillfactor.** Set per-table autovacuum and fillfactor for `job` and
-  `event_seq` (every claim churns the partial `job_claim` index; every append updates
-  `event_seq`). Decide retention for finished jobs. Test: claim latency with 100k finished rows.
-- [ ] **Pool and session settings.** Add `[database.pool]` keys in TOML. Today 1..10 is
-  hard-coded at `bootstrap.py:996` and `cli/gate_notices.py:165`. Set `application_name`,
-  `statement_timeout` and `idle_in_transaction_session_timeout` per role.
-- [ ] **P14 Per-test reset without re-migrating.** `tests/infrastructure/db/conftest.py:50-89`
-  and `tests/contracts/conftest.py:42-50` re-migrate for every test (876 uses). Replace that
-  with `TRUNCATE ... RESTART IDENTITY`, with an owner-only append-only bypass; migration tests
-  keep the drop path. Review Focus 5. Measure suite time.
+- [ ] **A1 One streaming chat contract backed by a model.** `POST /api/v1/chat/messages` (`src/vibey/infrastructure/hub/app.py`) is still the slash-command router. No streamed model-backed contract exists in `packages/vibey-core`. The slash router stays as the instant path; the model runs as the scoped `agent` principal and never answers a spend gate; amend ADR-0100 (still proposed) so names match the code; a parity test holds the C client to the contract.
+- [ ] **A2 The pane on every surface** (desktop, app, VS Code, a Textual screen, the hub front door), with P13.
+- [ ] **A3 Remove the fake UI.** The model chip shows the model actually serving; the hard-coded name and email go (see section 4); usage figures come from `vibey_budget`; dead controls are deleted; VS Code reads the gate's `requires_scope`.
+- [ ] **A4 Beauty Bar.** Design tokens everywhere, the `custom.css` load order, BB-1 and BB-7, screenshots from the running apps.
 
-## SP8 Runtime and clients (P5, P6, P11-P13, P16-P18)
+### 13. SP11 docs and textbook (first slice landed in #1980)
 
-- [ ] **P5 Lane feed.** `hub/app.py:755-765` walks every worktree, per socket, every second
-  (`lanes.py:109,135-145`). Fix:
-  - validate the requested path directly
-  - cache discovery for a TTL declared in TOML
-  - move the work to `asyncio.to_thread`
-  - share the cache with `GET /lanes`
+- [ ] **C0 Foundations.** No `scripts/prose_lint.py`, no `tests/meta/test_prose_lint.py`, no canon bible for the Feynman and Daniel story, no generator fixes (`book.py`, `paper.py`, `release-surfaces.yml`).
+- [ ] **C1 Rewrite, remaining batches.** Reference (three batches), ADRs (five groups, filenames kept), the paper (two batches), CONTRIBUTING, SECURITY, SUPPORT, tenant docs. Em dashes remain (U+2014): README 38 (was 61), `docs/reference/*.md` 102, ADRs 105 of about 107 files (scan counts).
+- [ ] **Acceptance.** `properdocs build --strict`, `vibey-gh book` and `vibey-gh paper` build, and `book-print.html` contains zero U+2014 and U+2013. A sub-doctrine and ADR record the house style (canon PR, operator-merged).
 
-  Ratchet the syscall count per tick.
-- [ ] **P6 Device registry cache** keyed on `(st_mtime_ns, st_ino)` (`hub/devices.py:65-74`).
-  Test that a revocation takes effect on the next request. Share one `ledger_after` page per
-  project and seq across subscribers (`app.py:726`).
-- [ ] **P11 Writers:**
-  - Runner event files stay open and flush per event: qwenloop `run_store.py:29-32`, claude
-    `infrastructure/events.py`.
-  - The wire log flushes per message, not per chunk (`wire_log.py:113-122,166-167`).
-  - The skills `index inspect` is memoised by manifest mtime (`skills_context.py:144-158`).
-- [ ] **P12 Lazy imports.**
-  - `vibey` CLI: 0.9 s today; `bootstrap` 271 ms, `cli.serve` 113 ms, `cli.hub_pair` 100 ms,
-    textual through `cli.status`.
-  - qwenloop: `aio_pika`.
-  - An import-time budget test in `tests/meta`.
-- [ ] **P13 Clients.**
-  - Expo chat: memoised entries, the input in its own component, `FlatList`
-    (`clients/app/src/screens/chat.tsx:188,196,445`).
-  - Desktop: subscribe to `/projects/{id}/live` instead of polling 5 or 6 endpoints every 5 s
-    (`main.c:14,179-195`).
+### 14. SP-ACP and SP-LOOPS remainder
 
-  This merges into SP10's A2 where the files overlap.
-- [ ] **Developer loop.** `MYPY_CACHE_DIR` shared across worktrees per base branch. On push,
-  run `pip-audit` only when `uv.lock` changed (CI still runs it on every PR). Add
-  `--durations=50` to the hook. Keep the full pre-push suite (default: quality first).
-
-## SP9 Model study (B; P7-P10 join it)
-
-Done so far (PR #1866):
-- the preregistration
-- the harness
-- the 30-task corpus and its validator
-- a live screen of stock gpt-oss: 11.93 GiB at 32k
-- the create-API fix and the privacy fix
-
-Calibration so far: stock gpt-oss solved slugify 6 of 6 over two runs; October solved 1 of 3.
-The intervals overlap, so the status is "not contradicted, not reproduced". The first run's
-ledger is kept outside the repository because it holds a hostname and a home path.
-
-- [ ] Finish calibration to 10 trials on a quiet host; the evidence explains the October difference.
-- [ ] **Candidate field:** pull each candidate and read its licence; pull Heretic v2; screen.
-- [ ] **Runs:** screening, then confirmation, then Heretic v2 for the finalists.
-- [ ] **Outputs:**
-  - an evidence file
-  - a paper section through `paper_evidence.py`
-  - a catalogue quality field
-  - if the default changes: a new ADR and one PR that moves every pin; otherwise one PR that
-    fixes the drifted pins
-- [ ] **Measurements gated on the quiet host:**
-  - **P7** round `num_ctx` (`ollama_chat.py:480-483`, `fit.py:764`) into buckets declared in
-    TOML, only if reloads are observed (Review Focus 3).
-  - **P8** pass vibey-gh's `keep_alive` (`slots.py:925`, 30m).
-  - **P9** llama-server `--parallel 1`, `--cache-reuse`, flash attention
-    (`inference.py:296-313`).
-  - **P10** chunked trimming (`qwenloop/application/runner.py:150-170,374-381`,
-    `context_economy.py:158-163`), shipped only if solve rate does not drop.
-
-## SP10 Krypton chat and polish (A, carried in)
-
-- **A1 One streaming chat contract backed by a model:**
-  - a hub chat service reusing the canonical client from SP6
-  - the slash-command router stays as the instant path
-  - the model runs as the scoped `agent` principal and can never answer a spend gate
-  - streamed turns, PostgreSQL sessions and history, ledger narration
-  - amend ADR-0100 so its names match the code
-  - the contract lives in `packages/vibey-core`; the C client is held to it by a parity test
-- **A2 The pane on every surface:** desktop, app, VS Code, a new Textual screen, and the hub
-  front door serving the Expo web build (with P13).
-- **A3 Remove the fake UI:**
-  - the model chip shows the model actually serving, from `vibey loops`
-  - the hard-coded name and email go
-  - usage figures come from `vibey_budget`
-  - dead controls are deleted
-  - VS Code reads the gate's `requires_scope`
-- **A4 Beauty Bar:**
-  - design tokens everywhere: the C client has 0 token uses against 86 literal margins and
-    41 `px` values in `custom.css`
-  - fix the `custom.css` load order (`main.c:1112`)
-  - BB-1 literal scan and BB-7 command parity
-  - screenshots taken from the running apps
-
-## SP11 Docs and textbook (C, carried in)
-
-- **C0 Foundations:**
-  - a separate canon bible for the Feynman and Daniel story
-  - a voice sheet built from `prose-technical-mechanics` and `prose-mechanics`
-  - `scripts/prose_lint.py`, its `.toml` and `tests/meta/test_prose_lint.py`, with a shrinking allowlist
-  - fix the generators that add dashes: `book.py`, `paper.py:704`, `release-surfaces.yml:407,485`
-- **C1 The rewrite, in book order,** 10k to 20k words per PR:
-  - README and index
-  - guides
-  - runbooks
-  - reference, in three batches
-  - ADRs in five groups, filenames kept
-  - the paper, in two batches
-  - CONTRIBUTING, SECURITY, SUPPORT
-  - tenant docs, dash cleanup only
-- **Rules:**
-  - generated files change at their source
-  - skill changes go to all four agent trees
-  - the canon goes in a PR the operator merges
-  - a new sub-doctrine and ADR record the house style
+- [ ] **ACP follow-ups.** FU-5: Flatpak Zed, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` paths in `vibey connect`. No hub route gives a project's newest ledger seq for O(1) attach. The VS Code extension and desktop app send the host token to loopback with no hub-lock check. `acp_bootstrap` tests still use fixed-spin waiting; the serve-lock crash window N2-1 is left open on purpose.
+- [ ] **ACP `/input` intake (SP-LOOPS Phase 3 Task 7).** ACP embedded resources are still dropped unless the typed command is a free-text one (`src/vibey/application/acp/acp_prompt_turn.py`). Decision 1 below rules that the intake goes through a hub route. Build the route, the ACP side, `packages/vibey-core/src/catalogue.ts` with its drift test, and `tests/application/acp/test_acp_input_intake.py`; resource text never selects a command.
+- [ ] **Phase 7 research bundle by default (half landed).** Landed: `DEFAULT_RESEARCH_PLUGINS = ("currency-research",)`, `DEFAULT_RESEARCH_SKILLS` (four skills, `research-weekly-pull-request` included per Decision 2) and `tests/meta/test_default_research_skills_match_the_plugin.py`, which fails when the declaration and the shipped plugin drift. Missing: DESIGN and REVIEW prompts that name the research skills (only BUILD implement receives the snapshot, so DESIGN and REVIEW need a capability path for one-shot providers first; that is a design decision, see the PR that landed the meta-test). Acceptance: a new install's DESIGN prompt names the research skills (prompt-golden test).
+- [ ] **Phase 8 codexloop.** Blocked on the operator: verify what the real Codex supports for MCP and skills and for turning off its own web search, then record it. Until then codexloop keeps `mcp=None` and gets no hub search.
+- [ ] **Decision 7 of the SP-LOOPS spec (rotation honours declared gaps).** Unbuilt: `EngineAffordances.full_access_gaps()` exists in `domain/engine.py` but nothing in the selector reads it. Needs a way to mark a job as requiring a capability and selector filtering. Verify with a selector test where codexloop is skipped for a job requiring MCP.
+- [ ] **Evidence upgrade.** Descriptor evidence strings still say "unit-proven; real-run probe pending" (`src/vibey/infrastructure/engines/descriptors.py`). Run the real-run probes on a quiet host: `vibey inputs add` plus a BUILD, a clean-venv wheel install with a real SeaweedFS, claudeloop and claudeloop-local snapshot application, gptossloop and qwenloop against a real Ollama, a hub web search from a qwenloop and a claudeloop session.
+- [ ] **ADR follow-ups with no plan.** Nothing removes an input or object (append-only, grows); two writers of the plan file; `[files] password` and `[blob] secret_key` still accept credentials in `vibey.toml`; a fetched page's `title` is empty through the hub; failover to a switched-off `gptossloop` is unverified (ADR-0107).
+- [ ] **Stale text to fix.** The SP-ACP plan's Status block still says 11a is in progress and 11b not started; the SP-LOOPS spec header says "proposed" although the operator approved approach A on 2026-11-22; the plans call `gptossloop` the sovereign default (now opt-in); ADR-0104's "known gap" about a handoff-seeded run is fixed by #1970; the "153 vs 157" item is the tenant copy at `src/vibey/infrastructure/skills/.claude-plugin/marketplace.json`, not a bug in the shipped marketplace.
 
 ## Decisions
 
-Answered by the operator on 2026-11-10:
-1. **Push to develop:** run the core checks (`uv-lock`, `gates`, `noloss`) plus Release, and a
-   nightly extended run on the develop tip. The nightly is skipped when the tip has not
-   changed, and opens an issue when it fails.
-2. **Merge path:** enforce the merge queue on `develop`. Reconcile it and remove the admin
-   bypass there; tier (b) then proves every merge green.
-3. **ADR-0016:** value types (dataclasses, Enums, Exceptions, TypedDicts) are exempt. This is
-   recorded as an ADR-0016 amendment plus a proposed sub-doctrine 9.b wording that the
-   operator ratifies by merging, and enforced by the census. Under review since 2026-11-12:
-   the operator's stricter rule (every class has an interface, one class per file) is in
-   SP5's architecture review, which asks for a ruling on this exemption.
-4. **Telemetry:** the real OpenTelemetry API through `vibey_bootstrap.tracing`. The OTLP
-   exporter is declared in config and stays off unless a collector is set.
+Answered by the operator on 2026-12-18 (new; do not re-open):
+1. **ACP `/input` intake goes through a hub route,** not a local write from `vibey acp`.
+2. **`research-weekly-pull-request` joins the default research skill set.** The spec and the Phase 7 meta-test that pins the list follow.
+3. **SP9 no longer gates a default model.** It provides failover evidence only; ADR-0099 already names Heretic v2.
+4. **Release after Wave 1** (docs truth and the VS Code default engine), not now. Nothing has been released since `vibey-v0.4.0` (2026-11-15).
+5. **Automatic code review is broken and must be fixed so the operator never reviews code.** Tracked separately; a local `vibey-gh approver-run` is being built.
+6. **The Claude Code CLI is the default engine and `gptossloop` is the failover** (ADR-0107, #1987, #1988; the ADR is still `proposed`).
+7. **The merge queue is removed** (#1989). This supersedes the 2026-11-10 ruling to enforce it; the live ruleset has not caught up (section 1 of Left).
+
+Answered 2026-11-20 to 2026-11-23 (SP-ACP and SP-LOOPS):
+- ACP is hand-rolled on a shared stdlib JSON-RPC peer; the official `agent-client-protocol` SDK is a dev-only conformance client.
+- vibey installs and loads user-level launchd or systemd units (hub, worker, SearXNG) with `[acp] auto_bootstrap`, `auto_connect`, `auto_services` defaulting to true. Privileged steps go through `session/request_permission`. Spend gates and the deployment opt-in are never offered over ACP.
+- The project's `vibey.toml` is untrusted: grants come only from the person's own configuration, and a project may only narrow. It cannot add marketplaces, plugins or MCP servers.
+- Local SearXNG first; Brave is only a backup, never primary. vibey runs SearXNG (digest-pinned, loopback), served from the hub behind a `web` scope with an audit of every use.
+- The shipped marketplace carries all 157 plugins (Phase 3c D3).
+
+Answered 2026-11-15 and 2026-11-17:
+- SP5 keeps its plan defaults: value types exempt, folder and onion rules bind `src/vibey` first, private helpers may share a file with their owner.
+- Disabled workflows: only the necessary ones return; `Release binaries` is enabled and the other 17 stay off with a recorded reason.
+- Action pins stay fresh by `vibey-gh pin-actions --refresh` run by hand plus a weekly `--check-stale` tracking issue, not a bot PR.
+
+Answered 2026-11-10:
+- Push to develop runs the core checks (`uv-lock`, `gates`, `noloss`) plus Release, with a nightly extended run skipped when the tip is unchanged (shipped, #1914).
+- ADR-0016: value types are exempt, as an amendment plus a proposed 9.b wording that the operator ratifies by merging.
+- Telemetry: real OpenTelemetry through `vibey_bootstrap.tracing`; OTLP off unless a collector is set.
 
 Defaults taken, which the operator can override at any sub-plan:
-- one aggregate `ci-result` required check
 - locked tenant installs, with a nightly latest-dependency canary and a lowest-direct run at promotion
-- the ledger partitioning ADR keeps the partitioning and records that it gives no benefit
-  until the ledger's size is measured
+- the ledger partitioning ADR keeps the partitioning until size is measured
 - the full pre-push suite stays (quality first)
-- third-party test tools (mutmut, Schemathesis, openapi-typescript, actionlint, zizmor) are
-  adopted with a capability-gap reason written at each use
+- third-party test tools (mutmut, Schemathesis, openapi-typescript) are adopted with a capability-gap reason written at each use
+
+## Operator-owned
+
+- Run `vibey-gh rulesets` to reconcile the live rulesets (bypass actors, merge queue, required checks).
+- Say why each of the 17 workflows is disabled.
+- TestPyPI cleanup (#1870) and the self-hosted-runner question.
+- Canon PRs: the ADR-0016 amendment and 9.b value-type wording, the SP5 architecture sub-doctrine, the pre-1.0 sub-doctrine (the canon does not yet say the code stays pre-1.0), the house-style sub-doctrine, and the ADR-0105 8.b SeaweedFS amendment. ADR-0099, 0100, 0101, 0105 and 0107 are `proposed`; 12.m and 12.q are `proposed`.
+- SP3 triage, and whether a Claude Security scan has been run.
+- A quiet host for SP9 and for every real-run probe.
+- ACP manual end to end from PR #1953 (Zed, clean account, real launchctl and systemctl), the opt-in real-container SearXNG test (`VIBEY_TEST_SEARXNG_CONTAINER=1 uv run pytest tests/infrastructure/searxng/test_searxng_real_container.py`) with the container-flag checks, and a real `/plugin marketplace add the-vibey-project/vibey`.
+- SP-LOOPS Phase 8: verify what the real Codex supports.
+- Open question from ADR-0107: should an opted-in local engine still outrank the paid default in BUILD selection, and is failover to a switched-off `gptossloop` eligible?
 
 ## Verification
 
-- **Per sub-plan:** `uv run pytest` with the four 100% layer gates, plus each tenant's own
-  suite. Also `uv run vibey-gh corpus-index --check`, ruff, mypy, lint-imports, bandit and
-  pip-audit.
-- **Ratchets:** every new census test passes at its committed baseline. Lowering a baseline
-  is an ordinary commit; raising one fails the build.
-- **SP0:** a test reproduces each bug and passes after its fix. The telemetry memory test is
-  bounded. `vibey-gh ci-cost` baseline is committed.
-- **SP1:**
-  - `vibey-gh ci-cost` after CI-L, compared with the baseline: target at least 70% fewer
-    job-min per week and at least 85% fewer macOS minutes, with PR wall p50 under 9 min.
-  - A deliberately broken `plan` job makes `ci-result` fail.
-  - A docs-only PR merges with no pending checks.
-- **SP2:** the state machines and the replay harness pass. Mutation survivors are recorded
-  as the baseline.
-- **SP7 and SP8:** query-count, syscall and import-time budgets pass. Suite time is measured
-  before and after P14 on a quiet host.
-- **SP9:** calibration is recorded, the ledger verifies, and
-  `tests/meta/test_sovereign_model_agreement.py` passes.
-- **SP10:** run each surface (desktop, web in the browser pane, iOS simulator, VS Code, TUI)
-  and hold one streamed conversation that calls a tool, shows a gate and survives a restart.
-- **SP11:** `properdocs build --strict`, `vibey-gh book` and `vibey-gh paper` build, and the
-  built `book-print.html` contains zero U+2014 and U+2013.
+- **Per sub-plan:** `uv run pytest` with the four 100% layer gates, plus each tenant's own suite; also `uv run vibey-gh corpus-index --check`, ruff, mypy, lint-imports, bandit and pip-audit.
+- **Ratchets:** every new census test passes at its committed baseline. Lowering a baseline is an ordinary commit; raising one fails the build.
+- **SP0 and SP1:** a test reproduces each bug and passes after its fix. `vibey-gh ci-cost` after CI-L meets the targets above. A deliberately broken `plan` job makes `ci-result` fail, and a docs-only PR merges with no pending checks.
+- **SP2:** the contract census, Schemathesis and mutation survivors are recorded as the baseline.
+- **SP7 and SP8:** query-count, syscall and import-time budgets pass. Suite time is measured before and after P14 on a quiet host.
+- **SP9:** calibration is recorded, the ledger verifies, and `tests/meta/test_sovereign_model_agreement.py` passes.
+- **SP10:** run each surface (desktop, web in the browser pane, iOS simulator, VS Code, TUI) and hold one streamed conversation that calls a tool, shows a gate and survives a restart.
+- **SP11:** the acceptance in section 13.

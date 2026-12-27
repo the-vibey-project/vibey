@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-checked-august-2026-69d26ebbb8
 purpose: 24 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
 requires: []
 links: ["skill-25-misconceptions-b7496a030b"]
 ---

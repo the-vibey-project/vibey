@@ -4,10 +4,10 @@ feat(gh): `vibey-gh estimate` measures other materials through declared probes, 
 ## Why
 Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1: "One measured probe per material ...
 returning `unknown` with a reason when it cannot look"; "Proposed child issues" 1-4). Sub-doctrine
-8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`: "Nothing runs unmeasured; a component that
+8.g (`docs/governance/doctrines.md:316-324`: "Nothing runs unmeasured; a component that
 cannot report its measurements is incomplete") and 10.f (`doctrines.md:419`: missing evidence is
 reported as unknown). Today `OperationEstimator` measures exactly two coordinates, both from the fit
-(`src/vibey_tools/gh/vibey_gh/operation_estimate.py:127-133`, `_fit_coordinates` at `:154-220`), and
+(`src/vibey/infrastructure/gh/operation_estimate.py:127-133`, `_fit_coordinates` at `:154-220`), and
 its docstring says so (`:9-15`; `:28-29`: "The other sixteen coordinates have no probe yet"). Its
 constructor (`:70-84`) has no seam a probe could arrive through. This lane adds that seam — one
 Protocol, `MaterialProbeInterface`, and a `probes` keyword — and nothing else. The probes are later
@@ -16,7 +16,7 @@ lanes: `roadmap-134-software-probe-p2`, `roadmap-134-network-probe-p2`,
 (`doctrines.md:349`): the seam is declared, and its in-memory fake exists from the first day,
 registered in the tenant registry that `fakes-tenant-gh-1` created.
 
-Every path below is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`,
+Every path below is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`,
 stdlib-only: `pyproject.toml:30` `dependencies = []`) unless it starts with `src/`.
 
 ## Required behaviour
@@ -204,10 +204,10 @@ Append to `test/test_fakes.py`:
   `measured_at == 7.0` and `value == 0.5`, and `calls == [(("a", "b"), False, 7.0)]`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_operation_estimate.py test/test_fakes.py test/test_port_parity.py test/test_feasibility.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_operation_estimate.py test/test_fakes.py test/test_port_parity.py test/test_feasibility.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the six files named under "Where to change"

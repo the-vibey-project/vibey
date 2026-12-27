@@ -1,7 +1,7 @@
 ---
 id: skill-31-quick-reference-38a6d632ea
 purpose: 31 quick reference
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
 requires: ["skill-30-sources-aba43ab692"]
 links: ["skill-32-method-9f9e63486f"]
 ---

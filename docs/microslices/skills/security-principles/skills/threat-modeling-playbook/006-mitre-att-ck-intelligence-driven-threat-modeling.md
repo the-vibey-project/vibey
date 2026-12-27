@@ -1,7 +1,7 @@
 ---
 id: skill-mitre-att-ck-intelligence-driven-threat-modeling-b495d5d542
 purpose: mitre att ck intelligence driven threat modeling
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-attack-trees-modeling-attacker-goals-3d66723488"]
 links: ["skill-practical-stride-in-agile-sprints-a8bb621a6a"]
 ---

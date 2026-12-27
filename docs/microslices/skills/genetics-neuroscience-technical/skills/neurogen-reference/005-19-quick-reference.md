@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-ea52cbac08
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
 requires: ["skill-18-books-379ce7d46a"]
 links: ["skill-20-method-d1906e99be"]
 ---

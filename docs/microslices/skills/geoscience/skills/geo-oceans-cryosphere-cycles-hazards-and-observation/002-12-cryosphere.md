@@ -1,7 +1,7 @@
 ---
 id: skill-12-cryosphere-68b43fb647
 purpose: 12 cryosphere
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
+source: plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
 requires: ["skill-11-oceanography-36e198de4a"]
 links: ["skill-13-biogeochemical-cycles-c516fd24b8"]
 ---

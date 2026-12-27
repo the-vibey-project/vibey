@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-payment-lifecycle-e236e24a65
 purpose: 2 the payment lifecycle
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
 requires: ["skill-1-architecture-8f41d02cf7"]
 links: ["skill-3-integration-engineering-a9a2667c92"]
 ---

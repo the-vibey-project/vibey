@@ -9,14 +9,23 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.test_project_budget import _Ledger, _project, _Projects
-from vibey.application.interfaces import UltraControlServiceInterface, UltraControlStore
-from vibey.application.ultra_control import UltraControlService
-from vibey.domain.engine import EngineId
-from vibey.domain.errors import InvalidBudgetChange, UnknownProject
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import Caller
-from vibey.domain.ultra import NO_CAP_PHRASE
+from vibey.application.engine.services.interfaces.ultra_control_service_interface import (
+    UltraControlServiceInterface,
+)
+from vibey.application.engine.services.interfaces.ultra_control_store_interface import (
+    UltraControlStoreInterface,
+)
+from vibey.application.engine.services.ultra_control_service import UltraControlService
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_budget_change import InvalidBudgetChange
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ultra import Ultra
 
 NOW = datetime(2026, 9, 25, 12, tzinfo=UTC)
 
@@ -58,7 +67,7 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=at,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -89,7 +98,7 @@ def _service(*projects):  # type: ignore[no-untyped-def]
 def test_the_service_and_store_satisfy_their_interfaces() -> None:
     service, store, _ = _service()
     assert isinstance(service, UltraControlServiceInterface)
-    assert isinstance(store, UltraControlStore)
+    assert isinstance(store, UltraControlStoreInterface)
 
 
 async def test_start_and_stop_record_who_when_and_which_device() -> None:
@@ -112,11 +121,11 @@ async def test_no_cap_needs_the_phrase_and_is_withdrawn_in_one_action() -> None:
     project = _project("p", {})
     service, store, _ = _service(project)
 
-    with pytest.raises(InvalidBudgetChange, match=NO_CAP_PHRASE):
+    with pytest.raises(InvalidBudgetChange, match=Ultra.NO_CAP_PHRASE):
         await service.declare_no_cap(project.project_id, phrase="yes")
     assert store.calls == []
 
-    declared = await service.declare_no_cap(project.project_id, phrase=NO_CAP_PHRASE)
+    declared = await service.declare_no_cap(project.project_id, phrase=Ultra.NO_CAP_PHRASE)
     assert declared.no_cap_declared
     assert store.calls[-1][2]["enabled"] is True
     kept = await service.keep_cap(project.project_id)

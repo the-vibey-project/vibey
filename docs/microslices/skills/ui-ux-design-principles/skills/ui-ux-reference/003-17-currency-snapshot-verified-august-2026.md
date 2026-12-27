@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-snapshot-verified-august-2026-1ffb29cd74
 purpose: 17 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-reference/SKILL.md
 requires: ["skill-16-contested-questions-4559038877"]
 links: ["skill-18-the-canon-0e73b8c214"]
 ---

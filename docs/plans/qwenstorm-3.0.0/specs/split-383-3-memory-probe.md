@@ -5,22 +5,22 @@ feat(runners-common): one memory probe for the family
 
 ## Why
 qwenloop must choose its default model by the machine's memory (8.d,
-`src/vibey_tools/gh/docs/doctrines.md:236-269`), and the family already reads physical memory:
+`docs/governance/doctrines.md:236-269`), and the family already reads physical memory:
 vibey-gh's fit calculus runs `sysctl -n hw.memsize` on macOS
-(`src/vibey_tools/gh/vibey_gh/fit.py:271-275`) and parses `MemTotal` from `/proc/meminfo` on Linux
+(`src/vibey/infrastructure/gh/fit.py:271-275`) and parses `MemTotal` from `/proc/meminfo` on Linux
 (`fit.py:388-390`, `:431-447`). Sub-doctrine 10.e (`doctrines.md:417`) forbids a second
 implementation, and a runner should not import release tooling, so the physical-memory reading
-moves into the dependency-free family package `src/vibey_runners/common` as one class,
+moves into the dependency-free family package `src/vibey/capabilities/runners` as one class,
 `MemoryProbe`, with its interface; vibey-gh's two samplers then read their totals through it. 8.h
 (`doctrines.md:326-333`) makes Arch Linux and macOS the two platforms every change is proven on,
 and 9.b (`doctrines.md:349`) puts the command runner and the file reader behind declared seams, so
 no test patches `subprocess`, `platform` or a module attribute.
 
 ## Required behaviour
-Paths under `src/vibey_runners/common/` are the family package (import name `vibey_runners.common`,
-`requires-python >=3.12`, `dependencies = []`); paths under `src/vibey_tools/gh/` are vibey-gh.
+Paths under `src/vibey/capabilities/runners/` are the family package (import name `vibey_runners.common`,
+`requires-python >=3.12`, `dependencies = []`); paths under `src/vibey/infrastructure/gh/` are vibey-gh.
 
-1. **The probe.** New `src/vibey_runners/common/src/vibey_runners/common/infrastructure/memory_probe.py`
+1. **The probe.** New `src/vibey/infrastructure/runners/memory_probe.py`
    holds exactly this (provenance line first; keep the docstrings and comments):
    ```python
    """The family's one reading of how much physical memory this machine has (#383).
@@ -121,7 +121,7 @@ Paths under `src/vibey_runners/common/` are the family package (import name `vib
                return None
    ```
 2. **Its interface.** New
-   `src/vibey_runners/common/src/vibey_runners/common/infrastructure/interfaces/memory_probe_interface.py`:
+   `src/vibey/infrastructure/runners/interfaces/memory_probe_interface.py`:
    ```python
    """The seam for the family's physical-memory reading (ADR-0016, #383)."""
 
@@ -148,7 +148,7 @@ Paths under `src/vibey_runners/common/` are the family package (import name `vib
    exactly as `fit.py:431-447` reads it); `darwin` runs `("sysctl", "-n", "hw.memsize")`; any other
    platform, an unreadable file, a missing or non-numeric `MemTotal`, a failed or empty command, or a
    zero total answers `None`. It never raises.
-4. **vibey-gh reads through it**, in `src/vibey_tools/gh/vibey_gh/fit.py`, and nothing else in that
+4. **vibey-gh reads through it**, in `src/vibey/infrastructure/gh/fit.py`, and nothing else in that
    module changes:
    - `DarwinMemorySampler` gains
      `def __init__(self, probe: MemoryProbeInterface | None = None) -> None: self._probe = probe`
@@ -194,13 +194,13 @@ Paths under `src/vibey_runners/common/` are the family package (import name `vib
      `if TYPE_CHECKING:` / `from vibey_runners.common.infrastructure.interfaces.memory_probe_interface import MemoryProbeInterface`.
    - Every existing `test/test_fit.py` test keeps passing unedited: the Darwin tests patch `fit._run`
      (reached through the lambda) and the Linux tests hand `FakeFiles` whose `read` the probe uses.
-5. **vibey-gh's declaration.** `src/vibey_tools/gh/pyproject.toml` keeps `dependencies = []`
+5. **vibey-gh's declaration.** `pyproject.toml` keeps `dependencies = []`
    (ADR-0037: a family package is never named there; it ships in the same wheel and is installed
    from the tree). The comment above it (the three lines starting `# Deliberately empty`) gains one
    sentence at its end: `# The fit's physical-memory reading is the family probe in
    vibey-runners-common, imported where it is used so that `import vibey_gh.cli` stays stdlib-only.`
    (as a fourth comment line).
-6. **The family package's gates.** `src/vibey_runners/common/pyproject.toml`'s contract
+6. **The family package's gates.** `pyproject.toml`'s contract
    `Interfaces declare seams, never consume them` becomes:
    ```toml
    source_modules = [
@@ -229,19 +229,19 @@ Paths under `src/vibey_runners/common/` are the family package (import name `vib
 
 ## Where to change
 New files (line 1 of each is the provenance comment copied byte for byte from line 1 of
-`src/vibey_runners/common/src/vibey_runners/common/application/interfaces/system.py`):
-- `src/vibey_runners/common/src/vibey_runners/common/infrastructure/__init__.py`
-- `src/vibey_runners/common/src/vibey_runners/common/infrastructure/memory_probe.py`
-- `src/vibey_runners/common/src/vibey_runners/common/infrastructure/interfaces/__init__.py`
-- `src/vibey_runners/common/src/vibey_runners/common/infrastructure/interfaces/memory_probe_interface.py`
-- `src/vibey_runners/common/tests/test_memory_probe.py`
+`src/vibey/capabilities/runners/src/vibey/capabilities/runners/application/interfaces/system.py`):
+- `src/vibey/infrastructure/runners/__init__.py`
+- `src/vibey/infrastructure/runners/memory_probe.py`
+- `src/vibey/infrastructure/runners/interfaces/__init__.py`
+- `src/vibey/infrastructure/runners/interfaces/memory_probe_interface.py`
+- `tests/capabilities/runners/test_memory_probe.py`
 
 Edited files (always `edit_file`, never a rewrite; all are far over 100 lines except the common
 pyproject):
-- `src/vibey_runners/common/pyproject.toml` — behaviour 6;
-- `src/vibey_tools/gh/vibey_gh/fit.py` — behaviour 4 (853 lines: read slices with `sed -n`);
-- `src/vibey_tools/gh/test/test_fit.py` — append the tests below;
-- `src/vibey_tools/gh/pyproject.toml` — behaviour 5;
+- `pyproject.toml` — behaviour 6;
+- `src/vibey/infrastructure/gh/fit.py` — behaviour 4 (853 lines: read slices with `sed -n`);
+- `tests/infrastructure/gh/test_fit.py` — append the tests below;
+- `pyproject.toml` — behaviour 5;
 - `.github/workflows/ci.yml` — behaviour 7.
 
 Why this spans two tenants and CI: moving the reading (not copying it) is the lane (10.e), vibey-gh
@@ -249,7 +249,7 @@ is its current owner, and plain-pip CI rows only see a family package that is in
 
 ## Acceptance criteria
 - [ ] The common suite passes at 100% branch coverage of `vibey_runners.common.infrastructure`;
-      `mypy --strict src/vibey_runners/common` and `lint-imports` are clean.
+      `mypy --strict src/vibey/capabilities/runners` and `lint-imports` are clean.
 - [ ] `vibey-gh`'s whole suite passes (100% line and branch of `vibey_gh`), with every existing
       `test/test_fit.py` test unedited; black, isort and mypy are clean.
 - [ ] `test_both_samplers_read_physical_memory_through_the_family_probe` passes.
@@ -261,7 +261,7 @@ is its current owner, and plain-pip CI rows only see a family package that is in
 - [ ] `git diff --stat` lists exactly the ten files named under "Where to change".
 
 ## Tests to write first (TDD)
-New `src/vibey_runners/common/tests/test_memory_probe.py` (seams only: `runner=`, `reader=`,
+New `tests/capabilities/runners/test_memory_probe.py` (seams only: `runner=`, `reader=`,
 `platform_name=`, `meminfo_path=`; real files under `tmp_path`; real harmless subprocesses of
 `sys.executable`; nothing patched):
 - `test_arch_linux_reads_memtotal_in_kib` — `reader` returns
@@ -293,7 +293,7 @@ New `src/vibey_runners/common/tests/test_memory_probe.py` (seams only: `runner=`
 - `test_the_probe_satisfies_its_interface` — `isinstance(MemoryProbe(), MemoryProbeInterface)`,
   importing the interface from `vibey_runners.common.infrastructure.interfaces`.
 
-Append to `src/vibey_tools/gh/test/test_fit.py` (add `from vibey_runners.common.infrastructure.memory_probe import MemoryProbe`
+Append to `tests/infrastructure/gh/test_fit.py` (add `from vibey_runners.common.infrastructure.memory_probe import MemoryProbe`
 to the file's top import block with `edit_file` if a test needs it; never an import below code):
 - a small class `FixedProbe` with `__init__(self, total: int | None)` and `total_bytes(self)`
   returning it;
@@ -308,10 +308,10 @@ to the file's top import block with `edit_file` if a test needs it; never an imp
 ## Checks the lane must run (all must pass)
 ```bash
 # the family package
-cd src/vibey_runners/common
+cd src/vibey/capabilities/runners
 python -c "import vibey_runners.common, pytest_cov" || python -m pip install -e ".[dev]"
 python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100
-python -m mypy --strict src/vibey_runners/common
+python -m mypy --strict src/vibey/capabilities/runners
 lint-imports
 # vibey-gh
 cd ../../vibey_tools/gh
@@ -333,14 +333,14 @@ git diff --stat   # exactly the ten files named under "Where to change"
 
 ## Out of scope
 - qwenloop: it adopts the probe in split-383-4-ram-tier-selection (its CI rows then install
-  `../common`). Do not touch `src/vibey_runners/qwen/`.
+  `../common`). Do not touch `src/vibey/domain/qwenloop/`.
 - The fit's free-memory, swap and cgroup readings (`vm_stat`, `vm.swapusage`, the cgroup files,
   `MemAvailable`): they stay in `fit.py`, unchanged. Only the physical total moves.
 - `DarwinMemorySamplerInterface` / `LinuxMemorySamplerInterface` (`vibey_gh/interfaces/class_contracts.py:625-631`),
   `machine_sampler`, `sample_machine`, `operation_estimate.py`, `fitloop.py`, `cli.py`.
 - vibey-bootstrap: nothing in its suite samples memory, so its rows keep their installs.
 - Naming `vibey-runners-common` in any `dependencies` list (ADR-0037 forbids it; see
-  `src/vibey_runners/claude/pyproject.toml:53-56`), and the common README.
+  `pyproject.toml:53-56`), and the common README.
 - CHANGELOG.md, docs/, ADRs, CLAUDE.md, AGENTS.md, GEMINI.md and the skill trees.
 - Do not push, open PRs, or change git remotes. Commit locally as this spec's title.
 
@@ -361,7 +361,7 @@ line, restructure it; never alternate between them.
 `memory_probe.py` needs a test. A Protocol's docstring-and-`...` body is not counted by coverage.
 
 **C4, why the import is inside the method.** The self-hosted pre-push hook
-(`src/vibey_tools/gh/vibey_gh/templates/githooks/pre-push:58-72`) runs
+(`src/vibey/infrastructure/gh/templates/githooks/pre-push:58-72`) runs
 `PYTHONSAFEPATH=1 PYTHONPATH=<gh dir> python3 -c "import vibey_gh.cli"` with nothing else
 installed. `vibey_gh.cli` imports `operation_estimate`, which imports `fit`; a top-level import of
 `vibey_runners.common` there would make that fail and the hook fall back to an installed copy.

@@ -1,16 +1,25 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import StatementError
 
-from vibey.application.dto import EnqueueRequest
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 LEASE = timedelta(seconds=30)
 
@@ -344,39 +353,6 @@ async def test_queue_depth_returns_all_zeros_for_empty_project(
     assert set(depths.keys()) == set(JobState)
 
 
-async def test_enqueue_raises_lookup_error_when_both_fetchrows_return_none() -> None:
-    class _NullConn:
-        async def fetchrow(self, *a: object, **kw: object) -> None:
-            return None
-
-        async def execute(self, *a: object, **kw: object) -> None:
-            pass
-
-        def transaction(self) -> "_NullTx":
-            return _NullTx()
-
-    class _NullTx:
-        async def __aenter__(self) -> "_NullTx":
-            return self
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    class _NullPool:
-        def acquire(self) -> "_NullPool":
-            return self
-
-        async def __aenter__(self) -> _NullConn:
-            return _NullConn()
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    repo = PostgresJobRepository(_NullPool())  # type: ignore[arg-type]
-    with pytest.raises(LookupError, match="conflicting idempotency key"):
-        await repo.enqueue(_request(uuid4()))
-
-
 async def test_assign_engine_records_selection_on_leased_job(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
@@ -523,7 +499,7 @@ async def test_a_crash_mid_batch_commits_nothing_and_a_replay_makes_one_job_per_
     # blows up before its INSERT -- a worker dying mid-fan-out.
     poisoned = [*plan[:2], _request(project_id, subject="item-3", payload={"x": object()})]
 
-    with pytest.raises(TypeError):
+    with pytest.raises(StatementError, match="not JSON serializable"):
         await repo.enqueue_batch(poisoned)
     assert await _count_keys(migrated_pool, project_id, keys) == {}
 
@@ -661,3 +637,353 @@ async def test_a_listed_project_is_claimed_through_the_one_claim(
 
     assert claimed is not None and claimed.id == job.id
     assert await repo.claimable_projects() == ()
+
+
+async def test_recover_leased_scopes_to_one_project_or_takes_all(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    async with migrated_pool.acquire() as conn:
+        other = await conn.fetchval(
+            "INSERT INTO project (name, repo_path, config) VALUES ('other', '/tmp/other', '{}') "
+            "RETURNING id"
+        )
+    for subject in ("a1", "a2"):
+        await repo.enqueue(_request(project_id, subject))
+    await repo.enqueue(_request(other, "b1"))
+    for owner, project in (("w1", project_id), ("w2", project_id), ("w3", other)):
+        leased = await repo.claim(project, owner=owner, lease=LEASE)
+        assert leased is not None
+        await repo.assign_engine(leased.id, owner=owner, engine_id=EngineId.CLAUDELOOP)
+
+    assert await repo.count_leased(None) == 3
+    assert await repo.count_leased(project_id) == 2
+    assert await repo.recover_leased(project_id) == 2
+    assert await repo.count_leased(None) == 1
+    assert await repo.recover_leased(None) == 1
+    assert await repo.recover_leased(None) == 0
+
+    async with migrated_pool.acquire() as conn:
+        rows = await conn.fetch("SELECT * FROM job")
+    assert {
+        (r["state"], r["lease_owner"], r["lease_expires_at"], r["assigned_engine"]) for r in rows
+    } == {("ready", None, None, None)}
+
+
+async def test_two_concurrent_claims_take_one_job_once(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id))
+
+    claimed = await asyncio.gather(
+        repo.claim(project_id, owner="a", lease=LEASE),
+        PostgresJobRepository(migrated_pool).claim(project_id, owner="b", lease=LEASE),
+    )
+
+    assert sorted(job is None for job in claimed) == [False, True]
+
+
+async def test_a_stale_owner_cannot_settle(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id))
+    job = await repo.claim(project_id, owner="a", lease=LEASE)
+    assert job is not None
+
+    assert await repo.ack(job.id, owner="b") is False
+
+    held = await repo.get(job.id)
+    assert held is not None
+    assert (held.state, held.lease_owner) == (JobState.LEASED, "a")
+
+
+async def test_nack_at_the_bound_fails_the_job(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id, max_attempts=1))
+    job = await repo.claim(project_id, owner="a", lease=LEASE)
+    assert job is not None
+
+    assert await repo.nack(job.id, owner="a", error={"why": "boom"}) is True
+
+    failed = await repo.get(job.id)
+    assert failed is not None
+    assert failed.state is JobState.FAILED
+
+
+async def test_reap_counts_the_leases_it_returned(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    for subject in ("one", "two"):
+        await repo.enqueue(_request(project_id, subject=subject))
+        assert await repo.claim(project_id, owner="a", lease=timedelta(seconds=-1)) is not None
+
+    assert await repo.reap() == 2
+
+
+async def _events(pool: asyncpg.Pool, project_id: UUID) -> list[LedgerEvent]:
+    return list(await PostgresLedgerRepository(pool).all_for_project(project_id))
+
+
+async def _of(pool: asyncpg.Pool, project_id: UUID, kind: EventKind) -> list[LedgerEvent]:
+    return [e for e in await _events(pool, project_id) if e.kind is kind]
+
+
+class _FailingAppender:
+    """An appender whose append always fails (implements `EventAppenderInterface`)."""
+
+    async def append(self, conn: object, draft: LedgerEventDraft) -> LedgerEvent:
+        raise RuntimeError("ledger down")
+
+
+async def test_enqueue_ledgers_one_job_enqueued_and_a_replay_ledgers_none(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+
+    first = await repo.enqueue(_request(project_id))
+    again = await repo.enqueue(_request(project_id))
+
+    assert again.id == first.id
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_ENQUEUED)
+    assert event.job_id == first.id
+    assert event.payload["depends_on"] == []
+
+
+async def test_a_rolled_back_batch_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+
+    with pytest.raises(LookupError):
+        await repo.enqueue_batch(
+            [
+                _request(project_id, "a"),
+                _request(project_id, "b"),
+                _request(project_id, "c", depends_on_keys=("nowhere",)),
+            ]
+        )
+
+    assert await _events(migrated_pool, project_id) == []
+
+
+async def test_claim_ledgers_job_claimed_with_owner_and_attempt(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await repo.enqueue(_request(project_id))
+
+    await repo.claim(project_id, owner="w1", lease=LEASE)
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_CLAIMED)
+    assert event.job_id == job.id
+    assert (event.payload["owner"], event.payload["attempts"]) == ("w1", 1)
+
+
+async def test_ack_ledgers_job_succeeded_once(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await repo.enqueue(_request(project_id))
+    await repo.claim(project_id, owner="w1", lease=LEASE)
+
+    assert await repo.ack(job.id, owner="w1") is True
+    assert await repo.ack(job.id, owner="w1") is False
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_SUCCEEDED)
+    assert event.payload["owner"] == "w1"
+
+
+async def test_a_stale_owner_ack_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await repo.enqueue(_request(project_id))
+    await repo.claim(project_id, owner="w1", lease=LEASE)
+
+    assert await repo.ack(job.id, owner="w2") is False
+
+    assert await _of(migrated_pool, project_id, EventKind.JOB_SUCCEEDED) == []
+    held = await repo.get(job.id)
+    assert held is not None and held.state is JobState.LEASED
+
+
+async def test_a_failed_append_rolls_the_claim_back(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    job = await PostgresJobRepository(migrated_pool).enqueue(_request(project_id))
+    repo = PostgresJobRepository(migrated_pool, events=_FailingAppender())
+
+    with pytest.raises(RuntimeError):
+        await repo.claim(project_id, owner="w1", lease=LEASE)
+
+    untouched = await repo.get(job.id)
+    assert untouched is not None
+    assert (untouched.state, untouched.attempts) == (JobState.READY, 0)
+
+
+async def _leased(repo: PostgresJobRepository, project_id: UUID) -> JobRecord:
+    await repo.enqueue(_request(project_id))
+    job = await repo.claim(project_id, owner="w1", lease=LEASE)
+    assert job is not None
+    return job
+
+
+ERROR: dict[str, object] = {"class": "Boom", "detail": "it broke"}
+
+
+async def test_a_heartbeat_ledgers_one_renewal_dated_at_the_renewal(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+
+    assert await repo.heartbeat(job.id, owner="w1", lease=LEASE)
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_LEASE_RENEWED)
+    after = await repo.get(job.id)
+    assert after is not None and after.lease_expires_at is not None
+    assert event.produced_at == after.lease_expires_at - LEASE
+
+
+async def test_a_refused_heartbeat_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+
+    assert not await repo.heartbeat(job.id, owner="other", lease=LEASE)
+
+    assert await _of(migrated_pool, project_id, EventKind.JOB_LEASE_RENEWED) == []
+
+
+async def test_a_nack_below_the_bound_ledgers_a_retryable_failure(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+
+    assert await repo.nack(job.id, owner="w1", error=ERROR)
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_ATTEMPT_FAILED)
+    assert (event.payload["final"], event.payload["state"]) == (False, "ready")
+    assert event.payload["error"] == ERROR
+
+
+async def test_a_nack_at_the_bound_ledgers_a_final_failure(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(replace(_request(project_id), max_attempts=1))
+    job = await repo.claim(project_id, owner="w1", lease=LEASE)
+    assert job is not None
+
+    assert await repo.nack(job.id, owner="w1", error=ERROR)
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_ATTEMPT_FAILED)
+    assert (event.payload["final"], event.payload["state"]) == (True, "failed")
+
+
+async def test_a_replayed_nack_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+
+    assert await repo.nack(job.id, owner="w1", error=ERROR)
+    assert not await repo.nack(job.id, owner="w1", error=ERROR)
+
+    assert len(await _of(migrated_pool, project_id, EventKind.JOB_ATTEMPT_FAILED)) == 1
+
+
+async def test_a_defer_ledgers_its_retry_time_and_error(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+    retry_at = job.run_after + timedelta(hours=1)
+
+    assert await repo.defer(job.id, owner="w1", retry_at=retry_at, error=ERROR)
+    assert not await repo.defer(job.id, owner="w1", retry_at=retry_at, error=ERROR)
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_DEFERRED)
+    assert event.payload["retry_at"] == retry_at.isoformat()
+    assert event.payload["error"] == ERROR
+
+
+async def test_a_park_ledgers_job_parked(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+
+    assert await repo.park(job.id, owner="w1")
+    assert not await repo.park(job.id, owner="w1")
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_PARKED)
+    assert event.payload["state"] == "awaiting_human"
+
+
+async def test_a_widening_grant_ledgers_and_a_narrowing_one_does_not(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await _leased(repo, project_id)
+
+    assert await repo.grant_attempts(job.id, owner="w1", max_attempts=job.max_attempts + 1)
+    assert not await repo.grant_attempts(job.id, owner="w1", max_attempts=1)
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_ATTEMPTS_GRANTED)
+    assert event.payload["max_attempts"] == job.max_attempts + 1
+
+
+async def test_reap_ledgers_who_held_each_expired_lease(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id))
+    job = await repo.claim(project_id, owner="w1", lease=timedelta(seconds=-1))
+    assert job is not None and job.lease_expires_at is not None
+
+    assert await repo.reap() == 1
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED)
+    assert event.job_id == job.id
+    assert event.payload["expired_owner"] == "w1"
+    assert event.payload["expired_at"] == job.lease_expires_at.isoformat()
+
+
+async def test_reap_ledgers_a_parked_and_a_readied_job_with_their_states(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id, "spent", max_attempts=1))
+    await repo.enqueue(_request(project_id, "fresh"))
+    for owner in ("w1", "w2"):
+        assert await repo.claim(project_id, owner=owner, lease=timedelta(seconds=-1))
+
+    assert await repo.reap() == 2
+
+    events = await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED)
+    assert sorted(str(e.payload["state"]) for e in events) == ["awaiting_human", "ready"]
+
+
+async def test_reap_with_nothing_expired_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+
+    assert await repo.reap() == 0
+
+    assert await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED) == []
+
+
+async def test_a_live_lease_is_neither_reaped_nor_ledgered(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await _leased(repo, project_id)
+
+    assert await repo.reap() == 0
+
+    assert await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED) == []

@@ -1,7 +1,7 @@
 ---
 id: skill-why-networks-exist-and-the-packet-switching-breakthrough-d1bed3caaa
 purpose: why networks exist and the packet switching breakthrough
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: []
 links: ["skill-packets-the-unit-of-network-communication-1c3bd97085"]
 ---

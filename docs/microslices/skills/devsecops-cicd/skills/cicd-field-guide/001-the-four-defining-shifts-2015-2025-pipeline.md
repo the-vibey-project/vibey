@@ -1,7 +1,7 @@
 ---
 id: skill-the-four-defining-shifts-2015-2025-pipeline-ae02ac914a
 purpose: the four defining shifts 2015 2025 pipeline
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: []
 links: ["skill-dora-metrics-the-evidence-base-ee785c9856"]
 ---

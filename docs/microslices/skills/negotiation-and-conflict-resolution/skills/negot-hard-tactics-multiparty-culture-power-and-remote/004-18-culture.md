@@ -1,7 +1,7 @@
 ---
 id: skill-18-culture-ad085ec49b
 purpose: 18 culture
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
 requires: ["skill-17-agents-teams-and-mandate-e32f9ba84f"]
 links: ["skill-19-power-asymmetry-2fa98bde47"]
 ---

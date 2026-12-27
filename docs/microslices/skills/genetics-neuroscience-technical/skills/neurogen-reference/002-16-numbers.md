@@ -1,7 +1,7 @@
 ---
 id: skill-16-numbers-d1ee44b023
 purpose: 16 numbers
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
 requires: ["skill-15-misconceptions-fc9a30e6ab"]
 links: ["skill-17-frontier-what-actually-moved-8562bdd5bb"]
 ---

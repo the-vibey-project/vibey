@@ -1,7 +1,7 @@
 ---
 id: skill-20-tokenized-deposits-and-wholesale-settlement-24e5669023
 purpose: 20 tokenized deposits and wholesale settlement
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-instant-payments-stablecoins-cbdcs-and-tokenization/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-instant-payments-stablecoins-cbdcs-and-tokenization/SKILL.md
 requires: ["skill-19-cbdcs-8ffce6a0fa"]
 links: []
 ---

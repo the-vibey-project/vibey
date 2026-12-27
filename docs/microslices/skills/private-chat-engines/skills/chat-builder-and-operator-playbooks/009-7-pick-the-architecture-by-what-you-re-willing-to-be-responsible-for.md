@@ -1,7 +1,7 @@
 ---
 id: skill-7-pick-the-architecture-by-what-you-re-willing-to-be-responsible-for-6a0db3a1e9
 purpose: 7 pick the architecture by what you re willing to be responsible for
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-6-libraries-and-starting-points-all-actively-maintained-as-of-2026-c6f821b674"]
 links: ["skill-8-the-operations-checklist-matrix-flavoured-mostly-transferable-40fbd873bc"]
 ---

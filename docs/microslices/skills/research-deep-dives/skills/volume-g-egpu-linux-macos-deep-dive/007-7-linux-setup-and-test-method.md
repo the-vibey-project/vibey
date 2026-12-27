@@ -1,7 +1,7 @@
 ---
 id: skill-7-linux-setup-and-test-method-fe5478ce57
 purpose: 7 linux setup and test method
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-6-gpu-vendor-and-api-considerations-d6ebf28be3"]
 links: ["skill-8-macos-setup-and-test-method-ed9c28a504"]
 ---

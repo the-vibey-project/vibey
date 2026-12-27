@@ -17,14 +17,14 @@ list them. So `pip install vibey` resolves `site-packages/../../migrations`, whi
 exist. The single-file build (`gap-release-single-file-2`) and every package-manager channel
 built on it inherit the same hole.
 
-Sub-doctrine 2.b (`src/vibey_tools/gh/docs/doctrines.md:30`) asks the packaging to be honest
+Sub-doctrine 2.b (`docs/governance/doctrines.md:30`) asks the packaging to be honest
 about what the install does not include. The schema is not something to leave out. This lane
 ships the migrations inside the `vibey` package, and resolves them there first.
 
 ## Required behaviour
 1. `pyproject.toml`, `[tool.hatch.build.targets.wheel.force-include]`: add
    `"migrations" = "vibey/migrations"` after `:243`
-   (`"src/vibey_tools/gh/docs/javascripts/math.js" = "vibey_gh/templates/release/math.js"`).
+   (`"docs/javascripts/math.js" = "vibey_gh/templates/release/math.js"`).
 2. `.vibey-gh.toml`, `[version] content_paths` (`:46-62`): add `  "migrations/",` immediately
    after `  "src/vibey/",` (`:47`). A change to a migration now ships, so it derives a
    release. `tests/meta/test_shipped_trees_are_reachable.py::test_every_shipped_tree_can_derive_a_release`

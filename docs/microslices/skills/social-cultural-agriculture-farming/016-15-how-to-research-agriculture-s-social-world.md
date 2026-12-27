@@ -1,7 +1,7 @@
 ---
 id: skill-15-how-to-research-agriculture-s-social-world-b1882c4f8f
 purpose: 15 how to research agriculture s social world
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-14-conflict-cooperation-and-environmental-justice-728996cc28"]
 links: ["skill-16-practical-design-principles-for-equitable-agriculture-730536c568"]
 ---

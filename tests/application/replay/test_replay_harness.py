@@ -20,10 +20,15 @@ from tests.application.replay.harness import (
     jobs_content,
     outcome_content,
 )
-from vibey.application.dto import EngineEvent, EnqueueRequest, HumanGateRequest, JobRecord
-from vibey.application.worker import Defer, Park, Success
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
 
 
 class _ToyHandler:
@@ -36,7 +41,7 @@ class _ToyHandler:
 
     async def handle(self, job: JobRecord) -> Success:
         key = (
-            idempotency_key(job.project_id, job.cycle, "toy.follow", str(job.id))
+            Job.idempotency_key(job.project_id, job.cycle, "toy.follow", str(job.id))
             if self._idempotent
             else f"toy-{uuid4()}"
         )
@@ -176,14 +181,16 @@ async def test_a_handler_writing_one_entry_twice_in_a_delivery_is_visible() -> N
     assert once.after_delivery() != twice.after_delivery()
 
 
-async def test_the_same_entries_restated_on_a_redelivery_are_allowed() -> None:
+async def test_only_the_same_run_events_again_are_allowed_on_a_redelivery() -> None:
     ledger = ContentLedger()
     for _ in range(2):
         run = uuid4()
-        await _record(ledger, "A", payload={"x": 1})
         await _record(ledger, "Run", run=run, payload={"summary": f"run {run} done"})
         content = ledger.after_delivery()
     assert content["unmatched"] == []
+    # A handler's own entry that the real ledger would append again is a difference.
+    await _record(ledger, "A", payload={"x": 1})
+    assert ledger.after_delivery()["unmatched"] != []
 
 
 async def test_a_new_or_different_entry_on_a_redelivery_is_reported() -> None:
@@ -204,17 +211,13 @@ async def test_a_run_whose_content_differs_on_a_redelivery_is_reported() -> None
     assert ledger.after_delivery()["unmatched"] != []
 
 
-def test_entry_batches_allow_a_restatement_and_report_anything_else() -> None:
+def test_entry_batches_report_anything_a_redelivery_adds() -> None:
     batches = EntryBatches()
     batches.add({"kind": "A", "n": 1})
     first = batches.after_delivery()
-    batches.add({"kind": "A", "n": 1})
     assert batches.after_delivery()["unmatched"] == []
     batches.add({"kind": "A", "n": 1})
-    batches.add({"kind": "A", "n": 1})
-    assert batches.after_delivery()["unmatched"] != []  # more often than the first wrote it
-    batches.add({"kind": "B", "n": 1})
-    assert batches.after_delivery()["unmatched"] != []  # an entry the first never wrote
+    assert batches.after_delivery()["unmatched"] != []
     assert first["unmatched"] == []
     assert first["own"] == [(repr({"kind": "A", "n": 1}), 1)]
 

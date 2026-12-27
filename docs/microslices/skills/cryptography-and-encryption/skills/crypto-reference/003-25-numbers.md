@@ -1,7 +1,7 @@
 ---
 id: skill-25-numbers-b90dd5f1d6
 purpose: 25 numbers
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
 requires: ["skill-24-misconceptions-317781149b"]
 links: ["skill-26-books-and-references-6f1311003e"]
 ---

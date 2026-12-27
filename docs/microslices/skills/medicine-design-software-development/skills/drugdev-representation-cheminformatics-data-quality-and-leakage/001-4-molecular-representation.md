@@ -1,7 +1,7 @@
 ---
 id: skill-4-molecular-representation-4afd15eaca
 purpose: 4 molecular representation
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-representation-cheminformatics-data-quality-and-leakage/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-representation-cheminformatics-data-quality-and-leakage/SKILL.md
 requires: []
 links: ["skill-5-cheminformatics-toolkits-8954017c08"]
 ---

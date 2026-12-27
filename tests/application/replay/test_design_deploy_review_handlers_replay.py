@@ -10,21 +10,15 @@ What is compared, per case: the job rows (fan-out), the ledger entries, the gate
 handler that parks must not raise a second gate on its redelivery), and whatever the
 handler persists (specs, consents, inventories, review artifacts, the project's phase).
 
-Two known allowances, both stated where they are made:
+The ledger is append-only and records a job's claim once (#1887, #2712), so a redelivery adds
+no entry at all (``EntryBatches``). One known allowance, stated where it is made:
 
-- The ledger is append-only and does not dedupe on identity (#1887), so a redelivery may
-  restate an entry the first delivery wrote (``EntryBatches``; remove the allowance when the
-  ledger dedupes on identity); anything new or different
-  still fails.
 - A stored value is overwritten by a redelivery (a spec file, a consent file), so the fakes
   keep the last write, exactly as the real stores do.
 
-The project's phase transition is the compare-and-set the real repository performs: a
-second ``transition(expected=X, ...)`` after the first one moved the phase raises
-``ValueError`` (``ProjectRepository.transition_on``). Every handler that makes a transition
-is therefore run twice: with a transition that tolerates a replay, which isolates everything
-else the handler does on a redelivery (``CASES``), and with that faithful compare-and-set,
-where a redelivery raises (finding F-8-1, #1888, ``KNOWN_FINDINGS``).
+The project's phase transition is the repository's compare-and-set, through the shared fake
+repository: a redelivery finds the project already where it was going and moves nothing
+(#1888).
 """
 
 import dataclasses
@@ -47,50 +41,70 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_deploy_design_and_acceptance import _valid_spec
-from tests.application.test_deploy_execute_handler import FakeAzureClient
 from tests.application.test_deploy_execute_handler import _sample_spec as _execute_spec
-from tests.application.test_deploy_review_routing import FakeAzureClient as RouteAzure
 from tests.application.test_deploy_review_routing import _sample_spec as _route_spec
-from tests.application.test_design_research_handler import FixedResearcher, RefusingResearcher
-from tests.application.test_design_synthesis_handler import FakeSpecs, FakeSynthesizer
 from tests.application.test_design_synthesis_handler import spec as _synthesized_spec
 from tests.application.test_review_demo_handler import (
-    FakeReviewArtifactWriter,
-    FakeSpecRepository,
-    _FixedReviewer,
     _notes_spec,
 )
-from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
-from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
-from vibey.application.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.deploy_design_bridge import DeployDesignBridgeHandler
-from vibey.application.deploy_design_handler import DeployInterviewHandler, DeploySynthesizeHandler
-from vibey.application.deploy_execute_handler import DeployExecuteHandler, DeployStep
-from vibey.application.deploy_review_handler import (
-    DeployReviewDemoHandler,
-    DeployReviewTriageHandler,
+from tests.application.test_visual_handler import inventory
+from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
+from tests.fakes.design import (
+    InMemoryDesignSpecRepository,
+    ScriptedResearchProvider,
+    ScriptedSpecSynthesizer,
 )
-from vibey.application.deploy_review_routing import DeployReviewRoutingHandler
-from vibey.application.design import DesignEvent
-from vibey.application.design_research_handler import DesignResearchHandler
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import JobRecord, ProjectRecord
-from vibey.application.interfaces import AutomatedFinding
-from vibey.application.research_gaps import RESEARCH_GAP_RECORDS
-from vibey.application.review_collect_handler import ReviewCollectHandler
-from vibey.application.review_demo_handler import ReviewDemoHandler
-from vibey.application.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.review_publish_handler import ReviewPublishHandler
-from vibey.application.review_triage_handler import ReviewTriageHandler
-from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.worker import Park
-from vibey.domain.deployment import DeploymentConsent
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.research_gap import ResearchGap, ResearchOnUnavailable
-from vibey.domain.review import Severity
+from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
+from tests.fakes.visual import InMemoryVisualInventoryRepository, ScriptedInventoryProducer
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
+from vibey.application.engine.models.deploy_step import DeployStep
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_cancel_handler import DeployCancelHandler
+from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
+from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
+from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_plan_handler import DeployPlanHandler
+from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
+from vibey.application.engine.services.deploy_review_routing_handler import (
+    DeployReviewRoutingHandler,
+)
+from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
+from vibey.application.engine.services.deploy_rollback_handler import DeployRollbackHandler
+from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.research_gap_records import ResearchGapRecords
+from vibey.application.engine.services.review_collect_handler import ReviewCollectHandler
+from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.application.engine.services.review_deployment_choice_handler import (
+    ReviewDeploymentChoiceHandler,
+)
+from vibey.application.engine.services.review_publish_handler import ReviewPublishHandler
+from vibey.application.engine.services.review_triage_handler import ReviewTriageHandler
+from vibey.application.engine.services.visual_inventory_handler import VisualInventoryHandler
+from vibey.application.engine.services.visual_plan_handler import VisualPlanHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.sovereign_research_unavailable import (
+    SovereignResearchUnavailable,
+)
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.deployment_spec_codec import DeploymentSpecCodec
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 NOW = datetime(2026, 11, 11, tzinfo=UTC)
 
@@ -122,6 +136,10 @@ class PhaseEntries(EntryBatches):
         kind: EventKind,
         payload: dict[str, object],
     ) -> None:
+        if not await self.restatements.admits(
+            kind, payload, project_id=project_id, cycle=cycle, job_id=job_id
+        ):
+            return
         self.add(
             {
                 "project_id": project_id,
@@ -131,9 +149,9 @@ class PhaseEntries(EntryBatches):
                 "payload": dict(payload),
             }
         )
-        self._events.append(
-            self.event(self._phase, kind, payload, project_id, cycle, seq=len(self._events) + 1)
-        )
+        event = self.event(self._phase, kind, payload, project_id, cycle, seq=len(self._events) + 1)
+        # The stored row keeps the appending job, as the real ledger does.
+        self._events.append(dataclasses.replace(event, job_id=job_id))
 
     @staticmethod
     def event(
@@ -158,7 +176,7 @@ class PhaseEntries(EntryBatches):
             provenance=Provenance.TRUSTED,
             produced_at=NOW,
             payload=dict(payload),
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
 
 
@@ -180,6 +198,10 @@ class DesignEntries(EntryBatches):
         engine_id: EngineId | None,
         event: DesignEvent,
     ) -> None:
+        if not await self.restatements.admits(
+            event.kind, event.payload, project_id=project_id, cycle=cycle, job_id=job_id
+        ):
+            return
         self.add(
             {
                 "project_id": project_id,
@@ -205,48 +227,50 @@ class LastWrite:
         self.value = consent
 
 
-class SpecBook(FakeSpecRepository):
-    """Specs by cycle, last write wins (``save`` overwrites the cycle's file)."""
+class SpecBook:
+    """Reads the accepted spec; keeps specs by cycle, last write wins (``save`` overwrites the
+    cycle's file)."""
 
     def __init__(self, spec: object) -> None:
-        super().__init__(spec)  # type: ignore[arg-type]
+        self.spec = spec
         self.saved: dict[int, object] = {}
+
+    async def load(self, project_id: UUID, cycle: int) -> object:
+        return self.spec
 
     async def save(self, project_id: UUID, cycle: int, spec: object) -> None:
         self.saved[cycle] = spec
 
 
-class CasProjects(FakeProjectRepo):
-    """The project row, with the compare-and-set the real repository performs.
+class CasProjects(InMemoryProjectRepository):
+    """The one project row, behind the shared fake repository, whose compare-and-set the
+    contract tests hold to PostgreSQL's."""
 
-    ``replay_is_noop`` is the tolerant variant: a ``transition`` whose target is already the
-    project's phase does nothing instead of raising, which isolates what the rest of a
-    handler does on a redelivery from finding F-8-1."""
-
-    def __init__(self, project_id: UUID, phase: Phase, *, replay_is_noop: bool) -> None:
+    def __init__(self, project_id: UUID, phase: Phase) -> None:
+        self._project_id = project_id
         super().__init__(
-            ProjectRecord(
-                project_id=project_id,
-                name="Demo Project",
-                repo_path=Path("/work/demo"),
-                phase=phase,
-                cycle=1,
-                max_cycles=3,
-                config={},
-                created_at=NOW,
-                updated_at=NOW,
-            )
+            stored=[
+                ProjectRecord(
+                    project_id=project_id,
+                    name="Demo Project",
+                    repo_path=Path("/work/demo"),
+                    phase=phase,
+                    cycle=1,
+                    max_cycles=3,
+                    config={},
+                    created_at=NOW,
+                    updated_at=NOW,
+                )
+            ]
         )
-        self._noop = replay_is_noop
 
-    async def transition(  # type: ignore[no-untyped-def,override]
-        self, project_id, *, expected, to, cycle=None, guard=None
-    ):
-        if self.project.phase is not expected:
-            if self._noop and self.project.phase is to:
-                return self.project
-            raise ValueError(f"project {project_id} is not in expected phase {expected.value!r}")
-        return await super().transition(project_id, expected=expected, to=to, cycle=cycle)
+    @property
+    def project(self) -> ProjectRecord:
+        return self._projects[self._project_id]
+
+    @project.setter
+    def project(self, record: ProjectRecord) -> None:
+        self.write(record)
 
     def standing(self) -> dict[str, object]:
         return {"phase": self.project.phase, "cycle": self.project.cycle}
@@ -274,7 +298,7 @@ async def _park_then_answer(
 # ---------------------------------------------------------------------- deploy_acceptance
 
 
-def _deploy_acceptance(*, answered: bool, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _deploy_acceptance(*, answered: bool) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         job = _job("deploy.spec", Phase.DEPLOY_DESIGN, project_id)
@@ -282,7 +306,7 @@ def _deploy_acceptance(*, answered: bool, replay_is_noop: bool) -> Callable[[Pat
         gates = FakeHumanGateRepository()
         ledger = PhaseEntries(Phase.DEPLOY_DESIGN)
         consents = LastWrite()
-        projects = CasProjects(project_id, Phase.DEPLOY_DESIGN, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.DEPLOY_DESIGN)
         spec = _valid_spec()
 
         def handler() -> DeployAcceptanceHandler:
@@ -390,14 +414,14 @@ def _deploy_synthesize(scratch: Path) -> ReplayRig:
 # ---------------------------------------------------------------------- deploy_execute
 
 
-def _deploy_execute(*, fails: bool, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _deploy_execute(*, fails: bool) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         job = _job("deploy.execute", Phase.DEPLOY_EXECUTE, project_id)
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_EXECUTE)
-        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE, replay_is_noop=replay_is_noop)
-        azure = FakeAzureClient(fail_at_step=DeployStep.APPLY if fails else None)
+        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE)
+        azure = FaultyCloudClient(fail_at=DeployStep.APPLY if fails else None)
         graph = CallBatches(
             lambda: azure.steps_run,
             expected_first=[DeployStep.DISCOVER, DeployStep.APPLY]
@@ -439,6 +463,117 @@ def _deploy_execute(*, fails: bool, replay_is_noop: bool) -> Callable[[Path], Re
     return build
 
 
+# ----------------------------------------------------------------------- deploy_cancel
+
+
+def _deploy_cancel(*, consented: bool) -> Callable[[Path], ReplayRig]:
+    def build(scratch: Path) -> ReplayRig:
+        project_id = uuid4()
+        job = _job("deploy.cancel", Phase.DEPLOY_EXECUTE, project_id)
+        jobs = FakeJobRepository([job])
+        gates = FakeHumanGateRepository(store=jobs.store)
+        ledger = PhaseEntries(Phase.DEPLOY_EXECUTE)
+        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE)
+        cloud = FaultyCloudClient()
+        spec = _execute_spec()
+        consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
+
+        def handler() -> DeployCancelHandler:
+            return DeployCancelHandler(
+                ledgers={Phase.DEPLOY_EXECUTE: ledger},
+                jobs=jobs,
+                gates=gates,
+                projects=projects,
+                cloud_client=cloud,
+                clock=_Clock(),
+                spec_provider=lambda _pid: spec if consented else None,
+                consent_provider=lambda _pid: consent,
+            )
+
+        return ReplayRig(
+            handler=handler(),
+            job=job,
+            jobs=jobs,
+            redeliver=handler,
+            snapshot=lambda: {
+                "ledger": ledger.after_delivery(),
+                "jobs": jobs_content(jobs, job.id),
+                "project": projects.standing(),
+                "gates": _gates_content(gates),
+            },
+        )
+
+    return build
+
+
+# --------------------------------------------------------------------- deploy_rollback
+
+
+def _deploy_rollback(*, earlier: bool) -> Callable[[Path], ReplayRig]:
+    def build(scratch: Path) -> ReplayRig:
+        project_id = uuid4()
+        current = _execute_spec()
+        codec = DeploymentSpecCodec()
+        job = _job(
+            "deploy.rollback",
+            Phase.DEPLOY_REVIEW,
+            project_id,
+            payload={"from_spec_digest": codec.digest(current)},
+        )
+        jobs = FakeJobRepository([job])
+        gates = FakeHumanGateRepository(store=jobs.store)
+        specs = [dataclasses.replace(current, spec_id="spec-0")] if earlier else []
+        ledger = PhaseEntries(
+            Phase.DEPLOY_REVIEW,
+            [
+                _verification(project_id, seq, spec)
+                for seq, spec in enumerate([*specs, current], start=1)
+            ],
+        )
+        cloud = FaultyCloudClient()
+        store = InMemoryDeploymentStateStore()
+        consent = DeploymentConsent("c-1", current.scope_digest(), "user", NOW, True)
+
+        def handler() -> DeployRollbackHandler:
+            return DeployRollbackHandler(
+                ledger=ledger,
+                jobs=jobs,
+                gates=gates,
+                cloud_client=cloud,
+                spec_store=store,
+                consent_provider=lambda _pid: consent,
+            )
+
+        return ReplayRig(
+            handler=handler(),
+            job=job,
+            jobs=jobs,
+            redeliver=handler,
+            snapshot=lambda: {
+                "ledger": ledger.after_delivery(),
+                "jobs": jobs_content(jobs, job.id),
+                "gates": _gates_content(gates),
+            },
+        )
+
+    return build
+
+
+def _verification(project_id: UUID, seq: int, spec: DeploymentSpec) -> LedgerEvent:
+    codec = DeploymentSpecCodec()
+    return PhaseEntries.event(
+        Phase.DEPLOY_EXECUTE,
+        EventKind.ARTIFACT_PRODUCED,
+        {
+            "artifact_type": "deployment_verification",
+            "spec": codec.to_payload(spec),
+            "spec_digest": codec.digest(spec),
+        },
+        project_id,
+        seq=seq,
+    )
+
+
 # ---------------------------------------------------------------- deploy_design_bridge
 
 
@@ -448,7 +583,7 @@ def _deploy_bridge(scratch: Path) -> ReplayRig:
     project_id = uuid4()
     job = _job("deploy.design", Phase.DEPLOY, project_id)
     jobs = FakeJobRepository([job])
-    projects = CasProjects(project_id, Phase.DEPLOY, replay_is_noop=False)
+    projects = CasProjects(project_id, Phase.DEPLOY)
 
     def handler() -> DeployDesignBridgeHandler:
         return DeployDesignBridgeHandler(jobs=jobs, projects=projects)
@@ -459,6 +594,40 @@ def _deploy_bridge(scratch: Path) -> ReplayRig:
         jobs=jobs,
         redeliver=handler,
         snapshot=lambda: {"jobs": jobs_content(jobs, job.id), "project": projects.standing()},
+    )
+
+
+# --------------------------------------------------------------------------- deploy_plan
+
+
+def _deploy_plan(scratch: Path) -> ReplayRig:
+    """A plan mutates nothing, so a redelivery observes again and appends the same evaluation."""
+    job = _job("deploy.plan", Phase.DEPLOY_DESIGN)
+    jobs = FakeJobRepository([job])
+    ledger = PhaseEntries(Phase.DEPLOY_DESIGN)
+    cloud = FaultyCloudClient()
+    steps = CallBatches(
+        lambda: cloud.steps_run, expected_first=[DeployStep.DISCOVER, DeployStep.PLAN]
+    )
+    spec = _route_spec()
+
+    def handler() -> DeployPlanHandler:
+        return DeployPlanHandler(
+            ledgers={Phase.DEPLOY_DESIGN: ledger},
+            cloud_client=cloud,
+            spec_provider=lambda _pid: spec,
+        )
+
+    return ReplayRig(
+        handler=handler(),
+        job=job,
+        jobs=jobs,
+        redeliver=handler,
+        snapshot=lambda: {
+            "ledger": ledger.after_delivery(),
+            "jobs": jobs_content(jobs, job.id),
+            "cloud_steps": steps.after_delivery(),
+        },
     )
 
 
@@ -474,7 +643,7 @@ _ROUTE_TARGETS = {
 }
 
 
-def _deploy_route(action: str, *, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _deploy_route(action: str) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         cleanup = action in {"abort", "loop_code_fix"}
@@ -486,8 +655,8 @@ def _deploy_route(action: str, *, replay_is_noop: bool) -> Callable[[Path], Repl
         )
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_REVIEW)
-        projects = CasProjects(project_id, Phase.DEPLOY_REVIEW, replay_is_noop=replay_is_noop)
-        azure = RouteAzure()
+        projects = CasProjects(project_id, Phase.DEPLOY_REVIEW)
+        azure = FaultyCloudClient()
         spec = _route_spec()
         consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
         cleanups = CallBatches(
@@ -596,7 +765,13 @@ def _design_research(*, gap: bool) -> Callable[[Path], ReplayRig]:
         job = _job("design.research", Phase.DESIGN, payload={"topic": "prior-art"})
         jobs = FakeJobRepository([job])
         ledger = DesignEntries()
-        researcher: Any = RefusingResearcher("prior-art.md") if gap else FixedResearcher()
+        researcher: Any = ScriptedResearchProvider(
+            fail_with=SovereignResearchUnavailable(
+                "prior-art", "no web", evidence_name="prior-art.md"
+            )
+            if gap
+            else None
+        )
 
         def handler() -> DesignResearchHandler:
             return DesignResearchHandler(
@@ -629,13 +804,15 @@ def _design_research(*, gap: bool) -> Callable[[Path], ReplayRig]:
 def _design_synthesize(scratch: Path) -> ReplayRig:
     job = _job("design.synthesize", Phase.DESIGN)
     jobs = FakeJobRepository([job])
-    gap = RESEARCH_GAP_RECORDS.event(ResearchGap("prior-art", "no web"), now=NOW, cycle=1)
+    gap = ResearchGapRecords.research_gap_records().event(
+        ResearchGap("prior-art", "no web"), now=NOW, cycle=1
+    )
     ledger = DesignEntries(seeded=[gap])
-    specs = FakeSpecs()
+    specs = InMemoryDesignSpecRepository()
 
     def handler() -> DesignSynthesizeHandler:
         return DesignSynthesizeHandler(
-            ledger=ledger, synthesizer=FakeSynthesizer(_synthesized_spec()), specs=specs
+            ledger=ledger, synthesizer=ScriptedSpecSynthesizer(_synthesized_spec()), specs=specs
         )
 
     return ReplayRig(
@@ -646,7 +823,7 @@ def _design_synthesize(scratch: Path) -> ReplayRig:
         snapshot=lambda: {
             "ledger": ledger.after_delivery(),
             "jobs": jobs_content(jobs, job.id),
-            "spec": specs.value,
+            "spec": specs.specs.get((job.project_id, job.cycle)),
         },
     )
 
@@ -654,8 +831,8 @@ def _design_synthesize(scratch: Path) -> ReplayRig:
 def _design_spec(scratch: Path) -> ReplayRig:
     job = _job("design.spec", Phase.DESIGN)
     jobs = FakeJobRepository([job])
-    specs = FakeSpecs()
-    specs.value = _synthesized_spec()
+    specs = InMemoryDesignSpecRepository()
+    specs.specs[(job.project_id, job.cycle)] = _synthesized_spec()
 
     def handler() -> DesignSpecHandler:
         return DesignSpecHandler(specs=specs)
@@ -665,7 +842,11 @@ def _design_spec(scratch: Path) -> ReplayRig:
         job=job,
         jobs=jobs,
         redeliver=handler,
-        snapshot=lambda: {"spec": specs.value, "published": specs.published},
+        snapshot=lambda: {
+            "spec": specs.specs.get((job.project_id, job.cycle)),
+            # Publishing overwrites, as the files do: what matters is what is published.
+            "published": {(project, cycle): spec for project, cycle, spec in specs.published},
+        },
     )
 
 
@@ -715,7 +896,10 @@ def _review_demo(*, reviewer: bool) -> Callable[[Path], ReplayRig]:
         )
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.REVIEW)
-        artifacts = FakeReviewArtifactWriter()
+        project = ProjectRecord(job.project_id, "p", scratch, Phase.REVIEW, 1, 3, {}, NOW, NOW)
+        artifacts = InMemoryReviewArtifactWriter(InMemoryProjectRepository(stored=[project]))
+        specs = InMemoryDesignSpecRepository()
+        specs.specs[(job.project_id, job.cycle)] = _notes_spec()
         found = (
             AutomatedFinding(
                 category="security", text="a secret in the diff", severity=Severity.HIGH
@@ -724,12 +908,14 @@ def _review_demo(*, reviewer: bool) -> Callable[[Path], ReplayRig]:
 
         def handler() -> ReviewDemoHandler:
             return ReviewDemoHandler(
-                specs=FakeSpecRepository(_notes_spec()),
+                specs=specs,
                 ledger=ledger,
                 artifacts=artifacts,
                 jobs=jobs,
                 clock=_Clock(),
-                automated_reviewer=_FixedReviewer(found) if reviewer else None,
+                automated_reviewer=ScriptedAutomatedReviewRunner(default=found)
+                if reviewer
+                else None,
             )
 
         return ReplayRig(
@@ -741,7 +927,7 @@ def _review_demo(*, reviewer: bool) -> Callable[[Path], ReplayRig]:
                 "ledger": ledger.after_delivery(),
                 "jobs": jobs_content(jobs, job.id),
                 # The same paths are written again with the same content: an overwrite.
-                "artifacts": dict(artifacts.written),
+                "artifacts": artifacts.files,
                 "executable": sorted(set(artifacts.executables)),
             },
         )
@@ -756,7 +942,6 @@ def _deployment_choice(
     answer: dict[str, object] | None,
     *,
     config: dict[str, object] | None = None,
-    replay_is_noop: bool = True,
 ) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
@@ -764,7 +949,7 @@ def _deployment_choice(
         jobs = FakeJobRepository([job])
         gates = FakeHumanGateRepository()
         ledger = PhaseEntries(Phase.REVIEW)
-        projects = CasProjects(project_id, Phase.REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.REVIEW)
         projects.project = replace(projects.project, config=config or {})
 
         def handler() -> ReviewDeploymentChoiceHandler:
@@ -797,7 +982,8 @@ def _deployment_choice(
 
 
 def _review_publish(
-    mode: str, answer: dict[str, object] | None, *, replay_is_noop: bool
+    mode: str,
+    answer: dict[str, object] | None,
 ) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
@@ -805,7 +991,7 @@ def _review_publish(
         jobs = FakeJobRepository([job])
         gates = FakeHumanGateRepository()
         ledger = PhaseEntries(Phase.REVIEW)
-        projects = CasProjects(project_id, Phase.REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.REVIEW)
         projects.project = replace(projects.project, config={"publish": {"mode": mode}})
         publisher = _Publisher()
         publishes = CallBatches(
@@ -863,7 +1049,7 @@ def _review_publish(
 # ----------------------------------------------------------------------- review_triage
 
 
-def _review_triage(*, findings: bool, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _review_triage(*, findings: bool) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         job = _job("review.triage", Phase.REVIEW, project_id)
@@ -884,7 +1070,7 @@ def _review_triage(*, findings: bool, replay_is_noop: bool) -> Callable[[Path], 
             else []
         )
         ledger = PhaseEntries(Phase.REVIEW, seeded=seeded)
-        projects = CasProjects(project_id, Phase.REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.REVIEW)
         specs = SpecBook(_notes_spec())
 
         def handler() -> ReviewTriageHandler:
@@ -920,12 +1106,12 @@ def _visual_inventory(scratch: Path) -> ReplayRig:
     job = _job("visual.inventory", Phase.VISUAL_DESIGN)
     jobs = FakeJobRepository([job])
     ledger = DesignEntries()
-    inventories = FakeInventories()
+    inventories = InMemoryVisualInventoryRepository()
 
     def handler() -> VisualInventoryHandler:
         return VisualInventoryHandler(
             ledger=ledger,
-            producer=FakeProducer(inventory()),
+            producer=ScriptedInventoryProducer(inventory()),
             inventories=inventories,
             jobs=jobs,
         )
@@ -938,7 +1124,7 @@ def _visual_inventory(scratch: Path) -> ReplayRig:
         snapshot=lambda: {
             "ledger": ledger.after_delivery(),
             "jobs": jobs_content(jobs, job.id),
-            "inventory": inventories.value,
+            "inventory": inventories.inventories.get((job.project_id, job.cycle)),
         },
     )
 
@@ -946,8 +1132,8 @@ def _visual_inventory(scratch: Path) -> ReplayRig:
 def _visual_plan(scratch: Path) -> ReplayRig:
     job = _job("visual.plan", Phase.VISUAL_DESIGN)
     jobs = FakeJobRepository([job])
-    inventories = FakeInventories()
-    inventories.value = inventory()
+    inventories = InMemoryVisualInventoryRepository()
+    inventories.inventories[(job.project_id, job.cycle)] = inventory()
 
     def handler() -> VisualPlanHandler:
         return VisualPlanHandler(inventories=inventories)
@@ -957,7 +1143,10 @@ def _visual_plan(scratch: Path) -> ReplayRig:
         job=job,
         jobs=jobs,
         redeliver=handler,
-        snapshot=lambda: {"inventory": inventories.value, "published": inventories.published},
+        snapshot=lambda: {
+            "inventory": inventories.inventories.get((job.project_id, job.cycle)),
+            "published": bool(inventories.published),
+        },
     )
 
 
@@ -969,46 +1158,66 @@ CASES = (
     ReplayCase(
         name="a deployment spec waiting for a person",
         kind="deploy_acceptance",
-        build=_deploy_acceptance(answered=False, replay_is_noop=True),
+        build=_deploy_acceptance(answered=False),
     ),
     ReplayCase(
         name="an accepted deployment spec grants consent and starts the execution",
         kind="deploy_acceptance",
-        build=_deploy_acceptance(answered=True, replay_is_noop=True),
+        build=_deploy_acceptance(answered=True),
     ),
     ReplayCase(
         name="an answered interview enqueues the synthesis",
-        kind="deploy_design",
+        kind="deploy_interview",
         build=_deploy_interview,
     ),
     ReplayCase(
         name="the synthesis saves the spec and enqueues it",
-        kind="deploy_design",
+        kind="deploy_synthesize",
         build=_deploy_synthesize,
+    ),
+    ReplayCase(
+        name="a cancel with nothing deployed abandons the project",
+        kind="deploy_cancel",
+        build=_deploy_cancel(consented=True),
+    ),
+    ReplayCase(
+        name="a cancel without a spec abandons the project",
+        kind="deploy_cancel",
+        build=_deploy_cancel(consented=False),
+    ),
+    ReplayCase(
+        name="a rollback re-applies the earlier state once",
+        kind="deploy_rollback",
+        build=_deploy_rollback(earlier=True),
+    ),
+    ReplayCase(
+        name="a rollback with no earlier state waits for a person",
+        kind="deploy_rollback",
+        build=_deploy_rollback(earlier=False),
     ),
     ReplayCase(
         name="a verified deployment hands over to review",
         kind="deploy_execute",
-        build=_deploy_execute(fails=False, replay_is_noop=True),
+        build=_deploy_execute(fails=False),
     ),
     ReplayCase(
         name="a failed deployment hands over to triage",
         kind="deploy_execute",
-        build=_deploy_execute(fails=True, replay_is_noop=True),
+        build=_deploy_execute(fails=True),
     ),
     ReplayCase(
         name="a demo waiting for a person",
-        kind="deploy_review",
+        kind="deploy_review_demo",
         build=_deploy_review("deploy.demo", None),
     ),
     ReplayCase(
         name="an approved demo enqueues the routing",
-        kind="deploy_review",
+        kind="deploy_review_demo",
         build=_deploy_review("deploy.demo", {"verdict": "approve"}, seeded=True),
     ),
     ReplayCase(
         name="an answered triage enqueues the routing",
-        kind="deploy_review",
+        kind="deploy_review_triage",
         build=_deploy_review("deploy.triage", {"choice": "RETRY_DEPLOY_EXECUTE"}, seeded=True),
     ),
     ReplayCase(
@@ -1016,30 +1225,31 @@ CASES = (
         kind="deploy_design_bridge",
         build=_deploy_bridge,
     ),
+    ReplayCase(name="a deployment plan is evaluated", kind="deploy_plan", build=_deploy_plan),
     ReplayCase(
         name="a review routed as approve",
         kind="deploy_review_routing",
-        build=_deploy_route("approve", replay_is_noop=True),
+        build=_deploy_route("approve"),
     ),
     ReplayCase(
         name="a review routed as loop_deploy_design",
         kind="deploy_review_routing",
-        build=_deploy_route("loop_deploy_design", replay_is_noop=True),
+        build=_deploy_route("loop_deploy_design"),
     ),
     ReplayCase(
         name="a review routed as retry_deploy_execute",
         kind="deploy_review_routing",
-        build=_deploy_route("retry_deploy_execute", replay_is_noop=True),
+        build=_deploy_route("retry_deploy_execute"),
     ),
     ReplayCase(
         name="a review routed as abort",
         kind="deploy_review_routing",
-        build=_deploy_route("abort", replay_is_noop=True),
+        build=_deploy_route("abort"),
     ),
     ReplayCase(
         name="a review routed as loop_code_fix",
         kind="deploy_review_routing",
-        build=_deploy_route("loop_code_fix", replay_is_noop=True),
+        build=_deploy_route("loop_code_fix"),
     ),
     ReplayCase(
         name="a research result is recorded as untrusted",
@@ -1052,9 +1262,11 @@ CASES = (
         build=_design_research(gap=True),
     ),
     ReplayCase(
-        name="a synthesized spec states the gaps", kind="design_synthesis", build=_design_synthesize
+        name="a synthesized spec states the gaps",
+        kind="design_synthesize",
+        build=_design_synthesize,
     ),
-    ReplayCase(name="a spec is published", kind="design_synthesis", build=_design_spec),
+    ReplayCase(name="a spec is published", kind="design_spec", build=_design_spec),
     ReplayCase(
         name="a review waiting for a verdict",
         kind="review_collect",
@@ -1077,6 +1289,11 @@ CASES = (
         build=_deployment_choice(None),
     ),
     ReplayCase(
+        name="an automated review raises each finding once",
+        kind="review_demo",
+        build=_review_demo(reviewer=True),
+    ),
+    ReplayCase(
         name="declining deployment finishes the project locally",
         kind="review_deployment_choice",
         build=_deployment_choice({"choice": "local_only"}),
@@ -1094,30 +1311,32 @@ CASES = (
     ReplayCase(
         name="auto publishing finishes the project",
         kind="review_publish",
-        build=_review_publish("auto", None, replay_is_noop=True),
+        build=_review_publish("auto", None),
     ),
     ReplayCase(
         name="a publish interview waiting for a person",
         kind="review_publish",
-        build=_review_publish("interview", None, replay_is_noop=True),
+        build=_review_publish("interview", None),
     ),
     ReplayCase(
         name="an accepted publish interview publishes",
         kind="review_publish",
-        build=_review_publish("interview", {"choice": "accept_defaults"}, replay_is_noop=True),
+        build=_review_publish("interview", {"choice": "accept_defaults"}),
     ),
     ReplayCase(
         name="a review without findings routes to the deployment choice",
         kind="review_triage",
-        build=_review_triage(findings=False, replay_is_noop=True),
+        build=_review_triage(findings=False),
     ),
     ReplayCase(
         name="clear findings loop back to build",
         kind="review_triage",
-        build=_review_triage(findings=True, replay_is_noop=True),
+        build=_review_triage(findings=True),
     ),
-    ReplayCase(name="the inventory and its plan job", kind="visual", build=_visual_inventory),
-    ReplayCase(name="the published plan", kind="visual", build=_visual_plan),
+    ReplayCase(
+        name="the inventory and its plan job", kind="visual_inventory", build=_visual_inventory
+    ),
+    ReplayCase(name="the published plan", kind="visual_plan", build=_visual_plan),
 )
 
 
@@ -1125,151 +1344,6 @@ CASES = (
 async def test_a_redelivered_job_leaves_what_one_delivery_left(
     case: ReplayCase, tmp_path: Path
 ) -> None:
-    await assert_replay_is_idempotent(case, tmp_path)
-
-
-# Findings: replays that do NOT leave what one delivery left. Each is a strict xfail naming
-# the finding, so a fix has to remove the mark in the same change (an unexpected pass fails),
-# and none is normalised away in the cases above.
-#
-# F-8-1 (#1888): a handler that moves the project's phase makes a compare-and-set, and the real
-# repository raises ValueError when the project is no longer in the expected phase. After a
-# complete delivery (a worker that died between the transition and the ack, or a lease that
-# lapsed under a slow handler) the redelivery therefore raises at the transition instead of
-# finishing, and the job fails although its work is done. build_integrate suppresses exactly
-# this ValueError for that reason (``_maybe_enter_review``); these handlers do not.
-#
-# F-8-2 (#1889): review.demo with an automated reviewer is a fresh scan on every delivery. It
-# supersedes the earlier scan's findings and raises the same findings again under new ids
-# (the production runner sets no finding id, so each is minted from a uuid4), so a redelivery
-# leaves a RESOLVED twin of every automated finding in the ledger and in deltas.md. The OPEN
-# set is the same; the record the reviewer reads is not. Minting a stable id is NOT the fix: a
-# FindingRaised after its own FindingResolved reads as resolved (projections.build_deltas), so
-# a stable id would make the supersede hide the live finding.
-#
-# (F-8-3, fixed here: review.collect minting a requested change's finding id from a fresh uuid4 so that a
-# redelivery raised every change a second time, is fixed: its case is in CASES.)
-def _known(
-    finding: str,
-    issue: str,
-    build: Callable[[Path], ReplayRig],
-    raises: type[Exception],
-    name: str,
-) -> Any:
-    return pytest.param(
-        build,
-        id=name,
-        marks=pytest.mark.xfail(
-            strict=True,
-            raises=raises,
-            reason=f"{finding} {issue}: {_ISSUES[issue]} (see the note above KNOWN_FINDINGS)",
-        ),
-    )
-
-
-_ISSUES = {
-    "#1888": "phase compare-and-set raises on redelivery",
-    "#1889": "review.demo rescan re-raises findings under new ids",
-}
-
-KNOWN_FINDINGS = (
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_acceptance(answered=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_acceptance",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_execute(fails=False, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_execute (verified)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_execute(fails=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_execute (failed)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deployment_choice({"choice": "deploy"}, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_deployment_choice (deploy)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deployment_choice({"choice": "local_only"}, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_deployment_choice (local)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _review_publish("auto", None, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_publish",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _review_triage(findings=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_triage",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("approve", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (approve)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("loop_deploy_design", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (loop_deploy_design)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("retry_deploy_execute", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (retry_deploy_execute)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("abort", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (abort)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("loop_code_fix", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (loop_code_fix)",
-    ),
-    _known(
-        "F-8-2",
-        "#1889",
-        _review_demo(reviewer=True),
-        AssertionError,
-        "F-8-2 review_demo (automated review)",
-    ),
-)
-
-
-@pytest.mark.parametrize("build", KNOWN_FINDINGS)
-async def test_a_known_finding(build: Callable[[Path], ReplayRig], tmp_path: Path) -> None:
-    case = ReplayCase(name="a known finding", kind="finding", build=build)
     await assert_replay_is_idempotent(case, tmp_path)
 
 

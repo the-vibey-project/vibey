@@ -1,7 +1,7 @@
 ---
 id: skill-27-sources-1f833e963d
 purpose: 27 sources
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
 requires: ["skill-26-numbers-b1b8e53c15"]
 links: ["skill-28-quick-reference-93a13448cd"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-ai-workloads-8cb59c9637
 purpose: 13 ai workloads
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
+source: plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
 requires: ["skill-12-multi-cloud-and-lock-in-45b76b10cb"]
 links: ["skill-14-sustainability-eff16ba1f7"]
 ---

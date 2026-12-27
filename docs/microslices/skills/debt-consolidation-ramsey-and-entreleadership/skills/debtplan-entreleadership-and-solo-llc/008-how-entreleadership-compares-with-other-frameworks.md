@@ -1,7 +1,7 @@
 ---
 id: skill-how-entreleadership-compares-with-other-frameworks-aab6b75ef6
 purpose: how entreleadership compares with other frameworks
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-what-the-evidence-says-about-the-no-debt-rule-1b6eb5854a"]
 links: ["skill-solo-llc-mechanics-taxes-unemployment-rules-and-what-scales-down-7047160695"]
 ---

@@ -7,18 +7,19 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.design import DesignEvent
-from vibey.application.dto import ProjectRecord
-from vibey.application.visual_acceptance import VisualAcceptanceService
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.visual import (
-    MediaManifestEntry,
-    MediaModality,
-    ScreenSurface,
-    SurfaceAction,
-    VisualInventory,
-)
+from tests.application.media_fakes import asset_evidence
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.screen_surface import ScreenSurface
+from vibey.domain.engine.models.surface_action import SurfaceAction
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.services.visual_inventory import VisualInventory
 
 
 def complete_inventory() -> VisualInventory:
@@ -82,7 +83,17 @@ class FixedClock:
 
 def project() -> ProjectRecord:
     now = datetime.now(UTC)
-    return ProjectRecord(uuid4(), "demo", Path("."), Phase.VISUAL_DESIGN, 1, 10, {}, now, now)
+    return ProjectRecord(
+        uuid4(),
+        "demo",
+        Path("."),
+        Phase.VISUAL_DESIGN,
+        1,
+        10,
+        {"media": {"generate": False}},
+        now,
+        now,
+    )
 
 
 def _service(
@@ -96,6 +107,7 @@ def _service(
         projects=projects,
         ledger=ledger,
         inventories=inventories,
+        assets=asset_evidence(),
         jobs=jobs or FakeJobRepository(),
         clock=FixedClock(),
     )

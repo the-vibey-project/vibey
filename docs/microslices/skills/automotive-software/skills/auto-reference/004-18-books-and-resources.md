@@ -1,7 +1,7 @@
 ---
 id: skill-18-books-and-resources-090f94313f
 purpose: 18 books and resources
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-reference/SKILL.md
+source: plugins/automotive-software/skills/auto-reference/SKILL.md
 requires: ["skill-17-what-actually-moved-051ec7bf0c"]
 links: ["skill-19-quick-reference-a6fd17f4a8"]
 ---

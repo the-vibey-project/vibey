@@ -1,7 +1,7 @@
 ---
 id: skill-25-the-law-of-armed-conflict-2eac2249cd
 purpose: 25 the law of armed conflict
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
 requires: ["skill-24-civil-military-relations-e00820d297"]
 links: []
 ---

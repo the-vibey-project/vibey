@@ -1,7 +1,7 @@
 ---
 id: skill-14-guidance-and-control-c3e724f2f2
 purpose: 14 guidance and control
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
 requires: ["skill-13-aerodynamic-loads-and-thin-walled-structures-06799f35c8"]
 links: ["skill-15-reentry-physics-c14a072dcf"]
 ---

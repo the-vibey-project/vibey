@@ -1,7 +1,7 @@
 ---
 id: skill-5-storage-eb804f9ff8
 purpose: 5 storage
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
 requires: ["skill-4-gpus-and-accelerators-74f38901dd"]
 links: []
 ---

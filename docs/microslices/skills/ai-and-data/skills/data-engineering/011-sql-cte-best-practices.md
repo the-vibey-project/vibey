@@ -1,7 +1,7 @@
 ---
 id: skill-sql-cte-best-practices-f41e989296
 purpose: sql cte best practices
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-batch-vs-streaming-decision-575c4e0f62"]
 links: ["skill-cloud-warehouse-cost-controls-033fdd1fa2"]
 ---

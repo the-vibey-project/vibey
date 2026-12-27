@@ -8,7 +8,7 @@ then a human-grade reviewer who verifies it. Shared context: STORM-CONTEXT.md. B
 <conventional-commit style, e.g. "feat(engines)!: the worker's pool follows [engines].enabled">
 
 ## Why
-2-5 sentences. Cite the ratified rule (sub-doctrine 8.b in src/vibey_tools/gh/docs/doctrines.md,
+2-5 sentences. Cite the ratified rule (sub-doctrine 8.b in docs/governance/doctrines.md,
 ADR numbers) and the verified gap with file:line evidence.
 
 ## Required behaviour
@@ -39,8 +39,8 @@ check as one command that stands alone:
 
 - one statement per line, and nothing that needs more than one statement;
 - no `cd`: a tenant's suite runs from the root by path —
-  `python -m pytest -q src/vibey_tools/gh/test/test_x.py`, never
-  `cd src/vibey_tools/gh && python -m pytest -q test/test_x.py`;
+  `python -m pytest -q tests/infrastructure/gh/test_x.py`, never
+  `cd src/vibey/infrastructure/gh && python -m pytest -q test/test_x.py`;
 - no `A && B`: that is two lines;
 - no `VAR=x cmd`: if a check truly needs an environment variable, say so in prose and let the
   lane set it, rather than writing an assignment that becomes a literal argv element;

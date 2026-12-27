@@ -1,7 +1,7 @@
 ---
 id: skill-9-storage-1db28501f2
 purpose: 9 storage
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-storage-databases-analytics-and-observability/SKILL.md
 requires: []
 links: ["skill-10-databases-1e4a91b933"]
 ---

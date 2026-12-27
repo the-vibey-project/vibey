@@ -1,7 +1,7 @@
 ---
 id: skill-14-reading-instruction-ebb77f089c
 purpose: 14 reading instruction
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
 requires: []
 links: ["skill-15-mathematics-instruction-1fe16f4007"]
 ---

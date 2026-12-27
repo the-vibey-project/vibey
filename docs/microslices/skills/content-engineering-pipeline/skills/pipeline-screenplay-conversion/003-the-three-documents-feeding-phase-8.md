@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-documents-feeding-phase-8-392e8f84a6
 purpose: the three documents feeding phase 8
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-why-this-requires-its-own-architecture-phase-7b9f4544e2"]
 links: ["skill-the-critical-insight-adaptation-vs-transcription-0d841490af"]
 ---

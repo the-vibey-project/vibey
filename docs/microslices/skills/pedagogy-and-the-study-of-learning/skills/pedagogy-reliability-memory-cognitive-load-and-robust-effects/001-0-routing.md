@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-bf4d25b78e
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
 requires: []
 links: ["skill-1-the-reliability-gradient-8f0c73c37f"]
 ---

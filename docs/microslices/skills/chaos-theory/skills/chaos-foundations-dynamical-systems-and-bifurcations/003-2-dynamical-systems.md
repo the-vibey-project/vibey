@@ -1,7 +1,7 @@
 ---
 id: skill-2-dynamical-systems-bc9348511c
 purpose: 2 dynamical systems
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
+source: plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
 requires: ["skill-1-what-chaos-is-d3df5c872f"]
 links: ["skill-3-stability-and-linearization-6e637cca70"]
 ---

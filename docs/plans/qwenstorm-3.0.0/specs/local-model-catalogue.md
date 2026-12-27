@@ -5,12 +5,12 @@ feat(models): support Qwen3.8-27B, Qwen3.6-27B, Qwen3.6-35B-A3B and GPT-OSS 20B 
 The operator requires (2026-09-22) that vibey run these local models, on **both** Ollama and
 llama.cpp, and pick a sensible default for the machine it runs on. Today:
 - qwenloop pins exactly one llama.cpp model, Qwen2.5-Coder-14B-Instruct Q5_K_M
-  (src/vibey_runners/qwen/src/qwenloop/infrastructure/profiles.py:9-18), plus one vLLM profile;
+  (src/vibey/infrastructure/qwenloop/profiles.py:9-18), plus one vLLM profile;
 - the Ollama default is hard-coded as `qwen2.5-coder:14b` twice: vibey's
   src/vibey/infrastructure/engines/ollama_chat.py:39 (`DEFAULT_OLLAMA_MODEL`) and qwenloop's
-  src/vibey_runners/qwen/src/qwenloop/domain/config.py:15 (`DEFAULT_ENDPOINT_MODEL`);
+  src/vibey/domain/qwenloop/config.py:15 (`DEFAULT_ENDPOINT_MODEL`);
 - nothing chooses a model by hardware, though the family already probes memory
-  (src/vibey_tools/gh/vibey_gh/fit.py:273, `sysctl -n hw.memsize`) — reuse it (sub-doctrine 10.e).
+  (src/vibey/infrastructure/gh/fit.py:273, `sysctl -n hw.memsize`) — reuse it (sub-doctrine 10.e).
 
 Sub-doctrine 8.b keeps a sovereign local engine always on, and 8.c runs it as one instance per
 deployment, so the model that instance loads decides most of the storm's speed and quality.
@@ -55,11 +55,11 @@ record its own measurements (see qwenloop telemetry, #382) rather than restate t
    "unverified" where not — never claimed.
 
 ## Where to change
-- qwenloop: src/vibey_runners/qwen/src/qwenloop/infrastructure/profiles.py (catalogue),
+- qwenloop: src/vibey/infrastructure/qwenloop/profiles.py (catalogue),
   domain/config.py:15, the ModelCache install/verify, the managed server argv (`--jinja` already set).
 - vibey: src/vibey/infrastructure/engines/ollama_chat.py:39 and the providers' response parsing
   (qwenloop_design.py, the decompose producer, and the VISUAL_DESIGN provider from #324).
-- Memory probe: reuse src/vibey_tools/gh/vibey_gh/fit.py's `hw.memsize` reading (Linux: /proc/meminfo).
+- Memory probe: reuse src/vibey/infrastructure/gh/fit.py's `hw.memsize` reading (Linux: /proc/meminfo).
 - Chart: `ollama` values (the model the in-cluster Ollama pulls) follow the catalogue.
 
 ## Acceptance criteria

@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-principles-to-scenarios-4685eeb41d
 purpose: quick reference principles to scenarios
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-the-three-structural-realities-of-all-security-work-872f6a0961"]
 links: []
 ---

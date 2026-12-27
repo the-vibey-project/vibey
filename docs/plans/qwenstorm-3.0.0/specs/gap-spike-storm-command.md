@@ -3,7 +3,7 @@ docs(adr): draft ADR — lane storms become a family command that submits every 
 
 ## Why
 The QwenStorm machinery that is building 3.0.0 lives outside the family, in scripts beside a
-scratch checkout. Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:204`) says storms put
+scratch checkout. Sub-doctrine 8.c (`docs/governance/doctrines.md:204`) says storms put
 work on the loop's queue and nothing spawns a loop directly; 10.e (`doctrines.md:417`) calls "a
 project that ships delivery tooling it does not itself run" a claim it has not tested; 12.c
 (`doctrines.md:455`) requires the state to be declared and every value a key. Today:
@@ -16,7 +16,7 @@ project that ships delivery tooling it does not itself run" a claim it has not t
   label and the pace.
 - The state is three plain files (`queue.txt`, `integrated.txt`, `abandoned.txt`) and an
   `UNATTENDED` marker (`storm-queue.sh:11-13`, `:41-42`).
-- The in-tree storm is `qwenloop run --storm` (`src/vibey_runners/qwen/src/qwenloop/cli/app.py:123-150`,
+- The in-tree storm is `qwenloop run --storm` (`src/vibey/cli/qwenloop/app.py:123-150`,
   `_run_storm` at `:373-474`, plans from `application/storm.py:97-197`). It sweeps one shared
   checkout, has no dependency queue, no isolation, no gutted-file guard, no editing rules, and
   its owner default is a person (`app.py:49`, `_DEFAULT_STORM_OWNER`).
@@ -77,10 +77,10 @@ implement on `main`).
 - `STORM/qwenlane.py` (all 158 lines), `storm-queue.sh` (61), `lane-setup.sh` (30),
   `file-issue.py` (17), `file-suite.py` (392), `EDITING-RULES.md`, `qwen-storm.toml` (8),
   `SPEC-TEMPLATE.md`, `queue.txt`, `integrated.txt`, `abandoned.txt`, `progress.log`.
-- `src/vibey_runners/qwen/src/qwenloop/cli/app.py:103-165`, `:250-315`, `:373-474`;
+- `src/vibey/cli/qwenloop/app.py:103-165`, `:250-315`, `:373-474`;
   `application/storm.py`; `infrastructure/tools.py:21-33`, `:104-117` (the write_file shrink
   refusal that EDITING-RULES rule 2 relies on).
-- `src/vibey_tools/gh/vibey_gh/` forge adapters and merge train (`forge_*`, `merge_train.py`).
+- `src/vibey/infrastructure/gh/` forge adapters and merge train (`forge_*`, `merge_train.py`).
 - `.githooks/` and `tests/meta/test_githooks_reach_the_framework.py`.
 - `specs/ADR-two-loops.md` §3 and §10; lane `loops-submit-cli`'s spec once written.
 

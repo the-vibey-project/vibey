@@ -1,7 +1,7 @@
 ---
 id: skill-5-bioinformatics-5e53cd6565
 purpose: 5 bioinformatics
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-clinical-data-ml-and-bioinformatics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-clinical-data-ml-and-bioinformatics/SKILL.md
 requires: ["skill-4-clinical-ml-technicals-ae0529a008"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-code-cad-and-scripting-a3254bd0fb
 purpose: 4 code cad and scripting
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
 requires: ["skill-3-file-formats-and-what-each-one-loses-5c85d515ca"]
 links: []
 ---

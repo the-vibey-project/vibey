@@ -1,7 +1,7 @@
 ---
 id: skill-key-evidence-and-caveats-7c643a08ac
 purpose: key evidence and caveats
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-team-structures-82e9accd17"]
 links: []
 ---

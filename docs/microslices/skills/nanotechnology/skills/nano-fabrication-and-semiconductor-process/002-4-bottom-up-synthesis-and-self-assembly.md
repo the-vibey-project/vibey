@@ -1,7 +1,7 @@
 ---
 id: skill-4-bottom-up-synthesis-and-self-assembly-42e4a1d919
 purpose: 4 bottom up synthesis and self assembly
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-fabrication-and-semiconductor-process/SKILL.md
+source: plugins/nanotechnology/skills/nano-fabrication-and-semiconductor-process/SKILL.md
 requires: ["skill-3-top-down-fabrication-134e2643bb"]
 links: ["skill-5-semiconductor-process-4b8a6a5e49"]
 ---

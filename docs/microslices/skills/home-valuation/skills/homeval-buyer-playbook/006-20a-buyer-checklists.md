@@ -1,7 +1,7 @@
 ---
 id: skill-20a-buyer-checklists-a0bd1efc7d
 purpose: 20a buyer checklists
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-buyer-playbook/SKILL.md
 requires: ["skill-20-decision-rules-for-common-buyer-situations-162aceda78"]
 links: []
 ---

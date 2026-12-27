@@ -2,7 +2,7 @@
 feat(measure): the worker samples which local models are resident and how much memory each holds
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) measures every model's
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) measures every model's
 "resource use", and ADR-0046 §4 chooses model residency from evidence: "vibey never has two
 models loaded at once" (`specs/ADR-two-loops.md:193-214`). Nothing records what is resident or
 what it costs in memory. Ollama answers `GET /api/ps` with the loaded models

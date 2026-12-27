@@ -1,7 +1,7 @@
 ---
 id: skill-core-philosophy-4dcd0a67f5
 purpose: core philosophy
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: []
 links: ["skill-design-as-decision-making-96593e366c"]
 ---

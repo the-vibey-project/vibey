@@ -3,19 +3,29 @@ from datetime import UTC, datetime
 
 import asyncpg
 
-from vibey.application.dto import EnqueueRequest
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.worker import WorkerLoop
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.db.visual_inventory_repository import FileVisualInventoryRepository
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.job_dispatcher import JobDispatcher
+from vibey.application.engine.services.visual_inventory_handler import VisualInventoryHandler
+from vibey.application.engine.services.visual_plan_handler import VisualPlanHandler
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.file_visual_inventory_repository import (
+    FileVisualInventoryRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 
 
 class FixedClock:
@@ -41,7 +51,7 @@ async def test_scripted_visual_inventory_and_plan_run_end_to_end(
             cycle=1,
             phase=Phase.VISUAL_DESIGN,
             kind="visual.inventory",
-            idempotency_key=idempotency_key(project_id, 1, "visual.inventory", "integration"),
+            idempotency_key=Job.idempotency_key(project_id, 1, "visual.inventory", "integration"),
         )
     )
 

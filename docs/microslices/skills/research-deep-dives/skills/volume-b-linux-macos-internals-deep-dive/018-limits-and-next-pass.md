@@ -1,7 +1,7 @@
 ---
 id: skill-limits-and-next-pass-f3a2aaac25
 purpose: limits and next pass
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-16-recommended-learning-sequence-a9e4f70e4a"]
 links: []
 ---

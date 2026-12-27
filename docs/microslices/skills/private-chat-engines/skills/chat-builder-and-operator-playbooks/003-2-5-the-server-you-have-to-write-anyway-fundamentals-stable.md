@@ -1,7 +1,7 @@
 ---
 id: skill-2-5-the-server-you-have-to-write-anyway-fundamentals-stable-20c7089dc8
 purpose: 2 5 the server you have to write anyway fundamentals stable
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-2-the-cryptography-stack-as-checklists-ae51596a6c"]
 links: ["skill-3-the-metadata-budget-every-service-must-fill-this-table-5dc70bdbf5"]
 ---

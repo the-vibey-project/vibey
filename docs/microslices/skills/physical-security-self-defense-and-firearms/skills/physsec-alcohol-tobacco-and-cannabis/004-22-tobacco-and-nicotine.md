@@ -1,7 +1,7 @@
 ---
 id: skill-22-tobacco-and-nicotine-f82870ddbe
 purpose: 22 tobacco and nicotine
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
 requires: ["skill-21-alcohol-ethanol-23bca96aa5"]
 links: ["skill-23-the-self-medication-problem-all-three-substances-b7c58974f1"]
 ---

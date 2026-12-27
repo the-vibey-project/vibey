@@ -1,7 +1,7 @@
 ---
 id: skill-22-the-art-world-and-market-be239844f6
 purpose: 22 the art world and market
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
 requires: ["skill-21-how-to-actually-look-e8863990df"]
 links: []
 ---

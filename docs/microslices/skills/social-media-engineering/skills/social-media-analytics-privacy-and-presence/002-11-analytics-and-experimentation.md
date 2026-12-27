@@ -1,7 +1,7 @@
 ---
 id: skill-11-analytics-and-experimentation-a02ce4fbf8
 purpose: 11 analytics and experimentation
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
+source: plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
 requires: ["skill-10-media-handling-909f221321"]
 links: ["skill-12-privacy-and-data-ed5850248d"]
 ---

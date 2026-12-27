@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-federated-proprietary-divide-55c5339e82
 purpose: 1 the federated proprietary divide
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: ["skill-0-routing-affc1d9018"]
 links: ["skill-2-smtp-and-email-architecture-2dfbd07720"]
 ---

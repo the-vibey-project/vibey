@@ -1,7 +1,7 @@
 ---
 id: skill-8-ruminant-digestion-why-cattle-are-different-75373bd2d0
 purpose: 8 ruminant digestion why cattle are different
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-livestock-digestion-nutrition-and-species/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-livestock-digestion-nutrition-and-species/SKILL.md
 requires: []
 links: ["skill-9-livestock-nutrition-94f831323f"]
 ---

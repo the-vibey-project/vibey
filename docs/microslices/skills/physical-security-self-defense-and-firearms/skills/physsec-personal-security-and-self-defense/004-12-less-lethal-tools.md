@@ -1,7 +1,7 @@
 ---
 id: skill-12-less-lethal-tools-0a13f90f6f
 purpose: 12 less lethal tools
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-personal-security-and-self-defense/SKILL.md
 requires: ["skill-11-what-the-evidence-says-about-training-ed0489a964"]
 links: ["skill-13-medical-self-defense-stop-the-bleed-2e051723ef"]
 ---

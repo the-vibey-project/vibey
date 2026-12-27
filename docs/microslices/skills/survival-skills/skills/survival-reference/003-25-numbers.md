@@ -1,7 +1,7 @@
 ---
 id: skill-25-numbers-482414a304
 purpose: 25 numbers
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-reference/SKILL.md
+source: plugins/survival-skills/skills/survival-reference/SKILL.md
 requires: ["skill-24-misconceptions-5f0dc5346e"]
 links: ["skill-26-sources-6c6eed0a71"]
 ---

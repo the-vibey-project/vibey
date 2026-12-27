@@ -4,16 +4,16 @@ feat(gh): the billing reader measures the local lane in generation-seconds besid
 ## Why
 Issue #134, "Proposed child issues" 7, and Scope 3: cost in both lanes (rewrite
 `issue-audit/updates/134.md`). This is lane 2 of 4 of `roadmap-134-cost-integral`. Sub-doctrines:
-- 8.a (`src/vibey_tools/gh/docs/doctrines.md:99-118`): the local lane's cost is real.
+- 8.a (`docs/governance/doctrines.md:99-118`): the local lane's cost is real.
 - 10.f (`:419`): a lane nobody timed stays `unknown`, never zero.
-- vibey-gh stays stdlib-only (`src/vibey_tools/gh/pyproject.toml:30`, `dependencies = []`).
+- vibey-gh stays stdlib-only (`pyproject.toml:30`, `dependencies = []`).
 
 The package that reads the billing ledger owns the arithmetic. That is vibey-gh's
-`BillingLedgerReader` (`src/vibey_tools/gh/vibey_gh/estimate_ledger.py:51-156`). Today it sums
+`BillingLedgerReader` (`src/vibey/infrastructure/gh/estimate_ledger.py:51-156`). Today it sums
 dollars (`:102-111`) and nothing of the local lane. After `roadmap-134-cost-integral-p1`, each
 `TurnCompleted` record in the billing ledger keeps `model_ms` and, when llama-server reported
 them, `server_timings` with `prompt_ms` and `predicted_ms` (qwenloop
-`src/vibey_runners/qwen/src/qwenloop/application/runner.py:323-335`).
+`src/vibey/application/qwenloop/runner.py:323-335`).
 
 Generation-seconds is defined here as the server's own compute for a turn:
 `(prompt_ms + predicted_ms) / 1000`. The other clocks are not used, because each would
@@ -22,7 +22,7 @@ measure something else:
 - `model_ms` stops at the model's first answer chunk.
 
 Ollama's OpenAI-compatible endpoint returns no `timings`
-(`src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:237-250` reads llama-server's
+(`src/vibey/infrastructure/qwenloop/inference.py:237-250` reads llama-server's
 only). So a local turn without them is counted and reported as untimed, never guessed.
 
 A local turn is any `TurnCompleted` carrying `model_ms` or `server_timings`. Only a local
@@ -68,16 +68,16 @@ so the forecast also plans and grades the new dimension, with no special case.
    today, and no exchange rate joins the two lanes.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/delivery_estimate.py` (764 lines: `edit_file` only),
-  `src/vibey_tools/gh/vibey_gh/interfaces/delivery_estimate_interface.py`,
-  `src/vibey_tools/gh/vibey_gh/estimate_ledger.py`.
-- `src/vibey_tools/gh/test/test_delivery_estimate.py`, three targeted edits, each
+- `src/vibey/infrastructure/gh/delivery_estimate.py` (764 lines: `edit_file` only),
+  `src/vibey/infrastructure/gh/interfaces/delivery_estimate_interface.py`,
+  `src/vibey/infrastructure/gh/estimate_ledger.py`.
+- `tests/infrastructure/gh/test_delivery_estimate.py`, three targeted edits, each
   keeping every line not named:
   - `:202-214`: add `"generation_seconds": 0,` after `"artifacts_produced": 0,`.
   - `:250-262`: add `"generation_seconds",` after `"artifacts_produced",`.
   - `_full_usage` (`:57-69`): add `generation_seconds=30.0,` after `artifacts_produced=1,`.
-- Append the new tests to `src/vibey_tools/gh/test/test_estimate_ledger.py` and
-  `src/vibey_tools/gh/test/test_delivery_estimate.py`. Do not rewrite either.
+- Append the new tests to `tests/infrastructure/gh/test_estimate_ledger.py` and
+  `tests/infrastructure/gh/test_delivery_estimate.py`. Do not rewrite either.
 - No fake is needed. The reader is a class contract, and the tenant registry covers
   `*Transport`, `*Runner`, `*Opener` and `*Sampler` only (lane `fakes-tenant-gh-1`).
 
@@ -93,7 +93,7 @@ so the forecast also plans and grades the new dimension, with no special case.
       passes at its 100% branch floor.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_estimate_ledger.py`. Records are written with
+Append to `tests/infrastructure/gh/test_estimate_ledger.py`. Records are written with
 `json.dumps` in the shard shape of the existing test (`:39-97`): a `{"shard": {...}}` header,
 then `{"kind", "produced_at", "payload"}` lines.
 - `test_generation_seconds_sum_the_server_timings_of_local_turns`: the first acceptance criterion.
@@ -108,7 +108,7 @@ then `{"kind", "produced_at", "payload"}` lines.
 
   Each is one `TurnCompleted`. `generation_seconds is None`, and there is one problem naming `1 of 1`.
 
-Append to `src/vibey_tools/gh/test/test_delivery_estimate.py` (it has the `_history` helper,
+Append to `tests/infrastructure/gh/test_delivery_estimate.py` (it has the `_history` helper,
 `:72-`, whose default is 4 remaining and 18 completed units):
 - `test_the_forecast_plans_generation_seconds_as_a_fraction`:
   `DeliveryEstimator().calculate(_history(), BillingUsage(generation_seconds=3.0), state=StateVector.unknown(), recorded_at="now", source_fingerprint="gen")`.
@@ -117,12 +117,12 @@ Append to `src/vibey_tools/gh/test/test_delivery_estimate.py` (it has the `_hist
   (`delivery_estimate.py:581-582`).
 
 ## Checks the lane must run (all must pass)
-The focused runs pass `--no-cov`: the tenant's `addopts` (`src/vibey_tools/gh/pyproject.toml:66-71`)
+The focused runs pass `--no-cov`: the tenant's `addopts` (`pyproject.toml:66-71`)
 enforce `--cov-fail-under=100`, which only the whole suite can meet.
 
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_estimate_ledger.py test/test_delivery_estimate.py test/test_delivery_cli.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_estimate_ledger.py test/test_delivery_estimate.py test/test_delivery_cli.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

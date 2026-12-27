@@ -1,7 +1,7 @@
 ---
 id: skill-4-spatial-indexing-1504c38831
 purpose: 4 spatial indexing
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-indexing-databases-tiling-and-rendering/SKILL.md
+source: plugins/geospatial-software/skills/gis-indexing-databases-tiling-and-rendering/SKILL.md
 requires: []
 links: ["skill-5-spatial-databases-36767c2936"]
 ---

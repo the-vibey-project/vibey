@@ -1,7 +1,7 @@
 ---
 id: skill-4-systemd-d8c2c67378
 purpose: 4 systemd
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-systemd-storage-and-networking/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-systemd-storage-and-networking/SKILL.md
 requires: []
 links: ["skill-5-storage-94c4fefc3f"]
 ---

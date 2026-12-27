@@ -1,7 +1,7 @@
 ---
 id: skill-10-issues-and-projects-502e136fab
 purpose: 10 issues and projects
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-9-security-products-1dad34cbc8"]
 links: ["skill-11-api-apps-and-webhooks-c066003226"]
 ---

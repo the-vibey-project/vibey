@@ -1,7 +1,7 @@
 ---
 id: skill-comparison-bitbucket-vs-github-actions-vs-azure-devops-f249455729
 purpose: comparison bitbucket vs github actions vs azure devops
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-pricing-may-2026-atlassian-list-c3a16ac651"]
 links: ["skill-known-limitations-and-gotchas-eea0d53e7f"]
 ---

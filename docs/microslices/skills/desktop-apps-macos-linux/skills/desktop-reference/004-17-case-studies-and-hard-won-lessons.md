@@ -1,7 +1,7 @@
 ---
 id: skill-17-case-studies-and-hard-won-lessons-dd96ff483b
 purpose: 17 case studies and hard won lessons
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
 requires: ["skill-16-the-canon-authorities-and-references-b20202174b"]
 links: ["skill-18-currency-snapshot-verified-august-2026-d7566cf238"]
 ---

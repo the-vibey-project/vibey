@@ -1,7 +1,7 @@
 ---
 id: skill-common-failure-modes-1db2f5ed52
 purpose: common failure modes
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-application-to-white-papers-and-thought-leadership-1ae928b26f"]
 links: ["skill-academic-critiques-what-to-hold-lightly-341e002131"]
 ---

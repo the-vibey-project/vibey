@@ -1,7 +1,7 @@
 ---
 id: skill-30-sources-aba43ab692
 purpose: 30 sources
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
 requires: ["skill-29-numbers-and-concepts-9e2a68ef66"]
 links: ["skill-31-quick-reference-38a6d632ea"]
 ---

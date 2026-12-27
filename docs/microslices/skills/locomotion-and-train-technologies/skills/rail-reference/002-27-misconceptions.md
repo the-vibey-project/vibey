@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-d8bb2bb6a5
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
 requires: ["skill-26-what-s-live-verified-august-2026-a2d9d5d92a"]
 links: ["skill-28-numbers-e2aabf5eca"]
 ---

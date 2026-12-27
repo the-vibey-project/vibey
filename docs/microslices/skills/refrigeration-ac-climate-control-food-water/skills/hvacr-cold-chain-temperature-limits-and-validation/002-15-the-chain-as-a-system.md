@@ -1,7 +1,7 @@
 ---
 id: skill-15-the-chain-as-a-system-f3ef28dcee
 purpose: 15 the chain as a system
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
 requires: ["skill-14-why-food-spoils-7da36d7273"]
 links: ["skill-16-temperature-limits-ff045be24b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-17-intellectual-property-9d2b850195
 purpose: 17 intellectual property
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: ["skill-16-contracts-da2c946919"]
 links: ["skill-18-employment-d1a64c1076"]
 ---

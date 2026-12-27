@@ -1,7 +1,7 @@
 ---
 id: skill-19-regimes-and-transitions-12e76db511
 purpose: 19 regimes and transitions
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
 requires: []
 links: ["skill-20-state-capacity-a29216e6b9"]
 ---

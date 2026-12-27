@@ -1,7 +1,7 @@
 ---
 id: skill-8-tolerances-and-fits-4f36ab2e4d
 purpose: 8 tolerances and fits
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-design-tolerances-and-materials/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-design-tolerances-and-materials/SKILL.md
 requires: ["skill-7-design-for-additive-manufacturing-2a4a5d36f5"]
 links: ["skill-9-materials-0fe7c7259c"]
 ---

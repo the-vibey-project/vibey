@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-399a294531
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-reference/SKILL.md
+source: plugins/flight-software/skills/flightsw-reference/SKILL.md
 requires: ["skill-18-books-and-standards-a3163010e8"]
 links: ["skill-20-method-bd9500d451"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-metal-finishing-676619ae72
 purpose: 23 metal finishing
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: ["skill-22-heat-treatment-0304715c68"]
 links: ["skill-24-fasteners-and-fits-ea2f989ff8"]
 ---

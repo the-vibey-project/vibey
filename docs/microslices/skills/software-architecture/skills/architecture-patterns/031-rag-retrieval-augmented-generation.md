@@ -1,7 +1,7 @@
 ---
 id: skill-rag-retrieval-augmented-generation-1f95ecf8dd
 purpose: rag retrieval augmented generation
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-cdc-change-data-capture-3405ab4c9e"]
 links: ["skill-apim-ai-gateway-front-all-llm-traffic-from-day-one-fef2d50c99"]
 ---

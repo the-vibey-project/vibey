@@ -1,7 +1,7 @@
 ---
 id: skill-architecture-advice-process-6c5ac4a74a
 purpose: architecture advice process
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-design-documents-and-rfcs-89d3b74c55"]
 links: ["skill-fitness-functions-and-automated-governance-e5fe64ec6f"]
 ---

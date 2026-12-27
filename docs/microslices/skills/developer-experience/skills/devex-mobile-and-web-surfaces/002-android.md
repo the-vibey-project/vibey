@@ -1,7 +1,7 @@
 ---
 id: skill-android-52462dbf9d
 purpose: android
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-mobile-and-web-surfaces/SKILL.md
+source: plugins/developer-experience/skills/devex-mobile-and-web-surfaces/SKILL.md
 requires: ["skill-ios-0effb8cd0f"]
 links: ["skill-web-and-pwa-and-the-cross-platform-trade-off-052eea5de2"]
 ---

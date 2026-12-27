@@ -1,7 +1,7 @@
 ---
 id: skill-5-developing-on-paypal-9cdc0ec28b
 purpose: 5 developing on paypal
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-paypal/SKILL.md
+source: plugins/money-on-the-internet/skills/money-paypal/SKILL.md
 requires: ["skill-4-the-crypto-layer-pyusd-and-the-2026-strategy-versioned-8327f03de7"]
 links: ["skill-6-paypal-vs-stripe-vs-both-f754404bf4"]
 ---

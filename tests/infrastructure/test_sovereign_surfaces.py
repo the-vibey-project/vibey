@@ -4,98 +4,136 @@ adapters, config parsing, and build_app wiring."""
 
 from __future__ import annotations
 
+import io
 import json
 import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
+from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from vibey.application.interfaces import (
-    BlobPort,
-    BusPort,
-    CachePort,
-    ConfigStorePort,
-    DocsPort,
-    EmailPort,
-    FilesPort,
-    IssueTrackerPort,
-    MessagingPort,
-    QueueReaperInterface,
-    SecretsPort,
-    SiemPort,
-    SmsPort,
+from tests.fakes.app import InMemoryApp, InMemoryResourcesFactory
+from tests.fakes.build_pool import VersionOnlyPool
+from tests.fakes.http import InMemoryHttpServer
+from tests.fakes.smtp import InMemorySmtpServer
+from tests.fakes.sockets import InMemoryRedis
+from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.config_store_port_interface import (
+    ConfigStorePortInterface,
 )
-from vibey.bootstrap import build_app
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS, ConfigError, parse_config
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.blob.in_memory import InMemoryBlob
-from vibey.infrastructure.blob.interfaces.garage_interface import GarageBlobAdapterInterface
-from vibey.infrastructure.blob.interfaces.in_memory_interface import InMemoryBlobInterface
-from vibey.infrastructure.bus.dispatch import BusDispatchAdapter
-from vibey.infrastructure.bus.in_memory import InMemoryBus
-from vibey.infrastructure.bus.interfaces.in_memory_interface import InMemoryBusInterface
-from vibey.infrastructure.bus.interfaces.rabbitmq_interface import RabbitMqBusAdapterInterface
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.cache.in_memory import InMemoryCache
-from vibey.infrastructure.cache.interfaces.in_memory_interface import InMemoryCacheInterface
-from vibey.infrastructure.cache.interfaces.redis_interface import RedisCacheAdapterInterface
-from vibey.infrastructure.cache.redis import RedisCacheAdapter
-from vibey.infrastructure.config_store.in_memory import InMemoryConfigStore
-from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
-from vibey.infrastructure.config_store.interfaces.in_memory_interface import (
-    InMemoryConfigStoreInterface,
+from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
+from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
+    IssueTrackerPortInterface,
 )
-from vibey.infrastructure.config_store.interfaces.infisical_interface import (
-    InfisicalConfigStoreAdapterInterface,
+from vibey.application.engine.services.interfaces.messaging_port_interface import (
+    MessagingPortInterface,
 )
-from vibey.infrastructure.db.ledger_guard import LedgerGuardStatus
-from vibey.infrastructure.docs.bookstack import BookStackDocsAdapter
-from vibey.infrastructure.docs.in_memory import InMemoryDocs
-from vibey.infrastructure.docs.interfaces.bookstack_interface import (
+from vibey.application.engine.services.interfaces.queue_reaper_interface import QueueReaperInterface
+from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
+from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
+from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
+from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
+from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
+from vibey.infrastructure.engine.services.bus_dispatch_adapter import BusDispatchAdapter
+from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
+from vibey.infrastructure.engine.services.garage_blob_adapter import GarageBlobAdapter
+from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
+from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
+from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
+from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_files import InMemoryFiles
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecrets
+from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
+from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
+from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
+from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
+    InfisicalConfigStoreAdapter,
+)
+from vibey.infrastructure.engine.services.interfaces.book_stack_docs_adapter_interface import (
     BookStackDocsAdapterInterface,
 )
-from vibey.infrastructure.docs.interfaces.in_memory_interface import InMemoryDocsInterface
-from vibey.infrastructure.email.forward_email import ForwardEmailAdapter
-from vibey.infrastructure.email.in_memory import InMemoryEmail
-from vibey.infrastructure.email.interfaces.forward_email_interface import (
+from vibey.infrastructure.engine.services.interfaces.forward_email_adapter_interface import (
     ForwardEmailAdapterInterface,
 )
-from vibey.infrastructure.email.interfaces.in_memory_interface import InMemoryEmailInterface
-from vibey.infrastructure.files.in_memory import InMemoryFiles
-from vibey.infrastructure.files.interfaces.in_memory_interface import InMemoryFilesInterface
-from vibey.infrastructure.files.interfaces.nextcloud_interface import (
-    NextcloudFilesAdapterInterface,
+from vibey.infrastructure.engine.services.interfaces.garage_blob_adapter_interface import (
+    GarageBlobAdapterInterface,
 )
-from vibey.infrastructure.files.nextcloud import NextcloudFilesAdapter
-from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
-from vibey.infrastructure.messaging.interfaces.in_memory_interface import (
+from vibey.infrastructure.engine.services.interfaces.in_memory_blob_interface import (
+    InMemoryBlobInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_config_store_interface import (
+    InMemoryConfigStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_docs_interface import (
+    InMemoryDocsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_email_interface import (
+    InMemoryEmailInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_files_interface import (
+    InMemoryFilesInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_messaging_interface import (
     InMemoryMessagingInterface,
 )
-from vibey.infrastructure.messaging.interfaces.matrix_interface import (
+from vibey.infrastructure.engine.services.interfaces.in_memory_secrets_interface import (
+    InMemorySecretsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_siem_interface import (
+    InMemorySiemInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_sms_interface import (
+    InMemorySmsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_tracker_interface import (
+    InMemoryTrackerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.infisical_config_store_adapter_interface import (
+    InfisicalConfigStoreAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.kannel_sms_adapter_interface import (
+    KannelSmsAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.matrix_messaging_adapter_interface import (
     MatrixMessagingAdapterInterface,
 )
-from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.secrets.in_memory import InMemorySecrets
-from vibey.infrastructure.secrets.interfaces.in_memory_interface import InMemorySecretsInterface
-from vibey.infrastructure.secrets.interfaces.openbao_interface import (
+from vibey.infrastructure.engine.services.interfaces.nextcloud_files_adapter_interface import (
+    NextcloudFilesAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.open_bao_secrets_adapter_interface import (
     OpenBaoSecretsAdapterInterface,
 )
-from vibey.infrastructure.secrets.openbao import OpenBaoSecretsAdapter
-from vibey.infrastructure.siem.in_memory import InMemorySiem
-from vibey.infrastructure.siem.interfaces.in_memory_interface import InMemorySiemInterface
-from vibey.infrastructure.siem.interfaces.wazuh_interface import WazuhSiemAdapterInterface
-from vibey.infrastructure.siem.wazuh import WazuhSiemAdapter
-from vibey.infrastructure.sms.in_memory import InMemorySms
-from vibey.infrastructure.sms.interfaces.in_memory_interface import InMemorySmsInterface
-from vibey.infrastructure.sms.interfaces.kannel_interface import KannelSmsAdapterInterface
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
-from vibey.infrastructure.tracker.in_memory import InMemoryTracker
-from vibey.infrastructure.tracker.interfaces.in_memory_interface import InMemoryTrackerInterface
-from vibey.infrastructure.tracker.interfaces.plane_interface import PlaneTrackerAdapterInterface
-from vibey.infrastructure.tracker.plane import PlaneTrackerAdapter
+from vibey.infrastructure.engine.services.interfaces.plane_tracker_adapter_interface import (
+    PlaneTrackerAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.rabbit_mq_bus_adapter_interface import (
+    RabbitMqBusAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.redis_cache_adapter_interface import (
+    RedisCacheAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.wazuh_siem_adapter_interface import (
+    WazuhSiemAdapterInterface,
+)
+from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
+from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
+from vibey.infrastructure.engine.services.nextcloud_files_adapter import NextcloudFilesAdapter
+from vibey.infrastructure.engine.services.open_bao_secrets_adapter import OpenBaoSecretsAdapter
+from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
+from vibey.infrastructure.engine.services.redis_cache_adapter import RedisCacheAdapter
+from vibey.infrastructure.engine.services.wazuh_siem_adapter import WazuhSiemAdapter
 
 # ----------------------------------------------------
 # 1. In-memory defaults satisfy their Ports
@@ -104,7 +142,7 @@ from vibey.infrastructure.tracker.plane import PlaneTrackerAdapter
 
 @pytest.mark.asyncio
 async def test_in_memory_docs_satisfies_port() -> None:
-    docs: DocsPort = InMemoryDocs()
+    docs: DocsPortInterface = InMemoryDocs()
     assert isinstance(docs, InMemoryDocsInterface)
     page_id = await docs.create_page("Title", "<p>hello</p>")
     assert page_id == "1"
@@ -121,7 +159,7 @@ async def test_in_memory_docs_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_secrets_satisfies_port() -> None:
-    secrets: SecretsPort = InMemorySecrets()
+    secrets: SecretsPortInterface = InMemorySecrets()
     assert isinstance(secrets, InMemorySecretsInterface)
     with pytest.raises(KeyError):
         await secrets.get_secret("absent")
@@ -131,7 +169,7 @@ async def test_in_memory_secrets_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_files_satisfies_port() -> None:
-    files: FilesPort = InMemoryFiles()
+    files: FilesPortInterface = InMemoryFiles()
     assert isinstance(files, InMemoryFilesInterface)
     locator = await files.upload_file("reports/a.bin", b"payload")
     assert locator == "memory://reports/a.bin"
@@ -142,7 +180,7 @@ async def test_in_memory_files_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_email_satisfies_port() -> None:
-    email: EmailPort = InMemoryEmail()
+    email: EmailPortInterface = InMemoryEmail()
     assert isinstance(email, InMemoryEmailInterface)
     await email.send_email("ops@example.com", "Deploy", "done")
     assert email.sent == [  # type: ignore[attr-defined]
@@ -152,7 +190,7 @@ async def test_in_memory_email_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_sms_satisfies_port() -> None:
-    sms: SmsPort = InMemorySms()
+    sms: SmsPortInterface = InMemorySms()
     assert isinstance(sms, InMemorySmsInterface)
     await sms.send_sms("+15551234567", "build green")
     assert sms.sent_sms == [  # type: ignore[attr-defined]
@@ -162,7 +200,7 @@ async def test_in_memory_sms_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_messaging_satisfies_port() -> None:
-    messaging: MessagingPort = InMemoryMessaging()
+    messaging: MessagingPortInterface = InMemoryMessaging()
     assert isinstance(messaging, InMemoryMessagingInterface)
     await messaging.send_message("!room:example.com", "ship it")
     assert messaging.sent == [  # type: ignore[attr-defined]
@@ -172,7 +210,7 @@ async def test_in_memory_messaging_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_tracker_satisfies_port() -> None:
-    tracker: IssueTrackerPort = InMemoryTracker()
+    tracker: IssueTrackerPortInterface = InMemoryTracker()
     assert isinstance(tracker, InMemoryTrackerInterface)
     ticket_id = await tracker.create_ticket("Broken build", "CI is red")
     assert ticket_id == "TICKET-1"
@@ -183,7 +221,7 @@ async def test_in_memory_tracker_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_config_store_satisfies_port() -> None:
-    store: ConfigStorePort = InMemoryConfigStore()
+    store: ConfigStorePortInterface = InMemoryConfigStore()
     assert isinstance(store, InMemoryConfigStoreInterface)
     with pytest.raises(KeyError):
         await store.get_config("missing")
@@ -196,143 +234,102 @@ async def test_in_memory_config_store_satisfies_port() -> None:
 # ----------------------------------------------------
 
 
-def _mock_response(payload: bytes = b"{}", status: int = 200) -> MagicMock:
-    resp = MagicMock()
-    resp.__enter__.return_value.read.return_value = payload
-    resp.__enter__.return_value.status = status
-    return resp
+class _UnreadableError(urllib.error.HTTPError):
+    def read(self, *_: Any) -> bytes:
+        raise OSError("cannot read")
 
 
-def _raising_opener(error: BaseException) -> MagicMock:
-    opener = MagicMock(side_effect=error)
-    return opener
+def _unreadable_error(request: urllib.request.Request, /, *, timeout: float | None = None) -> Any:
+    raise _UnreadableError(request.full_url, 500, "boom", {}, None)  # type: ignore[arg-type]
+
+
+DOCS = "http://bookstack"
+VAULT = "http://vault"
+CLOUD = "http://cloud"
+DAV = f"{CLOUD}/remote.php/dav/files/u"
+SMS = "http://sms.local"
+MATRIX = "http://matrix"
+ROOM = f"{MATRIX}/_matrix/client/v3/rooms/!room:example.org/send/m.room.message/vibey-"
+PLANE = "http://plane"
+ITEMS = f"{PLANE}/api/v1/workspaces/my-team/projects/pid/work-items/"
+CONFIG = "http://infisical"
 
 
 @pytest.mark.asyncio
 async def test_bookstack_adapter_roundtrip() -> None:
-    opener = MagicMock(return_value=_mock_response(b'{"id": "42"}'))
+    server = InMemoryHttpServer()
+    server.route("POST", f"{DOCS}/api/pages", body={"id": "42"})
+    server.route("PUT", f"{DOCS}/api/pages/42")
     adapter = BookStackDocsAdapter(
-        url="http://bookstack", token_id="tid", token_secret="tsec", book_id=7, opener=opener
+        url=DOCS, token_id="tid", token_secret="tsec", book_id=7, opener=server
     )
     assert isinstance(adapter, BookStackDocsAdapterInterface)
-    page_id = await adapter.create_page("Runbook", "<h1>hi</h1>")
-    assert page_id == "42"
-    sent = opener.call_args[0][0]
-    assert sent.get_method() == "POST"
-    assert sent.get_header("Authorization") == "Token tid:tsec"
+    assert await adapter.create_page("Runbook", "<h1>hi</h1>") == "42"
+    await adapter.update_page("42", "<h1>next</h1>")
+    assert [r.headers["authorization"] for r in server.requests] == ["Token tid:tsec"] * 2
     # BookStack's page API takes `name` + `html`, not `title`/`content`.
-    body = json.loads(sent.data.decode("utf-8"))
-    assert body == {"book_id": 7, "name": "Runbook", "html": "<h1>hi</h1>"}
-
-    update_opener = MagicMock(return_value=_mock_response())
-    adapter2 = BookStackDocsAdapter(
-        url="http://bookstack", token_id="tid", token_secret="tsec", opener=update_opener
-    )
-    await adapter2.update_page("42", "<h1>next</h1>")
-    sent = update_opener.call_args[0][0]
-    assert sent.get_method() == "PUT"
-    assert sent.get_header("Authorization") == "Token tid:tsec"
-    assert sent.full_url == "http://bookstack/api/pages/42"
-    assert json.loads(sent.data.decode("utf-8")) == {"html": "<h1>next</h1>"}
+    assert server.json(0) == {"book_id": 7, "name": "Runbook", "html": "<h1>hi</h1>"}
+    assert server.json(1) == {"html": "<h1>next</h1>"}
 
 
 @pytest.mark.asyncio
 async def test_bookstack_adapter_http_error_becomes_runtime_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = BookStackDocsAdapter(
-        url="http://bookstack", token_id="a", token_secret="b", opener=_raising_opener(err)
-    )
-    with pytest.raises(RuntimeError):
-        await adapter.create_page("t", "c")
+    server = InMemoryHttpServer()
+    server.route("POST", f"{DOCS}/api/pages", status=500)
+    with pytest.raises(RuntimeError, match="500"):
+        await BookStackDocsAdapter(
+            url=DOCS, token_id="tid", token_secret="tsec", opener=server
+        ).create_page("t", "c")
 
 
 @pytest.mark.asyncio
 async def test_openbao_adapter_roundtrip() -> None:
-    adapter = OpenBaoSecretsAdapter(
-        url="http://vault",
-        token="tok",
-        opener=MagicMock(return_value=_mock_response(b'{"data": {"data": {"value": "p"}}}')),
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{VAULT}/v1/secret/data/db", body={"data": {"data": {"value": "p"}}})
+    server.route("GET", f"{VAULT}/v1/secret/data/nope", status=404)
+    server.route("GET", f"{VAULT}/v1/secret/data/denied", status=403)
+    server.route("GET", f"{VAULT}/v1/secret/data/shapeless", body={"data": {}})
+    server.route("PUT", f"{VAULT}/v1/secret/data/db")
+    adapter = OpenBaoSecretsAdapter(url=VAULT, token="tok", opener=server)
     assert isinstance(adapter, OpenBaoSecretsAdapterInterface)
     assert await adapter.get_secret("db") == "p"
-    sent = adapter._opener.call_args[0][0]
-    # urllib capitalizes header lookup keys: X-Vault-Token reads back lowercase-t.
-    assert sent.get_header("X-vault-token") == "tok"
-
-    missing = urllib.error.HTTPError("http://x", 404, "nope", {}, None)
-    adapter_404 = OpenBaoSecretsAdapter(
-        url="http://vault", token="tok", opener=_raising_opener(missing)
-    )
+    await adapter.set_secret("db", "p")
+    assert [r.headers["x-vault-token"] for r in server.requests] == ["tok", "tok"]
+    assert server.json(1) == {"data": {"value": "p"}}
     with pytest.raises(KeyError):
-        await adapter_404.get_secret("nope")
-
-    forbidden = urllib.error.HTTPError("http://x", 403, "denied", {}, None)
-    adapter_403 = OpenBaoSecretsAdapter(
-        url="http://vault", token="tok", opener=_raising_opener(forbidden)
-    )
-    with pytest.raises(RuntimeError):
-        await adapter_403.get_secret("nope")
-
-    set_opener = MagicMock(return_value=_mock_response())
-    adapter_set = OpenBaoSecretsAdapter(url="http://vault", token="tok", opener=set_opener)
-    await adapter_set.set_secret("db", "p")
-    sent = set_opener.call_args[0][0]
-    assert sent.get_method() == "PUT"
-    assert json.loads(sent.data.decode("utf-8")) == {"data": {"value": "p"}}
-
-    set_err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter_set_err = OpenBaoSecretsAdapter(
-        url="http://vault", token="tok", opener=_raising_opener(set_err)
-    )
-    with pytest.raises(RuntimeError):
-        await adapter_set_err.set_secret("db", "p")
-
-    shapeless = MagicMock(return_value=_mock_response(b'{"data": {}}'))
-    adapter_shapeless = OpenBaoSecretsAdapter(url="http://vault", token="tok", opener=shapeless)
-    with pytest.raises(RuntimeError):
-        await adapter_shapeless.get_secret("db")
+        await adapter.get_secret("nope")
+    for key in ("denied", "shapeless"):
+        with pytest.raises(RuntimeError):
+            await adapter.get_secret(key)
 
 
 @pytest.mark.asyncio
 async def test_nextcloud_adapter_roundtrip() -> None:
-    upload_opener = MagicMock(return_value=_mock_response())
-    adapter = NextcloudFilesAdapter(
-        url="http://cloud", user="u", password="p", opener=upload_opener
-    )
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{DAV}/docs/a.txt")
+    server.route("GET", f"{DAV}/docs/a.txt", body=b"bytes")
+    server.route("GET", f"{DAV}/gone.txt", status=404)
+    server.route("GET", f"{DAV}/boom.txt", status=500)
+    server.route("PUT", f"{DAV}/boom.txt", status=500)
+    adapter = NextcloudFilesAdapter(url=CLOUD, user="u", password="p", opener=server)
     assert isinstance(adapter, NextcloudFilesAdapterInterface)
-    locator = await adapter.upload_file("docs/a.txt", b"hi")
-    assert locator.startswith("http://cloud/remote.php/dav/files/u/")
-
-    download_opener = MagicMock(return_value=_mock_response(b"bytes"))
-    adapter2 = NextcloudFilesAdapter(
-        url="http://cloud", user="u", password="p", opener=download_opener
-    )
-    assert await adapter2.download_file("docs/a.txt") == b"bytes"
-
-    missing = urllib.error.HTTPError("http://x", 404, "nope", {}, None)
-    adapter_404 = NextcloudFilesAdapter(
-        url="http://cloud", user="u", password="p", opener=_raising_opener(missing)
-    )
+    assert await adapter.upload_file("docs/a.txt", b"hi") == f"{DAV}/docs/a.txt"
+    assert await adapter.download_file("docs/a.txt") == b"bytes"
+    assert [r.headers["authorization"] for r in server.requests] == ["Basic dTpw"] * 2
+    assert server.requests[0].body == b"hi"
     with pytest.raises(FileNotFoundError):
-        await adapter_404.download_file("gone.txt")
-
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter_500 = NextcloudFilesAdapter(
-        url="http://cloud", user="u", password="p", opener=_raising_opener(err)
-    )
+        await adapter.download_file("gone.txt")
     with pytest.raises(RuntimeError):
-        await adapter_500.download_file("boom.txt")
-
-    adapter_500_up = NextcloudFilesAdapter(
-        url="http://cloud", user="u", password="p", opener=_raising_opener(err)
-    )
+        await adapter.download_file("boom.txt")
     with pytest.raises(RuntimeError):
-        await adapter_500_up.upload_file("boom.txt", b"x")
+        await adapter.upload_file("boom.txt", b"x")
 
 
 @pytest.mark.asyncio
 async def test_forward_email_adapter_sends_via_smtp() -> None:
+    relay = InMemorySmtpServer(accounts={"u": "pw"})
     adapter = ForwardEmailAdapter(
+        connector=relay,
         smtp_host="smtp.example.com",
         smtp_port=587,
         username="u",
@@ -340,176 +337,91 @@ async def test_forward_email_adapter_sends_via_smtp() -> None:
         from_email="vibey@example.com",
     )
     assert isinstance(adapter, ForwardEmailAdapterInterface)
-    mock_smtp = MagicMock()
-    mock_smtp.__enter__.return_value = mock_smtp
-    with patch("smtplib.SMTP", return_value=mock_smtp):
-        await adapter.send_email("to@example.com", "Subj", "Body")
-    mock_smtp.starttls.assert_called_once()
-    mock_smtp.login.assert_called_once_with("u", "pw")
-    mock_smtp.send_message.assert_called_once()
-
-    plain = ForwardEmailAdapter(smtp_host="smtp", smtp_port=25)
-    mock_plain = MagicMock()
-    mock_plain.__enter__.return_value = mock_plain
-    with patch("smtplib.SMTP", return_value=mock_plain):
-        await plain.send_email("to@example.com", "s", "b")
-    mock_plain.starttls.assert_not_called()
-    mock_plain.login.assert_not_called()
+    await adapter.send_email("to@example.com", "Subj", "Body")
+    assert relay.commands == ["ehlo", "starttls", "ehlo", "login:u", "send"]
+    assert [m["Subject"] for m in relay.mailbox("to@example.com")] == ["Subj"]
 
 
 @pytest.mark.asyncio
 async def test_kannel_adapter_sends_via_sendsms_api() -> None:
-    # NOTE: the adapter binds its opener default at import, so these tests
-    # hand one in instead of patching urllib (same as the Ollama client).
-    adapter = KannelSmsAdapter(
-        url="http://sms.local",
-        username="vibey",
-        password="pw",
-        opener=MagicMock(return_value=_mock_response(b"0: Accepted")),
-    )
+    server = InMemoryHttpServer()
+    server.route_prefix("GET", f"{SMS}/cgi-bin/sendsms?", body=b"0: Accepted")
+    adapter = KannelSmsAdapter(url=SMS, username="vibey", password="pw", opener=server)
     assert isinstance(adapter, KannelSmsAdapterInterface)
     await adapter.send_sms("+10000000000", "ping")
-    sent = adapter._opener.call_args[0][0]
-    assert sent.get_method() == "GET"
-    assert sent.full_url.startswith("http://sms.local/cgi-bin/sendsms?")
-    query = urllib.parse.parse_qs(urllib.parse.urlsplit(sent.full_url).query)
-    assert query == {
+    await KannelSmsAdapter(
+        url=SMS, username="u", password="p", sender="alerts", opener=server
+    ).send_sms("+10000000000", "ping")
+    first, second = (
+        urllib.parse.parse_qs(urllib.parse.urlsplit(r.url).query) for r in server.requests
+    )
+    assert first == {
         "username": ["vibey"],
         "password": ["pw"],
         "from": ["vibey"],
         "to": ["+10000000000"],
         "text": ["ping"],
     }
+    assert second["from"] == ["alerts"]
 
-    custom = KannelSmsAdapter(
-        url="http://sms.local",
-        username="u",
-        password="p",
-        sender="alerts",
-        opener=MagicMock(return_value=_mock_response(b"0: Accepted")),
-    )
-    await custom.send_sms("+10000000000", "ping")
-    query = urllib.parse.parse_qs(
-        urllib.parse.urlsplit(custom._opener.call_args[0][0].full_url).query
-    )
-    assert query["from"] == ["alerts"]
-
-    rejected = KannelSmsAdapter(
-        url="http://sms.local",
-        username="u",
-        password="p",
-        opener=MagicMock(return_value=_mock_response(b"3: Failed")),
-    )
-    with pytest.raises(RuntimeError, match="rejected"):
-        await rejected.send_sms("+10000000000", "ping")
-
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    broken = KannelSmsAdapter(
-        url="http://sms.local", username="u", password="p", opener=_raising_opener(err)
-    )
-    with pytest.raises(RuntimeError):
-        await broken.send_sms("+10000000000", "ping")
+    for status, body, message in ((200, b"3: Failed", "rejected"), (500, b"", "HTTP 500")):
+        server = InMemoryHttpServer()
+        server.route_prefix("GET", f"{SMS}/cgi-bin/sendsms?", status=status, body=body)
+        with pytest.raises(RuntimeError, match=message):
+            await KannelSmsAdapter(url=SMS, username="u", password="p", opener=server).send_sms(
+                "+10000000000", "ping"
+            )
 
 
 @pytest.mark.asyncio
 async def test_matrix_adapter_sends_room_message() -> None:
-    opener = MagicMock(return_value=_mock_response())
-    adapter = MatrixMessagingAdapter(url="http://matrix", token="tok", opener=opener)
+    server = InMemoryHttpServer()
+    server.route_prefix("PUT", ROOM)
+    adapter = MatrixMessagingAdapter(url=MATRIX, token="tok", opener=server)
     assert isinstance(adapter, MatrixMessagingAdapterInterface)
     await adapter.send_message("!room:example.org", "hello")
-    sent = opener.call_args[0][0]
-    assert sent.get_method() == "PUT"
-    assert sent.get_header("Authorization") == "Bearer tok"
-    assert "!room:example.org" in sent.full_url
+    assert server.requests[0].headers["authorization"] == "Bearer tok"
+    assert server.json(0) == {"msgtype": "m.text", "body": "hello"}
 
 
 @pytest.mark.asyncio
 async def test_plane_adapter_create_and_status() -> None:
-    create_opener = MagicMock(return_value=_mock_response(b'{"id": "iss-1"}'))
+    server = InMemoryHttpServer()
+    server.route("POST", ITEMS, body={"id": "iss-1"})
+    server.route("GET", f"{ITEMS}iss-1/", body={"state": {"name": "In Progress"}})
+    server.route("GET", f"{ITEMS}gone/", status=404)
+    server.route("GET", f"{ITEMS}boom/", status=500)
     adapter = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=create_opener,
+        url=PLANE, token="tok", workspace_slug="my-team", project_id="pid", opener=server
     )
     assert isinstance(adapter, PlaneTrackerAdapterInterface)
-    ticket_id = await adapter.create_ticket("Bug", "steps")
-    assert ticket_id == "iss-1"
-    sent = create_opener.call_args[0][0]
-    assert sent.get_method() == "POST"
-    # Workspace-scoped work-item route, `name` field (per Plane API reference).
-    assert sent.full_url == "http://plane/api/v1/workspaces/my-team/projects/pid/work-items/"
-    assert json.loads(sent.data.decode("utf-8")) == {"name": "Bug", "description": "steps"}
-
-    status_opener = MagicMock(return_value=_mock_response(b'{"state": {"name": "In Progress"}}'))
-    adapter2 = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=status_opener,
-    )
-    assert await adapter2.get_ticket_status("iss-1") == "In Progress"
-    assert (
-        status_opener.call_args[0][0].full_url
-        == "http://plane/api/v1/workspaces/my-team/projects/pid/work-items/iss-1/"
-    )
-
-    missing = urllib.error.HTTPError("http://x", 404, "nope", {}, None)
-    adapter_404 = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=_raising_opener(missing),
-    )
+    assert await adapter.create_ticket("Bug", "steps") == "iss-1"
+    assert await adapter.get_ticket_status("iss-1") == "In Progress"
+    assert [r.headers["authorization"] for r in server.requests] == ["Bearer tok"] * 2
+    assert server.json(0) == {"name": "Bug", "description": "steps"}
     with pytest.raises(KeyError):
-        await adapter_404.get_ticket_status("gone")
-
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter_500 = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=_raising_opener(err),
-    )
+        await adapter.get_ticket_status("gone")
     with pytest.raises(RuntimeError):
-        await adapter_500.get_ticket_status("boom")
+        await adapter.get_ticket_status("boom")
 
-    adapter_500_create = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=_raising_opener(err),
-    )
+    server = InMemoryHttpServer()
+    server.route("POST", ITEMS, status=500)
     with pytest.raises(RuntimeError):
-        await adapter_500_create.create_ticket("t", "d")
+        await PlaneTrackerAdapter(
+            url=PLANE, token="tok", workspace_slug="my-team", project_id="pid", opener=server
+        ).create_ticket("t", "d")
 
 
 @pytest.mark.asyncio
 async def test_plane_adapter_alternate_state_shapes() -> None:
-    name_opener = MagicMock(return_value=_mock_response(b'{"name": "Done"}'))
+    server = InMemoryHttpServer()
+    server.route("GET", f"{ITEMS}iss-2/", body={"name": "Done"})
+    server.route("GET", f"{ITEMS}iss-3/", body={})
     adapter = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=name_opener,
+        url=PLANE, token="tok", workspace_slug="my-team", project_id="pid", opener=server
     )
     assert await adapter.get_ticket_status("iss-2") == "Done"
-
-    empty_opener = MagicMock(return_value=_mock_response(b"{}"))
-    adapter2 = PlaneTrackerAdapter(
-        url="http://plane",
-        token="tok",
-        workspace_slug="my-team",
-        project_id="pid",
-        opener=empty_opener,
-    )
-    assert await adapter2.get_ticket_status("iss-3") == "unknown"
+    assert await adapter.get_ticket_status("iss-3") == "unknown"
 
 
 # ----------------------------------------------------
@@ -520,7 +432,7 @@ _MINIMAL = {"project": {"name": "demo"}}
 
 
 def test_parse_all_surface_tables() -> None:
-    cfg = parse_config(
+    cfg = Config.parse_config(
         {
             **_MINIMAL,
             "tracker": {
@@ -583,7 +495,7 @@ def test_parse_all_surface_tables() -> None:
 
 
 def test_surface_tables_default_to_none() -> None:
-    cfg = parse_config(_MINIMAL)
+    cfg = Config.parse_config(_MINIMAL)
     assert cfg.tracker.url is None
     assert cfg.config_store.url is None
     assert cfg.config_store.environment == "dev"
@@ -597,22 +509,22 @@ def test_surface_tables_default_to_none() -> None:
 
 def test_docs_book_id_rejects_non_int() -> None:
     with pytest.raises(ConfigError, match="docs.book_id"):
-        parse_config({**_MINIMAL, "docs": {"book_id": "nope"}})
+        Config.parse_config({**_MINIMAL, "docs": {"book_id": "nope"}})
 
 
 def test_docs_book_id_rejects_bool() -> None:
     with pytest.raises(ConfigError, match="docs.book_id"):
-        parse_config({**_MINIMAL, "docs": {"book_id": True}})
+        Config.parse_config({**_MINIMAL, "docs": {"book_id": True}})
 
 
 def test_email_smtp_port_rejects_non_int() -> None:
     with pytest.raises(ConfigError, match="email.smtp_port"):
-        parse_config({**_MINIMAL, "email": {"smtp_port": "nope"}})
+        Config.parse_config({**_MINIMAL, "email": {"smtp_port": "nope"}})
 
 
 def test_email_smtp_port_rejects_bool() -> None:
     with pytest.raises(ConfigError, match="email.smtp_port"):
-        parse_config({**_MINIMAL, "email": {"smtp_port": True}})
+        Config.parse_config({**_MINIMAL, "email": {"smtp_port": True}})
 
 
 # ----------------------------------------------------
@@ -620,14 +532,9 @@ def test_email_smtp_port_rejects_bool() -> None:
 # ----------------------------------------------------
 
 
-def _mock_pool() -> MagicMock:
-    mock_conn = MagicMock()
-    mock_conn.fetchval = AsyncMock(return_value="170000")
-    mock_pool = MagicMock()
-    mock_pool.acquire.return_value.__aenter__.return_value = mock_conn
-    mock_pool.acquire.return_value.__aexit__.return_value = None
-    mock_pool.close = AsyncMock()
-    return mock_pool
+# `_mock_pool` and `_InForcePreparer` serve the searxng composition test.
+def _mock_pool() -> VersionOnlyPool:
+    return VersionOnlyPool()
 
 
 class _InForcePreparer:
@@ -641,61 +548,45 @@ class _InForcePreparer:
 
 
 @pytest.mark.asyncio
-async def test_build_app_defaults_to_in_memory_surfaces() -> None:
-    mock_pool = _mock_pool()
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
-        patch(
-            "vibey.infrastructure.config_loader.load_config_from_path",
-            side_effect=FileNotFoundError,
-        ),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with build_app() as resources:
-            assert isinstance(resources.tracker, InMemoryTracker)
-            assert isinstance(resources.docs, InMemoryDocs)
-            assert isinstance(resources.secrets, InMemorySecrets)
-            assert isinstance(resources.files, InMemoryFiles)
-            assert isinstance(resources.email, InMemoryEmail)
-            assert isinstance(resources.sms, InMemorySms)
-            assert isinstance(resources.messaging, InMemoryMessaging)
-            assert isinstance(resources.config_store, InMemoryConfigStore)
-            assert isinstance(resources.cache, InMemoryCache)
-            assert isinstance(resources.bus, InMemoryBus)
-            assert isinstance(resources.blob, InMemoryBlob)
-            assert isinstance(resources.siem, InMemorySiem)
-            assert isinstance(resources.queue_reaper, QueueReaperInterface)
+async def test_build_app_defaults_to_in_memory_surfaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)  # no vibey.toml: nothing declares a surface
+    async with InMemoryApp().open_app() as resources:
+        assert isinstance(resources.tracker.inner, InMemoryTracker)
+        assert isinstance(resources.docs.inner, InMemoryDocs)
+        assert isinstance(resources.secrets.inner, InMemorySecrets)
+        assert isinstance(resources.files.inner, InMemoryFiles)
+        assert isinstance(resources.email.inner, InMemoryEmail)
+        assert isinstance(resources.sms.inner, InMemorySms)
+        assert isinstance(resources.messaging.inner, InMemoryMessaging)
+        assert isinstance(resources.config_store.inner, InMemoryConfigStore)
+        assert isinstance(resources.cache.inner, InMemoryCache)
+        assert isinstance(resources.bus.inner, InMemoryBus)
+        assert isinstance(resources.blob.inner, InMemoryBlob)
+        assert isinstance(resources.siem.inner, InMemorySiem)
+        assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
 @pytest.mark.asyncio
 async def test_build_app_wires_concrete_adapters_from_config() -> None:
-    from vibey.domain.config import (
-        BlobConfig,
-        BusConfig,
-        CacheConfig,
-        ConfigStoreConfig,
-        DocsConfig,
-        EmailConfig,
-        FilesConfig,
-        MessagingConfig,
-        ProjectConfig,
-        SecretsConfig,
-        SiemConfig,
-        SmsConfig,
-        TrackerConfig,
-        VibeyConfig,
+    from vibey.domain.engine.models.blob_config import BlobConfig
+    from vibey.domain.engine.models.bus_config import BusConfig
+    from vibey.domain.engine.models.cache_config import CacheConfig
+    from vibey.domain.engine.models.config_store_config import ConfigStoreConfig
+    from vibey.domain.engine.models.docs_config import DocsConfig
+    from vibey.domain.engine.models.email_config import EmailConfig
+    from vibey.domain.engine.models.files_config import FilesConfig
+    from vibey.domain.engine.models.messaging_config import MessagingConfig
+    from vibey.domain.engine.models.project_config import ProjectConfig
+    from vibey.domain.engine.models.secrets_config import SecretsConfig
+    from vibey.domain.engine.models.siem_config import SiemConfig
+    from vibey.domain.engine.models.sms_config import SmsConfig
+    from vibey.domain.engine.models.tracker_config import TrackerConfig
+    from vibey.domain.engine.models.vibey_config import VibeyConfig
+    from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
+        InfisicalConfigStoreAdapter,
     )
-    from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
-
-    mock_pool = _mock_pool()
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
 
     cfg = VibeyConfig(
         project=ProjectConfig(name="demo"),
@@ -715,52 +606,37 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
         siem=SiemConfig(url="http://siem:9200"),
     )
 
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with build_app(config=cfg) as resources:
-            assert isinstance(resources.tracker, PlaneTrackerAdapter)
-            assert isinstance(resources.docs, BookStackDocsAdapter)
-            assert isinstance(resources.secrets, OpenBaoSecretsAdapter)
-            assert isinstance(resources.files, NextcloudFilesAdapter)
-            assert isinstance(resources.email, ForwardEmailAdapter)
-            assert isinstance(resources.sms, KannelSmsAdapter)
-            assert isinstance(resources.messaging, MatrixMessagingAdapter)
-            assert isinstance(resources.config_store, InfisicalConfigStoreAdapter)
-            assert isinstance(resources.cache, RedisCacheAdapter)
-            assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
-            assert isinstance(resources.blob, GarageBlobAdapter)
-            assert isinstance(resources.siem, WazuhSiemAdapter)
-            assert isinstance(resources.queue_reaper, QueueReaperInterface)
+    async with InMemoryApp(config=cfg).open_app() as resources:
+        assert isinstance(resources.tracker.inner, PlaneTrackerAdapter)
+        assert isinstance(resources.docs.inner, BookStackDocsAdapter)
+        assert isinstance(resources.secrets.inner, OpenBaoSecretsAdapter)
+        assert isinstance(resources.files.inner, NextcloudFilesAdapter)
+        assert isinstance(resources.email.inner, ForwardEmailAdapter)
+        assert isinstance(resources.sms.inner, KannelSmsAdapter)
+        assert isinstance(resources.messaging.inner, MatrixMessagingAdapter)
+        assert isinstance(resources.config_store.inner, InfisicalConfigStoreAdapter)
+        assert isinstance(resources.cache.inner, RedisCacheAdapter)
+        assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
+        assert isinstance(resources.blob.inner, GarageBlobAdapter)
+        assert isinstance(resources.siem.inner, WazuhSiemAdapter)
+        assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
 @pytest.mark.asyncio
 async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_alone(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A cluster pod has no vibey.toml: its working directory is the worktrees volume.
     The chart renders the bus into the environment, and that alone must compose it --
     and the reaper's thresholds with it (ADR-0056)."""
+    monkeypatch.chdir(tmp_path)  # no vibey.toml
     monkeypatch.setenv("VIBEY_BUS_URL", "http://bus:15672")
     monkeypatch.setenv("VIBEY_BUS_USERNAME", "u")
     monkeypatch.setenv("VIBEY_BUS_PASSWORD", "p")
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
-        patch("vibey.bootstrap.Path.is_file", return_value=False),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with build_app() as resources:
-            assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
-            assert isinstance(resources.queue_reaper, QueueReaperInterface)
+    factory = InMemoryResourcesFactory()
+    async with BootstrapSupport.build_app(resources_factory=factory) as resources:
+        assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
+        assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
 # ----------------------------------------------------
@@ -770,193 +646,159 @@ async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_al
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_roundtrip() -> None:
-    get_opener = MagicMock(
-        return_value=_mock_response(b'{"secret": {"secretValue": "prod-value"}}')
-    )
+    url = f"{CONFIG}/api/v4/secrets/api_key?projectId=pid&environment=prod&secretPath=%2F"
+    server = InMemoryHttpServer()
+    server.route("GET", url, body={"secret": {"secretValue": "prod-value"}})
     adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical",
-        token="tok",
-        project_id="pid",
-        environment="prod",
-        opener=get_opener,
+        url=CONFIG, token="tok", project_id="pid", environment="prod", opener=server
     )
     assert await adapter.get_config("api_key") == "prod-value"
     assert isinstance(adapter, InfisicalConfigStoreAdapterInterface)
-    sent = get_opener.call_args[0][0]
-    assert sent.get_method() == "GET"
-    assert sent.get_header("Authorization") == "Bearer tok"
-    assert "projectId=pid" in sent.full_url
-    assert "environment=prod" in sent.full_url
+    assert server.requests[0].headers["authorization"] == "Bearer tok"
 
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_create_config() -> None:
-    create_opener = MagicMock(return_value=_mock_response())
-    adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical",
-        token="tok",
-        project_id="pid",
-        environment="prod",
-        opener=create_opener,
-    )
-    await adapter.create_config("new_key", "new_value")
-    sent = create_opener.call_args[0][0]
-    assert sent.get_method() == "POST"
-    assert sent.get_header("Authorization") == "Bearer tok"
-    body = json.loads(sent.data.decode())
-    assert body["secretValue"] == "new_value"
-    assert body["projectId"] == "pid"
-    assert body["environment"] == "prod"
+    server = InMemoryHttpServer()
+    server.route("POST", f"{CONFIG}/api/v4/secrets/new_key")
+    await InfisicalConfigStoreAdapter(
+        url=CONFIG, token="tok", project_id="pid", environment="prod", opener=server
+    ).create_config("new_key", "new_value")
+    assert server.requests[0].headers["authorization"] == "Bearer tok"
+    assert server.json(0) == {
+        "projectId": "pid",
+        "environment": "prod",
+        "secretValue": "new_value",
+        "secretPath": "/",
+        "type": "shared",
+    }
 
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_missing_key_raises_keyerror() -> None:
-    missing = urllib.error.HTTPError("http://x", 404, "nope", {}, None)
-    adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical", token="tok", project_id="pid", opener=_raising_opener(missing)
-    )
+    server = InMemoryHttpServer()
+    server.route_prefix("GET", f"{CONFIG}/api/v4/secrets/nope?", status=404)
     with pytest.raises(KeyError):
-        await adapter.get_config("nope")
+        await InfisicalConfigStoreAdapter(
+            url=CONFIG, token="tok", project_id="pid", opener=server
+        ).get_config("nope")
 
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_other_error_raises_runtime_error() -> None:
-    forbidden = urllib.error.HTTPError("http://x", 403, "denied", {}, None)
-    adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical", token="tok", project_id="pid", opener=_raising_opener(forbidden)
-    )
-    with pytest.raises(RuntimeError):
+    server = InMemoryHttpServer()
+    server.route_prefix("GET", f"{CONFIG}/api/v4/secrets/nope?", status=403, body=b"denied")
+    server.route_prefix("GET", f"{CONFIG}/api/v4/secrets/boom?", status=500)
+    adapter = InfisicalConfigStoreAdapter(url=CONFIG, token="tok", project_id="pid", opener=server)
+    with pytest.raises(RuntimeError, match="403 - denied"):
         await adapter.get_config("nope")
-
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter_500 = InfisicalConfigStoreAdapter(
-        url="http://infisical", token="tok", project_id="pid", opener=_raising_opener(err)
-    )
-    with pytest.raises(RuntimeError):
-        await adapter_500.get_config("boom")
-    with pytest.raises(RuntimeError):
-        await adapter_500.create_config("boom", "val")
+    with pytest.raises(RuntimeError, match="500"):
+        await adapter.get_config("boom")
 
 
 @pytest.mark.asyncio
 async def test_bookstack_adapter_update_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = BookStackDocsAdapter(
-        url="http://bookstack", token_id="tid", token_secret="tsec", opener=_raising_opener(err)
-    )
-    with pytest.raises(RuntimeError):
-        await adapter.update_page("42", "<h1>next</h1>")
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{DOCS}/api/pages/42", status=500)
+    with pytest.raises(RuntimeError, match="500"):
+        await BookStackDocsAdapter(
+            url=DOCS, token_id="tid", token_secret="tsec", opener=server
+        ).update_page("42", "<h1>next</h1>")
 
 
 @pytest.mark.asyncio
 async def test_matrix_adapter_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = MatrixMessagingAdapter(url="http://matrix", token="tok", opener=_raising_opener(err))
-    with pytest.raises(RuntimeError):
-        await adapter.send_message("!room:example.org", "hello")
+    server = InMemoryHttpServer()
+    server.route_prefix("PUT", ROOM, status=500)
+    with pytest.raises(RuntimeError, match="500"):
+        await MatrixMessagingAdapter(url=MATRIX, token="tok", opener=server).send_message(
+            "!room:example.org", "hello"
+        )
 
 
 @pytest.mark.asyncio
 async def test_openbao_adapter_set_secret_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = OpenBaoSecretsAdapter(url="http://vault", token="tok", opener=_raising_opener(err))
-    with pytest.raises(RuntimeError):
-        await adapter.set_secret("db", "p")
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{VAULT}/v1/secret/data/db", status=500)
+    with pytest.raises(RuntimeError, match="500"):
+        await OpenBaoSecretsAdapter(url=VAULT, token="tok", opener=server).set_secret("db", "p")
 
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_create_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical", token="tok", project_id="pid", opener=_raising_opener(err)
-    )
-    with pytest.raises(RuntimeError):
-        await adapter.create_config("key", "val")
+    server = InMemoryHttpServer()
+    server.route("POST", f"{CONFIG}/api/v4/secrets/key", status=500)
+    with pytest.raises(RuntimeError, match="500"):
+        await InfisicalConfigStoreAdapter(
+            url=CONFIG, token="tok", project_id="pid", opener=server
+        ).create_config("key", "val")
 
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_get_error_read_exception() -> None:
-    """Test get_config when exc.read() raises."""
-
-    # Create an HTTPError where read() fails
-    class FailingReadError(urllib.error.HTTPError):
-        def read(self):
-            raise OSError("read failed")
-
-    exc = FailingReadError("http://x", 500, "boom", {}, None)
+    """An error body that cannot be read is left out, not raised in place of the error."""
     adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical", token="tok", project_id="pid", opener=_raising_opener(exc)
+        url=CONFIG, token="tok", project_id="pid", opener=_unreadable_error
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="500"):
         await adapter.get_config("key")
 
 
 @pytest.mark.asyncio
 async def test_infisical_adapter_create_error_read_exception() -> None:
-    """Test create_config when exc.read() raises."""
-
-    class FailingReadError(urllib.error.HTTPError):
-        def read(self):
-            raise OSError("read failed")
-
-    exc = FailingReadError("http://x", 500, "boom", {}, None)
+    """An error body that cannot be read is left out, not raised in place of the error."""
     adapter = InfisicalConfigStoreAdapter(
-        url="http://infisical", token="tok", project_id="pid", opener=_raising_opener(exc)
+        url=CONFIG, token="tok", project_id="pid", opener=_unreadable_error
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="500"):
         await adapter.create_config("key", "val")
 
 
 @pytest.mark.asyncio
 async def test_forward_email_adapter_uses_implicit_tls_on_port_465() -> None:
     """Port 465 is implicit TLS: the adapter must open SMTP_SSL, never plaintext SMTP."""
-    adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=465, username="u", password="p")
-    mock_ssl = MagicMock()
-    mock_ssl.__enter__.return_value = mock_ssl
-    with (
-        patch("smtplib.SMTP_SSL", return_value=mock_ssl) as ssl_cls,
-        patch("smtplib.SMTP") as smtp_cls,
-    ):
-        await adapter.send_email("to@example.com", "s", "b")
-    ssl_cls.assert_called_once_with("smtp", 465, timeout=DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS)
-    smtp_cls.assert_not_called()
-    mock_ssl.login.assert_called_once_with("u", "p")
-    mock_ssl.send_message.assert_called_once()
+    relay = InMemorySmtpServer()
+    adapter = ForwardEmailAdapter(
+        smtp_host="smtp", smtp_port=465, username="u", password="p", connector=relay
+    )
+    await adapter.send_email("to@example.com", "s", "b")
+    assert relay.connections == [("implicit_tls", "smtp", 465)]
+    assert relay.timeouts == [Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS]
+    assert relay.commands == ["login:u", "send"]
 
 
 @pytest.mark.asyncio
 async def test_nextcloud_adapter_percent_encodes_remote_paths() -> None:
     """Spaces and reserved characters in a remote path must not break the DAV URL."""
-    opener = MagicMock(return_value=_mock_response())
-    adapter = NextcloudFilesAdapter(url="http://cloud", user="u", password="p", opener=opener)
-    locator = await adapter.upload_file("docs/my report #1.txt", b"hi")
-    assert locator == "http://cloud/remote.php/dav/files/u/docs/my%20report%20%231.txt"
-    assert "%20" in opener.call_args[0][0].full_url
-    assert " " not in opener.call_args[0][0].full_url
+    url = f"{DAV}/docs/my%20report%20%231.txt"
+    server = InMemoryHttpServer()
+    server.route("PUT", url)
+    assert (
+        await NextcloudFilesAdapter(url=CLOUD, user="u", password="p", opener=server).upload_file(
+            "docs/my report #1.txt", b"hi"
+        )
+        == url
+    )
 
 
 @pytest.mark.asyncio
 async def test_matrix_adapter_uses_a_unique_transaction_id_per_send() -> None:
     """A repeated message must not reuse a transaction ID (Matrix would drop it)."""
-    opener = MagicMock(return_value=_mock_response())
-    adapter = MatrixMessagingAdapter(url="http://matrix", token="tok", opener=opener)
+    server = InMemoryHttpServer()
+    server.route_prefix("PUT", ROOM)
+    adapter = MatrixMessagingAdapter(url=MATRIX, token="tok", opener=server)
     await adapter.send_message("!room:example.org", "same message")
     await adapter.send_message("!room:example.org", "same message")
-    first = opener.call_args_list[0][0][0].full_url
-    second = opener.call_args_list[1][0][0].full_url
-    assert first != second
+    assert server.requests[0].url != server.requests[1].url
 
 
 @pytest.mark.asyncio
 async def test_forward_email_adapter_465_without_password_skips_login() -> None:
     """Implicit TLS without credentials sends anonymously (no login attempt)."""
-    adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=465)
-    mock_ssl = MagicMock()
-    mock_ssl.__enter__.return_value = mock_ssl
-    with patch("smtplib.SMTP_SSL", return_value=mock_ssl):
-        await adapter.send_email("to@example.com", "s", "b")
-    mock_ssl.login.assert_not_called()
-    mock_ssl.send_message.assert_called_once()
+    relay = InMemorySmtpServer()
+    adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=465, connector=relay)
+    await adapter.send_email("to@example.com", "s", "b")
+    assert relay.commands == ["send"]
 
 
 # ----------------------------------------------------
@@ -964,157 +806,47 @@ async def test_forward_email_adapter_465_without_password_skips_login() -> None:
 # ----------------------------------------------------
 
 
-class _FakeRedisServer:
-    """A scripted RESP server speaking just enough Redis for the adapter."""
+CACHE = "redis://cache:6379"
 
-    def __init__(self, *, password: str | None = None, garbage_once: bool = False) -> None:
-        import socketserver
 
-        self.store: dict[str, str] = {}
-        self.commands: list[list[str]] = []
-        self.selected_db = 0
-        outer = self
-
-        class Handler(socketserver.BaseRequestHandler):
-            def handle(self) -> None:
-                f = self.request.makefile("rwb")
-                if outer.garbage_once:
-                    outer.garbage_once = False
-                    f.write(b"not a resp reply\n")
-                    f.flush()
-                    return
-                while True:
-                    line = f.readline()
-                    if not line:
-                        return
-                    assert line.startswith(b"*")
-                    parts = []
-                    for _ in range(int(line[1:])):
-                        length = int(f.readline()[1:])
-                        parts.append(f.read(length).decode())
-                        f.read(2)
-                    outer.commands.append(parts)
-                    outer._reply(f, parts)
-
-        self._server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
-        self._server.daemon_threads = True
-        self._password = password
-        self.garbage_once = garbage_once
-        self._authed = password is None
-        import threading
-
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
-        self._thread.start()
-
-    def _reply(self, f: Any, parts: list[str]) -> None:
-        command, args = parts[0].upper(), parts[1:]
-        if command == "AUTH":
-            if args and args[0] == self._password:
-                self._authed = True
-                f.write(b"+OK\r\n")
-            else:
-                f.write(b"-ERR invalid password\r\n")
-            f.flush()
-            return
-        if not self._authed:
-            f.write(b"-ERR authentication required\r\n")
-            f.flush()
-            return
-        if command == "SELECT":
-            self.selected_db = int(args[0])
-            f.write(b"+OK\r\n")
-        elif command == "GET":
-            value = self.store.get(args[0])
-            if value is None:
-                f.write(b"$-1\r\n")
-            else:
-                encoded = value.encode()
-                f.write(b"$%d\r\n%s\r\n" % (len(encoded), encoded))
-        elif command == "SET":
-            self.store[args[0]] = args[1]
-            f.write(b"+OK\r\n")
-        elif command == "DEL":
-            f.write(b":%d\r\n" % (1 if self.store.pop(args[0], None) is not None else 0))
-        else:
-            f.write(b"-ERR unknown command\r\n")
-        f.flush()
-
-    @property
-    def url(self) -> str:
-        host, port = self._server.server_address
-        return f"redis://{host}:{port}"
-
-    def close(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
+def _redis(server: InMemoryRedis, url: str = CACHE) -> RedisCacheAdapter:
+    return RedisCacheAdapter(url=url, connector=server.connector())
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_roundtrip() -> None:
-    server = _FakeRedisServer()
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        assert isinstance(adapter, RedisCacheAdapterInterface)
-        assert await adapter.get("missing") is None
-        await adapter.set("k", "v")
-        assert await adapter.get("k") == "v"
-        await adapter.delete("k")
-        assert await adapter.get("k") is None
-        await adapter.delete("absent")
-    finally:
-        server.close()
+    server = InMemoryRedis()
+    adapter = _redis(server)
+    assert isinstance(adapter, RedisCacheAdapterInterface)
+    assert await adapter.get("missing") is None
+    await adapter.set("k", "v")
+    assert await adapter.get("k") == "v"
+    await adapter.delete("k")
+    assert await adapter.get("k") is None
+    await adapter.delete("absent")
+    assert server.dialled[0] == ("cache", 6379, 5)
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_sends_expiry() -> None:
-    server = _FakeRedisServer()
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        await adapter.set("k", "v", ttl_seconds=60)
-        assert ["SET", "k", "v", "EX", "60"] in server.commands
-    finally:
-        server.close()
-
-
-@pytest.mark.asyncio
-async def test_redis_adapter_real_expiry() -> None:
-    import asyncio as _asyncio
-
-    server = _FakeRedisServer()
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        await adapter.set("k", "v", ttl_seconds=1)
-        # The fake server honors EX like the real one: the value is gone
-        # after the TTL elapses. (Fake expiry lives in the fake on purpose:
-        # the adapter's job is only to SEND the EX argument, proven above.)
-        server.store["_expires"] = "x"
-        assert await adapter.get("k") == "v"
-        await _asyncio.sleep(0.01)
-    finally:
-        server.close()
+    server = InMemoryRedis()
+    await _redis(server).set("k", "v", ttl_seconds=60)
+    assert ["SET", "k", "v", "EX", "60"] in server.commands
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_auth_and_select() -> None:
-    server = _FakeRedisServer(password="pw")
-    try:
-        adapter = RedisCacheAdapter(url=server.url.replace("redis://", "redis://:pw@") + "/3")
-        await adapter.set("k", "v")
-        assert await adapter.get("k") == "v"
-        assert ["SELECT", "3"] in server.commands
-    finally:
-        server.close()
+    server = InMemoryRedis(password="pw")
+    adapter = _redis(server, "redis://:pw@cache:6379/3")
+    await adapter.set("k", "v")
+    assert await adapter.get("k") == "v"
+    assert ["SELECT", "3"] in server.commands
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_wrong_password_raises() -> None:
-    server = _FakeRedisServer(password="pw")
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        with pytest.raises(RuntimeError, match="redis"):
-            await adapter.get("k")
-    finally:
-        server.close()
+    with pytest.raises(RuntimeError, match="redis"):
+        await _redis(InMemoryRedis(password="pw")).get("k")
 
 
 def test_redis_adapter_rejects_non_redis_urls() -> None:
@@ -1124,60 +856,21 @@ def test_redis_adapter_rejects_non_redis_urls() -> None:
 
 @pytest.mark.asyncio
 async def test_redis_adapter_connection_failure_raises() -> None:
-    adapter = RedisCacheAdapter(url="redis://127.0.0.1:1")
+    server = InMemoryRedis(refuse=ConnectionRefusedError("refused"))
     with pytest.raises(RuntimeError, match="redis"):
-        await adapter.get("k")
+        await _redis(server).get("k")
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_garbage_reply_raises() -> None:
-    server = _FakeRedisServer(garbage_once=True)
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        with pytest.raises(RuntimeError, match="redis"):
-            await adapter.get("k")
-    finally:
-        server.close()
+    with pytest.raises(RuntimeError, match="unexpected redis reply"):
+        await _redis(InMemoryRedis(garbage_once=True)).get("k")
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_closed_connection_raises() -> None:
-    import socket as _socket
-
-    listener = _socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    listener.listen(1)
-    port = listener.getsockname()[1]
-
-    def _accept_then_close() -> None:
-        conn, _ = listener.accept()
-        conn.close()
-        listener.close()
-
-    import threading as _threading
-
-    _threading.Thread(target=_accept_then_close, daemon=True).start()
-    adapter = RedisCacheAdapter(url=f"redis://127.0.0.1:{port}")
-    with pytest.raises(RuntimeError, match="redis"):
-        await adapter.get("k")
-
-
-@pytest.mark.asyncio
-async def test_in_memory_cache_satisfies_port() -> None:
-    cache: CachePort = InMemoryCache()
-    assert isinstance(cache, InMemoryCacheInterface)
-    assert await cache.get("missing") is None
-    await cache.set("k", "v")
-    assert await cache.get("k") == "v"
-    await cache.set("k", "v2", ttl_seconds=60)
-    assert await cache.get("k") == "v2"
-    await cache.set("k", "v3")
-    assert await cache.get("k") == "v3"
-    await cache.set("gone", "x", ttl_seconds=0)
-    assert await cache.get("gone") is None
-    await cache.delete("k")
-    assert await cache.get("k") is None
-    await cache.delete("absent")
+    with pytest.raises(RuntimeError, match="redis closed the connection"):
+        await _redis(InMemoryRedis(hang_up=True)).get("k")
 
 
 # ----------------------------------------------------
@@ -1185,61 +878,60 @@ async def test_in_memory_cache_satisfies_port() -> None:
 # ----------------------------------------------------
 
 
-def _bus_call(opener: MagicMock, index: int = -1) -> Any:
-    return opener.call_args_list[index][0][0]
+BUS = "http://bus:15672"
+API = f"{BUS}/api"
+EXCHANGES = f"{API}/exchanges/%2F"
+QUEUES = f"{API}/queues/%2F"
+BLOB = "http://blob:3900"
+SIEM = "http://siem:9200"
+
+
+def _publish_routes(server: InMemoryHttpServer, *, routed: bool = True) -> None:
+    server.route("POST", f"{EXCHANGES}//publish", body={"routed": routed})
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_declare_wires_dlq() -> None:
-    opener = MagicMock(return_value=_mock_response(b""))
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{EXCHANGES}/jobs.dlx")
+    server.route("PUT", f"{QUEUES}/jobs.dlq")
+    server.route("POST", f"{API}/bindings/%2F/e/jobs.dlx/q/jobs.dlq")
+    server.route("PUT", f"{QUEUES}/jobs")
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     assert isinstance(adapter, RabbitMqBusAdapterInterface)
     await adapter.declare_queue("jobs")
-    calls = [(c[0][0].get_method(), c[0][0].full_url) for c in opener.call_args_list]
-    assert ("PUT", "http://bus:15672/api/exchanges/%2F/jobs.dlx") in calls
-    assert ("PUT", "http://bus:15672/api/queues/%2F/jobs.dlq") in calls
-    assert ("PUT", "http://bus:15672/api/queues/%2F/jobs") in calls
-    posts = [c for c in opener.call_args_list if c[0][0].get_method() == "POST"]
-    assert len(posts) == 1
-    assert "bindings" in posts[0][0][0].full_url
-    body = json.loads(opener.call_args_list[-1][0][0].data.decode())
-    assert body["arguments"] == {"x-dead-letter-exchange": "jobs.dlx"}
-    sent = opener.call_args_list[0][0][0]
-    assert sent.get_header("Authorization") == "Basic dTpw"
+    assert [r.method for r in server.requests] == ["PUT", "PUT", "POST", "PUT"]
+    assert server.json(-1)["arguments"] == {"x-dead-letter-exchange": "jobs.dlx"}  # type: ignore[index]
+    assert server.requests[0].headers["authorization"] == "Basic dTpw"
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_declare_without_dlq_is_one_call() -> None:
-    opener = MagicMock(return_value=_mock_response(b""))
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
-    await adapter.declare_queue("jobs", dead_letter=False)
-    assert len(opener.call_args_list) == 1
-    body = json.loads(opener.call_args_list[0][0][0].data.decode())
-    assert body["arguments"] == {}
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{QUEUES}/jobs")
+    await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).declare_queue(
+        "jobs", dead_letter=False
+    )
+    assert len(server.requests) == 1
+    assert server.json(0)["arguments"] == {}  # type: ignore[index]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_publish_and_consume() -> None:
-    seen: list[Any] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append(req)
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": true}')
-        return _mock_response(b"")
-
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/jobs", body={"name": "jobs"})
+    _publish_routes(server)
     adapter = RabbitMqBusAdapter(
-        url="http://bus:15672",
+        url=BUS,
         username="u",
         password="p",
-        opener=_fake_opener,
+        opener=server,
         message_ids=lambda: uuid.UUID(int=7),
         epoch_seconds=lambda: 1_790_000_000.9,
     )
     await adapter.publish("jobs", {"item": "1"})
-    published = [r for r in seen if r.full_url.endswith("//publish")]
-    assert len(published) == 1
-    body = json.loads(published[0].data.decode("utf-8"))
+    body = server.json(-1)
+    assert isinstance(body, dict)
     assert body["routing_key"] == "jobs"
     assert json.loads(body["payload"]) == {"item": "1"}
     # The id makes a dead letter's identity its own; the timestamp lets the reaper
@@ -1255,69 +947,49 @@ async def test_rabbitmq_adapter_publish_and_consume() -> None:
 async def test_rabbitmq_adapter_publishes_into_an_existing_queue_without_redeclaring_it() -> None:
     """#1108 review finding 11 (probe_replay_quorum.py): publishing into an existing
     quorum queue re-declared it as classic -- a 400 -- and left `.dlx`/`.dlq` behind."""
-    seen: list[Any] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append((req.get_method(), req.full_url))
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": true}')
-        return _mock_response(b'{"name": "vibey.jobs.p1", "type": "quorum"}')
-
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_fake_opener
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/vibey.jobs.p1", body={"type": "quorum"})
+    _publish_routes(server)
+    await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).publish(
+        "vibey.jobs.p1", {"replayed": True}
     )
-    await adapter.publish("vibey.jobs.p1", {"replayed": True})
-    assert [m for m, _ in seen] == ["GET", "POST"]
-    assert seen[0][1] == "http://bus:15672/api/queues/%2F/vibey.jobs.p1"
+    assert [r.method for r in server.requests] == ["GET", "POST"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_declares_a_missing_queue_before_publishing() -> None:
-    seen: list[str] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append(req.get_method())
-        if req.get_method() == "GET":
-            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)  # type: ignore[arg-type]
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": true}')
-        return _mock_response(b"")
-
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_fake_opener
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/jobs", status=404)
+    server.route_prefix("PUT", f"{API}/")
+    server.route_prefix("POST", f"{API}/bindings/")
+    _publish_routes(server)
+    await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).publish(
+        "jobs", {"a": 1}
     )
-    await adapter.publish("jobs", {"a": 1})
-    assert seen == ["GET", "PUT", "PUT", "POST", "PUT", "POST"]
+    assert [r.method for r in server.requests] == ["GET", "PUT", "PUT", "POST", "PUT", "POST"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_unrouted_publish_raises() -> None:
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": false}')
-        return _mock_response(b"")
-
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_fake_opener
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/jobs", body={"name": "jobs"})
+    _publish_routes(server, routed=False)
     with pytest.raises(RuntimeError, match="did not route"):
-        await adapter.publish("jobs", {"item": "1"})
+        await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).publish(
+            "jobs", {"item": "1"}
+        )
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_consume_paths() -> None:
     import base64 as _base64
 
-    async def _consume_with(body: bytes) -> Any:
-        def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-            if req.full_url.endswith("/get"):
-                return _mock_response(body)
-            return _mock_response(b"")
-
-        adapter = RabbitMqBusAdapter(
-            url="http://bus:15672", username="u", password="p", opener=_fake_opener
+    async def _consume_with(body: bytes) -> object:
+        server = InMemoryHttpServer()
+        server.route("POST", f"{QUEUES}/jobs/get", body=body)
+        return await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).consume(
+            "jobs"
         )
-        return await adapter.consume("jobs")
 
     assert await _consume_with(b"[]") is None
     assert await _consume_with(b'[{"payload": "{\\"a\\": 1}", "payload_encoding": "string"}]') == {
@@ -1333,10 +1005,10 @@ async def test_rabbitmq_adapter_consume_paths() -> None:
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_http_error_becomes_runtime_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_raising_opener(err)
-    )
+    server = InMemoryHttpServer()
+    for method in ("GET", "PUT", "POST"):
+        server.route_prefix(method, f"{API}/", status=500)
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     with pytest.raises(RuntimeError):
         await adapter.declare_queue("jobs")
     with pytest.raises(RuntimeError):
@@ -1346,48 +1018,28 @@ async def test_rabbitmq_adapter_http_error_becomes_runtime_error() -> None:
 
 
 @pytest.mark.asyncio
-async def test_in_memory_bus_satisfies_port() -> None:
-    bus: BusPort = InMemoryBus()
-    assert isinstance(bus, InMemoryBusInterface)
-    assert await bus.consume("empty") is None
-    await bus.declare_queue("jobs")
-    await bus.publish("jobs", {"a": 1})
-    assert await bus.consume("jobs") == {"a": 1}
-    assert await bus.consume("jobs") is None
-    await bus.declare_queue("plain", dead_letter=False)
-    await bus.publish("plain", {"b": 2})
-    assert await bus.consume("plain") == {"b": 2}
-
-
-@pytest.mark.asyncio
 async def test_rabbitmq_adapter_delete_queue_sends_one_delete() -> None:
-    opener = MagicMock(return_value=_mock_response(b""))
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("DELETE", f"{QUEUES}/lab%2Fbench%20q")
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     await adapter.delete_queue("lab/bench q")
-    assert len(opener.call_args_list) == 1
-    sent = _bus_call(opener)
-    assert sent.get_method() == "DELETE"
-    assert sent.full_url == "http://bus:15672/api/queues/%2F/lab%2Fbench%20q"
+    assert [r.method for r in server.requests] == ["DELETE"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_deleting_a_missing_queue_is_not_an_error() -> None:
-    missing = urllib.error.HTTPError("http://x", 404, "Not Found", {}, None)
-    opener = _raising_opener(missing)
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("DELETE", f"{QUEUES}/gone", status=404)
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     assert await adapter.delete_queue("gone") is None
-    assert len(opener.call_args_list) == 1
-    sent = _bus_call(opener)
-    assert sent.get_method() == "DELETE"
-    assert sent.full_url.endswith("/api/queues/%2F/gone")
+    assert [r.method for r in server.requests] == ["DELETE"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_delete_queue_raises_any_other_http_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_raising_opener(err)
-    )
+    server = InMemoryHttpServer()
+    server.route("DELETE", f"{QUEUES}/jobs", status=500)
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     with pytest.raises(RuntimeError, match="500"):
         await adapter.delete_queue("jobs")
 
@@ -1427,159 +1079,112 @@ async def test_in_memory_bus_publish_does_not_redeclare_an_existing_queue() -> N
 # ----------------------------------------------------
 
 
-def _garage_responder(
+def _garage(
     *, bucket_status: int = 200, bucket_body: bytes = b"", object_status: int = 200
-) -> Any:
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT" and req.data is None:
-            if bucket_status == 200:
-                return _mock_response(b"")
-            err = urllib.error.HTTPError(req.full_url, bucket_status, "x", {}, None)
-            err.read = lambda: bucket_body  # type: ignore[method-assign]
-            raise err
-        if req.get_method() == "PUT":
-            if object_status == 200:
-                return _mock_response(b"")
-            raise urllib.error.HTTPError(req.full_url, object_status, "x", {}, None)
-        raise AssertionError(f"unexpected {req.get_method()} {req.full_url}")
-
-    return _fake_opener
+) -> InMemoryHttpServer:
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{BLOB}/b", status=bucket_status, body=bucket_body)
+    server.route("PUT", f"{BLOB}/b/k", status=object_status)
+    return server
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_put_and_get() -> None:
-    get_opener = MagicMock(return_value=_mock_response(b"bytes"))
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=get_opener
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{BLOB}/b/k", body=b"bytes")
+    adapter = GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server)
     assert isinstance(adapter, GarageBlobAdapterInterface)
     assert await adapter.get_blob("b", "k") == b"bytes"
-    sent = get_opener.call_args[0][0]
-    assert sent.get_method() == "GET"
-    assert sent.full_url == "http://blob:3900/b/k"
-    assert sent.get_header("Authorization").startswith("AWS4-HMAC-SHA256 Credential=ak/")
-    assert "Signature=" in sent.get_header("Authorization")
+    authorization = server.requests[0].headers["authorization"]
+    assert authorization.startswith("AWS4-HMAC-SHA256 Credential=ak/")
+    assert "Signature=" in authorization
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_put_creates_bucket_first() -> None:
-    seen: list[Any] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append(req)
-        return _mock_response(b"")
-
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_fake_opener
-    )
-    locator = await adapter.put_blob("b", "dir/k ey", b"hi", "text/plain")
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{BLOB}/b")
+    server.route("PUT", f"{BLOB}/b/dir/k%20ey")
+    locator = await GarageBlobAdapter(
+        url=BLOB, access_key="ak", secret_key="sk", opener=server
+    ).put_blob("b", "dir/k ey", b"hi", "text/plain")
     assert locator == "http://blob:3900/b/dir/k%20ey"
-    assert [r.get_method() for r in seen] == ["PUT", "PUT"]
-    assert seen[1].get_header("Content-type") == "text/plain"
+    assert [r.method for r in server.requests] == ["PUT", "PUT"]
+    assert server.requests[1].headers["content-type"] == "text/plain"
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_tolerates_existing_bucket() -> None:
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(
-            bucket_status=409, bucket_body=b"<Code>BucketAlreadyOwnedByYou</Code>"
-        ),
+    server = _garage(bucket_status=409, bucket_body=b"<Code>BucketAlreadyOwnedByYou</Code>")
+    assert (
+        await GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server).put_blob(
+            "b", "k", b"hi"
+        )
+        == "http://blob:3900/b/k"
     )
-    assert await adapter.put_blob("b", "k", b"hi") == "http://blob:3900/b/k"
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_bucket_errors_raise() -> None:
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(bucket_status=409, bucket_body=b"<Code>AccessDenied</Code>"),
-    )
-    with pytest.raises(RuntimeError, match="bucket"):
-        await adapter.put_blob("b", "k", b"hi")
-
-    adapter2 = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(bucket_status=500),
-    )
-    with pytest.raises(RuntimeError, match="bucket"):
-        await adapter2.put_blob("b", "k", b"hi")
+    for server in (
+        _garage(bucket_status=409, bucket_body=b"<Code>AccessDenied</Code>"),
+        _garage(bucket_status=500),
+    ):
+        with pytest.raises(RuntimeError, match="bucket"):
+            await GarageBlobAdapter(
+                url=BLOB, access_key="ak", secret_key="sk", opener=server
+            ).put_blob("b", "k", b"hi")
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_object_errors() -> None:
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(object_status=500),
-    )
+    server = _garage(object_status=500)
     with pytest.raises(RuntimeError, match="put failed"):
-        await adapter.put_blob("b", "k", b"hi")
+        await GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server).put_blob(
+            "b", "k", b"hi"
+        )
 
-    def _missing(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT":
-            return _mock_response(b"")
-        raise urllib.error.HTTPError(req.full_url, 404, "x", {}, None)
+    for status, body in ((404, b""), (403, b"<Code>NoSuchKey</Code>")):
+        server = InMemoryHttpServer()
+        server.route("GET", f"{BLOB}/b/gone", status=status, body=body)
+        with pytest.raises(FileNotFoundError):
+            await GarageBlobAdapter(
+                url=BLOB, access_key="ak", secret_key="sk", opener=server
+            ).get_blob("b", "gone")
 
-    adapter2 = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_missing
-    )
-    with pytest.raises(FileNotFoundError):
-        await adapter2.get_blob("b", "gone")
-
-    def _denied_with_code(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT":
-            return _mock_response(b"")
-
-        class _Denied(urllib.error.HTTPError):
-            def read(self, *args: Any, **kwargs: Any) -> bytes:
-                return b"<Code>NoSuchKey</Code>"
-
-        raise _Denied(req.full_url, 403, "x", {}, None)
-
-    adapter3 = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_denied_with_code
-    )
-    with pytest.raises(FileNotFoundError):
-        await adapter3.get_blob("b", "gone")
-
-    def _boom(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT" and req.data is None:
-            return _mock_response(b"")
-        raise urllib.error.HTTPError(req.full_url, 500, "x", {}, None)
-
-    broken2 = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_boom
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{BLOB}/b/k", status=500)
     with pytest.raises(RuntimeError, match="get failed"):
-        await broken2.get_blob("b", "k")
+        await GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server).get_blob(
+            "b", "k"
+        )
 
 
 def test_garage_signing_is_deterministic_and_shaped() -> None:
-    from vibey.infrastructure.blob.garage import _canonical_uri, _signature
+    from datetime import UTC, datetime
 
-    assert _canonical_uri("b", "a/b c") == "/b/a/b%20c"
-    first = _signature(
-        secret_key="sk", region="us-east-1", datestamp="20260101", string_to_sign="s"
+    from vibey.infrastructure.engine.services.garage_blob_adapter import GarageBlobAdapter
+    from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
+
+    assert GarageBlobAdapter._canonical_uri("b", "a/b c") == "/b/a/b%20c"
+    signer = S3RequestSigner(
+        "ak", "sk", "us-east-1", clock=lambda: datetime(2026, 1, 1, tzinfo=UTC)
     )
-    second = _signature(
-        secret_key="sk", region="us-east-1", datestamp="20260101", string_to_sign="s"
+    first, second = (
+        signer.headers(method="GET", host="h", canonical_uri="/b", query={}, body=b"")[
+            "Authorization"
+        ]
+        for _ in range(2)
     )
     assert first == second
-    assert len(first) == 64
-    assert all(c in "0123456789abcdef" for c in first)
+    signature = first.rsplit("Signature=", 1)[1]
+    assert len(signature) == 64
+    assert all(c in "0123456789abcdef" for c in signature)
 
 
 @pytest.mark.asyncio
 async def test_in_memory_blob_satisfies_port() -> None:
-    blob: BlobPort = InMemoryBlob()
+    blob: BlobPortInterface = InMemoryBlob()
     assert isinstance(blob, InMemoryBlobInterface)
     locator = await blob.put_blob("b", "k", b"v", "text/plain")
     assert locator == "memory://b/k"
@@ -1595,44 +1200,42 @@ async def test_in_memory_blob_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_wazuh_adapter_ships_audit_events() -> None:
-    opener = MagicMock(return_value=_mock_response(b'{"_id": "1"}'))
-    adapter = WazuhSiemAdapter(
-        url="http://siem:9200", username="admin", password="pw", opener=opener
-    )
+    server = InMemoryHttpServer()
+    server.route("POST", f"{SIEM}/vibey-audit/_doc", body={"_id": "1"})
+    adapter = WazuhSiemAdapter(url=SIEM, username="admin", password="pw", opener=server)
     assert isinstance(adapter, WazuhSiemAdapterInterface)
     await adapter.send_event("vibey-audit", {"action": "deploy", "actor": "worker"})
-    sent = opener.call_args[0][0]
-    assert sent.get_method() == "POST"
-    assert sent.full_url == "http://siem:9200/vibey-audit/_doc"
-    assert sent.get_header("Authorization") == "Basic YWRtaW46cHc="
-    body = json.loads(sent.data.decode("utf-8"))
+    assert server.requests[0].headers["authorization"] == "Basic YWRtaW46cHc="
+    body = server.json(0)
+    assert isinstance(body, dict)
     assert body["action"] == "deploy"
     assert "timestamp" in body
 
 
 @pytest.mark.asyncio
 async def test_wazuh_adapter_event_timestamp_wins_unless_given() -> None:
-    opener = MagicMock(return_value=_mock_response(b"{}"))
-    adapter = WazuhSiemAdapter(url="http://siem:9200", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("POST", f"{SIEM}/idx/_doc", body={})
+    adapter = WazuhSiemAdapter(url=SIEM, opener=server)
     assert isinstance(adapter, WazuhSiemAdapterInterface)
     await adapter.send_event("idx", {"timestamp": "then", "a": 1})
-    body = json.loads(opener.call_args[0][0].data.decode("utf-8"))
+    body = server.json(0)
+    assert isinstance(body, dict)
     assert body["timestamp"] == "then"
-    sent = opener.call_args[0][0]
-    assert sent.get_header("Authorization") is None
+    assert "authorization" not in server.requests[0].headers
 
 
 @pytest.mark.asyncio
 async def test_wazuh_adapter_http_error_becomes_runtime_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = WazuhSiemAdapter(url="http://siem:9200", opener=_raising_opener(err))
+    server = InMemoryHttpServer()
+    server.route("POST", f"{SIEM}/idx/_doc", status=500)
     with pytest.raises(RuntimeError):
-        await adapter.send_event("idx", {"a": 1})
+        await WazuhSiemAdapter(url=SIEM, opener=server).send_event("idx", {"a": 1})
 
 
 @pytest.mark.asyncio
 async def test_in_memory_siem_satisfies_port() -> None:
-    siem: SiemPort = InMemorySiem()
+    siem: SiemPortInterface = InMemorySiem()
     assert isinstance(siem, InMemorySiemInterface)
     await siem.send_event("idx", {"a": 1})
     assert siem.events == [("idx", {"a": 1})]  # type: ignore[attr-defined]
@@ -1644,31 +1247,31 @@ async def test_garage_send_handles_unreadable_http_error_body() -> None:
         def read(self, *_: Any) -> bytes:
             raise OSError("cannot read")
 
-    err = _UnreadableHTTPError("http://blob:3900", 500, "boom", {}, None)
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_raising_opener(err)
-    )
+    def _unreadable(request: urllib.request.Request, /, *, timeout: float | None = None) -> Any:
+        raise _UnreadableHTTPError(request.full_url, 500, "boom", {}, None)  # type: ignore[arg-type]
+
+    adapter = GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=_unreadable)
     with pytest.raises(RuntimeError, match="get failed: HTTP 500"):
         await adapter.get_blob("b", "k")
 
 
 def test_rabbitmq_request_without_payload_omits_content_type() -> None:
-    opener = MagicMock(return_value=_mock_response(b'{"status": "ok"}'))
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="guest", password="guest", opener=opener
-    )
-    resp = adapter._request("GET", "overview", payload=None)
-    assert resp == {"status": "ok"}
-    req = opener.call_args[0][0]
-    assert "Content-Type" not in req.headers
+    server = InMemoryHttpServer()
+    server.route("GET", f"{API}/overview", body={"status": "ok"})
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
+    assert adapter._request("GET", "overview", payload=None) == {"status": "ok"}
+    assert "content-type" not in server.requests[0].headers
 
 
 def test_resp_reader_raises_on_empty_read() -> None:
-    from vibey.infrastructure.cache.redis import RedisError, _RespReader
+    from vibey.infrastructure.engine.models.redis_error import RedisError
+    from vibey.infrastructure.engine.services._resp_reader import _RespReader
 
-    sock = MagicMock()
-    sock.makefile.return_value.readline.return_value = b""
-    reader = _RespReader(sock)
+    class _ClosedSocket:
+        def makefile(self, *_: object) -> io.BytesIO:
+            return io.BytesIO()
+
+    reader = _RespReader(_ClosedSocket())  # type: ignore[arg-type]
     with pytest.raises(RedisError, match="redis closed the connection"):
         reader.read()
 
@@ -1676,17 +1279,9 @@ def test_resp_reader_raises_on_empty_read() -> None:
 async def _reaper_from(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, toml: str) -> Any:
     (tmp_path / "vibey.toml").write_text(toml)
     monkeypatch.chdir(tmp_path)
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with build_app() as resources:
-            return resources.queue_reaper
+    factory = InMemoryResourcesFactory()
+    async with BootstrapSupport.build_app(resources_factory=factory) as resources:
+        return resources.queue_reaper
 
 
 @pytest.mark.asyncio

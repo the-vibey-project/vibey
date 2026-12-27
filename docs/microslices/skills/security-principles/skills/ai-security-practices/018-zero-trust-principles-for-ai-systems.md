@@ -1,7 +1,7 @@
 ---
 id: skill-zero-trust-principles-for-ai-systems-30d9023531
 purpose: zero trust principles for ai systems
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-ai-threat-modeling-frameworks-6d52cddeff"]
 links: ["skill-container-and-kubernetes-security-c9f74b3f20"]
 ---

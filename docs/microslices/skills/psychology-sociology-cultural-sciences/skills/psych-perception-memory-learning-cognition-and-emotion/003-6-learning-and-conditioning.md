@@ -1,7 +1,7 @@
 ---
 id: skill-6-learning-and-conditioning-2c5b4cfb8f
 purpose: 6 learning and conditioning
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
 requires: ["skill-5-memory-dde57d3201"]
 links: ["skill-7-cognition-reasoning-and-bias-386cc059df"]
 ---

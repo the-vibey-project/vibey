@@ -1,7 +1,7 @@
 ---
 id: skill-27-climate-insurance-and-location-risk-as-valuation-inputs-2ea8f8eeeb
 purpose: 27 climate insurance and location risk as valuation inputs
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
+source: plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
 requires: ["skill-26-physical-and-legal-due-diligence-62ee53a725"]
 links: ["skill-28-the-income-approach-and-investment-math-46f0b9bfaf"]
 ---

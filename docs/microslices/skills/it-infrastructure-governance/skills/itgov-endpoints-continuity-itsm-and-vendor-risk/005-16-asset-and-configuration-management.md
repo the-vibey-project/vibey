@@ -1,7 +1,7 @@
 ---
 id: skill-16-asset-and-configuration-management-2929ce0bb0
 purpose: 16 asset and configuration management
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
 requires: ["skill-15-itsm-and-change-management-cb4cca018a"]
 links: ["skill-17-governance-frameworks-f2cbd96993"]
 ---

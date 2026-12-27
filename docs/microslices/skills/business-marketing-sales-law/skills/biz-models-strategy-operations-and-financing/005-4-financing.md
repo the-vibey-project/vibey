@@ -1,7 +1,7 @@
 ---
 id: skill-4-financing-ffd4f917d3
 purpose: 4 financing
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
 requires: ["skill-3-operations-and-organization-fefc7fc977"]
 links: []
 ---

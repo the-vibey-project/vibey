@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-primitives-6e343867d6
 purpose: 3 the primitives
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-models-providers-and-primitives/SKILL.md
+source: plugins/cloud-computing/skills/cloud-models-providers-and-primitives/SKILL.md
 requires: ["skill-2-the-provider-landscape-aaf38a3bc3"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-weaving-46ee81d77d
 purpose: 3 weaving
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: ["skill-2-yarn-and-spinning-39c0994f8f"]
 links: ["skill-4-knitting-6312e3324b"]
 ---

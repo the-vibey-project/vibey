@@ -1,7 +1,7 @@
 ---
 id: skill-section-1-modern-framework-updates-what-changed-2024-2025-6e9007474a
 purpose: section 1 modern framework updates what changed 2024 2025
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-quick-reference-principle-efda402f1d"]
 links: ["skill-section-2-ai-threat-landscape-aabc5d33bb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-failure-analysis-21b3494f13
 purpose: 8 failure analysis
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-codes-licensure-failure-analysis-and-construction/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-codes-licensure-failure-analysis-and-construction/SKILL.md
 requires: ["skill-7-licensure-and-liability-bcfb07bea8"]
 links: ["skill-9-construction-sequencing-dea3bf9a8f"]
 ---

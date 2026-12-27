@@ -5,12 +5,12 @@ docs(adr): decision records for 8.d (the default model, chosen by measurement) a
 Sub-doctrine 12.b and ADR-0020 require a decision record beside every ratified rule. No file
 under `docs/architecture/decisions/` cites 8.d or 8.h (`issue-audit/gaps.md` M8, lines 684-692).
 - 8.d, the living model standard, with its designated default for this era (GPT-OSS 20B on
-  Ollama, recorded 2026-09-22): `src/vibey_tools/gh/docs/doctrines.md:236-269`.
+  Ollama, recorded 2026-09-22): `docs/governance/doctrines.md:236-269`.
 - 8.h, the default operating systems: `doctrines.md:326-333`.
 The code already follows 8.d: `DEFAULT_OLLAMA_MODEL = "gpt-oss:20b"`
 (`src/vibey/infrastructure/engines/ollama_chat.py:39`), qwenloop's `DEFAULT_ENDPOINT_MODEL`
-(`src/vibey_runners/qwen/src/qwenloop/domain/config.py:16`) and vibey-gh's fallback reviewer
-(`src/vibey_tools/gh/vibey_gh/config.py:502`), from lanes `default-model-p1`–`p3`. 8.h is
+(`src/vibey/domain/qwenloop/config.py:16`) and vibey-gh's fallback reviewer
+(`src/vibey/infrastructure/gh/config.py:502`), from lanes `default-model-p1`–`p3`. 8.h is
 carried by CI (`gap-ci-arch-gates`, `gap-ci-macos-gates`) and the installer (ADR-0048).
 
 ## Required behaviour

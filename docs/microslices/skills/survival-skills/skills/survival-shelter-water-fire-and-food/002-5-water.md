@@ -1,7 +1,7 @@
 ---
 id: skill-5-water-defc602a4e
 purpose: 5 water
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-shelter-water-fire-and-food/SKILL.md
+source: plugins/survival-skills/skills/survival-shelter-water-fire-and-food/SKILL.md
 requires: ["skill-4-thermoregulation-and-shelter-8850483816"]
 links: ["skill-6-fire-1cf6243b46"]
 ---

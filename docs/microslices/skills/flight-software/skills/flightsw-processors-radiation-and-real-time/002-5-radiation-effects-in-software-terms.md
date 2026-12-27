@@ -1,7 +1,7 @@
 ---
 id: skill-5-radiation-effects-in-software-terms-305dc6a1b1
 purpose: 5 radiation effects in software terms
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-processors-radiation-and-real-time/SKILL.md
+source: plugins/flight-software/skills/flightsw-processors-radiation-and-real-time/SKILL.md
 requires: ["skill-4-flight-processors-dfbd026167"]
 links: ["skill-6-real-time-discipline-67ad62c7a8"]
 ---

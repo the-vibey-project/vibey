@@ -1,7 +1,7 @@
 ---
 id: skill-17-post-ipo-raising-07e01c5ed9
 purpose: 17 post ipo raising
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
 requires: ["skill-16-alternatives-83a19dc3e3"]
 links: ["skill-18-public-debt-fffbe89f4d"]
 ---

@@ -21,11 +21,12 @@ from dataclasses import dataclass
 import pytest
 import pytest_asyncio
 
-from vibey.domain.config import QueueReapConfig
-from vibey.infrastructure.bus.dispatch import BusDispatchBenchmark
-from vibey.infrastructure.bus.management import RabbitMqApiError, RabbitMqManagementApi
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.bus.rabbitmq_inspector import RabbitMqBusInspector
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
+from vibey.infrastructure.engine.models.rabbit_mq_api_error import RabbitMqApiError
+from vibey.infrastructure.engine.services.bus_dispatch_benchmark import BusDispatchBenchmark
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
+from vibey.infrastructure.engine.services.rabbit_mq_bus_inspector import RabbitMqBusInspector
+from vibey.infrastructure.engine.services.rabbit_mq_management_api import RabbitMqManagementApi
 
 URL = os.environ.get("VIBEY_TEST_RABBITMQ_URL", "")
 USER = os.environ.get("VIBEY_TEST_RABBITMQ_USER", "vibey")
@@ -133,7 +134,7 @@ async def test_finding_2_a_single_mixed_policy_is_caught_as_not_in_force(broker:
     """The old shape -- `apply-to: queues` with both keys -- is exactly what the queue check
     must refuse to call verified."""
     _declare(broker, "vibey.cq")
-    quorum, classic = POLICY.documents()
+    quorum, classic, _ = POLICY.documents()
     broker.api.request(
         "PUT",
         f"policies/{broker.api.vhost}/vibey-reap",
@@ -260,3 +261,16 @@ def test_an_unreachable_broker_is_named_without_its_password() -> None:
         api.request("GET", "overview")
     assert "s3cretpw" not in str(caught.value)
     assert not isinstance(caught.value, RabbitMqApiError)
+
+
+async def test_a_dead_letter_queue_keeps_what_it_is_handed_back(broker: Broker) -> None:
+    """The reap policy's `delivery-limit` would override the queue's own `-1`."""
+    _declare(broker, "vibey.surface.email.dead", quorum=True, **{"x-delivery-limit": -1})
+    _declare(broker, "vibey.jobs.q", quorum=True)
+    outcome = await broker.inspector.apply_policy(POLICY)
+    assert outcome.verified, outcome.detail
+    queue = broker.settled("vibey.surface.email.dead", "policy", "vibey-reap-dead")
+    assert queue == "vibey-reap-dead"
+    assert broker.queue("vibey.surface.email.dead")["effective_policy_definition"] == {
+        "consumer-timeout": 21_600_000
+    }

@@ -1,7 +1,7 @@
 ---
 id: skill-18-loneliness-and-social-isolation-fda8362a2e
 purpose: 18 loneliness and social isolation
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
+source: plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
 requires: ["skill-17-networks-and-belonging-298dec8f05"]
 links: ["skill-19-third-places-2193ee1b25"]
 ---

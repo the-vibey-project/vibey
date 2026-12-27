@@ -1,7 +1,7 @@
 ---
 id: skill-4-conflict-and-repair-ae66732062
 purpose: 4 conflict and repair
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
+source: plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
 requires: ["skill-3-couple-relationships-what-predicts-stability-95bdcf561a"]
 links: ["skill-5-transitions-and-dissolution-7476d70ccd"]
 ---

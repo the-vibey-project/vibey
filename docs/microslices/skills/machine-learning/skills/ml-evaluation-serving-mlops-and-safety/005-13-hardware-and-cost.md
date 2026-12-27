@@ -1,7 +1,7 @@
 ---
 id: skill-13-hardware-and-cost-8ffda29c98
 purpose: 13 hardware and cost
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
+source: plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
 requires: ["skill-12-mlops-and-reproducibility-5c07757fa1"]
 links: ["skill-14-interpretability-fairness-safety-981a21c568"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-alcohol-d663cf9584
 purpose: 7 alcohol
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: ["skill-6-fats-and-lipids-484c9b28d4"]
 links: ["skill-8-vitamins-80276c9c0a"]
 ---

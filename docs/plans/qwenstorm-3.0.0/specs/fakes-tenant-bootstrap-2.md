@@ -47,7 +47,7 @@ patch the same telemetry singleton from other angles.
   `test/coverage_fill/test_observability_fill.py`.
 
 ## Acceptance criteria
-- [ ] `grep -c "@patch\|patch(" src/vibey_tools/bootstrap/test/services/test_application_bootstrap.py` prints `0`.
+- [ ] `grep -c "@patch\|patch(" tests/infrastructure/bootstrap/services/test_application_bootstrap.py` prints `0`.
 - [ ] The package suite passes at its coverage level, and mypy passes (as its CI row runs them).
 
 ## Tests to write first (TDD)
@@ -56,7 +56,7 @@ patch the same telemetry singleton from other angles.
   - `test_upgrade_from_config_reads_the_repository`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/bootstrap && pytest test/ --cov=vibey_bootstrap --cov-report=term
+    cd src/vibey/infrastructure/bootstrap && pytest test/ --cov=vibey_bootstrap --cov-report=term
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

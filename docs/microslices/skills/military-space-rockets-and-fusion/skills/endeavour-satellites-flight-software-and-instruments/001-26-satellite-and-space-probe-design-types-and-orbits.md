@@ -1,7 +1,7 @@
 ---
 id: skill-26-satellite-and-space-probe-design-types-and-orbits-bf7b914aba
 purpose: 26 satellite and space probe design types and orbits
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-satellites-flight-software-and-instruments/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-satellites-flight-software-and-instruments/SKILL.md
 requires: []
 links: ["skill-27-flight-software-fdir-command-and-telemetry-and-in-flight-update-559741efc0"]
 ---

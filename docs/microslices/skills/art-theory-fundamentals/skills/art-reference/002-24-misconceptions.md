@@ -1,7 +1,7 @@
 ---
 id: skill-24-misconceptions-901f94fd93
 purpose: 24 misconceptions
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-reference/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-reference/SKILL.md
 requires: ["skill-23-what-s-live-verified-august-2026-87b97912c0"]
 links: ["skill-25-books-92c7ca232c"]
 ---

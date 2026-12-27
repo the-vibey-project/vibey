@@ -1,7 +1,7 @@
 ---
 id: skill-12-federalism-6c7ec777da
 purpose: 12 federalism
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
 requires: ["skill-11-executives-and-legislatures-feb547d5e7"]
 links: ["skill-13-courts-and-judicial-review-ea6ed5817a"]
 ---

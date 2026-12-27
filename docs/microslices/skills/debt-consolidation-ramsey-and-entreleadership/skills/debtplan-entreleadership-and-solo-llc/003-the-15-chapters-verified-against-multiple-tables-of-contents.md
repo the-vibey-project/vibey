@@ -1,7 +1,7 @@
 ---
 id: skill-the-15-chapters-verified-against-multiple-tables-of-contents-eb20623727
 purpose: the 15 chapters verified against multiple tables of contents
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-what-it-is-a-2011-book-a-brand-and-a-business-arm-of-ramsey-solutions-c58c48cde0"]
 links: ["skill-two-live-frameworks-five-stages-and-six-drivers-42315e6a46"]
 ---

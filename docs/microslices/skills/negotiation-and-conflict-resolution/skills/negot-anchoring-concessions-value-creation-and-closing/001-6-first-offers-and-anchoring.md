@@ -1,7 +1,7 @@
 ---
 id: skill-6-first-offers-and-anchoring-e85e0f6825
 purpose: 6 first offers and anchoring
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-anchoring-concessions-value-creation-and-closing/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-anchoring-concessions-value-creation-and-closing/SKILL.md
 requires: []
 links: ["skill-7-concessions-95b205824c"]
 ---

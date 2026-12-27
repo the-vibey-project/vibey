@@ -1,0 +1,632 @@
+{
+ "schema": "vibey.forge-api-classes/1",
+ "scope": "Repository-scoped artifact classes only: what a forge exposes beneath one repository. User, organisation and instance endpoints are out of scope.",
+ "forges": {
+  "github": {
+   "verified": true,
+   "source": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+   "version": "1.1.4",
+   "read": "2026-10-28",
+   "note": "Every path beneath /repos/{owner}/{repo}, grouped by its first path segment, with the nested groups that hold a distinct artifact (issue comments, review comments, release assets, Actions secrets and variables) split out.",
+   "entries": [
+    {
+     "native": "actions",
+     "class": "workflow-run"
+    },
+    {
+     "native": "actions/secrets",
+     "class": "secret"
+    },
+    {
+     "native": "actions/variables",
+     "class": "variable"
+    },
+    {
+     "native": "activity",
+     "class": "repository-event"
+    },
+    {
+     "native": "agents",
+     "class": "codespace"
+    },
+    {
+     "native": "assignees",
+     "class": "collaborator"
+    },
+    {
+     "native": "attestations",
+     "class": "attestation"
+    },
+    {
+     "native": "autolinks",
+     "class": "autolink"
+    },
+    {
+     "native": "automated-security-fixes",
+     "class": "security-alert"
+    },
+    {
+     "native": "branches",
+     "class": "git-object"
+    },
+    {
+     "native": "branches/protection",
+     "class": "branch-protection"
+    },
+    {
+     "native": "check-runs",
+     "class": "check-run"
+    },
+    {
+     "native": "check-suites",
+     "class": "check-run"
+    },
+    {
+     "native": "code-quality",
+     "class": "security-alert"
+    },
+    {
+     "native": "code-scanning",
+     "class": "security-alert"
+    },
+    {
+     "native": "code-security-configuration",
+     "class": "security-alert"
+    },
+    {
+     "native": "codeowners",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "codespaces",
+     "class": "codespace"
+    },
+    {
+     "native": "collaborators",
+     "class": "collaborator"
+    },
+    {
+     "native": "comments",
+     "class": "commit-comment"
+    },
+    {
+     "native": "commits",
+     "class": "git-object"
+    },
+    {
+     "native": "community",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "compare",
+     "class": "git-object"
+    },
+    {
+     "native": "contents",
+     "class": "git-object"
+    },
+    {
+     "native": "contributors",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "copilot",
+     "class": "codespace"
+    },
+    {
+     "native": "dependabot",
+     "class": "security-alert"
+    },
+    {
+     "native": "dependency-graph",
+     "class": "dependency-graph"
+    },
+    {
+     "native": "deployments",
+     "class": "deployment"
+    },
+    {
+     "native": "dispatches",
+     "class": "dispatch"
+    },
+    {
+     "native": "environments",
+     "class": "deployment"
+    },
+    {
+     "native": "events",
+     "class": "repository-event"
+    },
+    {
+     "native": "forks",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "git",
+     "class": "git-object"
+    },
+    {
+     "native": "hash-algorithm",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "hooks",
+     "class": "webhook"
+    },
+    {
+     "native": "immutable-releases",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "import",
+     "class": "import"
+    },
+    {
+     "native": "installation",
+     "class": "app-installation"
+    },
+    {
+     "native": "interaction-limits",
+     "class": "interaction-limit"
+    },
+    {
+     "native": "invitations",
+     "class": "collaborator"
+    },
+    {
+     "native": "issue-types",
+     "class": "sub-issue"
+    },
+    {
+     "native": "issues",
+     "class": "issue"
+    },
+    {
+     "native": "issues/comments",
+     "class": "comment"
+    },
+    {
+     "native": "issues/events",
+     "class": "timeline-event"
+    },
+    {
+     "native": "issues/reactions",
+     "class": "reaction"
+    },
+    {
+     "native": "issues/sub_issues",
+     "class": "sub-issue"
+    },
+    {
+     "native": "keys",
+     "class": "deploy-key"
+    },
+    {
+     "native": "labels",
+     "class": "label"
+    },
+    {
+     "native": "languages",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "license",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "merge-upstream",
+     "class": "git-object"
+    },
+    {
+     "native": "merges",
+     "class": "git-object"
+    },
+    {
+     "native": "milestones",
+     "class": "milestone"
+    },
+    {
+     "native": "notifications",
+     "class": "notification"
+    },
+    {
+     "native": "pages",
+     "class": "pages"
+    },
+    {
+     "native": "private-vulnerability-reporting",
+     "class": "security-alert"
+    },
+    {
+     "native": "properties",
+     "class": "custom-property"
+    },
+    {
+     "native": "pulls",
+     "class": "change-request"
+    },
+    {
+     "native": "pulls/comments",
+     "class": "review-comment"
+    },
+    {
+     "native": "pulls/reviews",
+     "class": "review"
+    },
+    {
+     "native": "readme",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "releases",
+     "class": "release"
+    },
+    {
+     "native": "releases/assets",
+     "class": "release-asset-content"
+    },
+    {
+     "native": "repository",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "rules",
+     "class": "ruleset"
+    },
+    {
+     "native": "rulesets",
+     "class": "ruleset"
+    },
+    {
+     "native": "secret-scanning",
+     "class": "security-alert"
+    },
+    {
+     "native": "security-advisories",
+     "class": "security-alert"
+    },
+    {
+     "native": "stacks",
+     "class": "change-request"
+    },
+    {
+     "native": "stargazers",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "stats",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "statuses",
+     "class": "commit-status"
+    },
+    {
+     "native": "subscribers",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "subscription",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "tags",
+     "class": "tag"
+    },
+    {
+     "native": "tarball",
+     "class": "git-object"
+    },
+    {
+     "native": "teams",
+     "class": "collaborator"
+    },
+    {
+     "native": "topics",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "traffic",
+     "class": "traffic"
+    },
+    {
+     "native": "transfer",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "vulnerability-alerts",
+     "class": "security-alert"
+    },
+    {
+     "native": "zipball",
+     "class": "git-object"
+    }
+   ]
+  },
+  "forgejo": {
+   "verified": true,
+   "source": "https://codeberg.org/swagger.v1.json",
+   "version": "17.0.0-179-813be22+gitea-1.22.0",
+   "read": "2026-12-25",
+   "note": "Every path beneath /repos/{owner}/{repo} in Codeberg's swagger document, grouped by its first path segment, with the nested groups that hold a distinct artifact split out. The path keys were read through a text-extracting fetch in two overlapping passes over the whole path section, not parsed from the raw file. /repos/{template_owner}/{template_repo}/generate is an action, not an artifact, and is left out.",
+   "entries": [
+    {
+     "native": "actions",
+     "class": "workflow-run"
+    },
+    {
+     "native": "actions/runners",
+     "class": "runner"
+    },
+    {
+     "native": "actions/secrets",
+     "class": "secret"
+    },
+    {
+     "native": "actions/variables",
+     "class": "variable"
+    },
+    {
+     "native": "activities/feeds",
+     "class": "repository-event"
+    },
+    {
+     "native": "archive",
+     "class": "git-object"
+    },
+    {
+     "native": "assignees",
+     "class": "collaborator"
+    },
+    {
+     "native": "avatar",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "branch_protections",
+     "class": "branch-protection"
+    },
+    {
+     "native": "branches",
+     "class": "git-object"
+    },
+    {
+     "native": "collaborators",
+     "class": "collaborator"
+    },
+    {
+     "native": "commits",
+     "class": "git-object"
+    },
+    {
+     "native": "compare",
+     "class": "git-object"
+    },
+    {
+     "native": "contents",
+     "class": "git-object"
+    },
+    {
+     "native": "convert",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "diffpatch",
+     "class": "git-object"
+    },
+    {
+     "native": "editorconfig",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "flags",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "forks",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "git",
+     "class": "git-object"
+    },
+    {
+     "native": "hooks",
+     "class": "webhook"
+    },
+    {
+     "native": "hooks/git",
+     "class": "git-hook"
+    },
+    {
+     "native": "issue_config",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "issue_templates",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "issues",
+     "class": "issue"
+    },
+    {
+     "native": "issues/assets",
+     "class": "attachment"
+    },
+    {
+     "native": "issues/blocks",
+     "class": "issue-dependency"
+    },
+    {
+     "native": "issues/comments",
+     "class": "comment"
+    },
+    {
+     "native": "issues/comments/assets",
+     "class": "attachment"
+    },
+    {
+     "native": "issues/dependencies",
+     "class": "issue-dependency"
+    },
+    {
+     "native": "issues/pin",
+     "class": "pinned-issue"
+    },
+    {
+     "native": "issues/pinned",
+     "class": "pinned-issue"
+    },
+    {
+     "native": "issues/reactions",
+     "class": "reaction"
+    },
+    {
+     "native": "issues/stopwatch",
+     "class": "time-tracking"
+    },
+    {
+     "native": "issues/subscriptions",
+     "class": "notification"
+    },
+    {
+     "native": "issues/timeline",
+     "class": "timeline-event"
+    },
+    {
+     "native": "issues/times",
+     "class": "time-tracking"
+    },
+    {
+     "native": "keys",
+     "class": "deploy-key"
+    },
+    {
+     "native": "labels",
+     "class": "label"
+    },
+    {
+     "native": "languages",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "media",
+     "class": "git-object"
+    },
+    {
+     "native": "milestones",
+     "class": "milestone"
+    },
+    {
+     "native": "mirror-sync",
+     "class": "mirror"
+    },
+    {
+     "native": "new_pin_allowed",
+     "class": "pinned-issue"
+    },
+    {
+     "native": "notifications",
+     "class": "notification"
+    },
+    {
+     "native": "pulls",
+     "class": "change-request"
+    },
+    {
+     "native": "pulls/pinned",
+     "class": "pinned-issue"
+    },
+    {
+     "native": "pulls/reviews",
+     "class": "review"
+    },
+    {
+     "native": "pulls/reviews/comments",
+     "class": "review-comment"
+    },
+    {
+     "native": "push_mirrors",
+     "class": "mirror"
+    },
+    {
+     "native": "push_mirrors-sync",
+     "class": "mirror"
+    },
+    {
+     "native": "raw",
+     "class": "git-object"
+    },
+    {
+     "native": "releases",
+     "class": "release"
+    },
+    {
+     "native": "releases/assets",
+     "class": "release-asset-content"
+    },
+    {
+     "native": "repository",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "reviewers",
+     "class": "collaborator"
+    },
+    {
+     "native": "signing-key.gpg",
+     "class": "signing-key"
+    },
+    {
+     "native": "stargazers",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "statuses",
+     "class": "commit-status"
+    },
+    {
+     "native": "subscribers",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "subscription",
+     "class": "stargazer-watcher-fork"
+    },
+    {
+     "native": "sync_fork",
+     "class": "git-object"
+    },
+    {
+     "native": "tag_protections",
+     "class": "branch-protection"
+    },
+    {
+     "native": "tags",
+     "class": "tag"
+    },
+    {
+     "native": "teams",
+     "class": "collaborator"
+    },
+    {
+     "native": "times",
+     "class": "time-tracking"
+    },
+    {
+     "native": "topics",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "transfer",
+     "class": "repository-metadata"
+    },
+    {
+     "native": "wiki",
+     "class": "wiki"
+    }
+   ]
+  }
+ }
+}

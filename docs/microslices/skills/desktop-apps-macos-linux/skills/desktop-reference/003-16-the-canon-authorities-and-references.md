@@ -1,7 +1,7 @@
 ---
 id: skill-16-the-canon-authorities-and-references-b20202174b
 purpose: 16 the canon authorities and references
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-reference/SKILL.md
 requires: ["skill-15-contested-questions-ffb1870ba0"]
 links: ["skill-17-case-studies-and-hard-won-lessons-dd96ff483b"]
 ---

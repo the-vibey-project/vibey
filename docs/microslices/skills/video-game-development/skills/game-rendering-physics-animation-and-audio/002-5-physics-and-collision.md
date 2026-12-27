@@ -1,7 +1,7 @@
 ---
 id: skill-5-physics-and-collision-feecf85642
 purpose: 5 physics and collision
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
+source: plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
 requires: ["skill-4-rendering-c027ccd260"]
 links: ["skill-6-animation-e0bfe0c01b"]
 ---

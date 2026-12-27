@@ -1,7 +1,7 @@
 ---
 id: skill-22-measuring-it-407fbb402b
 purpose: 22 measuring it
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
 requires: ["skill-21-simulation-and-modelling-82074833cc"]
 links: ["skill-23-roofline-and-fundamental-limits-abf5a4bc78"]
 ---

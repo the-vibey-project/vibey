@@ -2,7 +2,7 @@
 feat(measure): the worker samples every measurement source on the [measure] period
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) asks for measurements "as it
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) asks for measurements "as it
 works, continuously and in real time". Queue depth, a surface's call window and a model's
 resident memory are not events anyone emits: they are sampled. `MeasurementSource` (lane
 `gap-measure-port`) is that seam; this lane adds the one loop that collects every source on the

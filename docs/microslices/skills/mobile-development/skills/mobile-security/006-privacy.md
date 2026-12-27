@@ -1,7 +1,7 @@
 ---
 id: skill-privacy-2ffbfa73d8
 purpose: privacy
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-security/SKILL.md
+source: plugins/mobile-development/skills/mobile-security/SKILL.md
 requires: ["skill-security-testing-in-ci-decfd34b4c"]
 links: ["skill-mfa-on-mobile-4e034a03dd"]
 ---

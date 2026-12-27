@@ -2,7 +2,7 @@
 feat(config): `[surfaces] adapter_timeout_seconds` declares the bound on every sovereign adapter call (default 10)
 
 ## Why
-Doctrine 10 (`src/vibey_tools/gh/docs/doctrines.md:366-369`): every dependency is "never
+Doctrine 10 (`docs/governance/doctrines.md:366-369`): every dependency is "never
 assumed, always confirmed, always self-healed around". Yet no sovereign surface adapter passes a
 timeout to `urlopen` (gap K3: `tracker/plane.py:61`, `:77`; `docs/bookstack.py:53`, `:73`;
 `secrets/openbao.py:47`, `:70`; `config_store/infisical.py:54`, `:81`; `blob/garage.py:112`;

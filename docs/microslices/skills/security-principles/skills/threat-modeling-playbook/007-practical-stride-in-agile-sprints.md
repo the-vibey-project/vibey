@@ -1,7 +1,7 @@
 ---
 id: skill-practical-stride-in-agile-sprints-a8bb621a6a
 purpose: practical stride in agile sprints
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-mitre-att-ck-intelligence-driven-threat-modeling-b495d5d542"]
 links: ["skill-full-threat-model-document-structure-ce10b37165"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-29-sources-852ad2ca58
 purpose: 29 sources
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-reference/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-reference/SKILL.md
 requires: ["skill-28-numbers-and-dates-57884117c8"]
 links: ["skill-30-quick-reference-e1b33825df"]
 ---

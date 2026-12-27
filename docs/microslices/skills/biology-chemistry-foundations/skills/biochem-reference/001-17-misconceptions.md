@@ -1,7 +1,7 @@
 ---
 id: skill-17-misconceptions-e2971111de
 purpose: 17 misconceptions
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-reference/SKILL.md
 requires: []
 links: ["skill-18-numbers-57b9afd62a"]
 ---

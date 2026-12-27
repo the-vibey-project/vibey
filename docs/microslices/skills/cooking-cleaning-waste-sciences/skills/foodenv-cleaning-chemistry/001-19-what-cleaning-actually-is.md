@@ -1,7 +1,7 @@
 ---
 id: skill-19-what-cleaning-actually-is-b83cc77588
 purpose: 19 what cleaning actually is
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
 requires: []
 links: ["skill-20-surfactants-and-soil-types-9b468371a2"]
 ---

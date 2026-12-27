@@ -1,7 +1,7 @@
 ---
 id: skill-3-methods-and-approaches-compared-5783d04a72
 purpose: 3 methods and approaches compared
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-methods-and-presentations/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-methods-and-presentations/SKILL.md
 requires: []
 links: ["skill-4-gospel-presentations-5792bb072c"]
 ---

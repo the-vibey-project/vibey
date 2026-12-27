@@ -1,7 +1,7 @@
 ---
 id: skill-18-engine-anatomy-and-the-rebuild-process-c525d46130
 purpose: 18 engine anatomy and the rebuild process
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rebuilding-engines-materials-and-tolerances/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-rebuilding-engines-materials-and-tolerances/SKILL.md
 requires: []
 links: ["skill-19-engine-management-and-forced-induction-17f5911b32"]
 ---

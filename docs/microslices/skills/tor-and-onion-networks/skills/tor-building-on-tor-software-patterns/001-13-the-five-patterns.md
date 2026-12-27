@@ -1,7 +1,7 @@
 ---
 id: skill-13-the-five-patterns-88cbb20373
 purpose: 13 the five patterns
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
 requires: []
 links: ["skill-13-1-the-socks-interface-the-boring-correct-way-23c7b573ee"]
 ---

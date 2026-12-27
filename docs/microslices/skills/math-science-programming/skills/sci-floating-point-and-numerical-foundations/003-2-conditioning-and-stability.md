@@ -1,7 +1,7 @@
 ---
 id: skill-2-conditioning-and-stability-1e68a18599
 purpose: 2 conditioning and stability
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
+source: plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
 requires: ["skill-1-floating-point-59b31b9f68"]
 links: ["skill-3-the-substrate-blas-and-lapack-ab1bc3bcc7"]
 ---

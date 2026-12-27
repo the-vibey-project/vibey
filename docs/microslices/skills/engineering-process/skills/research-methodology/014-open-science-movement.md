@@ -1,7 +1,7 @@
 ---
 id: skill-open-science-movement-bc23b83d76
 purpose: open science movement
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-statistical-standards-post-2016-asa-reform-e27769d1df"]
 links: ["skill-peer-review-and-responding-to-reviewers-846b090f49"]
 ---

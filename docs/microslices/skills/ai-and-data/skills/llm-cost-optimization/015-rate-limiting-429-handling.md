@@ -1,7 +1,7 @@
 ---
 id: skill-rate-limiting-429-handling-e5f510eca5
 purpose: rate limiting 429 handling
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-embeddings-cost-optimization-476dec2c3e"]
 links: ["skill-azure-monitor-metrics-reference-690c72d795"]
 ---

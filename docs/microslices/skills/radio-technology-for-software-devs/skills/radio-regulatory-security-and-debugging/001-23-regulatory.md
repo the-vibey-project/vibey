@@ -1,7 +1,7 @@
 ---
 id: skill-23-regulatory-63ff32a0bb
 purpose: 23 regulatory
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-regulatory-security-and-debugging/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-regulatory-security-and-debugging/SKILL.md
 requires: []
 links: ["skill-24-what-moved-verified-august-2026-4179363e5a"]
 ---

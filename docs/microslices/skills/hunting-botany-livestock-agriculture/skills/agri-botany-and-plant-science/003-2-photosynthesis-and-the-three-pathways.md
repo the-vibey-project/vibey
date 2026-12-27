@@ -1,7 +1,7 @@
 ---
 id: skill-2-photosynthesis-and-the-three-pathways-a8f9ee4131
 purpose: 2 photosynthesis and the three pathways
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-1-plant-structure-1ecaec8b88"]
 links: ["skill-3-water-relations-1548bef966"]
 ---

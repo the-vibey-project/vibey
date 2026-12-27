@@ -1,7 +1,7 @@
 ---
 id: skill-personal-loans-the-term-matters-as-much-as-the-rate-2f3ba212be
 purpose: personal loans the term matters as much as the rate
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-balance-transfer-cards-cheap-if-you-pay-off-inside-the-window-a-rate-reset-if-you-do-not-d3696613eb"]
 links: ["skill-secured-and-retirement-funded-options-trade-a-lower-rate-for-a-worse-failure-mode-f3c2614665"]
 ---

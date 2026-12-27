@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-5de015e469
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
 requires: ["skill-31-quick-reference-606fbc344a"]
 links: []
 ---

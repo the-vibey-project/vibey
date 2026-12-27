@@ -1,7 +1,7 @@
 ---
 id: skill-the-framing-for-part-i-e3ba13ece0
 purpose: the framing for part i
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-persuasion-and-listening/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-persuasion-and-listening/SKILL.md
 requires: []
 links: ["skill-1-evangelism-as-a-communication-task-and-what-the-persuasion-evidence-says-700a4fdfab"]
 ---

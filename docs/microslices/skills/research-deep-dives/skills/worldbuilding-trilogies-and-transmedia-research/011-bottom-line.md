@@ -1,7 +1,7 @@
 ---
 id: skill-bottom-line-24bef80185
 purpose: bottom line
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-high-value-reading-and-viewing-path-0066a084ab"]
 links: []
 ---

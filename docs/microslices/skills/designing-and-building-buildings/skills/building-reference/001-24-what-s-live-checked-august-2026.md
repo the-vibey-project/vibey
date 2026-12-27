@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-checked-august-2026-f21b7b38d0
 purpose: 24 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: []
 links: ["skill-25-misconceptions-d2d869c60a"]
 ---
@@ -102,7 +102,7 @@ locked in early.**
 
 > **⚠️ GOTCHA — the reuse path is the one with the biggest design implication, and it
 > inverts a default.** ⚠️ **If retaining 45% of an existing structure IS compliance, then
-> demolish-and-rebuild carries a regulatory cost that it previously didn't** (§22 → `building-site-safety-commissioning-retrofit-and-why-projects-fail`).
+> demolish-and-rebuild carries a regulatory cost that it previously didn't** (§22 → `building-site-safety-commissioning-retrofit-and-project-failure`).
 > **⚠️ Expect feasibility studies to start asking whether the frame can be kept.**
 > **⚠️ Note also the criticism: at least one commentator has questioned whether the
 > compliance thresholds were set too loosely to drive real reduction, and one practice

@@ -7,7 +7,7 @@ ADR-0046 lane L17b (slug `loops-paidloop-keyword`).
 Draft ADR-0046 §1 (`specs/ADR-two-loops.md:116`): "**claudeloop is paidloop's default adapter.**
 Writing `paidloop` in `[engines].enabled` or `--engines` declares paidloop with `claudeloop`
 alone. The other paid adapters join only when they are named." Sub-doctrine 8.b
-(`src/vibey_tools/gh/docs/doctrines.md:120-135`) keeps paid declared-only and names Claude the
+(`docs/governance/doctrines.md:120-135`) keeps paid declared-only and names Claude the
 paid default. Design-sheet decision D12: `--engines` keeps #321's meaning (it narrows the pool;
 declaration is the project's config), and `paidloop` is accepted as a spelling in both places,
 expanding to `claudeloop`; the VibeyProject CR takes engine ids only.

@@ -1,7 +1,7 @@
 ---
 id: skill-11-testing-0fb434fb2d
 purpose: 11 testing
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
 requires: ["skill-10-certification-and-submission-ef44880496"]
 links: ["skill-12-analytics-and-qoe-e7e6e98f0a"]
 ---

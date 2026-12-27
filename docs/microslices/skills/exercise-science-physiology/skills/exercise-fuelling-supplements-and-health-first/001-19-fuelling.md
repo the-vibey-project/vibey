@@ -1,7 +1,7 @@
 ---
 id: skill-19-fuelling-1ff1966d1a
 purpose: 19 fuelling
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-fuelling-supplements-and-health-first/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-fuelling-supplements-and-health-first/SKILL.md
 requires: []
 links: ["skill-20-supplements-evidence-tiers-aea82e0fb1"]
 ---

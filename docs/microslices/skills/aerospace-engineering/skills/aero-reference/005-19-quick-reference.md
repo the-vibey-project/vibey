@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-72f285262f
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-reference/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-reference/SKILL.md
 requires: ["skill-18-books-7f8d2270b9"]
 links: ["skill-20-method-4f6f58d9ef"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-ipm-decision-cycle-1c8c66de65
 purpose: 2 the ipm decision cycle
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-1-what-counts-as-a-pest-e3846be1db"]
 links: ["skill-3-control-methods-22ecb6f9b2"]
 ---

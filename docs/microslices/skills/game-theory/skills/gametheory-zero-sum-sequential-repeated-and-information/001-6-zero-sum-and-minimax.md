@@ -1,7 +1,7 @@
 ---
 id: skill-6-zero-sum-and-minimax-f1c4ecfd6d
 purpose: 6 zero sum and minimax
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-zero-sum-sequential-repeated-and-information/SKILL.md
+source: plugins/game-theory/skills/gametheory-zero-sum-sequential-repeated-and-information/SKILL.md
 requires: []
 links: ["skill-7-sequential-games-08712c42d0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-data-fetching-patterns-1434db77f6
 purpose: data fetching patterns
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-app-router-rendering-patterns-f9e4cb6371"]
 links: ["skill-mutations-server-actions-70ef777b38"]
 ---

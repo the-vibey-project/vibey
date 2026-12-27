@@ -1,7 +1,7 @@
 ---
 id: skill-part-13-migration-execution-protocol-9-steps-83be15c33a
 purpose: part 13 migration execution protocol 9 steps
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-12-phase-8-infrastructure-modernization-c2ad404feb"]
 links: ["skill-part-14-the-strangler-fig-pattern-e6d590dc0f"]
 ---

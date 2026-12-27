@@ -5,7 +5,7 @@ ADR-0046 lane L06 (slug `loops-engine-id-sovereignloop`).
 
 ## Why
 - **The law.** Sub-doctrine 8.c names `sovereignloop` as "what `qwenloop` becomes"
-  (`src/vibey_tools/gh/docs/doctrines.md:196-234`), and 8.b makes it the default engine
+  (`docs/governance/doctrines.md:196-234`), and 8.b makes it the default engine
   (`:127-134`). ADR-0046 §7 (`specs/ADR-two-loops.md:255-261`) and its Migration table (`:398`,
   `:400`) set the mechanism:
   - `EngineId.SOVEREIGNLOOP = "sovereignloop"` replaces `QWENLOOP`, which stays a Python enum

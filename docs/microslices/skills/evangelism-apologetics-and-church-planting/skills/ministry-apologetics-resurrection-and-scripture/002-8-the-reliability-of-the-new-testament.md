@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-reliability-of-the-new-testament-3deaa46b92
 purpose: 8 the reliability of the new testament
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-resurrection-and-scripture/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-resurrection-and-scripture/SKILL.md
 requires: ["skill-7-the-resurrection-minimal-facts-the-alternatives-and-the-cumulative-case-35595f718e"]
 links: []
 ---

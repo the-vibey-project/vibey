@@ -11,13 +11,18 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.domain.worktree import WorktreeNaming
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.git.branch_ownership import BASE_KEY, PROJECT_KEY, GitBranchOwnership
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.git.interfaces import GitWorktreeManagerInterface
-from vibey.infrastructure.git.worktree_manager import GitWorktreeManager, WorktreeError
+from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.worktree_error import WorktreeError
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.git_branch_ownership import GitBranchOwnership
+from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
+from vibey.infrastructure.engine.services.interfaces.git_worktree_manager_interface import (
+    GitWorktreeManagerInterface,
+)
 
 PROJECT = UUID("893c4fc1-542e-411e-a10a-3aef784b1540")
 OTHER = UUID("11111111-2222-3333-4444-555555555555")
@@ -87,8 +92,12 @@ async def test_create_records_the_project_and_the_base_commit_it_cut_from(repo: 
 
     await _manager(repo).create("item-1")
 
-    assert await _config(repo, f"branch.vibey/893c4fc1/1/item-1.{PROJECT_KEY}") == str(PROJECT)
-    assert await _config(repo, f"branch.vibey/893c4fc1/1/item-1.{BASE_KEY}") == head
+    assert await _config(
+        repo, f"branch.vibey/893c4fc1/1/item-1.{GitBranchOwnership.PROJECT_KEY}"
+    ) == str(PROJECT)
+    assert (
+        await _config(repo, f"branch.vibey/893c4fc1/1/item-1.{GitBranchOwnership.BASE_KEY}") == head
+    )
 
 
 async def test_create_is_idempotent_after_a_prior_successful_create(repo: Path) -> None:
@@ -180,8 +189,12 @@ async def test_two_projects_in_cycle_one_each_get_their_own_branches_and_worktre
 
     assert our_path != their_path
     assert (our_path / "scratch.txt").exists()  # the other project wiped nothing of ours
-    assert await _config(repo, f"branch.vibey/893c4fc1/1/ws.{PROJECT_KEY}") == str(PROJECT)
-    assert await _config(repo, f"branch.vibey/11111111/1/ws.{PROJECT_KEY}") == str(OTHER)
+    assert await _config(
+        repo, f"branch.vibey/893c4fc1/1/ws.{GitBranchOwnership.PROJECT_KEY}"
+    ) == str(PROJECT)
+    assert await _config(
+        repo, f"branch.vibey/11111111/1/ws.{GitBranchOwnership.PROJECT_KEY}"
+    ) == str(OTHER)
     with pytest.raises(ForeignBranchRefused):
         await GitBranchOwnership(repo, executor=CleanGitEnvSubprocessExecutor()).verify(
             "vibey/11111111/1/ws", PROJECT
@@ -247,9 +260,9 @@ async def test_a_base_outside_vibeys_namespace_is_used_as_given(repo: Path) -> N
     path = await _manager(repo).create("item-1", base_ref="develop")
 
     assert not (path / "later.txt").exists()
-    assert await _config(repo, f"branch.{NAMING.branch('item-1')}.{BASE_KEY}") == await _sha(
-        repo, "develop"
-    )
+    assert await _config(
+        repo, f"branch.{NAMING.branch('item-1')}.{GitBranchOwnership.BASE_KEY}"
+    ) == await _sha(repo, "develop")
 
 
 async def test_create_uses_the_projects_own_integration_branch_as_base(repo: Path) -> None:
@@ -448,7 +461,7 @@ async def test_ensure_refuses_a_registered_worktree_whose_branch_is_no_longer_pr
         "-C",
         str(repo),
         "config",
-        f"branch.{NAMING.integration_branch}.{PROJECT_KEY}",
+        f"branch.{NAMING.integration_branch}.{GitBranchOwnership.PROJECT_KEY}",
         str(OTHER),
     )
 

@@ -1,7 +1,7 @@
 ---
 id: skill-complete-pipeline-context-413fef05bc
 purpose: complete pipeline context
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
 requires: ["skill-your-governing-postulates-b521fef074"]
 links: []
 ---

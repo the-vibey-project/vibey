@@ -1,7 +1,7 @@
 ---
 id: skill-16-writing-a-language-server-a9b3bdb62a
 purpose: 16 writing a language server
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
 requires: ["skill-15-webviews-0948050610"]
 links: ["skill-17-testing-and-publishing-d9bc6d2654"]
 ---

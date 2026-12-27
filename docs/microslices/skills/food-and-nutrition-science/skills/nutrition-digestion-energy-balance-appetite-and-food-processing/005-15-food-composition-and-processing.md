@@ -1,7 +1,7 @@
 ---
 id: skill-15-food-composition-and-processing-5efad90a77
 purpose: 15 food composition and processing
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: ["skill-14-the-microbiome-c1f243d49e"]
 links: ["skill-16-cooking-and-nutrients-8813cebe09"]
 ---

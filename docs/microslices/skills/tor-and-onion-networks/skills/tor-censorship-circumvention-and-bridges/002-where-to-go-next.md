@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-0f3e3f683f
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-censorship-circumvention-and-bridges/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-censorship-circumvention-and-bridges/SKILL.md
 requires: ["skill-10-censorship-circumvention-bridges-and-pluggable-transports-4a78203daf"]
 links: []
 ---

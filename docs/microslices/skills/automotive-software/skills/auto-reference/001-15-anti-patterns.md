@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-d78f54fd1d
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-reference/SKILL.md
+source: plugins/automotive-software/skills/auto-reference/SKILL.md
 requires: []
 links: ["skill-16-numbers-58df2dbc77"]
 ---

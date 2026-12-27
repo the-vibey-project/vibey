@@ -1,0 +1,322 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+# Time limit for every job outside ci.yml, and the ratchet on the ones still without one.
+# Checked in both directions by tests/meta/test_every_workflow_job_has_a_timeout.py: a limit
+# listed here that the workflow does not carry fails, and so does a listed job that no longer
+# exists. ci.yml has its own file, tests/meta/ci_job_limits.toml, and its own test.
+#
+# THE RULE (the same as ci_job_limits.toml)
+#   limit = roundup5(max(2 x p90 minutes of the job's SLOWEST matrix cell, 10))
+#   never below 15 for a job that runs a real build or test suite, and never within 50% of the
+#   observed maximum. Where a job's own design waits longer than anything in the sample (a poll
+#   for an index or a Release), the limit clears the designed worst case, and says so.
+#   A job with no history is basis = "unmeasured" at 30 (default_timeout_minutes). Seven jobs
+#   below are in that state: four that only run git and gh calls (30), and three that hand a
+#   task to a model agent with --max-turns 80 to 120 (120: 30 could kill
+#   a healthy agent run).
+#
+# THE MEASUREMENT
+#   Per-job durations are completed_at - started_at (queue wait excluded, because it does not
+#   count toward a timeout), read with GET-only `gh api` calls on 2026-11-16: for each workflow,
+#   the 20 most recent completed runs (fewer exist for minimum-specs, review-canary and
+#   autonomy-scorecard: 6, 6 and 5), every job in them that concluded success or failure. `n`
+#   below is the number of samples of the job; it is below 20 for a job that only runs on some
+#   branches or events. With n under 10 the p90 is, in effect, the maximum. Failed runs are
+#   included, none ran longer than the passing ones. Minutes are rounded to two decimals.
+#   scripts/ci_cost_baseline.py reports wall time per workflow, not per job, so it could not
+#   set these; the read was a throwaway script, not committed.
+#
+#   The managed workflows (the 29 jobs rendered from src/vibey/infrastructure/gh/templates/
+#   workflows/) were read the same way, also on 2026-11-16, in a second pass. For the nine
+#   workflows below the 20 newest runs hold every job at least 17 times and are used as they
+#   are: branch-health, changelog, conventional-commits, merge-train, promote-to-main,
+#   provenance, repository-profile, ruleset-drift, skip-markers. For pr-review, pr-evaluate,
+#   release-surfaces and github-release most jobs run on only some events, so the read is the
+#   300 most recent runs (since 2026-10-05, 2026-10-23 for pr-review, 2026-11-03 for pr-evaluate).
+#   automation-bootstrap has no run at all, ever. Where a job is in the sample under a matrix
+#   or a branch name ("GitHub Package (develop)", "(main)") the slowest cell is the one listed.
+#   Failed runs are included here too, and one job's failures ran LONGER than its passes:
+#   pr-review.yml.review-sovereign (see its entry).
+#
+# THE CEILING
+#   `ceiling` is the count of jobs still without a limit. It is 0: the hand-written workflows
+#   carry theirs in the file, and the managed ones carry theirs in the template they are rendered
+#   from (src/vibey/infrastructure/gh/templates/workflows/, then `vibey-gh install` in the
+#   repository root and in src/vibey/infrastructure/gh). A job that is a reusable-workflow call (`uses:`
+#   at job level) is exempt.
+#
+# Each entry: timeout_minutes (what the workflow must say) and basis (measured | unmeasured |
+# kept), with the evidence beside it.
+
+# Used for a job that has no entry. A floor for a future job, not a limit anything relies on.
+default_timeout_minutes = 30
+
+# Jobs still without a limit.
+ceiling = 0
+
+[jobs."api-drift.yml.parity"]
+# No history here: the workflow came to the repository root from the vibey-gh tenant with the one
+# tree (ADR-0115), where nothing recorded its durations. It installs the package and runs one
+# registry comparison, so 30 (default_timeout_minutes) is a floor until it has been measured.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."autonomy-scorecard.yml.publish"]
+# n=5 p90=0.35 max=0.35, "Open the scorecard pull request". 2 x p90 = 0.7; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."backlog-cleanup.yml.cleanup"]
+# n=20 p90=0.47 max=0.7, "Survey the backlog and apply only changes". 2 x p90 = 0.9; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."backlog-cleanup.yml.publish"]
+# n=20 p90=1.7 max=2.7, "Publish changed expectations". 2 x p90 = 3.4; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."delivery-estimate.yml.refresh"]
+# n=20 p90=0.48 max=0.92, "Refresh delivery estimate". 2 x p90 = 1.0; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."delivery-estimate.yml.triage"]
+# n=20 p90=16.73 max=18.07, "Triage and order open issues". 2 x p90 = 33.5; rule 35. Reconciles triage over the open issues, so it grows with the backlog; 2 x 16.7 = 33.5 -> 35, 1.9 x the max.
+timeout_minutes = 35
+basis = "measured"
+
+[jobs."documentation-deep-scan.yml.scan"]
+# n=20 p90=0.4 max=0.42, "Audit and refresh documentation". 2 x p90 = 0.8; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."minimum-specs.yml.plan"]
+# n=5 p90=0.23 max=0.23, "Plan the measurement". 2 x p90 = 0.5; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."minimum-specs.yml.publish"]
+# n=6 p90=0.33 max=0.33, "Open the remeasure pull request". 2 x p90 = 0.7; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."release-binaries.yml.plan"]
+# n=20 p90=0.3 max=0.48, "Plan the release's binaries". 2 x p90 = 0.6; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."release-binaries.yml.collect"]
+# n=11 p90=0.32 max=0.35, "Gather, check and checksum". 2 x p90 = 0.6; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."release-binaries.yml.attach"]
+# n=3 p90=0.32 max=0.32, "Attach to the GitHub Release". 2 x p90 = 0.6; rule 10. Designed worst case: waits up to release_wait_s = 1800 s (scripts/release_binaries.toml) for github-release.yml to create the Release, then uploads; 45 clears that, not just the sample.
+timeout_minutes = 45
+basis = "measured"
+
+[jobs."review-canary.yml.publish"]
+# n=4 p90=0.37 max=0.37, "Open the measurement pull request". 2 x p90 = 0.7; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."vibey-engine.yml.build"]
+# n=20 p90=0.52 max=0.55, "Build". 2 x p90 = 1.0; rule 15. Builds the wheel and sdist: counted as a real build, floor 15.
+timeout_minutes = 15
+basis = "measured"
+
+[jobs."vibey-engine.yml.testpypi"]
+# n=18 p90=0.57 max=0.68, "Publish to TestPyPI". 2 x p90 = 1.1; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."vibey-engine.yml.verify-testpypi"]
+# n=18 p90=1.28 max=1.33, "Verify the TestPyPI artifact". 2 x p90 = 2.6; rule 10. Designed worst case: 20 polls x 30 s = 10 minutes waiting for the index, plus the install; the limit clears that, not just the sample.
+timeout_minutes = 20
+basis = "measured"
+
+[jobs."vibey-engine.yml.pypi"]
+# n=2 p90=0.52 max=0.52, "Publish to PyPI". 2 x p90 = 1.0; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."vibey-engine.yml.realign"]
+# n=2 p90=0.32 max=0.32, "Realign develop with main". 2 x p90 = 0.6; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."vibey-engine.yml.superseded-testpypi"]
+# n=0, never run (#703). A full-history checkout, an install of the tree's vibey-gh, one index
+# read and at most three gh calls.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."vibey-engine.yml.superseded-pypi"]
+# n=0, never run (#703). A full-history checkout, an install of the tree's vibey-gh, one index
+# read and at most three gh calls.
+timeout_minutes = 30
+basis = "unmeasured"
+
+# --- Managed workflows (templates under src/vibey/infrastructure/gh/templates/workflows/) ---
+
+[jobs."automation-bootstrap.yml.merge"]
+# n=0, "Verify and bootstrap automation repair": the workflow has never run (workflow_dispatch
+# for an administrator-authorised repair). It reads the checks of one pull request and runs
+# one `gh pr merge`; no loop, no sleep, no build.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."branch-health.yml.alert"]
+# n=17 p90=0.57 max=0.58, "Track a red permanent branch". 2 x p90 = 1.1; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."changelog.yml.check"]
+# n=19 p90=0.38 max=0.42, "Changelog fragment". 2 x p90 = 0.8; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."conventional-commits.yml.enforce"]
+# n=19 p90=0.48 max=0.5, the job is unnamed, "enforce". 2 x p90 = 1.0; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."github-release.yml.verify"]
+# n=9 p90=0.07 max=0.07 (300 runs), "Prove the release commit". 2 x p90 = 0.1; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."github-release.yml.publish"]
+# n=9 p90=0.45 max=0.45 (300 runs), "Tag and publish". 2 x p90 = 0.9; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."merge-train.yml.merge"]
+# n=20 p90=0.42 max=1.12, "merge". 2 x p90 = 0.8; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."pr-evaluate.yml.recovery"]
+# n=7 p90=0.47 max=0.47 (300 runs), "Dispatch recovery evaluations". 2 x p90 = 0.9; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."pr-evaluate.yml.evaluate"]
+# n=148 p90=0.6 max=0.98 (300 runs), "Evaluate current head". 2 x p90 = 1.2; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."pr-evaluate.yml.gate"]
+# n=33 p90=0.13 max=0.15 (300 runs), "gate". 2 x p90 = 0.3; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."pr-review.yml.evaluate"]
+# n=297 p90=0.37 max=1.2 (300 runs), "Evaluate current head". 2 x p90 = 0.7; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."pr-review.yml.review-sovereign"]
+# Kept at 30 on purpose (#2055), not measured. The history below this line's old value
+# (n=124 p90=160.52 max=162.12 over 300 runs) is of the lane before it was bounded: its slow
+# runs went to 160 minutes. #2055 bounds the job at 30 minutes so a stuck review ends instead of
+# holding a runner, and that bound is the decision; the old measurement is why it was taken.
+timeout_minutes = 30
+basis = "kept"
+
+[jobs."pr-review.yml.review"]
+# n=0 in 300 runs, "Exact-head code and documentation review": the paid review is not declared
+# here ([pr_automation] paid_review), so the job is skipped. One claude-code-action call under
+# --max-turns 100. 30 minutes could cut a healthy agent run, so it is allowed 120.
+timeout_minutes = 120
+basis = "unmeasured"
+
+[jobs."pr-review.yml.record-sovereign"]
+# n=5 p90=0.37 max=0.37 (300 runs), "Record the sovereign whole review". 2 x p90 = 0.7; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."pr-review.yml.mirror-fork"]
+# n=0 in 300 runs ("Mirror fork for safe repair": fork pull requests only; none here). `pip install` plus one
+# `vibey-gh pr-automation mirror-fork` call; no loop, no model.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."pr-review.yml.repair"]
+# n=0 in 300 runs, "Repair failed scans or review findings": needs the paid review's verdict, which is not declared here. One
+# claude-code-action call under --max-turns 120, then edits and a push. 30 minutes could cut a
+# healthy agent run; 120 as for review.
+timeout_minutes = 120
+basis = "unmeasured"
+
+[jobs."pr-review.yml.publish-sovereign-repair"]
+# n=0 in 300 runs, "Publish the open-weights repair": needs repair-sovereign, which has never run
+# here. Applies a prepared patch and pushes it; git and gh calls, no model, no loop.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."pr-review.yml.resolve-conflict"]
+# n=0 in 300 runs, "Resolve merge conflicts": has never run here. One claude-code-action call under
+# --max-turns 80 over the materialized conflict set. 120 as for review.
+timeout_minutes = 120
+basis = "unmeasured"
+
+[jobs."pr-review.yml.escalate"]
+# n=0 in 300 runs, "Escalate exhausted repair lineage": has never run here. Two `gh` calls (a label and one comment).
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."pr-review.yml.gate"]
+# n=203 p90=0.12 max=0.23 (300 runs), "gate". 2 x p90 = 0.2; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."promote-to-main.yml.promote"]
+# n=20 p90=0.45 max=12.5, "Promote". 2 x p90 = 0.9, rule 10, but 1.5 x the
+# maximum is 18.8, so 20. The 12.5-minute run is the outlier; the others finish in about a minute.
+timeout_minutes = 20
+basis = "measured"
+
+[jobs."provenance.yml.provenance"]
+# n=17 p90=0.67 max=2.25, "Provenance". 2 x p90 = 1.3; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."release-surfaces.yml.context"]
+# n=201 p90=0.07 max=0.65 (300 runs), "Resolve successful release". 2 x p90 = 0.1; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."release-surfaces.yml.package"]
+# n=192 p90=0.22 max=0.4 (300 runs), slowest cell "GitHub Package (develop)" ((main): n=9
+# p90=0.28 max=0.28). 2 x p90 = 0.5; rule 10. It packages files, it is not a build.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."release-surfaces.yml.docs"]
+# n=161 p90=5.6 max=8.62 (300 runs), slowest cell "ProperDocs (develop)" ((main): n=9 p90=5.45
+# max=5.45). 2 x p90 = 11.2; a real site build, so never below 15; 15 is 1.7 x the maximum.
+timeout_minutes = 15
+basis = "measured"
+
+[jobs."release-surfaces.yml.attach"]
+# n=8 p90=0.37 max=0.37 (300 runs), "Attach the book and the paper to the GitHub Release".
+# 2 x p90 = 0.7, but the job waits by design up to 10 minutes (20 x 30s) for the GitHub Release
+# to exist before it uploads, so the limit clears that worst case plus the upload: 15.
+timeout_minutes = 15
+basis = "measured"
+
+[jobs."repository-profile.yml.reconcile"]
+# n=13 p90=0.38 max=0.45, "Reconcile repository profile". 2 x p90 = 0.8; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."ruleset-drift.yml.check"]
+# n=20 p90=0.25 max=0.25, "Live rulesets match the declaration". 2 x p90 = 0.5; rule 10.
+timeout_minutes = 10
+basis = "measured"
+
+[jobs."skip-markers.yml.check"]
+# n=19 p90=0.5 max=0.53, "No skip markers". 2 x p90 = 1.0; rule 10.
+timeout_minutes = 10
+basis = "measured"

@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-the-three-laws-precedence-order-never-invert-1010e48e8e
 purpose: part 1 the three laws precedence order never invert
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: []
 links: ["skill-part-2-prime-directive-before-writing-any-code-46114d242e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-accessibility-3b77d53865
 purpose: 23 accessibility
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-compliance-accessibility-and-security/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-compliance-accessibility-and-security/SKILL.md
 requires: ["skill-22-compliance-and-certification-682b0aeae9"]
 links: ["skill-24-peripheral-security-056e6d1850"]
 ---

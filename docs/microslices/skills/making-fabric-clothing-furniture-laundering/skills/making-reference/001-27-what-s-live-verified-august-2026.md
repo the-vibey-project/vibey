@@ -1,7 +1,7 @@
 ---
 id: skill-27-what-s-live-verified-august-2026-1874b8aa6b
 purpose: 27 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
 requires: []
 links: ["skill-28-misconceptions-82a10919e9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-characterization-7661f2935c
 purpose: 6 characterization
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
+source: plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
 requires: []
 links: ["skill-7-nanomaterials-7a28b3b587"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-psychological-safety-project-aristotle-8a70bceba3
 purpose: psychological safety project aristotle
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-security-sprint-cadence-7190370048"]
 links: ["skill-blameless-postmortems-92ac08863a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-biblical-english-791c7c06e9
 purpose: 5 biblical english
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-latin-german-and-english/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-latin-german-and-english/SKILL.md
 requires: ["skill-4-biblical-german-c4b62582e7"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-d69f65ff00"]
 ---

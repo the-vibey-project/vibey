@@ -1,7 +1,7 @@
 ---
 id: skill-22-valuation-expectations-and-pricing-aa05572b09
 purpose: 22 valuation expectations and pricing
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
 requires: ["skill-21-exit-readiness-7caafd3e3c"]
 links: ["skill-23-advisors-and-process-00701669f5"]
 ---

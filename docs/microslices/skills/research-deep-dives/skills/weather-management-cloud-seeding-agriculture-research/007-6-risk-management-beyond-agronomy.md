@@ -1,7 +1,7 @@
 ---
 id: skill-6-risk-management-beyond-agronomy-8333f99432
 purpose: 6 risk management beyond agronomy
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-5-forecasts-as-decision-systems-80c3ad95bf"]
 links: ["skill-7-opportunity-map-for-farms-47a8bae3f1"]
 ---

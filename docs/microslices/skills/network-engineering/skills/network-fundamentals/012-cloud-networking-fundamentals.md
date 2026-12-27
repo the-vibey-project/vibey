@@ -1,7 +1,7 @@
 ---
 id: skill-cloud-networking-fundamentals-95561870b7
 purpose: cloud networking fundamentals
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-data-center-networking-spine-leaf-0f660a8c73"]
 links: ["skill-performance-metrics-b09b968337"]
 ---

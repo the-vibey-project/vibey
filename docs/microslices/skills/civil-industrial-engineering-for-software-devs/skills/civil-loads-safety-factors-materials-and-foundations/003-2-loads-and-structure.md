@@ -1,7 +1,7 @@
 ---
 id: skill-2-loads-and-structure-67d50f0643
 purpose: 2 loads and structure
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
 requires: ["skill-1-why-this-comparison-keeps-coming-up-be5e9d2c72"]
 links: ["skill-3-factor-of-safety-40821c80fa"]
 ---

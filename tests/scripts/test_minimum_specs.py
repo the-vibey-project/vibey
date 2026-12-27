@@ -181,7 +181,7 @@ def inputs() -> dict[str, ms.Figure]:
         measured("disk.git_pack_mib", 92.32),
         measured("disk.worktree_bytes", 86_958_080, "bytes"),
         measured("disk.dev_venv_bytes", 834_072_576, "bytes"),
-        measured("install.krypton-app.download_bytes", 211_022_167, "bytes"),
+        measured("install.vibey-engine[hub].download_bytes", 211_022_167, "bytes"),
     ]
     for ctx, device, kv, compute in (
         (4096, 12239, 114, 16.02),
@@ -550,7 +550,7 @@ def test_host_prints_the_measure_jobs_runner_model_floor_and_log_from_the_declar
     assert lines["runner"] == SETTINGS.host["runner"] and "self-hosted" not in lines["runner"]
     assert lines["model"] == M
     floor = re.search(
-        rf"^{SETTINGS.postgres['floor_constant']}\b[^=]*=\s*(\d+)",
+        rf"^[ \t]*{SETTINGS.postgres['floor_constant']}\b[^=]*=\s*(\d+)",
         (REPO / SETTINGS.postgres["floor_source"]).read_text(encoding="utf-8"),
         re.MULTILINE,
     )
@@ -588,7 +588,7 @@ def test_a_declared_floor_that_moved_is_skipped_not_guessed(tmp_path: Path) -> N
 
 def test_python_probe_records_refusals_and_skips_a_missing_interpreter(tmp_path: Path) -> None:
     ws = ms.Workspace(tmp_path)
-    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl", "krypton-app": tmp_path / "k.whl"}
+    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl"}
     refused = ms.CommandResult(
         1, "", "because the current Python version (3.11.15) does not satisfy Python>=3.12", 1
     )
@@ -641,11 +641,10 @@ def test_a_failed_build_skips_every_install_figure_with_the_reason(tmp_path: Pat
 
 def test_install_targets_name_this_checkouts_wheels() -> None:
     probe = ms.InstallFootprintProbe(SETTINGS, FakeRunner(), None, None, None, factory())  # type: ignore[arg-type]
-    targets = probe.targets({"vibey-engine": Path("e.whl"), "krypton-app": Path("k.whl")})
+    targets = probe.targets({"vibey-engine": Path("e.whl")})
     assert targets == {
         "vibey-engine": ["e.whl"],
         "vibey-engine[hub]": ["e.whl[hub]"],
-        "krypton-app": ["k.whl", "e.whl[hub]"],
     }
 
 
@@ -878,7 +877,7 @@ def test_install_probe_measures_each_target_from_a_cold_cache(
     # The host path; on Linux the probe also reads the wheels' glibc floor, tested apart.
     monkeypatch.setattr(ms.platform, "system", lambda: "Darwin")
     ws = ms.Workspace(tmp_path)
-    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl", "krypton-app": tmp_path / "k.whl"}
+    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl"}
     runner = FakeRunner(
         {
             ("uv", "venv"): ok(),
@@ -899,7 +898,7 @@ def test_install_probe_measures_each_target_from_a_cold_cache(
             return runner.run(argv, **kwargs)
 
     fake = Downloads()
-    for venv in ("venv-vibey-engine", "venv-vibey-engine-hub-", "venv-krypton-app"):
+    for venv in ("venv-vibey-engine", "venv-vibey-engine-hub-"):
         (tmp_path / venv).mkdir()
         (tmp_path / f"cache-{venv}").mkdir()
     builder = ms.PackageBuilder(tmp_path, SETTINGS, fake, ws)
@@ -908,9 +907,8 @@ def test_install_probe_measures_each_target_from_a_cold_cache(
     assert by["install.vibey-engine.cold_s"].value == 21.8
     assert by["install.vibey-engine.packages"].value == 2
     assert by["install.vibey-engine.venv_bytes"].value == 644392 * 1024
-    assert by["install.krypton-app.download_bytes"].value == 1234
     assert by["install.vibey-engine[hub].download_bytes"].conditions == {"files": 2}
-    assert set(ws.venvs) == {"vibey-engine", "vibey-engine[hub]", "krypton-app"}
+    assert set(ws.venvs) == {"vibey-engine", "vibey-engine[hub]"}
     assert all(f.status == "measured" for f in by.values())
 
 
@@ -1298,10 +1296,8 @@ def cell_inputs() -> dict[str, ms.Figure]:
     figs = [
         measured(f"{UBUNTU}.pkg.base.bytes", 115_960_832, "bytes"),
         measured(f"{UBUNTU}.pkg.postgres.bytes", 233_686_016, "bytes"),
-        measured(f"{UBUNTU}.pkg.desktop.bytes", 134_172_672, "bytes"),
         measured(f"{UBUNTU}.install.vibey-engine.venv_bytes", 701_739_008, "bytes"),
         measured(f"{UBUNTU}.install.vibey-engine.uv_cache_bytes", 723_202_048, "bytes"),
-        measured(f"{UBUNTU}.install.krypton-app.venv_bytes", 709_271_552, "bytes"),
         measured(f"{BUNDLE}.unpacked_bytes", 2_238_464_000, "bytes"),
         measured(f"{UBUNTU}.glibc", "2.39", "version"),
         measured(f"{UBUNTU}.install.glibc_floor", "2.34", "version"),
@@ -1314,13 +1310,7 @@ def cell_inputs() -> dict[str, ms.Figure]:
     ]
     floors = [
         ms.Figure(f"declared.{k}", k, v, "semver", "declared", "read")
-        for k, v in (
-            ("postgres_min_major", 14),
-            ("desktop_glib", ">= 2.74"),
-            ("desktop_json_glib", ">= 1.6"),
-            ("desktop_gtk4", ">= 4.12"),
-            ("desktop_libadwaita", ">= 1.4"),
-        )
+        for k, v in (("postgres_min_major", 14),)
     ]
     return {**inputs(), **{f.id: f for f in [*figs, *floors]}}
 
@@ -1339,18 +1329,7 @@ def test_a_cells_disk_is_the_sum_of_its_own_closures_and_installs() -> None:
     ) / 1e9 + 1.0
     assert d[f"{UBUNTU}.disk.minimum_need_gb"].value == round(need, 1)
     assert d[f"{UBUNTU}.disk.minimum_gb"].value == math.ceil(round(need, 1) / 10) * 10
-    rec = (
-        round(need, 1)
-        + (
-            134_172_672
-            + 709_271_552
-            + 9_276_198_565
-            + 834_072_576
-            + 40 * 86_958_080
-            + 13_793_441_244
-        )
-        / 1e9
-    )
+    rec = round(need, 1) + (9_276_198_565 + 834_072_576 + 40 * 86_958_080 + 13_793_441_244) / 1e9
     assert d[f"{UBUNTU}.disk.recommended_need_gb"].value == round(rec, 1)
     # The ledger term waits for its per-job measurement; the rest of the disk does not.
     assert d[f"{UBUNTU}.disk.with_ledger_gb"].status == "skipped"
@@ -1358,7 +1337,7 @@ def test_a_cells_disk_is_the_sum_of_its_own_closures_and_installs() -> None:
 
 def test_a_cells_floors_compare_its_packaged_versions_with_vibeys() -> None:
     d = derived(cell_inputs())
-    for floor in ("postgres", "python", "glibc", "desktop"):
+    for floor in ("postgres", "python", "glibc"):
         assert d[f"{UBUNTU}.floor.{floor}"].value is True, floor
     old = cell_inputs()
     old[f"{UBUNTU}.packaged.postgres"] = measured(
@@ -1367,11 +1346,9 @@ def test_a_cells_floors_compare_its_packaged_versions_with_vibeys() -> None:
     old[f"{UBUNTU}.install.glibc_floor"] = measured(
         f"{UBUNTU}.install.glibc_floor", "2.40", "version"
     )
-    old[f"{UBUNTU}.packaged.gtk4"] = measured(f"{UBUNTU}.packaged.gtk4", "1:4.10.1-1", "version")
     d = derived(old)
     assert d[f"{UBUNTU}.floor.postgres"].value is False
     assert d[f"{UBUNTU}.floor.glibc"].value is False
-    assert d[f"{UBUNTU}.floor.desktop"].value is False
 
 
 @pytest.mark.parametrize(
@@ -1406,7 +1383,8 @@ def test_the_matrix_is_every_declared_distribution_on_every_architecture() -> No
     assert matrix.cell("fedora", "aarch64").platform == "linux/arm64"
     ids = [fid for fid, _, _ in matrix.expected(matrix.cell("ubuntu-24.04", "aarch64"))]
     assert f"{BUNDLE}.unpacked_bytes" in ids  # the declared distribution measures the bundle
-    assert f"{UBUNTU}.install.krypton-app.venv_bytes" in ids
+    assert f"{UBUNTU}.install.vibey-engine.venv_bytes" in ids
+    assert not any("krypton" in i for i in ids)
     assert not any(i.startswith("linux.ollama.") for i, _, _ in matrix.expected(arm_arch))
     with pytest.raises(KeyError, match="no cell"):
         matrix.cell("gentoo", "aarch64")
@@ -1524,7 +1502,7 @@ def test_a_cell_without_its_snapshot_or_with_a_failed_install_says_why(tmp_path:
     assert "before the bootstrap" in (by[f"{UBUNTU}.pkg.base.bytes"].reason or "")
     failed = by[f"{UBUNTU}.pkg.postgres.bytes"]
     assert failed.status == "skipped" and "Unable to locate" in (failed.reason or "")
-    assert by[f"{UBUNTU}.pkg.desktop.count"].status == "measured"
+    assert by[f"{UBUNTU}.pkg.postgres.count"].status in {"measured", "skipped"}
 
 
 def test_the_installed_wheels_glibc_floor_is_their_newest_manylinux_tag(tmp_path: Path) -> None:
@@ -1547,7 +1525,7 @@ def test_the_installed_wheels_glibc_floor_is_their_newest_manylinux_tag(tmp_path
 
 def test_an_emulated_cell_keeps_its_sizes_and_refuses_its_timings(tmp_path: Path) -> None:
     ws = ms.Workspace(tmp_path)
-    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl", "krypton-app": tmp_path / "k.whl"}
+    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl"}
     runner = FakeRunner(
         {
             ("uv", "venv"): ok(),
@@ -1578,19 +1556,18 @@ def test_an_emulated_cell_keeps_its_sizes_and_refuses_its_timings(tmp_path: Path
 
 
 def test_prebuilt_wheels_are_taken_from_the_hosts_directory(tmp_path: Path) -> None:
-    (tmp_path / "vibey_engine-3.2.0-py3-none-any.whl").write_bytes(b"")
     environ = {ms.PackageBuilder.WHEELS_ENV: str(tmp_path)}
     builder = ms.PackageBuilder(
         tmp_path, SETTINGS, FakeRunner(), ms.Workspace(tmp_path / "ws"), environ
     )
     wheels, why = builder.build()
-    assert wheels == {} and "krypton-app" in why
-    (tmp_path / "krypton_app-3.2.0-py3-none-any.whl").write_bytes(b"")
+    assert wheels == {} and "vibey-engine" in why
+    (tmp_path / "vibey_engine-3.2.0-py3-none-any.whl").write_bytes(b"")
     builder = ms.PackageBuilder(
         tmp_path, SETTINGS, FakeRunner(), ms.Workspace(tmp_path / "ws2"), environ
     )
     wheels, why = builder.build()
-    assert not why and set(wheels) == {"vibey-engine", "krypton-app"}
+    assert not why and set(wheels) == {"vibey-engine"}
 
 
 class DockerFake(FakeRunner):
@@ -1616,7 +1593,7 @@ class DockerFake(FakeRunner):
 def wheel_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     wheels = tmp_path / "wheels"
     wheels.mkdir()
-    for name in ("vibey_engine-3.2.0-py3-none-any.whl", "krypton_app-3.2.0-py3-none-any.whl"):
+    for name in ("vibey_engine-3.2.0-py3-none-any.whl",):
         (wheels / name).write_bytes(b"")
     monkeypatch.setenv(ms.PackageBuilder.WHEELS_ENV, str(wheels))
 
@@ -1797,7 +1774,7 @@ def test_a_failed_linux_install_names_why_its_glibc_floor_was_not_read(
 ) -> None:
     monkeypatch.setattr(ms.platform, "system", lambda: "Linux")
     ws = ms.Workspace(tmp_path)
-    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl", "krypton-app": tmp_path / "k.whl"}
+    ws.wheel_paths = {"vibey-engine": tmp_path / "e.whl"}
     crash = ms.CommandResult(139, "", "qemu: uncaught target signal 11 (Segmentation fault)", 1)
     runner = FakeRunner({("uv", "venv"): ok(), ("uv", "pip", "install"): crash})
     builder = ms.PackageBuilder(tmp_path, SETTINGS, runner, ws)

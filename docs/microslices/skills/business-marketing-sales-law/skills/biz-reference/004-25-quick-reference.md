@@ -1,7 +1,7 @@
 ---
 id: skill-25-quick-reference-3fc8bdfb39
 purpose: 25 quick reference
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-reference/SKILL.md
 requires: ["skill-24-books-9ad28d0c00"]
 links: ["skill-26-method-12ffd3e046"]
 ---

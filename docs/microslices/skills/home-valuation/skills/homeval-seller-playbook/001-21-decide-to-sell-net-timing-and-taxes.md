@@ -1,7 +1,7 @@
 ---
 id: skill-21-decide-to-sell-net-timing-and-taxes-503d0fedd8
 purpose: 21 decide to sell net timing and taxes
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
 requires: []
 links: ["skill-22-pricing-strategy-19f77c4af2"]
 ---

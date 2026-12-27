@@ -1,7 +1,7 @@
 ---
 id: skill-21-deviance-and-social-control-6ba3e158aa
 purpose: 21 deviance and social control
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-20-institutions-and-organizations-8fbc1860ea"]
 links: ["skill-22-religion-and-secularization-f958e80a99"]
 ---

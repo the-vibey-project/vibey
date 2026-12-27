@@ -1,7 +1,7 @@
 ---
 id: skill-mutation-testing-1ec2aedb26
 purpose: mutation testing
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-property-based-testing-with-hypothesis-34767fbc51"]
 links: ["skill-static-analysis-the-ruff-led-stack-0ac1d5e4c5"]
 ---

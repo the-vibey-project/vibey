@@ -1,7 +1,7 @@
 ---
 id: skill-23-interventions-dff3cadc78
 purpose: 23 interventions
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
 requires: []
 links: ["skill-24-burnout-9b08a55532"]
 ---

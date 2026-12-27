@@ -1,7 +1,7 @@
 ---
 id: skill-4-gpu-confidential-computing-and-the-cpu-gpu-path-40ad89339f
 purpose: 4 gpu confidential computing and the cpu gpu path
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-3-trusted-execution-cpu-confidential-vms-and-enclaves-5ff5798053"]
 links: ["skill-5-remote-attestation-the-ietf-rats-model-rfc-9334-9d53a24197"]
 ---

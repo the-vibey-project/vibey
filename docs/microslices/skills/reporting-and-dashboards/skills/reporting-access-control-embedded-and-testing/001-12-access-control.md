@@ -1,7 +1,7 @@
 ---
 id: skill-12-access-control-ee3beb9a79
 purpose: 12 access control
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-access-control-embedded-and-testing/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-access-control-embedded-and-testing/SKILL.md
 requires: []
 links: ["skill-13-embedded-analytics-a55dbe1fb9"]
 ---

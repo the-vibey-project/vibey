@@ -1,7 +1,7 @@
 ---
 id: skill-2-process-model-ipc-and-sandboxing-d1fb104f6f
 purpose: 2 process model ipc and sandboxing
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-engine-architecture-and-networking/SKILL.md
+source: plugins/web-browser-development/skills/browser-engine-architecture-and-networking/SKILL.md
 requires: ["skill-1-the-engine-landscape-9fffda8f79"]
 links: ["skill-3-networking-326883cfb7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-6f61860dc1
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
+source: plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
 requires: []
 links: ["skill-1-quantum-mechanics-formalism-224b6e7506"]
 ---

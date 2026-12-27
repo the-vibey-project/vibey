@@ -1,7 +1,7 @@
 ---
 id: skill-where-the-rest-of-the-reference-is-f75b18e9f6
 purpose: where the rest of the reference is
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-networking-and-tokenomics/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-networking-and-tokenomics/SKILL.md
 requires: ["skill-8-economics-and-tokenomics-9d091dddba"]
 links: []
 ---

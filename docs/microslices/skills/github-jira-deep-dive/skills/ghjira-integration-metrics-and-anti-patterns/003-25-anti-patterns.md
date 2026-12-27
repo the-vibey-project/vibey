@@ -1,7 +1,7 @@
 ---
 id: skill-25-anti-patterns-7f07f88840
 purpose: 25 anti patterns
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-integration-metrics-and-anti-patterns/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-integration-metrics-and-anti-patterns/SKILL.md
 requires: ["skill-24-metrics-088aa36fcd"]
 links: []
 ---

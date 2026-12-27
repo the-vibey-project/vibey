@@ -1,7 +1,7 @@
 ---
 id: skill-11-common-myths-1b22f0f17b
 purpose: 11 common myths
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-10-measurement-and-research-design-d08b5b97ce"]
 links: ["skill-12-practical-whole-farm-food-energy-plan-b064e25d6e"]
 ---

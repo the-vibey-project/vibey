@@ -1,7 +1,7 @@
 ---
 id: skill-where-this-connects-f19fb024fc
 purpose: where this connects
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-envelope-and-building-physics/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-envelope-and-building-physics/SKILL.md
 requires: ["skill-5-materials-in-construction-7b804cad89"]
 links: []
 ---

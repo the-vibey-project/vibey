@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-a7bcc3627a
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
+source: plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
 requires: []
 links: ["skill-1-coordinate-systems-read-this-first-12c8733c5a"]
 ---

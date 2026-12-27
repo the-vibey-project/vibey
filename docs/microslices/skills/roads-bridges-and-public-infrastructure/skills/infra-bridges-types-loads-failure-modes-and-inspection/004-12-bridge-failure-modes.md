@@ -1,7 +1,7 @@
 ---
 id: skill-12-bridge-failure-modes-021b931017
 purpose: 12 bridge failure modes
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-bridges-types-loads-failure-modes-and-inspection/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-bridges-types-loads-failure-modes-and-inspection/SKILL.md
 requires: ["skill-11-materials-and-details-7bf34ebec3"]
 links: ["skill-13-inspection-and-condition-rating-2ac06da221"]
 ---

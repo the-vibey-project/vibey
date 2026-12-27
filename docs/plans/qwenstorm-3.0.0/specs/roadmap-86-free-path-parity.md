@@ -5,9 +5,9 @@ test(meta): the free path is the whole tool — a CI-checkable parity test for t
 Issue #86 (rewrite: `issue-audit/updates/86.md`, Scope 7 and "Proposed child issues" 4): "a CI
 test runs the free configuration and asserts it exercises every capability. No capability is gated
 behind a paid flag." The rule is already ratified as Bill of Rights IV
-(`src/vibey_tools/gh/docs/bill-of-rights.md:29-32`: "Every engineer receives the whole tool — free,
+(`docs/governance/bill-of-rights.md:29-32`: "Every engineer receives the whole tool — free,
 at full strength, forever … no capability built here, is ever degraded to make a paid tier look
-better"), and sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-135`) makes the sovereign
+better"), and sub-doctrine 8.b (`docs/governance/doctrines.md:120-135`) makes the sovereign
 engine always on and paid engines declared-only; `:136-137` makes the cloud default OpenStack.
 Nothing checks it. Today the free defaults happen to hold:
 

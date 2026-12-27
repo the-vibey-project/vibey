@@ -1,7 +1,7 @@
 ---
 id: skill-12-construction-order-306761e8db
 purpose: 12 construction order
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
 requires: ["skill-11-seams-and-stitches-47b7011003"]
 links: ["skill-13-fitting-94d64b2f81"]
 ---

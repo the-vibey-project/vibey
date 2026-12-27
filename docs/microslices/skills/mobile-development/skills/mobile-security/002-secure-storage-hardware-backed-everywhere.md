@@ -1,7 +1,7 @@
 ---
 id: skill-secure-storage-hardware-backed-everywhere-369a4ff15c
 purpose: secure storage hardware backed everywhere
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-security/SKILL.md
+source: plugins/mobile-development/skills/mobile-security/SKILL.md
 requires: ["skill-standards-compliance-5df1938753"]
 links: ["skill-secure-communications-0d8d3524c8"]
 ---

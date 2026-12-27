@@ -1,7 +1,7 @@
 ---
 id: skill-phase-5-iteration-revision-6f10bec0aa
 purpose: phase 5 iteration revision
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
 requires: ["skill-phase-4-assembly-2f884c370b"]
 links: ["skill-phase-5-5-release-engineering-handoff-e297d470c9"]
 ---

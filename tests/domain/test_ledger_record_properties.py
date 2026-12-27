@@ -9,8 +9,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.ledger_strategies import ledger_events
-from vibey.domain.ledger import LedgerEvent
-from vibey.domain.ledger_record import RECORD_FIELDS, LedgerRecordCodec
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.domain.engine.services.ledger_record_codec import LedgerRecordCodec
 
 CODEC = LedgerRecordCodec()
 
@@ -31,7 +32,7 @@ def assert_same_event(read: LedgerEvent, written: LedgerEvent) -> None:
 @given(event=ledger_events(unknown_values=True))
 def test_from_fields_reads_back_what_to_fields_wrote(event: LedgerEvent) -> None:
     fields = CODEC.to_fields(event)
-    assert fields.keys() == RECORD_FIELDS
+    assert fields.keys() == LedgerRecord.RECORD_FIELDS
     assert_same_event(CODEC.from_fields(fields), event)
 
 

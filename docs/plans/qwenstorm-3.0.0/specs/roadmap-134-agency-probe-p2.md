@@ -7,16 +7,16 @@ through the forge adapter (#138)"; "Proposed child issues" 1: "which scopes does
 The agency probe (`roadmap-134-agency-probe-p3`) reports the scopes and refuses a token that lacks a
 declared one. No verb in the forge wave's catalogue (`specs/forge-adapter.md`, V1-V39) reads a
 token's scopes, and today's seam has nothing near it
-(`src/vibey_tools/gh/vibey_gh/interfaces/forge_adapter_interface.py:36-123`). vibey-gh ADR 0001, as
+(`src/vibey/infrastructure/gh/interfaces/forge_adapter_interface.py:36-123`). vibey-gh ADR 0001, as
 the seam states it (`forge_adapter_interface.py:9-20`): one verb per question, answering
 `(value, problem)`, never raising, arriving with its first caller; a forge with no equivalent
 answers `NotSupported` rather than approximating (`specs/forge-adapter.md` C1). Sub-doctrine 10.f
-(`src/vibey_tools/gh/docs/doctrines.md:419`): a token that publishes no scope list is answered as
+(`docs/governance/doctrines.md:419`): a token that publishes no scope list is answered as
 "no list" (`None`), never as "no scopes". 8.b (`doctrines.md:138-139`): the question goes through
 the adapter on every forge.
 
 It lands after `roadmap-134-agency-probe-p1` (same four files). Every path below is relative to
-`src/vibey_tools/gh/`.
+`src/vibey/infrastructure/gh/`.
 
 ## Required behaviour
 1. **The seam.** Appended to the `# --- Agency (#134) ---` section of
@@ -98,10 +98,10 @@ New `test/test_forge_token_scopes.py` (provenance line 1 from `test/test_forge_a
   → `(None, "GitLab API error 401: Unauthorized")`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_forge_token_scopes.py test/test_forge_branch_access.py test/test_forge_adapters.py test/test_forge_github.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_forge_token_scopes.py test/test_forge_branch_access.py test/test_forge_adapters.py test/test_forge_github.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

@@ -1,7 +1,7 @@
 ---
 id: skill-7-metaheuristics-e8b810036e
 purpose: 7 metaheuristics
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-constraint-programming-metaheuristics-and-bounds/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-constraint-programming-metaheuristics-and-bounds/SKILL.md
 requires: ["skill-6-constraint-programming-b804171bbf"]
 links: ["skill-8-local-search-and-large-neighbourhood-search-a02e0a3637"]
 ---

@@ -1,9 +1,24 @@
-# Error codes
+---
+description: "Every error code vibey prints, what it means and the command that fixes it, generated from the error catalog that vibey explain also reads."
+---
+
+# Look up a vibey error code
 
 > [!IMPORTANT]
-> **Work in progress — not a final product:** `vibey` is an active work in progress and not a final product. Error codes and runtime behaviors are still evolving. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
+> **Bottom Line Up Front (BLUF):** When vibey stops with a line such as
+> ``(E0040: run `vibey explain E0040`)``, run that command, or find the code in [the table](#the-codes).
+> Each row gives the cause and the command that fixes it. A code never changes meaning, and
+> `vibey explain` works with no database. The table is generated from the same catalog
+> `vibey explain` reads, so the two always agree.
 
-Every error `vibey` reports for a known problem prints a **permanent code** on its last line:
+You do not need to read the whole table: the error ends with a code, so look up that code and read
+its cause and fix. If the advice in a row is wrong, the fix belongs in the catalog, not in this
+page. Two hints are known to be out of date; they are [listed below](#two-hints-that-are-out-of-date).
+
+## Reading an error
+
+Every error vibey reports for a known problem prints a **permanent code** on its last line,
+on standard error:
 
 ```text
 Error: unknown project 123
@@ -11,19 +26,77 @@ Error: unknown project 123
 (E0040: run `vibey explain E0040`)
 ```
 
-`vibey explain E0040` prints the cause and what to do about it; `vibey explain --list` prints
-every code and its title. Neither needs a database, so they work for the very first error you meet.
+That is the exact text `src/vibey/cli/engine/services/errors.py` renders for an unknown project. Some errors
+print a one-line next step between the two lines.
 
-A code is **permanent**: it is assigned once, in order, and never reused or renumbered. An error
-vibey stops raising keeps its entry, marked retired, so an old log line still explains. The first
-line of the output is always `Error: <message>`, and a code line is added only after it, so
-anything that reads the first line keeps working.
+Then run the command it names:
 
-The table below is **generated** from `src/vibey/cli/error_codes.toml` by
-`scripts/error_catalog.py`; do not edit between the markers. A new error type cannot merge
-without an entry there, and the page is checked against the catalog in CI. Only commands that run
-inside `guard()` print codes today (see [the CLI reference](cli.md#guarded-and-unguarded-commands));
-the other commands, `vibey state`, and the hub's HTTP error bodies do not carry them yet.
+```bash
+vibey explain E0040
+```
+
+You should see:
+
+```text
+E0040  No project has that id
+Raised as vibey.domain.errors.UnknownProject
+
+Cause
+  No project exists with the given id.
+
+What to do
+  `vibey projects` lists every project with its id.
+
+All error codes: https://the-vibey-project.github.io/vibey/main/reference/errors/#e0040
+```
+
+| Command | What it prints | Exit code |
+|---|---|---|
+| `vibey explain CODE` | The code's title, the error class, the cause and what to do, then a link to its row on this page. | `0` |
+| `vibey explain --list` | Every code and its title, one per line. | `0` |
+| `vibey explain` with a code no error has | ``Error: no error has the code 'E9999'. `vibey explain --list` shows them all.`` | `2` |
+
+Neither command opens the database, so both work for the very first error you meet.
+
+## What a code promises
+
+- **Permanent.** A code is assigned once, in order, and never reused or renumbered.
+- **Kept when retired.** An error vibey stops raising keeps its entry, marked *(retired)*, so
+  an old log line still explains.
+- **Safe to parse.** The first line of the output is always `Error: <message>`, and the code line
+  comes only after it, so a script that reads the first line keeps working.
+
+## Which commands print a code
+
+A command prints a code when it runs inside `guard()` (`src/vibey/cli/engine/services/errors.py`); a guarded
+command that stops on a known error exits `3`. The
+[CLI reference](cli.md#guarded-and-unguarded-commands) lists which commands are guarded. Three
+places do not carry codes yet:
+
+- the commands that run outside `guard()`;
+- `vibey state`;
+- the hub's HTTP error bodies, which carry a status and a `detail` message only
+  ([hub API refusals](hub-api.md#refusals)).
+
+## Two hints that are out of date
+
+These rows are generated from `src/vibey/cli/engine/error_codes.toml`, so this page cannot correct them
+in place. Until the catalog is fixed, read them with these corrections:
+
+| Code | The table says | What is true |
+|---|---|---|
+| [`E0013`](#e0013) | Answer the gate with `vibey answer GATE_ID`. | An `escalation_exhausted` gate takes a number of attempts: `vibey answer GATE_ID --raw '{"max_attempts": 10}'`. The bare form is refused as an invalid answer ([E0021](#e0021)). `vibey gates` prints the exact command for each open gate. |
+| [`E0036`](#e0036) | A local model has no web access; use a provider with web access. | The model has none of its own, but the sovereign DESIGN provider searches first: your evidence file in `VIBEY_EVIDENCE_DIR`, then the local SearXNG, then Brave as a backup ([ADR-0102](../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md)). E0036 means none of them gave a source. Set one up with `vibey searxng install`, supply the file the message names, or let DESIGN record the gap with [`[design.research] on_unavailable = "record_gap"`](configuration.md#designresearch). |
+
+## Where the table comes from
+
+The table below is **generated** from `src/vibey/cli/engine/error_codes.toml` by
+`scripts/error_catalog.py` (its settings are in `scripts/error_catalog.toml`). Do not edit
+between the markers: run `python scripts/error_catalog.py render` after changing the catalog.
+A new error type cannot merge without a catalog entry, and CI fails when the page and the
+catalog differ (`tests/meta/test_error_catalog.py` runs `scripts/error_catalog.py check`).
+
+## The codes
 
 <!-- BEGIN GENERATED errors:catalog — regenerated by scripts/error_catalog.py -->
 | Code | Error | What it means | What to do |
@@ -104,4 +177,58 @@ the other commands, `vibey state`, and the hub's HTTP error bodies do not carry 
 | <a id="e0074"></a>`E0074` | `HostClientError`: The host LLM client configuration could not be updated | The client name is unknown, or its existing configuration file is not valid JSON or TOML. | Fix the configuration file named in the message or pass a known client name to `vibey connect` (`vibey connect --list`). |
 | <a id="e0075"></a>`E0075` | `HostToolError`: A host MCP tool call failed argument validation | The tool name is unknown, a required argument is missing, or an argument is outside its allowed shape. | Pass arguments matching the tool's inputSchema returned by `vibey mcp`. |
 | <a id="e0076"></a>`E0076` | `HubGatewayError`: The MCP server could not reach the local hub | The local hub is not running and could not be started, `agent.token` is missing, or the hub returned a non-JSON response. | Start the local hub with `vibey hub start` or `vibey serve` and ensure `[hub] agent_scopes` is not empty in vibey.toml. |
+| <a id="e0077"></a>`E0077` | `UnknownMode`: The ACP session mode is not offered | The mode id is not one `[acp] modes` offers, so the session cannot start in it or switch to it. | Use one of the modes the message lists, or add the mode to `[acp] modes` in vibey.toml (docs/reference/configuration.md#acp). |
+| <a id="e0078"></a>`E0078` | `TurnAlreadyRunning`: An ACP prompt turn is already running | A session/prompt arrived while the same session was still running a turn. | Wait for the running turn to end, or send session/cancel first. |
+| <a id="e0079"></a>`E0079` | `SessionClosed`: The ACP session is closed | A prompt was sent to a session that was closed. | Start a new session with session/new, or reopen the old one with session/resume. |
+| <a id="e0080"></a>`E0080` | `NoActiveTurn`: No ACP prompt turn is active | A permission was requested or a turn was finished with no prompt turn running on the session. | This is a vibey bug rather than something to configure: report it with the ACP client's log and `vibey doctor`. |
+| <a id="e0081"></a>`E0081` | `TurnCancelled`: The ACP turn was already cancelled | A permission request was raised after the turn was cancelled or its session closed. | Nothing to do; the turn ends as cancelled and the next prompt starts clean. |
+| <a id="e0082"></a>`E0082` | `PermissionsStillPending`: An ACP turn ended with permission requests still out | A turn was finished while a session/request_permission had no answer yet. | This is a vibey bug rather than something to configure: report it with the ACP client's log and `vibey doctor`. |
+| <a id="e0083"></a>`E0083` | `InvalidAcpSettings`: The [acp] settings are invalid | An `[acp]` value is outside what its key allows. The message names the key. | Correct that key in vibey.toml. docs/reference/configuration.md#acp lists every key and its bound. |
+| <a id="e0084"></a>`E0084` | `SessionEventConflict`: An ACP session's log already holds another event there | The hub keeps each ACP session's log append-only: another event already holds that seq (two `vibey acp` processes are writing the same session, as two editor windows that both loaded it), or the session was already kept under another folder. | Nothing is overwritten and nothing needs repairing. Keep one editor window per session; the window that was refused stops keeping the session's history and says so. |
+| <a id="e0085"></a>`E0085` | `InvalidSessionCursor`: A session/list cursor the hub never gave out | A `session/list` request (or `GET /api/v1/acp/sessions`) carried a cursor that is not one the hub returned as `nextCursor`. | List again without a cursor, then pass back only the `nextCursor` each page returns. |
+| <a id="e0086"></a>`E0086` | `UnknownAcpSession`: No such ACP session for this folder | The hub keeps no session with that id for vibey's agent principal under that folder: it does not exist, belongs to another principal, or was kept under another folder. The hub says all three the same way. | Open the session from the folder it was started in, or list the folder's sessions with `session/list`; a new session starts with `session/new`. |
+| <a id="e0087"></a>`E0087` | `AcpSessionLimitReached`: The hub keeps no more ACP sessions for this principal | The principal already holds `[acp] sessions_max` sessions, or the session's log already holds `[acp] session_events_max` events. The write was refused; nothing kept was dropped or changed. | Raise `[acp] sessions_max` or `session_events_max` in the hub's vibey.toml (docs/reference/configuration.md#acp) and restart the hub. The editor keeps working; the session's history from here on stays in its window. |
+| <a id="e0088"></a>`E0088` | `SessionWritesThrottled`: The hub's rate limit held back an ACP session write | The hub answered 429 to a write to an ACP session's log: the agent principal sent more than the hub's per-principal burst allows for now. | Nothing to do: the write is kept and sent again by the next flush. At the end of a connection vibey acp waits for it within `[acp] probe_seconds`, and says on stderr what it could not send. |
+| <a id="e0089"></a>`E0089` | `SessionRequestRefused`: The hub refused an ACP session request for good | The hub answered a session request with a 4xx other than 429: a folder it does not keep, a body it will not read, or an event it cannot accept. Sending it again would be refused the same way. | Nothing to repair: that session's history stops being kept and every other session's goes on. The agent's log on stderr has the hub's reason; a folder with a control or bidi character in its name is the usual cause. |
+| <a id="e0090"></a>`E0090` | `WebToolRefused`: The hub will not make this web search or fetch | The query or limit is beyond its bounds, or the URL is one the hub never reaches: not http(s), carrying a user name or password, a local, internal or metadata name, an address that is not public (loopback, private, link-local, carrier-grade NAT, unique-local, multicast, reserved, IPv4-mapped or NAT64 around one), an address spelt other than canonically, a host in `[web] deny_hosts` or missing from `[web] allow_hosts`, a redirect from https down to http, a compressed answer, or a content type the hub does not read (PDF and other binary types are refused, never extracted). A refused URL is recorded on the ledger (a query or limit refused by its bounds sends nothing and is not); nothing more was sent. | Use a public http(s) page the person's `[web]` lists allow (docs/reference/configuration.md#web). A refusal is the guard working: never try to reach a private address another way. |
+| <a id="e0091"></a>`E0091` | `WebToolFailed`: Web search, or the page, did not answer | The local SearXNG failed and there was no Brave backup, or the backup failed too; or the page could not be resolved or reached, answered something other than 200, took longer than `[web] timeout_seconds` in all, or redirected more than `[web] max_redirects` times. Any other failure after the hub began is named by its class alone. The message names the cause, never the query, the URL or the local SearXNG's address, and the attempt is recorded on the ledger when the hub can write the record. | For search, run `vibey doctor` on the hub's computer: its `web-search` line says whether the local SearXNG answers (`vibey searxng install` sets one up). For a page, try it again later, or another page. |
+| <a id="e0092"></a>`E0092` | `WebBudgetExhausted`: The principal used its web budget for this hour | Each principal may search `[web] searches_per_hour` times and fetch `[web] fetches_per_hour` times in any rolling hour (60 and 30 by default). The hub answered 429 naming the budget; nothing was sent. | Wait the seconds the message names, or raise the budget in your own vibey.toml's `[web]` table (a project's file can only lower it) and restart the hub. |
+| <a id="e0093"></a>`E0093` | `WebToolUnavailable`: The hub cannot serve web tools right now | The hub cannot write the use's record, so it refuses before sending anything: no project exists yet, a named project or the latest one is in a phase this vibey does not know, or the hub's own environment sets search up wrongly (`VIBEY_SEARCH_PROVIDER=brave`, a malformed `VIBEY_SEARXNG_URL`). The hub checks it can record a use before making it; a record that fails after the act instead marks the answer `audited: false`. | Start a project (or name an existing one's `project_id`), upgrade vibey if a project is in a phase it does not know, or fix the search setting the message names in the hub's environment and restart the hub (`vibey doctor` checks it). |
+| <a id="e0094"></a>`E0094` | `InputStoreError`: A project's run inputs cannot be stored, read or written into a run | The person's run input store (`inputs/<project id>` in their own state folder: `~/Library/Application Support/vibey` on macOS, `$XDG_STATE_HOME/vibey` elsewhere), or a BUILD run's `.vibey/inputs/<run>` folder in its worktree, could not be made, read or written (a folder that cannot be created, a full disk), something other than vibey's own folder or file is where it keeps one (a symlink is refused, never followed: a cloned repository can commit `.vibey` as one), the platform cannot open a file without following a symlink, an index line is too long to append in one write, or a stored object is not the size its index row says or its bytes no longer match its digest. Nothing was added, and nothing was written outside the store or the worktree. | Check the path the message names: remove a symlink or stray file vibey did not put there, free space, or fix the folder's permissions, then add the input again. An object that no longer matches its digest was changed on disk; adding that input again stores it afresh. |
+| <a id="e0095"></a>`E0095` | `RunInputRefused`: vibey will not add this run input | A run input's kind is not `paste` or `file`, its name is not one path segment (empty, `.` or `..`, a `/`, `\` or NUL, or more than 255 bytes), a file's name differs from another file input's only in case or Unicode form (on many filesystems the two are one file), or adding it would pass a limit in the `[inputs]` table of your own vibey.toml: `max_item_bytes` for one input, `max_project_bytes` for all of a project's inputs together, `max_items` for how many. Nothing was written. | Give the input a plain file name (or the very same name, to replace that file), make it smaller, or raise the limit the message names in the `[inputs]` table of your own vibey.toml (a project's own file is never heard on limits). |
+| <a id="e0096"></a>`E0096` | `InputStoreUnavailable`: The run input store did not answer | `[inputs] store = "seaweedfs"` names a store on the network, and it could not be reached, took longer than `[inputs] timeout_seconds`, or answered with a server error (5xx). The message names the store (scheme, host, bucket and prefix) and the kind of failure, never a credential. Nothing was added, and a BUILD run that needed its inputs did not start its engine. | Check that the store at the named endpoint is running and reachable from this computer (`vibey doctor` probes it on its `run-inputs` line), then try again; a BUILD job is retried. A store that should be local belongs in `[inputs] store = "local"` instead. |
+| <a id="e0097"></a>`E0097` | `HandoffInputsMissing`: A handed-off run cannot be given the inputs its predecessor had | A BUILD run wound down and handed off to another engine. The wind-down pinned the digests of the run inputs the outgoing run was given, and the incoming run must be given exactly those, after the seed the no-loss gate verified. One of them has no row or no stored object in the store `[inputs]` names (the store was changed, emptied, or is another one), so the job was parked rather than started without it. | Add the missing input again with `vibey inputs add` (the message names its digest), or point `[inputs]` in your own vibey.toml back at the store it was added to, then answer the gate (`vibey answer ID --raw '<json>'`) to retry the job. |
+| <a id="e0098"></a>`E0098` | `InvalidDatabaseName`: vibey install --database will not use that name | A database or role name given to `vibey install --database` (`--db-name`, `--owner-role`, `--app-role`) is not a plain lowercase identifier (letters a-z, digits and _, starting with a letter or _, at most 63), the owner and the application role are the same role (ADR-0055 separates them), or the host or port cannot be put in a DSN. Nothing was created. | Choose plain lowercase names, with a different owner role and application role, and run `vibey install --database` again. |
+| <a id="e0099"></a>`E0099` | `DatabaseSetupRefused`: A role or database is already there and is not vibey's to take over | `vibey install --database` found a role that exists while your password file (`PGPASSFILE`, else `~/.pgpass`) has no password for it, or a database of that name owned by another role. vibey neither resets another role's password nor migrates a database it does not own. Nothing was written. | Add the role's line (`localhost:5432:<database>:<role>:<its password>`) to your password file (mode 0600), or choose other names with `--db-name`, `--owner-role` or `--app-role`, and run `vibey install --database` again. |
+| <a id="e0100"></a>`E0100` | `PostgresAdminFailed`: psql, run as the PostgreSQL administrator, failed | `vibey install --database` ran `psql` as the local PostgreSQL's administrator (you with Homebrew, the postgres account through sudo with pacman, apt-get or dnf) and it failed: sudo was refused, the administrator cannot connect, or a statement failed. The message quotes psql with any password verifier redacted. | Fix what psql said (start PostgreSQL with `vibey install --postgres`, or name the account that administers it with `--admin-user`), then run `vibey install --database` again; it keeps what it already did. |
+| <a id="e0101"></a>`E0101` | `PostgresAdminUnavailable`: There is no way to run psql as the PostgreSQL administrator | `vibey install --database` found no `psql` (PostgreSQL's client), or the administrator is another account and neither sudo (nor, as root, runuser) is here to act as it. | Run `vibey install --postgres` to install PostgreSQL and its client, install sudo, or name an account that may administer PostgreSQL with `--admin-user`; then run `vibey install --database` again. |
+| <a id="e0102"></a>`E0102` | `SessionGrantRefused`: An engine session's web token was not made or not read | Before an engine session starts, the worker makes it a token that reaches only web search and fetch through the hub, and writes it to `web-token` in the run's own folder. It refused because the run folder is missing, a symlink, not a folder, not this account's or open to other accounts, already holds a `web-token` (one per run), the token source gave an unusable token, or the clock gave no finite instant; or the token file to read is not this account's own owner-only regular file. The message names the path, never the token. Nothing was left behind. | Check the path the message names: remove a symlink or stray `web-token` vibey did not put there, or make the run folder this account's own and owner-only (`chmod 700`), then let the job retry. |
+| <a id="e0103"></a>`E0103` | `SessionHubError`: An engine session's search or fetch through the hub did not complete | Inside an engine session, `vibey search` and `vibey fetch` ask the hub with the session's own web token (`VIBEY_HUB_URL`, `VIBEY_WEB_TOKEN_FILE`). The address is not a hub on this computer's loopback, or the token file is missing, empty or unreadable (exit 78); the query or URL is one the hub would refuse (exit 2); the hub no longer knows the token because the session ended or the token was revoked or expired (401, exit 67); the hub does not permit it (403, exit 77); a `[web]` budget is spent (429, exit 75, the budget named); no hub answered (exit 69); or the hub could not search or read the page (exit 1). The message never holds the token. | Start a hub with `vibey serve` if none answers; a session whose access ended or whose budget is spent searches again in its next run, or after the hour for the agent's hourly bucket (`[web] searches_per_hour`, `fetches_per_hour`, `session_searches`, `session_fetches` in your own `vibey.toml`); for a missing or unreadable token file, let the job retry so the worker makes a new one. |
+| <a id="e0104"></a>`E0104` | `OtlpUnavailableError`: The OpenTelemetry exporter could not be built | `[telemetry.otlp] enabled = true` is set but the exporter packages are not installed, the headers in the environment variable `headers_env` names are not in `name=value,name2=value2` form, or they would be sent over plain http to a remote host. The message names which, and never holds a header value. vibey logs it once and carries on with the in-process telemetry alone. | Install the extra with `pip install 'vibey-engine[otlp]'`, or correct the header variable (default `OTEL_EXPORTER_OTLP_HEADERS`), or use an https endpoint, or set `[telemetry.otlp] enabled = false`. |
+| <a id="e0105"></a>`E0105` | `MalformedDispatch`: A job-dispatch message is malformed | A message on the job queue did not match the `vibey.job.dispatch/1` schema: a wrong or missing schema, a missing or extra key, a wrong type, a time without a zone, or a sequence below 1. | The message only points at a job row; the row itself is not in it. Find what published the message: a different vibey version, or another application using the same broker prefix, and correct it or give vibey its own prefix. `vibey doctor` reports what it can see of the broker. |
+| <a id="e0106"></a>`E0106` | `MalformedRunMessage`: A run-protocol message is malformed | A message on a run queue did not match its `vibey.run.*/1` schema: an unknown schema, a missing or extra key (a capacity or completion key among them), a wrong type, or a time without a zone. | Capacity and completion never cross the run protocol, so a message that carries them came from something that is not a vibey loop process. Find what published it: a different vibey version, or another application using the same broker prefix, and correct it or give vibey its own prefix. |
+| <a id="e0107"></a>`E0107` | `LedgerSegmentConflict`: A different sealed ledger segment already holds this range | A sealed ledger segment was offered for a range of one project's events that a different sealed segment already covers. A sealed segment is never replaced: completeness grows by new events, never by rewriting old ones. | A segment stored a second time with the same range, codec and digest is a replay and is accepted. A different one is not. Find what produced the second copy: a segmenter run with another codec, or a ledger range that was re-cut. Verify both with the ledger verifier before deciding which is right; do not delete the sealed one. |
+| <a id="e0108"></a>`E0108` | `MalformedSurfaceMessage`: A surface-lane message is malformed | A message on a surface lane's queue did not match its versioned wire schema: an unknown schema, a missing or extra key, or a wrong type. The error names the reason. | The sender is not a vibey surface client of this version. Find what published it (a different vibey version, or another application on the same broker prefix) and correct it or give vibey its own prefix. |
+| <a id="e0109"></a>`E0109` | `SurfaceLaneUnavailable`: A surface lane is unavailable | A surface request got no answer from its lane: the lane is not running, or the bus is not reachable. | Start the surface's lane with `vibey surface serve <name>`, and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker. |
+| <a id="e0110"></a>`E0110` | `SurfaceOperationParked`: A surface operation is parked | A surface operation's outcome is unknown, or it failed where nobody was waiting for the answer, so it was parked instead of being retried. | List the surface's parked dead letters (the surface dead-letters command, once it ships). A person decides each one; requeue it only once you know it did not already take effect. |
+| <a id="e0111"></a>`E0111` | `SurfacePayloadTooLarge`: A surface payload is too large for the bus | A surface operation's arguments or result encode to more bytes than the bus carries inline. | Raise `[surfaces] inline_max_bytes` (or VIBEY_SURFACES_INLINE_MAX_BYTES) if the broker allows it, or send less in one operation. |
+| <a id="e0112"></a>`E0112` | `SurfaceTransportNotConfigured`: The surface transport is queue but no AMQP URL is set | `[surfaces] transport` is `queue`, the default, which needs a message bus, and no AMQP URL is configured. | Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/ (`vibey install --rabbitmq` installs a broker on Arch Linux and macOS, and `vibey surface serve --all` runs the lanes), or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held). |
+| <a id="e0113"></a>`E0113` | `InvalidDeploymentPayload`: A deployment spec payload is invalid | A recorded deployment spec could not be read back: a required key is missing or a value has the wrong type. The error names the dotted path at fault. | The record was written by something that is not this vibey's deployment codec, or by a version whose shape differs. Find what wrote it and compare the named path with the deployment spec's fields. Do not edit the ledger: record a corrected spec as a new event instead. |
+| <a id="e0114"></a>`E0114` | `MalformedTestHarnessMessage`: A test harness message is malformed | A test-run request or answer could not be read: it is not valid UTF-8 JSON, names an unknown schema, lacks a key, carries a key the schema does not have, or holds a value of the wrong type. The error names the field at fault. | The message was written by something that is not this vibey's test harness, or by a version whose schema differs. Find what wrote it and compare the named field with the request and result schemas. Nothing was run for it. Send the request again from a matching version. |
+| <a id="e0115"></a>`E0115` | `InvalidStackName`: A resource group cannot name a Heat stack | The deployment scope's resource group is not a valid Heat stack name. No `openstack` command was run. | Use a resource group that starts with a letter and holds only letters, digits, '_', '.' and '-', at most 255 characters, then re-run DEPLOY_DESIGN. |
+| <a id="e0116"></a>`E0116` | `OpenStackCliError`: The OpenStack CLI failed | An `openstack` command exited with an error. The exception holds the command and the CLI's stderr. | Read the stderr in the message, check that `openstack token issue` succeeds for the clouds.yaml entry the deployment names, and retry. |
+| <a id="e0117"></a>`E0117` | `UnknownCloudTarget`: No cloud CLI adapter for the declared deploy target | The `[deploy].target` names a cloud that no CLI adapter is registered for. | Set `[deploy].target` to `openstack` or `azure`, or run with `--cloud memory`. |
+| <a id="e0118"></a>`E0118` | `UnsupportedDatabaseUrl`: The database URL is not a PostgreSQL one | The database seam was given a URL whose scheme is not PostgreSQL. The message names only the scheme, never the rest of the URL. | Use a `postgresql://` or `postgres://` URL. vibey runs on PostgreSQL only (ADR-0002). |
+| <a id="e0119"></a>`E0119` | `RequeueRefused`: A parked surface operation could not be granted | The dead letter is unknown, already answered, did not keep its request, is not a valid request, or the bus refused the grant. | Read the message: it names the reason. A request that carried a secret or bytes can only be repeated by the caller that made it. |
+| <a id="e0120"></a>`E0120` | `TestHarnessNotConfigured`: The test harness cannot run with the backend it was asked for | The configured test-harness backend needs settings or a service that is not there. | Follow the remedy the message names, or set `VIBEY_HARNESS_BACKEND=local`. |
+| <a id="e0121"></a>`E0121` | `MalformedMeasurement`: A measurement record cannot be read | A measurement payload is missing a field or carries one of the wrong type. The message names the field. | Correct the record the message names, or write it again with the vibey that produced it. |
+| <a id="e0122"></a>`E0122` | `AwsCredentialsUnavailable`: AWS credentials are not in the secrets store | A secret the AWS credentials are read from is missing. The message names the secret, never a value. | Store the access key id and the secret access key under the names the message and the configuration give. |
+| <a id="e0123"></a>`E0123` | `AppendOnlyViolation`: Something tried to rewrite the ledger | A statement sent through the ORM seam would update or delete a row of an append-only table. Nothing was sent to the database. | Record the correction as a new event. If vibey itself raised this, it is a defect: report it with the message. |
+| <a id="e0124"></a>`E0124` | `LoopInstanceRefused`: Another instance of this loop is already running | The broker refused this loop's exclusive consumer because another process already consumes the queue. One instance runs per model. The message names the queue. | Use the instance that is already running, or stop it before you start this one. |
+| <a id="e0125"></a>`E0125` | `EngineInvocationNotConfigured`: Engines go through a loop service but no AMQP URL is set | The loop services are reached over a message bus, and no AMQP URL is configured. | Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep engines as local processes with VIBEY_ENGINE_INVOCATION=subprocess. |
+| <a id="e0126"></a>`E0126` | `QueueBackendNotConfigured`: The RabbitMQ queue is selected but no AMQP URL is set | The queue backend is rabbitmq, and no URL for its broker is configured. | Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or use the database queue with VIBEY_QUEUE_BACKEND=postgres. |
+| <a id="e0127"></a>`E0127` | `InsufficientDiskError`: A write does not fit on its filesystem | The size to be written, with headroom and reserve, is more than the free space, or the free space could not be read. Nothing was written. | Free space on the filesystem the message names, or point the target at one with room, then run the command again. |
+| <a id="e0128"></a>`E0128` | `LoopServiceNotConfigured`: A loop service has no AMQP URL to serve from | A loop service consumes from the message bus, and no AMQP URL is configured. | export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/ |
+| <a id="e0129"></a>`E0129` | `DeploymentControlRefused`: A deploy request has nothing to act on | No deployment spec was synthesized, or no verified deployment with a recorded spec exists. | Finish DEPLOY_DESIGN before `vibey deploy plan`; roll back only after a verified deployment. |
+| <a id="e0130"></a>`E0130` | `LedgerArchiveError`: The ledger archive refused an object | An object in the ledger archive holds other bytes than would be written, did not read back as written, or cannot be read. An archived object is never replaced. | Run `vibey ledger verify` to see which range is affected. The ledger rows and the sealed segments in the database are untouched. Archive to a new bucket (`[ledger] archive_bucket`), or restore the damaged object from the blob store's own copies; do not overwrite it by hand. |
 <!-- END GENERATED errors:catalog -->

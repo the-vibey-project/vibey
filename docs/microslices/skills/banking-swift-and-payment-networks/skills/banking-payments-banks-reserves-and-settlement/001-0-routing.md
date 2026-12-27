@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-087245539a
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
 requires: []
 links: ["skill-1-what-a-payment-actually-is-69adcd480e"]
 ---

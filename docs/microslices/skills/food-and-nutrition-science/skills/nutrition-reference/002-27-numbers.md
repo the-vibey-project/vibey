@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-1a08afdf1b
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
 requires: ["skill-26-misconceptions-2761e2fcfe"]
 links: ["skill-28-sources-c0f0633936"]
 ---

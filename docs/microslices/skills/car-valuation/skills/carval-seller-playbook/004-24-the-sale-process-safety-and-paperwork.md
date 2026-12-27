@@ -1,7 +1,7 @@
 ---
 id: skill-24-the-sale-process-safety-and-paperwork-d568632b0a
 purpose: 24 the sale process safety and paperwork
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-seller-playbook/SKILL.md
 requires: ["skill-23-prep-what-pays-and-what-doesn-t-68545df732"]
 links: ["skill-25-special-seller-situations-e164eba32d"]
 ---

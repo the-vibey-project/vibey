@@ -1,7 +1,7 @@
 ---
 id: skill-10-field-medical-priorities-092d2aa819
 purpose: 10 field medical priorities
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
+source: plugins/survival-skills/skills/survival-navigation-signalling-and-field-medicine/SKILL.md
 requires: ["skill-9-signalling-and-rescue-7ef401771e"]
 links: ["skill-11-heat-illness-480ebb0959"]
 ---

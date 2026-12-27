@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-63a33ef583
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: []
 links: ["skill-1-what-kind-of-claim-is-this-b164685417"]
 ---

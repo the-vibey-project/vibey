@@ -21,6 +21,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out trusted automation
         if: true
@@ -38,19 +39,19 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="src/vibey_tools/gh"
+          self="."
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
-            python -m pip install --quiet "vibey-engine==0.3.0"
+            python -m pip install --quiet "vibey-engine==0.4.0"
           fi
           command -v vibey-gh >/dev/null || { echo "::error::vibey-gh is not installed"; exit 1; }
       - name: Update identity, Pages homepage, and topics
@@ -62,8 +63,8 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
-          CONFIG_DESCRIPTION: "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
-          CONFIG_TOPICS: '{"names":["ai-agents","coding-agents","agent-orchestration","autonomous-agents","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
+          CONFIG_DESCRIPTION: "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
+          CONFIG_TOPICS: '{"names":["ai-software-engineer","coding-agents","agent-orchestration","copilot","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
           CONFIG_SETTINGS: '{"has_issues":true,"has_projects":true,"has_wiki":false,"has_discussions":true,"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true,"allow_auto_merge":true,"delete_branch_on_merge":false,"web_commit_signoff_required":true,"vulnerability_alerts":true,"automated_security_fixes":true,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}'
         run: |
           set -euo pipefail
@@ -96,16 +97,38 @@ jobs:
             --arg description "$description" --arg homepage "$pages_url" \
             '. + {description: $description, homepage: $homepage, has_downloads: true} |
              del(.vulnerability_alerts, .automated_security_fixes)')
-          printf '%s' "$payload" | profile_api gh api "repos/${REPO}" --method PATCH --input -
-          printf '%s' "$CONFIG_TOPICS" | profile_api gh api "repos/${REPO}/topics" \
-            --method PUT --input - >/dev/null
+          # A released vibey-gh may predate the `forge` verbs (#2641), so it is asked first
+          # (#2710). Both branches write the same settings.
+          has_forge=false
+          if vibey-gh forge repository update --help >/dev/null 2>&1; then
+            has_forge=true
+            printf '%s' "$payload" > "${RUNNER_TEMP}/repository.json"
+            printf '%s' "$CONFIG_TOPICS" > "${RUNNER_TEMP}/topics.json"
+            profile_api vibey-gh forge repository update --repo "$REPO" \
+              --input "${RUNNER_TEMP}/repository.json"
+            profile_api vibey-gh forge repository topics --repo "$REPO" \
+              --set "${RUNNER_TEMP}/topics.json"
+          else
+            # bootstrap-fallback: begin
+            printf '%s' "$payload" | profile_api gh api "repos/${REPO}" --method PATCH --input -
+            printf '%s' "$CONFIG_TOPICS" | profile_api gh api "repos/${REPO}/topics" \
+              --method PUT --input - >/dev/null
+            # bootstrap-fallback: end
+          fi
           security_method() {
             setting=$1
             endpoint=$2
-            if [ "$(printf '%s' "$CONFIG_SETTINGS" | jq -r --arg setting "$setting" '.[$setting]')" = true ]; then
-              profile_api gh api "repos/${REPO}/${endpoint}" --method PUT
+            wanted=$(printf '%s' "$CONFIG_SETTINGS" | jq -r --arg setting "$setting" '.[$setting]')
+            if [ "$has_forge" = true ]; then
+              switch=--disable
+              if [ "$wanted" = true ]; then switch=--enable; fi
+              profile_api vibey-gh forge repository security "$endpoint" "$switch" --repo "$REPO"
             else
-              profile_api gh api "repos/${REPO}/${endpoint}" --method DELETE
+              method=DELETE
+              if [ "$wanted" = true ]; then method=PUT; fi
+              # bootstrap-fallback: begin
+              profile_api gh api "repos/${REPO}/${endpoint}" --method "$method"
+              # bootstrap-fallback: end
             fi
           }
           security_method vulnerability_alerts vulnerability-alerts
@@ -127,8 +150,8 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
           GHCR_TOKEN: ${{ github.token }}
-          CONFIG_DESCRIPTION: "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
-          CONFIG_TOPICS: '{"names":["ai-agents","coding-agents","agent-orchestration","autonomous-agents","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
+          CONFIG_DESCRIPTION: "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
+          CONFIG_TOPICS: '{"names":["ai-software-engineer","coding-agents","agent-orchestration","copilot","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
           CONFIG_SETTINGS: '{"has_issues":true,"has_projects":true,"has_wiki":false,"has_discussions":true,"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true,"allow_auto_merge":true,"delete_branch_on_merge":false,"web_commit_signoff_required":true,"vulnerability_alerts":true,"automated_security_fixes":true,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}'
           INTEGRATION_BRANCH: develop
           RELEASE_BRANCH: main
@@ -136,8 +159,17 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 5 \
             "https://${OWNER}.github.io/${REPO_NAME}/" >/dev/null
-          test "$(gh api "repos/${REPO}/releases?per_page=1" --jq 'length')" -gt 0
-          test "$(gh api "repos/${REPO}/deployments?per_page=1" --jq 'length')" -gt 0
+          has_forge=false
+          if vibey-gh forge repository has --help >/dev/null 2>&1; then has_forge=true; fi
+          if [ "$has_forge" = true ]; then
+            test "$(vibey-gh forge repository has releases --repo "$REPO")" = true
+            test "$(vibey-gh forge repository has deployments --repo "$REPO")" = true
+          else
+            # bootstrap-fallback: begin
+            test "$(gh api "repos/${REPO}/releases?per_page=1" --jq 'length')" -gt 0
+            test "$(gh api "repos/${REPO}/deployments?per_page=1" --jq 'length')" -gt 0
+            # bootstrap-fallback: end
+          fi
           package="${OWNER,,}/${REPO_NAME,,}/python"
           registry_token=$(curl --fail --silent --show-error --user "${GITHUB_ACTOR}:${GHCR_TOKEN}" \
             --get --data-urlencode "scope=repository:${package}:pull" \
@@ -153,7 +185,13 @@ jobs:
             fi
           done
           test "$package_found" = true
-          actual=$(gh api "repos/${REPO}")
+          if [ "$has_forge" = true ]; then
+            actual=$(vibey-gh forge repository view --repo "$REPO")
+          else
+            # bootstrap-fallback: begin
+            actual=$(gh api "repos/${REPO}")
+            # bootstrap-fallback: end
+          fi
           expected=$(printf '%s' "$CONFIG_SETTINGS" | jq 'del(.vulnerability_alerts, .automated_security_fixes)')
           jq -e --argjson expected "$expected" --argjson actual "$actual" '
             $expected | to_entries | all(. as $item | $actual[$item.key] == $item.value)
@@ -165,26 +203,48 @@ jobs:
           test "$(printf '%s' "$actual" | jq -r .description)" = "$expected_description"
           test "$(printf '%s' "$actual" | jq -r .homepage)" = \
             "https://${OWNER}.github.io/${REPO_NAME}/"
-          test "$(gh api "repos/${REPO}/topics" --jq '.names | sort | join(",")')" = \
+          # Assigned before it is compared, so an unreadable answer fails here rather than
+          # matching an empty declaration.
+          if [ "$has_forge" = true ]; then
+            actual_topics=$(vibey-gh forge repository topics --repo "$REPO" | paste -sd, -)
+          else
+            # bootstrap-fallback: begin
+            actual_topics=$(gh api "repos/${REPO}/topics" --jq '.names | sort | join(",")')
+            # bootstrap-fallback: end
+          fi
+          test "$actual_topics" = \
             "$(printf '%s' "$CONFIG_TOPICS" | jq -r '.names | sort | join(",")')"
           for branch in "$INTEGRATION_BRANCH" "$RELEASE_BRANCH"; do
-            test "$(gh api "repos/${REPO}/branches/${branch}" --jq .protected)" = true
+            if [ "$has_forge" = true ]; then
+              protected=$(vibey-gh forge ref protected "$branch" --repo "$REPO")
+            else
+              # bootstrap-fallback: begin
+              protected=$(gh api "repos/${REPO}/branches/${branch}" --jq .protected)
+              # bootstrap-fallback: end
+            fi
+            test "$protected" = true
           done
           verify_security() {
             setting=$1
             endpoint=$2
             expected_value=$(printf '%s' "$CONFIG_SETTINGS" | jq -r --arg setting "$setting" '.[$setting]')
-            set +e
-            response=$(gh api "repos/${REPO}/${endpoint}" 2>&1)
-            api_status=$?
-            set -e
-            if [ "$api_status" -eq 0 ]; then
-              actual_value=true
-            elif grep -q 'HTTP 404' <<< "$response"; then
-              actual_value=false
+            if [ "$has_forge" = true ]; then
+              actual_value=$(vibey-gh forge repository security "$endpoint" --repo "$REPO")
             else
-              echo "Unable to verify ${setting}: ${response}" >&2
-              return 1
+              # bootstrap-fallback: begin
+              set +e
+              response=$(gh api "repos/${REPO}/${endpoint}" 2>&1)
+              api_status=$?
+              set -e
+              if [ "$api_status" -eq 0 ]; then
+                actual_value=true
+              elif grep -q 'HTTP 404' <<< "$response"; then
+                actual_value=false
+              else
+                echo "Unable to verify ${setting}: ${response}" >&2
+                return 1
+              fi
+              # bootstrap-fallback: end
             fi
             if [ "$actual_value" != "$expected_value" ]; then
               echo "Repository setting ${setting}: expected ${expected_value}, got ${actual_value}" >&2

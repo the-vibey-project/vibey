@@ -3,7 +3,6 @@
 
 import asyncio
 import json
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -11,37 +10,39 @@ from pathlib import Path
 from types import MappingProxyType
 from uuid import UUID, uuid4
 
-import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.ledger_publication import (
-    LedgerShard,
-    LedgerSitePlan,
-    ShardHeader,
-    ShardHolding,
-)
-from vibey.bootstrap import AppResources, build_app, database_url
-from vibey.cli.interfaces import (
+from tests.fakes.app import InMemoryApp
+from vibey.application.engine.models.ledger_shard import LedgerShard
+from vibey.application.engine.models.ledger_site_plan import LedgerSitePlan
+from vibey.application.engine.models.shard_header import ShardHeader
+from vibey.application.engine.models.shard_holding import ShardHolding
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.ledger_export_command_interface import (
     LedgerExportCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.ledger_site_command_interface import (
     LedgerSiteCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.publication_presenter_interface import (
     PublicationPresenterInterface,
 )
-from vibey.cli.ledger_publication import (
-    LEDGER_EXPORT,
-    LEDGER_SITE,
-    PRESENTER,
-    LedgerExportCommand,
-)
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import TrimCounts, WithheldReason
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.cli.engine.services.ledger_export_command import LedgerExportCommand
+from vibey.cli.engine.services.ledger_publication_support import LedgerPublicationSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.withheld_reason import WithheldReason
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.domain.engine.services.trim_counts import TrimCounts
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
-# See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
+# See tests/cli/ops_support.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
@@ -49,16 +50,8 @@ PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000006")
 
 
 @pytest.fixture
-async def database(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
-    )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-    await conn.close()
+def app() -> InMemoryApp:
+    return InMemoryApp()
 
 
 def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDraft:
@@ -75,14 +68,14 @@ def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDra
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(minutes=minute),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEventDraft(**fields)  # type: ignore[arg-type]
 
 
-async def _seed(repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
-    async with build_app() as resources:
+async def _seed(app: InMemoryApp, repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
+    async with app.open_app() as resources:
         project = await resources.projects.create(
             "greeter", repo, max_cycles=5, config={"project": {"name": "greeter"}}
         )
@@ -109,28 +102,31 @@ async def _seed(repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
         return pid, await resources.ledger.all_for_project(pid)
 
 
-def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["ledger", *args])
+def _run(*args: str, app: InMemoryApp | None = None) -> tuple[int, str]:
+    composition = None if app is None else app.composition()
+    result = runner.invoke(Main.app, ["ledger", *args], obj=composition)
     return result.exit_code, result.output
 
 
 def test_the_commands_satisfy_their_seams() -> None:
-    assert isinstance(LEDGER_EXPORT, LedgerExportCommandInterface)
-    assert isinstance(LEDGER_SITE, LedgerSiteCommandInterface)
-    assert isinstance(PRESENTER, PublicationPresenterInterface)
+    assert isinstance(
+        LedgerPublicationSupport.ledger_export_instance(), LedgerExportCommandInterface
+    )
+    assert isinstance(LedgerPublicationSupport.ledger_site_instance(), LedgerSiteCommandInterface)
+    assert isinstance(LedgerPublicationSupport.presenter(), PublicationPresenterInterface)
 
 
 # -- export, then site ------------------------------------------------------------------
 
 
-@pytest.mark.integration
-@pytest.mark.usefixtures("database")
-def test_export_then_site_publishes_the_policys_projection(tmp_path: Path) -> None:
+def test_export_then_site_publishes_the_policys_projection(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
     repo = tmp_path / "private-checkout"
-    pid, events = asyncio.run(_seed(repo))
+    pid, events = asyncio.run(_seed(app, repo))
     shard = tmp_path / "ledger" / "greeter.jsonl"
 
-    code, out = _run("export", str(pid), "--out", str(shard))
+    code, out = _run("export", str(pid), "--out", str(shard), app=app)
 
     assert code == 0, out
     lines = out.strip().splitlines()
@@ -143,7 +139,7 @@ def test_export_then_site_publishes_the_policys_projection(tmp_path: Path) -> No
         "from published records: 1 field(s) withheld, 1 absolute path(s) and 0 email "
         "address(es) stripped, 0 record(s) with a credential redacted"
     )
-    head = LEDGER_CHAIN.verify(pid, events).head
+    head = LedgerChain.ledger_chain().verify(pid, events).head
     assert lines[3] == f"chain head {head} at seq 3, verified"
 
     site = tmp_path / "site"
@@ -162,11 +158,9 @@ def test_export_then_site_publishes_the_policys_projection(tmp_path: Path) -> No
     assert "<script>" not in served
 
 
-@pytest.mark.integration
-@pytest.mark.usefixtures("database")
-def test_export_of_an_unknown_project_exits_1(tmp_path: Path) -> None:
+def test_export_of_an_unknown_project_exits_1(app: InMemoryApp, tmp_path: Path) -> None:
     missing = uuid4()
-    code, out = _run("export", str(missing), "--out", str(tmp_path / "x.jsonl"))
+    code, out = _run("export", str(missing), "--out", str(tmp_path / "x.jsonl"), app=app)
     assert code == 1
     assert out.strip() == f"unknown project {missing}"
     assert not (tmp_path / "x.jsonl").exists()
@@ -198,7 +192,7 @@ def _shard_file(tmp_path: Path) -> Path:
             provenance=Provenance.TRUSTED,
             produced_at=T0,
             payload={"title": "t"},
-            digest=digest_event({"title": "t"}),
+            digest=Ledger.digest_event({"title": "t"}),
         ),
     )
 
@@ -235,7 +229,7 @@ def test_operator_billing_export_keeps_metered_usage_for_forecast(tmp_path: Path
             provenance=Provenance.AGENT,
             produced_at=T0,
             payload={"cost_usd": 2.5, "text": "private output"},
-            digest=digest_event({"cost_usd": 2.5, "text": "private output"}),
+            digest=Ledger.digest_event({"cost_usd": 2.5, "text": "private output"}),
         ),
         LedgerEvent(
             event_id=UUID(int=12),
@@ -251,7 +245,7 @@ def test_operator_billing_export_keeps_metered_usage_for_forecast(tmp_path: Path
             provenance=Provenance.TRUSTED,
             produced_at=T0 + timedelta(seconds=5),
             payload={"dollars": 1.5, "turns": 3},
-            digest=digest_event({"dollars": 1.5, "turns": 3}),
+            digest=Ledger.digest_event({"dollars": 1.5, "turns": 3}),
         ),
     )
 
@@ -273,6 +267,48 @@ def test_operator_billing_export_keeps_metered_usage_for_forecast(tmp_path: Path
     assert [record["payload"] for record in records] == [
         {"cost_usd": 2.5},
         {"dollars": 1.5, "turns": 3},
+    ]
+
+
+def test_the_billing_ledger_carries_local_turn_timings(tmp_path: Path) -> None:
+    payload = {"model_ms": 900, "duration_ms": 5000, "server_timings": {"prompt_ms": 120.5}}
+    events = (
+        LedgerEvent(
+            event_id=UUID(int=13),
+            project_id=PROJECT,
+            cycle=1,
+            phase=Phase.BUILD,
+            seq=1,
+            kind=EventKind.TURN_COMPLETED,
+            engine_id=EngineId.QWENLOOP,
+            job_id=None,
+            causation_id=None,
+            correlation_id=PROJECT,
+            provenance=Provenance.AGENT,
+            produced_at=T0,
+            payload=payload,
+            digest=Ledger.digest_event(payload),
+        ),
+    )
+
+    class _Projects:
+        async def get(self, project_id: UUID) -> object:
+            return type("Project", (), {"project_id": project_id, "name": "billing"})()
+
+    class _Ledger:
+        async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
+            return events
+
+    @asynccontextmanager
+    async def _app() -> AsyncIterator[AppResources]:
+        yield type("Resources", (), {"projects": _Projects(), "ledger": _Ledger()})()  # type: ignore[misc]
+
+    path = tmp_path / "billing.jsonl"
+    asyncio.run(LedgerExportCommand(open_app=_app).run(PROJECT, path, billing=True))
+    records = [json.loads(line) for line in path.read_text().splitlines()[1:]]
+
+    assert [record["payload"] for record in records] == [
+        {"model_ms": 900, "server_timings": {"prompt_ms": 120.5}}
     ]
 
 
@@ -351,7 +387,9 @@ def _header(**changes: object) -> ShardHeader:
 
 
 def test_the_presenter_counts_every_reason_and_every_trim() -> None:
-    lines = PRESENTER.exported(LedgerShard(header=_header(), records=()), Path("s.jsonl"))
+    lines = LedgerPublicationSupport.presenter().exported(
+        LedgerShard(header=_header(), records=()), Path("s.jsonl")
+    )
     assert lines == [
         f"exported 4 of 9 ledger event(s) of project greeter ({PROJECT}) to s.jsonl",
         "5 events withheld by policy (2 untrusted provenance, 2 engine chatter, "
@@ -364,7 +402,7 @@ def test_the_presenter_counts_every_reason_and_every_trim() -> None:
 
 def test_the_presenter_says_when_the_chain_walk_disagreed() -> None:
     shard = LedgerShard(header=_header(chain_findings=2), records=())
-    assert PRESENTER.exported(shard, Path("s"))[-1] == (
+    assert LedgerPublicationSupport.presenter().exported(shard, Path("s"))[-1] == (
         f"chain head {'ab' * 32} at seq 9: the ledger's chain walk found 2 disagreement(s), "
         "so the head is published unverified"
     )
@@ -373,7 +411,7 @@ def test_the_presenter_says_when_the_chain_walk_disagreed() -> None:
 def test_the_presenter_says_an_empty_ledger_is_anchored_at_genesis() -> None:
     header = _header(ledger_first_seq=None, ledger_last_seq=None, ledger_event_count=0)
     shard = LedgerShard(header=header, records=())
-    assert PRESENTER.exported(shard, Path("s"))[-1] == (
+    assert LedgerPublicationSupport.presenter().exported(shard, Path("s"))[-1] == (
         f"chain head {'ab' * 32} at genesis (the ledger is empty), verified"
     )
 
@@ -382,7 +420,7 @@ def test_the_presenter_describes_a_built_site() -> None:
     plan = LedgerSitePlan(
         shard=LedgerShard(header=_header(), records=()), documents=MappingProxyType({})
     )
-    assert PRESENTER.built(plan, Path("site"))[0] == (
+    assert LedgerPublicationSupport.presenter().built(plan, Path("site"))[0] == (
         f"built the JSON surface of project greeter ({PROJECT}) in site: 4 record "
         "document(s), an index and a manifest"
     )

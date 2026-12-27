@@ -1,7 +1,7 @@
 ---
 id: skill-30-remedies-complaints-and-when-things-go-wrong-2d817db74a
 purpose: 30 remedies complaints and when things go wrong
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
+source: plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
 requires: ["skill-29-specialty-cases-ee0de2a1ec"]
 links: ["skill-30a-deal-stress-template-5-minutes-2eb3194d71"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-checked-august-2026-16a0f58733
 purpose: 26 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-3ef42f831c"]
 ---

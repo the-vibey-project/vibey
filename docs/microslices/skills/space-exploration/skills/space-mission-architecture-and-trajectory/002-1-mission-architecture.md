@@ -1,7 +1,7 @@
 ---
 id: skill-1-mission-architecture-c4b20ceb50
 purpose: 1 mission architecture
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-mission-architecture-and-trajectory/SKILL.md
+source: plugins/space-exploration/skills/space-mission-architecture-and-trajectory/SKILL.md
 requires: ["skill-0-routing-79daa6ac2c"]
 links: ["skill-2-trajectory-and-mission-design-b05dc3ed6e"]
 ---

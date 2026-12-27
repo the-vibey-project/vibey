@@ -1,7 +1,7 @@
 ---
 id: skill-4-configuring-vim-and-neovim-8cb86ecfc9
 purpose: 4 configuring vim and neovim
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
 requires: ["skill-3-vim-s-actual-model-22c3d218fb"]
 links: ["skill-5-emacs-2eeefb2f8f"]
 ---

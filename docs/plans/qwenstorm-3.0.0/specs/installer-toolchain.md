@@ -6,7 +6,7 @@ To run and develop vibey, a human developer also needs several tools:
 - `git`, used by every worktree;
 - `uv`, which runs the repository (CLAUDE.md "Commands worth memorizing");
 - `llama-server`, the llama.cpp server that qwenloop starts when no Ollama is attached
-  (`src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:249`, and `qwenloop doctor`
+  (`src/vibey/infrastructure/qwenloop/inference.py:249`, and `qwenloop doctor`
   at `cli/app.py:520`);
 - for the opt-in cluster path, `helm`, `kubectl` and `minikube`.
 

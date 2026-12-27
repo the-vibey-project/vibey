@@ -1,7 +1,7 @@
 ---
 id: skill-3-constraints-first-planning-62ac586a8d
 purpose: 3 constraints first planning
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
 requires: ["skill-2-choosing-a-destination-6c7e29717a"]
 links: ["skill-4-timing-and-seasonality-d0867ce421"]
 ---

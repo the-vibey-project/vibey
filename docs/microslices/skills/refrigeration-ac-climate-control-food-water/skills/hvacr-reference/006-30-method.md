@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-e2e643724a
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
 requires: ["skill-29-quick-reference-53a2320991"]
 links: []
 ---

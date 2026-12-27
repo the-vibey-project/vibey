@@ -1,7 +1,7 @@
 ---
 id: skill-14-contested-questions-present-both-cases-don-t-adjudicate-2e1e69a4c2
 purpose: 14 contested questions present both cases don t adjudicate
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
 requires: []
 links: ["skill-15-the-canon-who-and-what-to-cite-fbb941ba4e"]
 ---

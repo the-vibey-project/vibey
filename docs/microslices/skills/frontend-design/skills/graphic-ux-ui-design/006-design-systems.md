@@ -1,7 +1,7 @@
 ---
 id: skill-design-systems-a613791c3d
 purpose: design systems
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-ux-research-methods-d447f3d3aa"]
 links: ["skill-ai-design-tools-honest-assessment-d5312f2185"]
 ---

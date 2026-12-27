@@ -1,7 +1,7 @@
 ---
 id: skill-18-teaching-that-works-with-how-people-learn-8c25381e9b
 purpose: 18 teaching that works with how people learn
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
 requires: ["skill-17-discipleship-the-discipleship-process-and-spiritual-disciplines-53a2ab1c5d"]
 links: ["skill-cross-references-05a13609a1"]
 ---

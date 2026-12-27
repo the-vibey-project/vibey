@@ -1,7 +1,7 @@
 ---
 id: skill-20-surfactants-and-soil-types-9b468371a2
 purpose: 20 surfactants and soil types
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
 requires: ["skill-19-what-cleaning-actually-is-b83cc77588"]
 links: ["skill-21-water-hardness-46b9df3164"]
 ---

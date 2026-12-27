@@ -2,7 +2,7 @@
 docs(adr): decide how vibey's own operations consume each sovereign surface (spike for gap K2)
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-194`) says "every operational
+Sub-doctrine 8.b (`docs/governance/doctrines.md:120-194`) says "every operational
 surface of vibey defaults to the … sovereign option". ADR-0042 built a port, an in-memory
 adapter and a sovereign adapter per surface, and ADR-0043 installs the servers. But vibey itself
 calls none of them: the ports are read only by `build_app` (`src/vibey/bootstrap.py:751-914`)
@@ -33,7 +33,7 @@ written against the port only, so it runs unchanged under `direct` and `queue`.
 1. **Secrets from OpenBao (`SecretsPort`).** Which credentials move: the paid engines' keys
    (today inherited from the process environment, `src/vibey/infrastructure/engines/loop_process_adapter.py:162`,
    `:184`, `:385`), forge tokens (vibey-gh names an environment variable, never the value,
-   `src/vibey_tools/gh/vibey_gh/config.py:291`, `:313`), and which cannot (the OpenBao token
+   `src/vibey/infrastructure/gh/config.py:291`, `:313`), and which cannot (the OpenBao token
    itself). Precedence between environment and `SecretsPort`; when values are read (start, per
    job); that they are never cached in the cache surface; what an unreachable OpenBao does
    (doctrine 10: fail loudly to a person, `doctrines.md:366-384`); redaction (7.c, `:82-91`).

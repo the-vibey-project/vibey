@@ -8,7 +8,7 @@ local gpt-oss:20b.** This lane changes no code in the repository. Its deliverabl
 recorded in the ADR-0046 draft, that every later VS Code lane is gated on.
 
 ## Why
-Sub-doctrine 8.b (as amended by #392, `src/vibey_tools/gh/docs/doctrines.md` at integration
+Sub-doctrine 8.b (as amended by #392, `docs/governance/doctrines.md` at integration
 `d3b4a388`) puts "**VS Code** when its provider is local" in `sovereignloop` and "VS Code on a
 paid provider" in `paidloop`, and repeals OpenCode once the VS Code adapter carries its work.
 The operator ruled on 2026-09-22 that the sovereign adapter is **Code - OSS / VSCodium**

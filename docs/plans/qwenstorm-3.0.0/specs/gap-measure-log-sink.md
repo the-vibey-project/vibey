@@ -2,7 +2,7 @@
 feat(measure): a process without a database records measurements to the family measurement log
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) leaves no component unmeasured,
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) leaves no component unmeasured,
 and some of vibey's own processes have no database: the test harness instance runs pytest from a
 file store (ADR-0045 §3, `specs/test-harness-lanes.md` T10) and a hook runs before any worker.
 They need a `MeasurementPort` (lane `gap-measure-port`) that does not touch PostgreSQL and loses

@@ -7,8 +7,11 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from vibey.domain.host_health import SCHEMA, HostHealthReport
-from vibey.domain.interfaces.host_health_interface import HostHealthReportInterface
+from vibey.domain.engine.models.host_health import HostHealth
+from vibey.domain.engine.services.host_health_report import HostHealthReport
+from vibey.domain.engine.services.interfaces.host_health_report_interface import (
+    HostHealthReportInterface,
+)
 
 NOW = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 
@@ -16,7 +19,7 @@ NOW = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 def line(measured_at: str = "2026-10-05T06:41:00.000Z", **forecast: Any) -> str:
     return json.dumps(
         {
-            "schema": SCHEMA,
+            "schema": HostHealth.SCHEMA,
             "run_id": f"sha256:abc@{measured_at}",
             "measured_at": measured_at,
             "host": {"fingerprint": "sha256:abc", "model": "Mac17,2", "chip": "Apple M5"},
@@ -40,8 +43,8 @@ def test_newest_takes_the_latest_well_formed_line_and_skips_the_rest() -> None:
             "not json",
             json.dumps([1, 2]),
             json.dumps({"schema": "other/1"}),
-            json.dumps({"schema": SCHEMA}),
-            json.dumps({"schema": SCHEMA, "measured_at": "yesterday"}),
+            json.dumps({"schema": HostHealth.SCHEMA}),
+            json.dumps({"schema": HostHealth.SCHEMA, "measured_at": "yesterday"}),
             line("2026-10-05T06:41:00.000Z"),
             line("2026-09-28T06:41:00.000Z"),
         ]

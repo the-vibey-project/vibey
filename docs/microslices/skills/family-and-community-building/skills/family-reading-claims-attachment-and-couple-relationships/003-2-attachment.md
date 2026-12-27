@@ -1,7 +1,7 @@
 ---
 id: skill-2-attachment-854adc223d
 purpose: 2 attachment
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
+source: plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
 requires: ["skill-1-how-to-read-claims-in-this-field-088c4323fa"]
 links: ["skill-3-couple-relationships-what-predicts-stability-95bdcf561a"]
 ---

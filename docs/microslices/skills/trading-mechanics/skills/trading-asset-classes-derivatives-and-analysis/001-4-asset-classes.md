@@ -1,7 +1,7 @@
 ---
 id: skill-4-asset-classes-ffb19cd6d5
 purpose: 4 asset classes
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-asset-classes-derivatives-and-analysis/SKILL.md
+source: plugins/trading-mechanics/skills/trading-asset-classes-derivatives-and-analysis/SKILL.md
 requires: []
 links: ["skill-5-derivatives-de182a778a"]
 ---

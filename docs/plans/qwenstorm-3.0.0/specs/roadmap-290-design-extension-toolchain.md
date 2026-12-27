@@ -5,7 +5,7 @@ docs(design): draft the ADR for the human-facing VS Code extension — toolchain
 Issue #290 (rewrite: `issue-audit/updates/290.md`, "Scope / Required behaviour (this issue: the
 human-facing extension)" and "Proposed child issues" 1, marked "Design needed first"). The operator
 asked on 2026-09-18: "make a vscode plugin for vibey please". On that date VS Code was not yet an
-engine; sub-doctrine 8.b made it one only on 2026-09-22 (`src/vibey_tools/gh/docs/doctrines.md:128-135`).
+engine; sub-doctrine 8.b made it one only on 2026-09-22 (`docs/governance/doctrines.md:128-135`).
 So the literal ask is an editor extension a human uses to drive vibey. The engine half is not this
 spike: it is ADR-0046 §8 (`specs/ADR-two-loops.md:263-285`) and its lanes (L20; the verification
 V-VS1–V-VS5 is gaps.md §B1), and the installer entries already exist as `specs/installer-vscode.md`.
@@ -56,7 +56,7 @@ runner skips `roadmap-*-design-*`.**
 ## Where to change
 - Create only the ADR draft above (Markdown, outside the clone).
 - Read: `src/vibey/cli/main.py` (status, answer, watch), `.github/workflows/ci.yml`,
-  `.vibey-gh.toml` (`[rulesets.*]`), `src/vibey_tools/gh/vibey_gh/github_release.py`,
+  `.vibey-gh.toml` (`[rulesets.*]`), `src/vibey/infrastructure/gh/github_release.py`,
   `docs/runbooks/expansion/08-clients.md`, `specs/installer-vscode.md`, `specs/ADR-two-loops.md` §8.
 
 ## Acceptance criteria (the ADR's required sections)

@@ -1,7 +1,7 @@
 ---
 id: skill-15-common-failure-modes-6ca8b1bb28
 purpose: 15 common failure modes
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-14-deployment-checklist-28e4ad55eb"]
 links: ["skill-16-sources-e5e5ef47f3"]
 ---

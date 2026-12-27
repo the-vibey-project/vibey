@@ -1,7 +1,7 @@
 ---
 id: skill-10-docking-e5b9961981
 purpose: 10 docking
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
 requires: ["skill-9-structure-prediction-235c3dc197"]
 links: ["skill-11-molecular-dynamics-705ed12bb0"]
 ---

@@ -6,16 +6,16 @@ Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *network*: "reachabil
 loss to each required endpoint (declared per stage in `[estimate]`)"; "Proposed child issues" 3: "A
 TCP/HTTP reachability, latency and loss sample, behind the offline switch. Tests with a fake
 connector"). The network material has no reader anywhere in vibey-gh: `MEASURED_BY` names what
-would measure it (`src/vibey_tools/gh/vibey_gh/feasibility.py:94-96`) and nothing does. The
+would measure it (`src/vibey/infrastructure/gh/feasibility.py:94-96`) and nothing does. The
 network probe (`roadmap-134-network-probe-p2`) needs one I/O primitive — "attempt this endpoint once
 and say how long it took, or that it was lost" — and sub-doctrine 9.b
-(`src/vibey_tools/gh/docs/doctrines.md:349`) puts that primitive behind a declared seam with an
+(`docs/governance/doctrines.md:349`) puts that primitive behind a declared seam with an
 in-memory fake, so the probe's arithmetic is tested without a socket. This lane is that seam, its
 stdlib implementation (`socket`, `http.client`; vibey-gh stays `dependencies = []`,
-`src/vibey_tools/gh/pyproject.toml:30`) and its fake. Sub-doctrine 8.h (`doctrines.md:326-333`): the
+`pyproject.toml:30`) and its fake. Sub-doctrine 8.h (`doctrines.md:326-333`): the
 stdlib calls used behave the same on Arch Linux and macOS, and the tests run on both.
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **New module `vibey_gh/endpoint_connector.py`** (provenance line 1 from
@@ -155,10 +155,10 @@ Append to `test/test_fakes.py`:
   `timeout_s`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_endpoint_connector.py test/test_fakes.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_endpoint_connector.py test/test_fakes.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

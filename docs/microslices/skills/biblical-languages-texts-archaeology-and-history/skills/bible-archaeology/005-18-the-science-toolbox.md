@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-science-toolbox-aa4df1a000
 purpose: 18 the science toolbox
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-17-dating-how-archaeologists-know-when-070c84a356"]
 links: ["skill-19-epigraphy-when-the-dirt-talks-e26354f350"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-equilibrium-and-acid-base-6b427f6150
 purpose: 6 equilibrium and acid base
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-thermodynamics-kinetics-and-equilibrium/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-thermodynamics-kinetics-and-equilibrium/SKILL.md
 requires: ["skill-5-kinetics-b5ed0c30d7"]
 links: ["skill-7-redox-and-electrochemistry-7f8f48fe92"]
 ---

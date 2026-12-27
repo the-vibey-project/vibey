@@ -1,7 +1,7 @@
 ---
 id: skill-3-audience-and-purpose-22542757b3
 purpose: 3 audience and purpose
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
 requires: ["skill-2-speech-anxiety-c0115a7225"]
 links: ["skill-4-structure-f14b345b04"]
 ---

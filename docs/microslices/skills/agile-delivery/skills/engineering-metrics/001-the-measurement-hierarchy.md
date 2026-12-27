@@ -1,7 +1,7 @@
 ---
 id: skill-the-measurement-hierarchy-36362a6bb3
 purpose: the measurement hierarchy
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: []
 links: ["skill-dora-four-key-metrics-ec7ec99d23"]
 ---

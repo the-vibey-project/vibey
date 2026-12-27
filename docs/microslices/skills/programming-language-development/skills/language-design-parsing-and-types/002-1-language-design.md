@@ -1,7 +1,7 @@
 ---
 id: skill-1-language-design-aaccd13d29
 purpose: 1 language design
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-design-parsing-and-types/SKILL.md
+source: plugins/programming-language-development/skills/language-design-parsing-and-types/SKILL.md
 requires: ["skill-0-routing-3027fc0e91"]
 links: ["skill-2-lexing-and-parsing-c4d4991752"]
 ---

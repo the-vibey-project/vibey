@@ -33,7 +33,7 @@ plus `shutil.which` ×2, `os.replace` and `shutil.copy`.
   `tests/cli/test_resume_cmd.py`, `tests/cli/test_cli_commands.py`, `tests/cli/test_backend_profiles_cli.py`, `tests/cli/test_app.py`.
 
 ## Acceptance criteria
-- [ ] `grep -cE "patch\(|monkeypatch.setattr" src/vibey_runners/claude/tests/cli/*.py` prints `0` for every file, apart from any baseline entry carrying a written reason.
+- [ ] `grep -cE "patch\(|monkeypatch.setattr" tests/claudeloop/cli/*.py` prints `0` for every file, apart from any baseline entry carrying a written reason.
 - [ ] claudeloop's CI row passes.
 
 ## Tests to write first (TDD)
@@ -41,8 +41,8 @@ plus `shutil.which` ×2, `os.replace` and `shutil.copy`.
 - Then convert one command's tests at a time.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/claude && python -m pytest -q
-    cd src/vibey_runners/claude && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop
+    cd src/vibey/domain/claudeloop && python -m pytest -q
+    cd src/vibey/domain/claudeloop && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

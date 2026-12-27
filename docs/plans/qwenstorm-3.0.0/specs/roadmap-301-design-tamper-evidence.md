@@ -11,7 +11,7 @@ states that "an anchored newest link anchors the whole history behind it". But n
 newest link anywhere a database administrator cannot rewrite: an attacker with write access to the
 `event` table (the append-only RULE of `migrations/0002_event.sql` is a guard against mistakes, not
 against a superuser) can recompute every link. Sub-doctrines 7.a (the searchable ledger,
-`src/vibey_tools/gh/docs/doctrines.md:72-78`), 7.c (`:82-91`), 10.a (censorship resistance,
+`docs/governance/doctrines.md:72-78`), 7.c (`:82-91`), 10.a (censorship resistance,
 `:385-388`) and 10.f (`:419`) bind the answer; 8.b (`doctrines.md:120-194`) means the anchor's
 default must be sovereign (a hosted transparency log is a counterparty, 10.a). The storage tiers
 (#114; `STORM/specs/roadmap-114-*`) fold over the same links (`ledger_chain.py:19-26`).

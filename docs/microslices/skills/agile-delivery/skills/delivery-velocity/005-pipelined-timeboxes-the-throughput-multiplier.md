@@ -1,7 +1,7 @@
 ---
 id: skill-pipelined-timeboxes-the-throughput-multiplier-d170db2450
 purpose: pipelined timeboxes the throughput multiplier
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-little-s-law-and-wip-limits-4810acb33c"]
 links: ["skill-team-size-5-2-people-864bca810e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-deployment-environments-and-variables-d0485c9322
 purpose: deployment environments and variables
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-azure-pipes-reference-dfda999f50"]
 links: ["skill-yaml-anchors-for-in-repo-reuse-8cab47e16f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-engineering-efficiency-ratios-ab5b13fc72
 purpose: engineering efficiency ratios
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-okr-structure-for-engineering-acd02f29ea"]
 links: ["skill-dora-assessment-running-a-team-assessment-ccca5b2a40"]
 ---

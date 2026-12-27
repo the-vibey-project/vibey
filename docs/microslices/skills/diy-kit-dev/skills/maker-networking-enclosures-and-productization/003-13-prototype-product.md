@@ -1,7 +1,7 @@
 ---
 id: skill-13-prototype-product-f9661d85a5
 purpose: 13 prototype product
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-networking-enclosures-and-productization/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-networking-enclosures-and-productization/SKILL.md
 requires: ["skill-12-enclosures-and-fabrication-fe58655272"]
 links: ["skill-14-buying-and-sourcing-666f790fc9"]
 ---

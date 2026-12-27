@@ -1,7 +1,7 @@
 ---
 id: skill-governing-postulates-94a494c1d6
 purpose: governing postulates
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: ["skill-phase-14-entry-requirements-140974bfb4"]
 links: ["skill-critical-pre-submission-manuscript-gate-e960f470ce"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-17-scheduling-inventory-and-supply-chain-dab8c099fd
 purpose: 17 scheduling inventory and supply chain
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
 requires: []
 links: ["skill-18-human-factors-and-ergonomics-bc131ff60b"]
 ---

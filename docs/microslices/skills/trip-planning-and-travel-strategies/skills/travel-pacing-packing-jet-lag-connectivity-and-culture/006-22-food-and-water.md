@@ -1,7 +1,7 @@
 ---
 id: skill-22-food-and-water-9f9e5b77a0
 purpose: 22 food and water
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
 requires: ["skill-21-language-and-culture-eb76437a64"]
 links: []
 ---

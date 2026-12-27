@@ -2,7 +2,7 @@
 docs(adr): decide cloud-grade clearance (10.d) — criteria per transition, recorded overrides, re-verification, and the loud override notice with its bill (spike for gap N8)
 
 ## Why
-10.d (`src/vibey_tools/gh/docs/doctrines.md:395-410` at integration HEAD `4317cff6`) binds five things:
+10.d (`docs/governance/doctrines.md:395-410` at integration HEAD `4317cff6`) binds five things:
 - clearance "for each transition along the pipeline from install through main validation",
   against every cloud-computing criterion: availability, reliability, redundancy, elasticity,
   durability, observability, recoverability, fault tolerance, security and scalability;
@@ -17,7 +17,7 @@ docs(adr): decide cloud-grade clearance (10.d) — criteria per transition, reco
 
 Only `doctrines.md` mentions clearance (gap N8, `issue-audit/gaps.md:765-772`). The nearest
 machinery is #134's feasibility engine in vibey-gh:
-- six materials × three properties (`src/vibey_tools/gh/vibey_gh/feasibility.py:76-120`);
+- six materials × three properties (`src/vibey/infrastructure/gh/feasibility.py:76-120`);
 - the nine-stage path from `install` to `main-validation`, as data (`DEFAULT_STAGES`, `:253-322`);
 - a three-valued verdict (`:1-40`, `:441-470`), reached from the conductor through
   `src/vibey/infrastructure/preflight_feasibility.py:34-145`;

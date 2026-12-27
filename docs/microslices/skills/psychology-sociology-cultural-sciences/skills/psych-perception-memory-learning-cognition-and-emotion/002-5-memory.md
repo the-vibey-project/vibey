@@ -1,7 +1,7 @@
 ---
 id: skill-5-memory-dde57d3201
 purpose: 5 memory
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
 requires: ["skill-4-perception-and-attention-b760676511"]
 links: ["skill-6-learning-and-conditioning-2c5b4cfb8f"]
 ---

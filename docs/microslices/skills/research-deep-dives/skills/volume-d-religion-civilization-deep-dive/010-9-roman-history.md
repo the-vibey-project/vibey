@@ -1,7 +1,7 @@
 ---
 id: skill-9-roman-history-37f2ba65d4
 purpose: 9 roman history
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-8-the-first-200-300-years-of-christianity-f8b83c5595"]
 links: ["skill-10-german-history-and-culture-5ac9d0b223"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-power-supplies-a2ed6be438
 purpose: 7 power supplies
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-interconnect-power-thermals-and-networking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-interconnect-power-thermals-and-networking/SKILL.md
 requires: ["skill-6-interconnect-348ceebf77"]
 links: ["skill-8-thermals-c3bcc151e5"]
 ---

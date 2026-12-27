@@ -1,7 +1,7 @@
 ---
 id: skill-9-evaluation-bfbd2388f7
 purpose: 9 evaluation
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
+source: plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
 requires: []
 links: ["skill-10-debugging-training-ecd081429a"]
 ---

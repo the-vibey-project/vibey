@@ -1,0 +1,345 @@
+{
+  "schema_digest": "9ade03d462267a8860aa7dd077c7f69291424c7811e7fd9db467ec87d5482d95",
+  "exchanges": [
+    {
+      "sql": "SELECT acp_session.created_by, acp_session.cwd FROM acp_session WHERE acp_session.session_id = %(session_id_1)s",
+      "params": {
+        "session_id_1": "00000000-0000-4000-8000-000000000002"
+      },
+      "keys": [
+        "created_by",
+        "cwd"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO acp_session (session_id, cwd, created_by) SELECT %(param_1)s AS anon_1, %(param_2)s AS anon_2, %(param_3)s AS anon_3 WHERE (SELECT count(*) AS count_1 FROM acp_session WHERE acp_session.created_by = %(created_by_1)s) < %(param_4)s ON CONFLICT (session_id) DO NOTHING RETURNING acp_session.session_id",
+      "params": {
+        "param_1": "00000000-0000-4000-8000-000000000002",
+        "param_2": "/work",
+        "param_3": "agent",
+        "created_by_1": "agent",
+        "param_4": 1
+      },
+      "keys": [
+        "session_id"
+      ],
+      "rows": [
+        [
+          "00000000-0000-4000-8000-000000000002"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO acp_session (session_id, cwd, created_by) SELECT %(param_1)s AS anon_1, %(param_2)s AS anon_2, %(param_3)s AS anon_3 WHERE (SELECT count(*) AS count_1 FROM acp_session WHERE acp_session.created_by = %(created_by_1)s) < %(param_4)s ON CONFLICT (session_id) DO NOTHING RETURNING acp_session.session_id",
+      "params": {
+        "param_1": "00000000-0000-4000-8000-000000000002",
+        "param_2": "/work",
+        "param_3": "agent",
+        "created_by_1": "agent",
+        "param_4": 5
+      },
+      "keys": [
+        "session_id"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT acp_session.created_by, acp_session.cwd FROM acp_session WHERE acp_session.session_id = %(session_id_1)s",
+      "params": {
+        "session_id_1": "00000000-0000-4000-8000-000000000002"
+      },
+      "keys": [
+        "created_by",
+        "cwd"
+      ],
+      "rows": [
+        [
+          "agent",
+          "/work"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "WITH inserted AS (INSERT INTO acp_session_event (session_id, seq, kind, payload) SELECT %(param_1)s AS anon_1, %(param_2)s AS anon_2, %(param_3)s AS anon_3, %(param_4)s::JSONB AS anon_4 WHERE %(param_5)s <= %(param_6)s ON CONFLICT (session_id, seq) DO NOTHING RETURNING acp_session_event.seq) SELECT EXISTS (SELECT inserted.seq FROM inserted) AS inserted, EXISTS (SELECT acp_session_event.seq FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq = %(seq_1)s AND acp_session_event.kind = %(kind_1)s AND acp_session_event.payload = %(payload_1)s::JSONB) AS same",
+      "params": {
+        "param_1": "00000000-0000-4000-8000-000000000002",
+        "param_2": 1,
+        "param_3": "title",
+        "param_4": {
+          "title": "t"
+        },
+        "param_5": 1,
+        "param_6": 2,
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 1,
+        "kind_1": "title",
+        "payload_1": {
+          "title": "t"
+        }
+      },
+      "keys": [
+        "inserted",
+        "same"
+      ],
+      "rows": [
+        [
+          true,
+          false
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "WITH inserted AS (INSERT INTO acp_session_event (session_id, seq, kind, payload) SELECT %(param_1)s AS anon_1, %(param_2)s AS anon_2, %(param_3)s AS anon_3, %(param_4)s::JSONB AS anon_4 WHERE %(param_5)s <= %(param_6)s ON CONFLICT (session_id, seq) DO NOTHING RETURNING acp_session_event.seq) SELECT EXISTS (SELECT inserted.seq FROM inserted) AS inserted, EXISTS (SELECT acp_session_event.seq FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq = %(seq_1)s AND acp_session_event.kind = %(kind_1)s AND acp_session_event.payload = %(payload_1)s::JSONB) AS same",
+      "params": {
+        "param_1": "00000000-0000-4000-8000-000000000002",
+        "param_2": 1,
+        "param_3": "title",
+        "param_4": {
+          "title": "t"
+        },
+        "param_5": 1,
+        "param_6": 2,
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 1,
+        "kind_1": "title",
+        "payload_1": {
+          "title": "t"
+        }
+      },
+      "keys": [
+        "inserted",
+        "same"
+      ],
+      "rows": [
+        [
+          false,
+          true
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "WITH inserted AS (INSERT INTO acp_session_event (session_id, seq, kind, payload) SELECT %(param_1)s AS anon_1, %(param_2)s AS anon_2, %(param_3)s AS anon_3, %(param_4)s::JSONB AS anon_4 WHERE %(param_5)s <= %(param_6)s ON CONFLICT (session_id, seq) DO NOTHING RETURNING acp_session_event.seq) SELECT EXISTS (SELECT inserted.seq FROM inserted) AS inserted, EXISTS (SELECT acp_session_event.seq FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq = %(seq_1)s AND acp_session_event.kind = %(kind_1)s AND acp_session_event.payload = %(payload_1)s::JSONB) AS same",
+      "params": {
+        "param_1": "00000000-0000-4000-8000-000000000002",
+        "param_2": 1,
+        "param_3": "title",
+        "param_4": {
+          "title": "u"
+        },
+        "param_5": 1,
+        "param_6": 2,
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 1,
+        "kind_1": "title",
+        "payload_1": {
+          "title": "u"
+        }
+      },
+      "keys": [
+        "inserted",
+        "same"
+      ],
+      "rows": [
+        [
+          false,
+          false
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT acp_session_event.kind = %(kind_1)s AND acp_session_event.payload = %(payload_1)s::JSONB AS same FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq = %(seq_1)s",
+      "params": {
+        "kind_1": "title",
+        "payload_1": {
+          "title": "u"
+        },
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 1
+      },
+      "keys": [
+        "same"
+      ],
+      "rows": [
+        [
+          false
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "WITH inserted AS (INSERT INTO acp_session_event (session_id, seq, kind, payload) SELECT %(param_1)s AS anon_1, %(param_2)s AS anon_2, %(param_3)s AS anon_3, %(param_4)s::JSONB AS anon_4 WHERE %(param_5)s <= %(param_6)s ON CONFLICT (session_id, seq) DO NOTHING RETURNING acp_session_event.seq) SELECT EXISTS (SELECT inserted.seq FROM inserted) AS inserted, EXISTS (SELECT acp_session_event.seq FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq = %(seq_1)s AND acp_session_event.kind = %(kind_1)s AND acp_session_event.payload = %(payload_1)s::JSONB) AS same",
+      "params": {
+        "param_1": "00000000-0000-4000-8000-000000000002",
+        "param_2": 3,
+        "param_3": "mode",
+        "param_4": {},
+        "param_5": 3,
+        "param_6": 2,
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 3,
+        "kind_1": "mode",
+        "payload_1": {}
+      },
+      "keys": [
+        "inserted",
+        "same"
+      ],
+      "rows": [
+        [
+          false,
+          false
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT acp_session_event.kind = %(kind_1)s AND acp_session_event.payload = %(payload_1)s::JSONB AS same FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq = %(seq_1)s",
+      "params": {
+        "kind_1": "mode",
+        "payload_1": {},
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 3
+      },
+      "keys": [
+        "same"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT acp_session_event.seq, acp_session_event.kind, acp_session_event.payload FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s AND acp_session_event.seq > %(seq_1)s ORDER BY acp_session_event.seq LIMIT %(param_1)s",
+      "params": {
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "seq_1": 0,
+        "param_1": 10
+      },
+      "keys": [
+        "seq",
+        "kind",
+        "payload"
+      ],
+      "rows": [
+        [
+          1,
+          "title",
+          {
+            "title": "t"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "WITH listed AS (SELECT acp_session.session_id AS session_id, acp_session.cwd AS cwd, coalesce(newest.recorded_at, acp_session.created_at) AS updated_at, (SELECT acp_session_event.payload ->> %(payload_1)s AS anon_1 FROM acp_session_event WHERE acp_session_event.session_id = acp_session.session_id AND acp_session_event.kind = %(kind_1)s ORDER BY acp_session_event.seq DESC LIMIT %(param_1)s) AS title, coalesce(newest.kind = %(kind_2)s, false) AS closed FROM acp_session LEFT OUTER JOIN LATERAL (SELECT acp_session_event.recorded_at AS recorded_at, acp_session_event.kind AS kind FROM acp_session_event WHERE acp_session_event.session_id = acp_session.session_id ORDER BY acp_session_event.seq DESC LIMIT %(param_2)s) AS newest ON true WHERE acp_session.created_by = %(created_by_1)s AND acp_session.cwd = %(cwd_1)s) SELECT listed.session_id, listed.cwd, listed.updated_at, listed.title, listed.closed FROM listed ORDER BY listed.updated_at DESC, listed.session_id DESC LIMIT %(param_3)s",
+      "params": {
+        "payload_1": "title",
+        "kind_1": "title",
+        "param_1": 1,
+        "kind_2": "closed",
+        "param_2": 1,
+        "created_by_1": "agent",
+        "cwd_1": "/work",
+        "param_3": 5
+      },
+      "keys": [
+        "session_id",
+        "cwd",
+        "updated_at",
+        "title",
+        "closed"
+      ],
+      "rows": [
+        [
+          "00000000-0000-4000-8000-000000000002",
+          "/work",
+          {
+            "$datetime": "2026-12-27T14:14:35.410420+00:00"
+          },
+          "t",
+          false
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "WITH listed AS (SELECT acp_session.session_id AS session_id, acp_session.cwd AS cwd, coalesce(newest.recorded_at, acp_session.created_at) AS updated_at, (SELECT acp_session_event.payload ->> %(payload_1)s AS anon_1 FROM acp_session_event WHERE acp_session_event.session_id = acp_session.session_id AND acp_session_event.kind = %(kind_1)s ORDER BY acp_session_event.seq DESC LIMIT %(param_1)s) AS title, coalesce(newest.kind = %(kind_2)s, false) AS closed FROM acp_session LEFT OUTER JOIN LATERAL (SELECT acp_session_event.recorded_at AS recorded_at, acp_session_event.kind AS kind FROM acp_session_event WHERE acp_session_event.session_id = acp_session.session_id ORDER BY acp_session_event.seq DESC LIMIT %(param_2)s) AS newest ON true WHERE acp_session.created_by = %(created_by_1)s) SELECT listed.session_id, listed.cwd, listed.updated_at, listed.title, listed.closed FROM listed WHERE (listed.updated_at, listed.session_id) < (%(param_3)s, %(param_4)s) ORDER BY listed.updated_at DESC, listed.session_id DESC LIMIT %(param_5)s",
+      "params": {
+        "payload_1": "title",
+        "kind_1": "title",
+        "param_1": 1,
+        "kind_2": "closed",
+        "param_2": 1,
+        "created_by_1": "agent",
+        "param_3": {
+          "$datetime": "2026-12-27T14:14:35.410420+00:00"
+        },
+        "param_4": "00000000-0000-4000-8000-000000000002",
+        "param_5": 5
+      },
+      "keys": [
+        "session_id",
+        "cwd",
+        "updated_at",
+        "title",
+        "closed"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT (SELECT acp_session_event.seq FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_1)s ORDER BY acp_session_event.seq DESC LIMIT %(param_1)s) AS newest_seq, (SELECT acp_session_event.payload FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_2)s AND acp_session_event.kind = %(kind_1)s ORDER BY acp_session_event.seq DESC LIMIT %(param_2)s) AS mode, (SELECT acp_session_event.payload FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_3)s AND acp_session_event.kind = %(kind_2)s ORDER BY acp_session_event.seq DESC LIMIT %(param_3)s) AS attach, (SELECT acp_session_event.payload FROM acp_session_event WHERE acp_session_event.session_id = %(session_id_4)s AND acp_session_event.kind = %(kind_3)s ORDER BY acp_session_event.seq DESC LIMIT %(param_4)s) AS title",
+      "params": {
+        "session_id_1": "00000000-0000-4000-8000-000000000002",
+        "param_1": 1,
+        "session_id_2": "00000000-0000-4000-8000-000000000002",
+        "kind_1": "mode",
+        "param_2": 1,
+        "session_id_3": "00000000-0000-4000-8000-000000000002",
+        "kind_2": "attach",
+        "param_3": 1,
+        "session_id_4": "00000000-0000-4000-8000-000000000002",
+        "kind_3": "title",
+        "param_4": 1
+      },
+      "keys": [
+        "newest_seq",
+        "mode",
+        "attach",
+        "title"
+      ],
+      "rows": [
+        [
+          1,
+          null,
+          null,
+          {
+            "title": "t"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 ---
 id: skill-staged-implementation-roadmap-3f5b006a23
 purpose: staged implementation roadmap
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-real-world-optimization-recipes-fa25ed877e"]
 links: ["skill-anti-patterns-c6010a71e2"]
 ---

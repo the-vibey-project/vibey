@@ -10,7 +10,7 @@ bounded by `route_wait_seconds`", then "returns an adapter bound to that engine"
 "`EngineAdapter.descriptor` is known before `start`, exactly as `build_implement_handler.py:185`
 needs today". §10 (`:303`) places `LoopRoutingPort` and `RoutedAdapterBinderInterface` in
 `application/interfaces/loop_routing.py`. Sub-doctrine 9.b
-(`src/vibey_tools/gh/docs/doctrines.md:349`) wants the seam declared and its test double from the
+(`docs/governance/doctrines.md:349`) wants the seam declared and its test double from the
 first day; the operator's standard (`STORM-CONTEXT.md`, "Comprehensive in-memory fakes for every
 interface") wants every new port's fake registered.
 

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-8fb9182b3c
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-geometry-kernels-formats-and-code-cad/SKILL.md
 requires: []
 links: ["skill-1-geometry-representations-5ccb3c3ff3"]
 ---

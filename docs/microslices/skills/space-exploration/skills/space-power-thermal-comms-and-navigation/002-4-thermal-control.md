@@ -1,7 +1,7 @@
 ---
 id: skill-4-thermal-control-f8b3d24d90
 purpose: 4 thermal control
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-power-thermal-comms-and-navigation/SKILL.md
+source: plugins/space-exploration/skills/space-power-thermal-comms-and-navigation/SKILL.md
 requires: ["skill-3-power-82c4a5fb42"]
 links: ["skill-5-communications-95cae00d64"]
 ---

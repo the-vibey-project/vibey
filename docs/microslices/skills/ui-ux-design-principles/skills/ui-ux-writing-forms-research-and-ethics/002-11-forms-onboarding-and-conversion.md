@@ -1,7 +1,7 @@
 ---
 id: skill-11-forms-onboarding-and-conversion-7db671e793
 purpose: 11 forms onboarding and conversion
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-writing-forms-research-and-ethics/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-writing-forms-research-and-ethics/SKILL.md
 requires: ["skill-10-content-and-ux-writing-da276c49a0"]
 links: ["skill-12-research-and-evaluation-59954690dd"]
 ---

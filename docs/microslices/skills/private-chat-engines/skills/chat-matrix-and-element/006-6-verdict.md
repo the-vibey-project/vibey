@@ -1,7 +1,7 @@
 ---
 id: skill-6-verdict-1d0598d182
 purpose: 6 verdict
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
+source: plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
 requires: ["skill-5-developer-perspective-bdf0fc09a3"]
 links: ["skill-sources-this-file-81812533fc"]
 ---

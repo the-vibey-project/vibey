@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-verified-august-2026-101a9c6926
 purpose: 24 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
 requires: []
 links: ["skill-25-anti-patterns-22c488f5de"]
 ---

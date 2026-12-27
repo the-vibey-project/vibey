@@ -1,7 +1,7 @@
 ---
 id: skill-26-ethics-8e6cf9994d
 purpose: 26 ethics
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
 requires: ["skill-25-public-health-versus-clinical-medicine-4f102b1579"]
 links: []
 ---

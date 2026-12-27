@@ -1,7 +1,7 @@
 ---
 id: skill-6-formal-letters-and-follow-ups-us-oriented-templates-0479421519
 purpose: 6 formal letters and follow ups us oriented templates
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: ["skill-5-staged-disclosure-on-the-job-f9a4b64aca"]
 links: ["skill-7-hiring-disclosure-and-interview-accommodations-us-aa8dbb07c0"]
 ---

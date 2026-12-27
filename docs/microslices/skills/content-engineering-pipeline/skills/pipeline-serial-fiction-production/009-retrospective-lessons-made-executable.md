@@ -1,7 +1,7 @@
 ---
 id: skill-retrospective-lessons-made-executable-da1e7b396b
 purpose: retrospective lessons made executable
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-determinism-across-machines-16872cc4bc"]
 links: ["skill-operating-procedure-e187a550f6"]
 ---

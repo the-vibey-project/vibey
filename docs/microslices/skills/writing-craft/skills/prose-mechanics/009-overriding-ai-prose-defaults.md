@@ -1,7 +1,7 @@
 ---
 id: skill-overriding-ai-prose-defaults-e0871599e3
 purpose: overriding ai prose defaults
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-how-ai-prose-fails-peer-reviewed-evidence-50f1140960"]
 links: ["skill-voice-what-it-is-mechanically-5fbe565aaa"]
 ---

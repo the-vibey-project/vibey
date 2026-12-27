@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-the-debugging-mindset-and-process-712bb7067b
 purpose: part 1 the debugging mindset and process
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-core-principles-37d12de589"]
 links: ["skill-part-2-correlation-trace-ids-the-distributed-debugging-primitive-3d8a572a13"]
 ---

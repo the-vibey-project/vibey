@@ -1,7 +1,7 @@
 ---
 id: skill-10-endurance-d3287c3286
 purpose: 10 endurance
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
 requires: ["skill-9-strength-and-hypertrophy-1d01017daa"]
 links: ["skill-11-power-and-speed-e6c2df9f37"]
 ---

@@ -12,7 +12,7 @@ queued job on the worker, because the worker is where the cloud client lives
 same client, with the same credentials, that would apply it. The CLI verb that enqueues the job is
 `gap-deploy-cli-2`; DEPLOY_EXECUTE's own use of the evaluator is `gap-deploy-execute-control`.
 
-Evidence-bounded (10.f, `src/vibey_tools/gh/docs/doctrines.md:419` at `d3b4a388`): a client that
+Evidence-bounded (10.f, `docs/governance/doctrines.md:419` at `d3b4a388`): a client that
 cannot preview yields "unknown", never "safe"; no pricing source exists, so every record says
 `"cost_estimated": false` rather than letting a `0.0` read as "within budget". The ledger records
 every evaluation (7.c, `doctrines.md:82-91`). A plan job is read-only, so it never parks: ambiguity

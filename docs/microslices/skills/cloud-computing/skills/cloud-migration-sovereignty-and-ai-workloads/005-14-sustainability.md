@@ -1,7 +1,7 @@
 ---
 id: skill-14-sustainability-eff16ba1f7
 purpose: 14 sustainability
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
+source: plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
 requires: ["skill-13-ai-workloads-8cb59c9637"]
 links: []
 ---

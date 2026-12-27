@@ -1,7 +1,7 @@
 ---
 id: skill-10-normalizing-earnings-8a3a60c967
 purpose: 10 normalizing earnings
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
+source: plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
 requires: []
 links: ["skill-11-market-approach-ee2503b983"]
 ---

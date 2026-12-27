@@ -1,7 +1,7 @@
 ---
 id: skill-7-packages-and-distributions-9f08e3fe53
 purpose: 7 packages and distributions
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-packages-boot-and-hardening/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-packages-boot-and-hardening/SKILL.md
 requires: []
 links: ["skill-8-boot-2b413c594f"]
 ---

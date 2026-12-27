@@ -1,7 +1,7 @@
 ---
 id: skill-15-seismic-exploration-335eee0abf
 purpose: 15 seismic exploration
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
 requires: ["skill-14-petroleum-geology-adbdaa21a6"]
 links: ["skill-16-drilling-78edbaab39"]
 ---
