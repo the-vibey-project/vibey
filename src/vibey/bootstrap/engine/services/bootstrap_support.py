@@ -50,6 +50,9 @@ from vibey.application.engine.services.deploy_review_routing_handler import (
 )
 from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.deployment_plan_evaluator import (
+    DeploymentPlanEvaluator,
+)
 from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
 from vibey.application.engine.services.design_research_handler import DesignResearchHandler
 from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
@@ -1213,6 +1216,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=clock,
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
+                evaluator=DeploymentPlanEvaluator(),
             ),
             "deploy.plan": DeployPlanHandler(
                 # A plan may run in any deployment phase, so it records in the job's own.
