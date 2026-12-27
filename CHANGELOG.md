@@ -19,6 +19,9 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- **tracker:** the declared-only Jira adapter reports an unreachable Jira, a create answer with no
+  key and an unstated status as itself, and refuses a base URL that is not http(s) (#833).
+
 ## [0.8.0] (2026-09-16)
 
 ### Features
