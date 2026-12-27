@@ -220,6 +220,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
 from vibey.bootstrap.engine.services.loop_client_composition import LoopClientComposition
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
+from vibey.bootstrap.engine.services.served_loops import ServedLoops
 from vibey.bootstrap.engine.services.service_mode_composition import ServiceModeComposition
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
@@ -2323,6 +2324,30 @@ limit, not a policy limit -- about 1.4 million years."""
         )
 
     @staticmethod
+    def acp_loop_services(user_config: Path) -> tuple[str, ...]:
+        """The loop services `vibey acp` keeps running: what the user's own configuration and
+        the units' environment file resolve to in service mode, never the editor's folder or
+        environment (ADR-0101, vibey#1029). None when either cannot be read."""
+        try:
+            settings = SupervisorSettingsLoader().load(user_config)
+            home = user_config.absolute().parent
+            env_file = settings.env_file or str(
+                SupervisorHost(
+                    SupervisorSupport.LAUNCHD
+                    if sys.platform == "darwin"
+                    else SupervisorSupport.SYSTEMD,
+                    home=Path.home(),
+                    environ=os.environ,
+                    uid=os.getuid(),
+                    run=ServiceManagerRunner(timeout_seconds=1, uid=os.getuid()),
+                ).default_env_file()
+            )
+            plan = ServedLoops().declared_plan(home / "vibey.toml", Path(env_file).expanduser())
+        except (ValueError, ConfigError):
+            return ()
+        return tuple(check.loop_id.value for check in plan.loops)
+
+    @staticmethod
     def searxng_stopped(
         units: ServiceUnitsInterface | None, searxng: SearxngProvisionerInterface | None, label: str
     ) -> bool:
@@ -2489,6 +2514,9 @@ limit, not a policy limit -- about 1.4 million years."""
                 hub=hub if services else None,
                 keep_alive=keep_alive,
                 searxng=searxng_step,
+                loop_services=functools.partial(
+                    BootstrapSupport.acp_loop_services, BootstrapSupport.acp_user_config()
+                ),
             )
 
         def new_turn() -> AcpPromptTurnInterface:

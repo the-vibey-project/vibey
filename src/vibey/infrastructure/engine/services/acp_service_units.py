@@ -38,11 +38,13 @@ import json
 import os
 import secrets
 import stat
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
 from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.supervisor import RestartPolicy, Supervisor
 from vibey.domain.engine.services.env_file_parser import EnvFileParser
 from vibey.domain.engine.services.interfaces.env_file_parser_interface import EnvFileParserInterface
@@ -50,6 +52,8 @@ from vibey.domain.engine.services.interfaces.supervisor_planner_interface import
     SupervisorPlannerInterface,
 )
 from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.models.engine_invocation_settings import EngineInvocationSettings
+from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.hub_gateway import HubGateway, HubStarter
 from vibey.infrastructure.engine.services.interfaces.acp_service_units_interface import (
     AcpServiceUnitsInterface,
@@ -173,7 +177,7 @@ upgrades. A tool elsewhere is found by setting PATH in the environment file."""
         return outcomes
 
     def waiting(self, name: str) -> str:
-        if name != Supervisor.WORKER:
+        if name != Supervisor.WORKER and name not in Supervisor.LOOPS:
             return ""
         settings = self._settings.load(self._config)
         env_file = Path(settings.env_file or str(self._host.default_env_file())).expanduser()
@@ -181,11 +185,30 @@ upgrades. A tool elsewhere is found by setting PATH in the environment file."""
             declared = self._parser.parse(env_file.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, ValueError):
             declared = {}
+        if name in Supervisor.LOOPS:
+            return self._waiting_for_the_bus(declared, env_file)
         if declared.get(AcpServiceUnits.DATABASE_KEY, "").strip():
             return ""
         return (
             f"set {AcpServiceUnits.DATABASE_KEY} in {env_file} (the worker needs a database to reach); vibey "
             "loads the worker once it is set"
+        )
+
+    def _waiting_for_the_bus(self, declared: Mapping[str, str], env_file: Path) -> str:
+        try:
+            config = (
+                ConfigLoader.load_config_from_path(self._config, declared)
+                if self._config.is_file()
+                else None
+            )
+            url = EngineInvocationSettings.from_sources(config, declared).amqp_url
+        except (OSError, ValueError, ConfigError) as exc:
+            return f"fix {self._config}: {exc}"
+        if url:
+            return ""
+        return (
+            f"set VIBEY_BUS_AMQP_URL in {env_file} (a loop service needs the broker); vibey loads "
+            "it once it is set"
         )
 
     def _contain(self, key: str, value: str) -> None:
