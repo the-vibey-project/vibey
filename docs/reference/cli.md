@@ -2840,6 +2840,16 @@ engine's allow-listed environment, never doctor's own: the defaults, or with
 declares reaches the auth check and the conformance run as it reaches a session. A
 forbidden declaration in that project exits 2.
 
+When the job queue is `rabbitmq` or engines are invoked as a `service`, doctor also
+prints `loop-bus` lines: the broker, each loop's router (asked for its version on the
+probe queue) and each model's seat, with what is waiting and how many consume it. A
+broker that is down, a silent router, a seat with two consumers, a paid seat with no
+host or a sovereignloop with no consuming seat is a `FAIL`; so is a bus in use with no
+`VIBEY_BUS_AMQP_URL`. It only reads: no run is submitted and no seat queue is declared.
+paidloop is checked when a paid engine is in `[engines] enabled`; sovereignloop when a
+local engine is switched on, or when no paid engine is enabled. With the defaults
+(`postgres`, `subprocess`) nothing is printed and nothing connects.
+
 On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of the
 local stack, one `stack:<name>` line per default dependency the catalogue has a
 recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
