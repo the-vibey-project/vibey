@@ -58,16 +58,25 @@ excluded and everything runs under pytest-xdist, one worker per core, bounded by
 database server's free connections (`max_connections` less what other sessions hold; `tests/conftest.py`, a budget of 8 connections
 per worker with 10 held back; it was a flat `--maxprocesses=8` that left cores idle).
 
-**Every session needs Postgres**, including a run of pure domain tests:
-`tests/conftest.py` connects at `pytest_configure`, migrates a
+**Only the `integration` tier needs a real service.** A session builds a database
+only when a selected test carries `@pytest.mark.integration` (everything under
+`tests/infrastructure/db/` does). The default `addopts` still include that tier, so
+select it out to run with nothing outside the process: no PostgreSQL, no broker,
+no engine binary, no network. A test without the `integration` or `paid` marker
+that tries to reach an outside service fails, naming the test and the target.
+Every seam has a registered in-memory fake (`tests/fakes/registry.py`); substitute
+at a declared seam (a constructor argument, the typer context's `obj`, or a
+factory), never by patching an import (sub-doctrine 9.b).
+
+When the integration tier runs, `tests/conftest.py` migrates a
 `vibey_test_template` database once, clones it into a database per xdist worker,
 and repoints `VIBEY_TEST_DATABASE_URL` at the clone. The role in the DSN must be
 able to connect to the `postgres` database and run `CREATE DATABASE`.
 
-For a local server, `vibey install --postgres` installs/starts PostgreSQL 18
-through Homebrew, apt, or dnf. The runtime floor is PostgreSQL 14; CI's
-`postgres-compatibility` matrix runs the database suite on every current major
-14 through 18.
+For a local server, `vibey install --postgres` installs and starts PostgreSQL
+(Homebrew, pacman, apt or dnf), and `vibey install --rabbitmq` does the same for
+the broker. The runtime floor is PostgreSQL 14; CI's `postgres-compatibility`
+matrix runs the database suite on every current major 14 through 18.
 
 The template is migrated from the running checkout and then reused, so two
 checkouts whose `migrations/` differ -- parallel worktrees, one adding a migration
@@ -81,15 +90,41 @@ is kept while its lock is held or while that process is alive on this machine. S
 go with `uv run python -m tests.db_reaper --dry-run`; `VIBEY_TEST_REAP=0` turns the reap off.
 
 ```bash
-export VIBEY_TEST_DATABASE_URL="postgresql://$(whoami)@localhost:5432/vibey_test"
-uv run pytest tests/domain -p no:cacheprovider            # one area, xdist on
-uv run pytest tests/domain -o addopts="" -m "not paid"    # serial, for a debugger
+uv run pytest tests/domain -p no:cacheprovider -m "not integration and not paid"   # no service
+VIBEY_TEST_DATABASE_URL="postgresql://$(whoami)@localhost:5432/vibey_test" \
+  uv run pytest tests/infrastructure/db -p no:cacheprovider                        # integration
+uv run pytest tests/domain -o addopts="" -m "not integration and not paid"         # serial, for a debugger
 ```
 
-Overriding `addopts` also drops the paid-test exclusion; keep `-m "not paid"`.
-CI uses `postgresql://vibey:vibey@localhost:5432/vibey_test` on a `postgres:17`
-service for the main gates, and the `postgres-compatibility` matrix exercises
-PostgreSQL 14, 15, 16, 17, and 18.
+Overriding `addopts` or `-m` replaces the whole selection; keep `not paid`.
+Without `VIBEY_TEST_DATABASE_URL` the integration tier falls back to
+`postgresql://<current user>@localhost:5432/vibey_test`. The broker tests need
+`VIBEY_TEST_AMQP_URL` or `VIBEY_TEST_RABBITMQ_URL`. CI uses
+`postgresql://vibey:vibey@localhost:5432/vibey_test` on a `postgres:17` service
+for the suite, and the `postgres-compatibility` matrix exercises PostgreSQL 14,
+15, 16, 17, and 18.
+
+## The test harness runs once per machine (8.e)
+
+One test run at a time on a machine. A root `pytest` run in this repository is
+`vibey_harness_route = "locked"` (`pyproject.toml`): it waits for the machine
+lock and runs, without recording an answer. `vibey test run` is a **test-harness
+request** (ADR-0045): it is answered from a run of the same tree already on
+record, or runs the tests.
+
+```bash
+uv run vibey test run -- -q tests/domain     # one request; --fresh runs it again
+uv run vibey test status                     # the lock's holder, what runs, what was answered
+uv run vibey test dead-letters               # runs set aside without an answer, with evidence
+uv run vibey test requeue RUN_ID             # a person grants a parked run again
+VIBEY_HARNESS_ROUTE=off uv run pytest ...    # bypass the harness (`locked` and `queue` are the others)
+```
+
+`[test_harness]` in `vibey.toml` configures it, and `VIBEY_HARNESS_BACKEND`,
+`_STATE_DIR`, `_ROOT`, `_INSTANCE` and `_WAIT_SECONDS` override the file. CI's
+suite jobs call `vibey test run --backend local --fresh`, so a verifier produces
+its own evidence. A test of the harness points `VIBEY_HARNESS_STATE_DIR` at
+`tmp_path` and never touches the machine's real lock.
 
 ## Test tree
 
@@ -99,8 +134,8 @@ PostgreSQL 14, 15, 16, 17, and 18.
 | `tests/application/` | Use cases and handlers against fakes |
 | `tests/infrastructure/` | Adapters; `db/` runs against real Postgres, `engines/` holds argv golden files and classifier tests (the fixtures live in `infrastructure/engines/classify.py`) |
 | `tests/cli/`, `tests/tui/` | Typer commands; the Textual dashboard |
-| `tests/fakes/` | Shared fakes and `test_port_parity.py`, which fails when a fake misses a Protocol method |
-| `tests/contracts/` | The same contract run against a fake and the Postgres implementation |
+| `tests/fakes/` | Every in-memory fake, and `registry.py`, which names the fake for each seam; `test_port_parity.py` fails when a fake misses a Protocol method |
+| `tests/contracts/` | One contract suite run against the fake and the real implementation |
 | `tests/live/` | The two-mode live harness (ADR-0030): faked mode (`live`; `ScriptedEngine` and scripted stand-in binaries, no model calls) and paid mode (`paid`; real binaries against real models) |
 | `tests/system/` | Delivery-stage-set and full-worker end-to-end tests (`system`) |
 | `tests/meta/` | Repository invariants: `test_adr_counts.py`, `test_container_context.py` |
@@ -121,9 +156,9 @@ The root `pytest` (`testpaths = ["tests"]`) runs every context: the former tenan
 mirroring `src/vibey/` one to one (ADR-0116). There is no per-tenant command. See the
 `vibey-quality-gates` skill for the gates and which CI jobs run them.
 
-## Postgres integration tests — never mocked
+## The integration tier — real services, never mocked
 
-All `tests/infrastructure/db/` tests run against a **real ephemeral Postgres**
+The `integration` tests under `tests/infrastructure/db/` run against a **real ephemeral Postgres**
 via the `migrated_pool` and `project_id` fixtures in
 `tests/infrastructure/db/conftest.py`. Every test drops and recreates the
 `public` schema before running.
@@ -208,8 +243,9 @@ Read this test before touching `noloss.py`, `briefing.py`, or
 
 ## Markers
 
-- `@pytest.mark.integration` — requires Postgres (auto-applied to everything
-  under `tests/infrastructure/db/` by conftest).
+- `@pytest.mark.integration` — needs a real outside service (PostgreSQL, a
+  broker, a model server, Docker, network); the opt-in tier, auto-applied to
+  everything under `tests/infrastructure/db/` by its conftest.
 - `@pytest.mark.slow` — takes more than a couple seconds.
 - `@pytest.mark.system` — delivery-stage-set end-to-end system test.
 - `@pytest.mark.live` — tests against real loop binaries in faked mode (scripted
