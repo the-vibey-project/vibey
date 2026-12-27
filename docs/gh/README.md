@@ -433,7 +433,7 @@ rest, each with the one-line purpose its own `--help` gives:
 | `vibey-gh tidy [--apply] [--ci]` | Survey technical clutter (9.a); `--apply` removes the lossless classes. |
 | `vibey-gh forge-snapshot [--forge github\|gitlab\|forgejo\|bitbucket] [--out DIR]` | Read-only capture of issues, change requests, reviews, releases and more into hash-chained JSONL. |
 | `vibey-gh forge-state DIR --as-of T (--issue N \| --class C)` | Read one object's state back from a forge snapshot, as of a moment. |
-| `vibey-gh forge-replay DIR [--apply --repo R --out DIR]` | Restore a forge snapshot into an empty Forgejo repository and compare what comes back. |
+| `vibey-gh forge-replay DIR [--apply --repo R --out DIR]` | Restore a forge snapshot (labels, milestones, tags, releases, issues, change requests, comments, reviews) into an empty Forgejo repository and compare what comes back. |
 | `vibey-gh corpus-index [--check]` | Build the governance corpus index, chunked, hashed and deterministic; `--check` is CI Gate 0 in this monorepo. |
 | `vibey-gh marketplace [--check]` | Render the root Claude Code marketplace from the workspace members (ADR-0034). |
 | `vibey-gh push-scope` | Read pre-push refs on stdin; say whether a push carries only the declared heartbeat. |

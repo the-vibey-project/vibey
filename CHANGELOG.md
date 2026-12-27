@@ -19,6 +19,8 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- **gh:** `vibey-gh forge-replay` now also restores milestones, tags, releases, change requests and reviews into Forgejo, and names every object and class it cannot write (#136).
+
 - **engine:** with `[engines] invocation = "service"`, BUILD selection now honours engine failover and hybrid dispatch, rechecks ageing paid logins (a worker up for a day stopped selecting paid engines), and ledgers `EngineSelected`, as in-process selection does. Service mode is still not the default (#381).
 - **engine:** a redelivered job no longer writes its artifacts, findings, decisions, assumptions or questions to the ledger twice (#1887).
 - **engine:** residency bounds follow measured model load and run times, and each change is ledgered (ADR-0046, #705).

@@ -20,17 +20,28 @@ class RestoredBody(RestoredBodyInterface):
     PREFIX = "<!-- vibey-restored: "
     SUFFIX = " -->"
 
-    def compose(self, forge: str, repository: str, record: Mapping[str, Any]) -> str:
+    def compose(
+        self,
+        forge: str,
+        repository: str,
+        record: Mapping[str, Any],
+        *,
+        field: str = "body",
+        note: str = "",
+    ) -> str:
         payload = record["payload"]
         number = payload.get("number")
         what = f"{repository} #{number}" if number else repository
-        author = (payload.get("user") or {}).get("login") or "an unknown account"
+        account = payload.get("user") or payload.get("author") or {}
+        author = account.get("login") or "an unknown account"
+        written = payload.get("created_at") or payload.get("submitted_at") or "an unknown time"
         notice = (
             f"> Machine-restored by vibey from {forge} {what}."
-            f" Originally written by `{author}` at {payload.get('created_at') or 'an unknown time'}."
+            f" Originally written by `{author}` at {written}."
+            f"{' ' + note if note else ''}"
         )
         marker = self.marker(forge, repository, record)
-        return f"{notice}\n{marker}\n\n{payload.get('body') or ''}"
+        return f"{notice}\n{marker}\n\n{payload.get(field) or ''}"
 
     def marker(self, forge: str, repository: str, record: Mapping[str, Any]) -> str:
         subject = f"{forge}:{repository} {record['class']}:{record['native_id']}"

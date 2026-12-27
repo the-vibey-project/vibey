@@ -21,11 +21,11 @@ from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.replay_report import ReplayReport
 from vibey.infrastructure.gh.models.replayed_object import ReplayedObject
 from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
-from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
 from vibey.infrastructure.gh.services.forge_replay import ForgeReplay
 from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.forgejo_restore import ForgejoRestore
 from vibey.infrastructure.gh.services.interfaces.forge_replay_interface import (
     ForgeReplayInterface,
 )
@@ -93,17 +93,21 @@ def _adapter(root: Path, server: FakeForgejo) -> ForgejoForge:
     return ForgejoForge(root=root, repository=TARGET, transport=server)
 
 
+def _forge_replay(root: Path, server: FakeForgejo, **paging: int) -> ForgeReplay:
+    adapter = _adapter(root, server)
+    restore = ForgejoRestore(root, TARGET, server, **{"per_page": 2, **paging})
+    return ForgeReplay(adapter, restore)
+
+
 def _recapture(root: Path, server: FakeForgejo) -> JsonlSnapshotStore:
-    reader = ForgeAdapterReader(
-        forge="forgejo", repository=TARGET, adapter=_adapter(root, server), per_page=2
-    )
+    reader = ForgejoRestore(root, TARGET, server, per_page=2)
     store = JsonlSnapshotStore(root / "again", forge="forgejo", repository=TARGET)
     ForgeSnapshot(reader, store).capture(classes=list(ForgeReplay.REPLAYED))
     return store
 
 
 def _replayed(tmp_path: Path, server: FakeForgejo):
-    replay = ForgeReplay(_adapter(tmp_path, server), per_page=2)
+    replay = _forge_replay(tmp_path, server)
     plan = replay.plan(_source(tmp_path / "source"), "github", SOURCE)
     return replay, plan, replay.replay(plan)
 
@@ -129,7 +133,12 @@ def test_what_cannot_be_restored_is_named(tmp_path: Path) -> None:
     _, plan, _ = _replayed(tmp_path, FakeForgejo(TARGET))
     subjects = {excluded.subject for excluded in plan.exclusions}
 
-    assert {"comment (2)", "change-request (1)", "check-run (1)", "authors"} <= subjects
+    assert {
+        "comment (2)",
+        "change-request, from a fork (1)",
+        "check-run (1)",
+        "authors",
+    } <= subjects
 
 
 def test_a_second_run_writes_nothing_new(tmp_path: Path) -> None:
@@ -175,7 +184,7 @@ def test_a_target_that_never_ends_its_listing_stops(tmp_path: Path) -> None:
     server.issues.append(
         {"number": 1, "state": "open", "body": "<!-- vibey-restored: x -->", "labels": []}
     )
-    replay = ForgeReplay(_adapter(tmp_path, server), max_pages=1)
+    replay = _forge_replay(tmp_path, server, max_pages=1)
 
     report = replay.replay(replay.plan(_source(tmp_path / "s"), "github", SOURCE))
 
@@ -196,7 +205,7 @@ def test_differences_are_reported_by_field(tmp_path: Path) -> None:
     assert {(d.forge_class, d.field) for d in found} == {
         ("label", "missing"),
         ("issue", "title"),
-        ("comment", "issue"),
+        ("comment", "parent"),
         ("comment", "missing"),
         ("comment", "unexpected"),
     }
@@ -286,7 +295,7 @@ def test_the_command_reports_a_target_it_could_not_read_back(tmp_path: Path, cap
 
 def test_a_snapshot_with_every_comment_restorable_excludes_none(tmp_path: Path) -> None:
     store = JsonlSnapshotStore(tmp_path, forge="github", repository=SOURCE)
-    replay = ForgeReplay(_adapter(tmp_path, FakeForgejo(TARGET)))
+    replay = _forge_replay(tmp_path, FakeForgejo(TARGET))
 
     plan = replay.plan(store, "github", SOURCE)
 
@@ -305,3 +314,260 @@ def test_the_command_uses_the_declared_forgejo_host(tmp_path: Path, monkeypatch)
     assert _run(FakeForgejo(TARGET), *argv) == 0
     evidence = json.loads((out / "round-trip.json").read_text(encoding="utf-8"))
     assert evidence["instance"] == "forge.invalid"
+
+
+def _full_source(root: Path) -> JsonlSnapshotStore:
+    """One of every class a restore writes, and one of each it must leave behind."""
+    store = _source(root)
+    user = {"login": "ada"}
+    repo = {"full_name": SOURCE}
+
+    def pull(number: int, head: str, **extra: Any) -> tuple[str, dict[str, Any]]:
+        payload = {
+            "id": 1000 + number,
+            "number": number,
+            "title": f"Change {number}",
+            "body": "why",
+            "state": "open",
+            "labels": [],
+            "user": user,
+            "created_at": AT,
+            "base": {"ref": "main"},
+            "head": {"ref": head, "repo": repo},
+            **extra,
+        }
+        return str(1000 + number), payload
+
+    store.append(
+        "change-request",
+        "pull_request",
+        AT,
+        [
+            pull(11, "feature", labels=[{"name": "bug"}]),
+            pull(12, "dropped", state="closed"),
+            pull(13, "deleted-branch"),
+            pull(14, "done", state="closed", merged_at=AT),
+        ],
+    )
+
+    def review(native: int, number: int, state: str) -> tuple[str, dict[str, Any]]:
+        url = f"https://api.github.com/repos/{SOURCE}/pulls/{number}"
+        payload = {"id": native, "pull_request_url": url, "state": state, "body": ""}
+        return str(native), {**payload, "user": user, "submitted_at": AT}
+
+    store.append(
+        "review",
+        "pull_request_review",
+        AT,
+        [
+            review(200, 11, "APPROVED"),
+            review(201, 13, "COMMENTED"),
+            review(202, 11, "PENDING"),
+            review(203, 14, "APPROVED"),
+        ],
+    )
+    store.append(
+        "comment", "issue_comment", AT, [_comment(110, 11), _comment(111, 13, "on a lost one")]
+    )
+    store.append(
+        "milestone",
+        "milestone",
+        AT,
+        [
+            ("60", {"id": 60, "title": "v1", "description": "goal", "state": "closed"}),
+            ("61", {"id": 61, "title": "v2", "state": "open", "due_on": AT, "creator": user}),
+        ],
+    )
+    tags = [("v1", "aaa"), ("mirrored", "bbb"), ("moved", "aaa"), ("orphan", "zzz")]
+    store.append(
+        "tag", "tag", AT, [(name, {"name": name, "commit": {"sha": sha}}) for name, sha in tags]
+    )
+
+    def release(native: int, tag: str) -> tuple[str, dict[str, Any]]:
+        payload = {"id": native, "tag_name": tag, "name": f"Release {tag}", "body": "notes"}
+        return str(native), {**payload, "prerelease": True, "author": user, "created_at": AT}
+
+    store.append("release", "release", AT, [release(70, "v1"), release(71, "orphan")])
+    return store
+
+
+def _mirrored() -> FakeForgejo:
+    """A target whose git history was mirrored first."""
+    server = FakeForgejo(TARGET, cap=2)
+    server.branches = {"main", "feature", "dropped", "done"}
+    server.commits = {"aaa", "bbb"}
+    server.tags = [
+        {"name": "mirrored", "commit": {"sha": "bbb"}},
+        {"name": "moved", "commit": {"sha": "bbb"}},
+    ]
+    return server
+
+
+def test_every_writable_class_is_restored_and_compares_identical(tmp_path: Path) -> None:
+    server = _mirrored()
+    replay = _forge_replay(tmp_path, server)
+    plan = replay.plan(_full_source(tmp_path / "source"), "github", SOURCE)
+
+    report = replay.replay(plan)
+
+    assert report.problem == ""
+    captured = JsonlSnapshotStore(tmp_path / "again", forge="forgejo", repository=TARGET)
+    reader = ForgejoRestore(tmp_path, TARGET, server, per_page=2)
+    ForgeSnapshot(reader, captured).capture(classes=list(ForgeReplay.REPLAYED))
+    assert RoundTripComparison().compare(plan, report, captured) == ()
+    assert [(p["title"], p["state"]) for p in server.pulls] == [
+        ("Change 11", "open"),
+        ("Change 12", "closed"),
+    ]
+    assert [m["title"] for m in server.milestones] == ["v1", "v2"]
+    assert [r["tag_name"] for r in server.releases] == ["v1"]
+    assert sorted(t["name"] for t in server.tags) == ["mirrored", "moved", "v1"]
+    (review,) = server.reviews
+    assert review["event"] == "COMMENT"
+    assert "Source verdict: APPROVED. This comment approves nothing." in review["body"]
+    left = {excluded.subject for excluded in report.exclusions}
+    assert {
+        "change-request, merged (1)",
+        "review (2)",
+        "change-request #13",
+        "comment 111",
+        "review 201",
+        "tag moved",
+        "tag orphan",
+        "release orphan",
+    } <= left
+
+    writes = server.writes
+    again = replay.replay(plan)
+    assert again == report
+    # Labels are updated and states are closed again; nothing new is created.
+    assert (len(server.pulls), len(server.releases), len(server.reviews)) == (2, 1, 1)
+    assert server.writes - writes < writes
+
+
+@pytest.mark.parametrize(
+    ("refuse", "said"),
+    [
+        (("GET", "milestones"), "500"),
+        (("GET", "pulls/1/reviews"), "500"),
+        (("POST", "milestones"), "milestone 'v1'"),
+        (("GET", "tags/v1"), "tag 'v1'"),
+        (("GET", "git/commits/aaa"), "tag 'v1'"),
+        (("POST", "tags"), "tag 'v1'"),
+        (("POST", "releases"), "release 'v1'"),
+        (("GET", "branches/main"), "change request #11"),
+        (("POST", "pulls"), "change request #11"),
+        (("POST", "issues/3/labels"), "labelling change request #11"),
+        (("PATCH", "pulls/4"), "closing change request #12"),
+        (("POST", "pulls/3/reviews"), "review 200"),
+    ],
+)
+def test_a_refused_call_for_the_other_classes_stops_and_says_where(
+    tmp_path: Path, refuse: tuple[str, str], said: str
+) -> None:
+    server = _mirrored()
+    source = _full_source(tmp_path / "source")
+    replay = _forge_replay(tmp_path, server)
+    plan = replay.plan(source, "github", SOURCE)
+    if refuse == ("GET", "pulls/1/reviews"):
+        server.pulls.append(
+            {"number": 1, "body": "<!-- vibey-restored: x -->", "state": "open", "labels": []}
+        )
+    server.refuse = refuse
+
+    assert said in replay.replay(plan).problem
+
+
+def test_a_release_whose_tag_cannot_be_read_stops(tmp_path: Path) -> None:
+    server = _mirrored()
+    replay = _forge_replay(tmp_path, server)
+    store = JsonlSnapshotStore(tmp_path / "s", forge="github", repository=SOURCE)
+    store.append("release", "release", AT, [("70", {"id": 70, "tag_name": "v1"})])
+    server.refuse = ("GET", "tags/v1")
+
+    assert "release 'v1'" in replay.replay(replay.plan(store, "github", SOURCE)).problem
+
+
+def test_a_change_request_the_target_will_not_open_is_named_and_passed_over(
+    tmp_path: Path,
+) -> None:
+    class NoDiff(FakeForgejo):
+        def survey(self, args, *, cwd=None, stdin=None):
+            if list(args[1:2]) == ["POST"] and args[0].endswith("/pulls"):
+                return None, "Forgejo API error 422: no changes"
+            return super().survey(args, cwd=cwd, stdin=stdin)
+
+    server = NoDiff(TARGET)
+    server.branches = {"main", "feature"}
+    replay = _forge_replay(tmp_path, server)
+    report = replay.replay(replay.plan(_full_source(tmp_path / "s"), "github", SOURCE))
+
+    assert report.problem == ""
+    assert ("change-request", "1011") in report.skipped
+
+
+def test_a_target_holding_someone_elses_release_is_refused_unwritten(tmp_path: Path) -> None:
+    server = FakeForgejo(TARGET)
+    server.releases.append({"id": 1, "tag_name": "v0", "body": "mine"})
+    _, _, report = _replayed(tmp_path, server)
+
+    assert "did not write (tag_name v0)" in report.problem.replace(" this replay", "")
+    assert server.writes == 0
+
+
+def test_every_snapshot_class_is_written_or_says_why_not() -> None:
+    names = {spec.name for spec in ForgeSnapshot.classes()}
+
+    assert set(ForgeReplay.REPLAYED) | set(ForgeReplay.UNWRITTEN) == names
+    assert not set(ForgeReplay.REPLAYED) & set(ForgeReplay.UNWRITTEN)
+
+
+def test_the_restore_target_says_what_it_could_not_read(tmp_path: Path) -> None:
+    server = FakeForgejo(TARGET)
+    restore = ForgejoRestore(tmp_path, TARGET, server)
+
+    assert restore.has_branch("nope") == (False, "")
+    server.refuse = ("GET", "labels")
+    assert "500" in restore.read("label", None).problem
+    server.refuse = None
+    server.labels.append({"name": "no id"})
+    assert "no `id`" in restore.read("label", None).problem
+    server.refuse = ("GET", "pulls")
+    assert "500" in restore.listing("review")[1]
+    server.pulls.append({"number": 1, "state": "open"})
+    server.refuse = ("GET", "pulls/1/reviews")
+    assert "500" in restore.listing("review")[1]
+
+
+def test_an_answer_of_the_wrong_shape_is_a_problem(tmp_path: Path) -> None:
+    class Odd:
+        def survey(self, args, *, cwd=None, stdin=None):
+            return ({} if "page=" in args[0] else []), ""
+
+    restore = ForgejoRestore(tmp_path, TARGET, Odd())
+
+    assert "other than a list" in restore.listing("label")[1]
+    assert "other than an object" in restore.has_commit("aaa")[1]
+    assert "review's id" in restore.create_review(1, "b")[1]
+
+
+def test_an_unmarked_review_on_a_restored_change_request_is_left_alone(tmp_path: Path) -> None:
+    server = _mirrored()
+    replay = _forge_replay(tmp_path, server)
+    plan = replay.plan(_full_source(tmp_path / "s"), "github", SOURCE)
+    replay.replay(plan)
+    server.reviews.append(
+        {"id": 999, "pull_request_url": server.reviews[0]["pull_request_url"], "body": "mine"}
+    )
+
+    assert replay.replay(plan).problem == ""
+
+
+def test_the_command_names_what_the_target_could_not_take(tmp_path: Path, capsys) -> None:
+    _full_source(tmp_path / "source")
+    argv = (str(tmp_path / "source"), "--apply", "--repo", TARGET, "--out", str(tmp_path / "out"))
+
+    assert _run(_mirrored(), *argv) == 0
+    out = capsys.readouterr().out
+    assert "3 change request(s)" in out
+    assert "not restored: tag orphan: its commit is not on the target" in out
