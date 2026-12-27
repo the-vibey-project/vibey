@@ -203,7 +203,7 @@ when there is no error. `--traceback` is on those two commands only.
 Every other command is not guarded: `connect`, `doctor`, `install`, `status`, `watch`,
 `recover`, `operator`, `migrate`, `sabbath`, `explain`, `mcp`, `acp`, `search`, `fetch`,
 `serve`, `inputs add` and `inputs list`, every `deploy` subcommand, `ledger search`, `ledger
-export`, `ledger site` and `ledger show`, `measure show`, `measure ingest`, every `hub`, `supervisor`, `driver`, `state` and
+forge-capture`, `ledger export`, `ledger site` and `ledger show`, `measure show`, `measure ingest`, every `hub`, `supervisor`, `driver`, `state` and
 `searxng` subcommand, `test run`, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
 `skills`, `snapshots`). Their own checks exit with the codes their sections give; any other
 error surfaces as a Python traceback and exit 1. For example, with `VIBEY_PG_URL` unset,
@@ -2564,6 +2564,13 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--limit N` / `-n` | `50` | At most this many, the latest matches (min 1). |
 | | `--json` | off | Print JSON: every field of every event. |
 | | `--all-projects` | off | Search every project this deployment holds. Each line starts with its project's name; `--json` carries `"scope": "all-projects"` in place of `project_id`. Naming a project as well is a usage error (exit 2). |
+| `ledger forge-capture` | `--forge NAME` | `github` | Capture the forge's state (`github`, `forgejo`, `gitlab` or `bitbucket`) into the ledger's `forge_record` table, read-only against the forge. A second run over an unchanged forge appends no record. |
+| | `--repo OWNER/NAME` | configured | The repository to read; defaults to GitHub's own answer, or `[platform] repository` for another forge. |
+| | `--classes LIST` | all | Comma-separated artifact classes. |
+| | `--since TIME` | unset | ISO-8601 time, or `resume` for the last capture's. |
+| | `--per-page N` | `100` | Page size asked of the forge (1 to 100). |
+| | `--clock-skew SECONDS` | `300` | Re-read this far before a resume point. |
+| | `--json` | off | Print the capture's manifest. Exit 0 when every selected class was captured, 1 when one could not be looked at or the capture could not run, 2 for a class that does not exist. |
 | `ledger show [PROJECT_ID]` | `--limit N` / `-n` | `50` | Show the most recent N events (min 1). |
 | | `--phase PHASE` | unset | Filter to one phase, by name or value, case-insensitive (`BUILD`, `deploy_design`). |
 | | `--kind KIND` | unset | Filter to one event kind, by name or value, case-insensitive. |
