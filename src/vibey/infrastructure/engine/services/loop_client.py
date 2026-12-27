@@ -102,6 +102,7 @@ class LoopClient(LoopClientInterface):
         accept_wait: timedelta,
         run_wait: timedelta,
         on_progress: Callable[[RunProgress], None] | None = None,
+        on_accepted: Callable[[RunAccepted], None] | None = None,
     ) -> RunResult:
         correlation_id = str(request.run_id)
         with self._mailbox(correlation_id) as mailbox:
@@ -115,6 +116,8 @@ class LoopClient(LoopClientInterface):
                     f"no {request.loop_id.value} seat accepted run {request.run_id} within "
                     f"{accept_wait.total_seconds():g}s",
                 )
+            if on_accepted is not None:
+                on_accepted(early)
             # An accepted run is a real attempt: a lost result ends it with a status the
             # caller can settle, never an exception.
             with suppress(TimeoutError):

@@ -337,3 +337,34 @@ async def test_the_in_memory_client_scripts_routes_and_results() -> None:
     assert len(client.requests) == 2
     assert isinstance(client, LoopClientInterface)
     assert isinstance(client, LoopRoutingPortInterface)
+
+
+async def test_the_in_memory_client_reports_a_scripted_acceptance() -> None:
+    request = run_request()
+    fake = InMemoryLoopClient(
+        clock=Clock(),
+        results={request.run_id: result(request)},
+        accepted={request.run_id: accepted(request)},
+    )
+    seen: list[RunAccepted] = []
+
+    await fake.submit_and_wait(request, accept_wait=SHORT, run_wait=SHORT, on_accepted=seen.append)
+
+    assert seen == [accepted(request)]
+
+
+async def test_an_acceptance_is_reported_before_the_result() -> None:
+    side = await Loopside().open()
+    request = run_request()
+    seen: list[RunAccepted] = []
+    call = asyncio.create_task(
+        side.client.submit_and_wait(
+            request, accept_wait=LONG, run_wait=LONG, on_accepted=seen.append
+        )
+    )
+    delivery = await side.received()
+
+    await side.answer(delivery, accepted(request), result(request))
+
+    assert await call == result(request)
+    assert seen == [accepted(request)]
