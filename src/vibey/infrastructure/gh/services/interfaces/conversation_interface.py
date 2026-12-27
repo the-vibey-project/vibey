@@ -13,6 +13,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
         ForgeAdapterInterface,
     )
+    from vibey.infrastructure.gh.services.interfaces.git_hub_discussions_interface import (
+        GitHubDiscussionsInterface,
+    )
     from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
         InteractionPolicyInterface,
     )
@@ -89,4 +92,32 @@ class ConversationInterface(Protocol):
     ) -> tuple[str, str]:
         """Post the answer, labelled as machine speech: the new comment's id, and a problem.
         A trusted step does this; the agent is never given the tool."""
+        ...
+
+    @staticmethod
+    def fetch_discussion(
+        number: int, *, discussions: GitHubDiscussionsInterface | None = ...
+    ) -> dict[str, Any]:
+        """One GitHub discussion as a thread, its opening post first."""
+        ...
+
+    @staticmethod
+    def reply_to_discussion(
+        number: int,
+        body: str,
+        cfg: GhConfig,
+        *,
+        discussions: GitHubDiscussionsInterface | None = ...,
+    ) -> tuple[str, str]:
+        """`reply` for a discussion."""
+        ...
+
+    @staticmethod
+    def record_discussion(
+        number: int,
+        payload: dict[str, Any],
+        *,
+        discussions: GitHubDiscussionsInterface | None = ...,
+    ) -> ConversationState:
+        """`record` for a discussion."""
         ...

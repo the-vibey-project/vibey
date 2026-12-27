@@ -133,6 +133,12 @@ module = "vibey.infrastructure.engine.services.in_memory_messaging"
 kind = "in-memory"
 
 [[row]]
+class = "InMemoryMessagingInbound"
+module = "vibey.infrastructure.engine.services.in_memory_messaging_inbound"
+kind = "in-memory"
+
+
+[[row]]
 class = "InMemorySecrets"
 module = "vibey.infrastructure.engine.services.in_memory_secrets"
 kind = "in-memory"
@@ -175,9 +181,22 @@ kind = "internal"
 note = "runs an engine; engines are declared by sub-doctrine 8.b and are not rows of this manifest"
 
 [[row]]
+class = "ServiceEngineAdapter"
+module = "vibey.infrastructure.engine.services.service_engine_adapter"
+kind = "internal"
+note = "sends a run to a loop service; engines are declared by sub-doctrine 8.b and are not rows of this manifest"
+
+
+[[row]]
 class = "MatrixMessagingAdapter"
 module = "vibey.infrastructure.engine.services.matrix_messaging_adapter"
 kind = "sovereign"
+
+[[row]]
+class = "MatrixMessagingInboundAdapter"
+module = "vibey.infrastructure.engine.services.matrix_messaging_inbound_adapter"
+kind = "sovereign"
+
 
 [[row]]
 class = "NextcloudFilesAdapter"
@@ -219,3 +238,18 @@ note = "bridge to the gh context, not a platform hook"
 class = "WazuhSiemAdapter"
 module = "vibey.infrastructure.engine.services.wazuh_siem_adapter"
 kind = "sovereign"
+
+[[row]]
+class = "InMemoryLoopRouting"
+module = "vibey.infrastructure.engine.services.in_memory_loop_routing"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryRoutedAdapterBinder"
+module = "vibey.infrastructure.engine.services.in_memory_routed_adapter_binder"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryLoopClient"
+module = "vibey.infrastructure.engine.services.in_memory_loop_client"
+kind = "in-memory"

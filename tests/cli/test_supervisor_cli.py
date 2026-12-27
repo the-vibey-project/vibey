@@ -6,7 +6,6 @@ import stat
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
@@ -516,7 +515,7 @@ class _Recorder:
 @pytest.fixture()
 def recorder(monkeypatch: pytest.MonkeyPatch) -> _Recorder:
     recording = _Recorder()
-    monkeypatch.setattr(SupervisorCommand, "supervisor", Mock(return_value=recording))
+    monkeypatch.setattr(SupervisorCommand, "supervisor", lambda *_, **__: recording)
     return recording
 
 

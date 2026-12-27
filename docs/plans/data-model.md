@@ -1274,6 +1274,19 @@ that project row is ever deleted. There is no ORM class for this table.
 
 ---
 
+### Surface lanes (migration 0024)
+
+Operational state for the queued surface lanes, like `job` and `job_outbox`, not the ledger.
+A surface operation belongs to no project, so a parked one cannot be a `human_gate` row.
+
+| Table | Key | Holds |
+|---|---|---|
+| `surface_operation` | `(surface, op_id)` | The intent record of a guarded operation: request digest, `state` (`started`, `done`, `failed`, `parked`), result, attempts. |
+| `surface_dead_letter` | `id`; unique `(surface, dedupe_key)` | A parked operation: reason, redacted request, whether it was retained, and who answered it (`answered_at` and `answered_by` are set together). |
+
+The ledger records these as `SurfaceOperationRecorded`, `SurfaceOperationParked` and
+`SurfaceOperationRequeued`.
+
 ## 4. Notifications
 
 ```sql

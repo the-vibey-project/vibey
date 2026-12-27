@@ -13,6 +13,7 @@ from vibey.application.engine.contracts.feasibility_assessment import Feasibilit
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
@@ -24,6 +25,7 @@ from vibey.domain.engine.models.circuit_state import CircuitState
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.services.circuit import Circuit
 from vibey.domain.engine.services.engine import Engine
+from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
 from vibey.infrastructure.engine.models.model_turn_end import ModelTurnEnd
 from vibey.infrastructure.engine.models.model_turn_start import ModelTurnStart
 from vibey.infrastructure.engine.services.engine_health_changed_draft_builder import (
@@ -281,3 +283,17 @@ class FixedEvidenceWeights:
     ) -> Mapping[EngineId, float]:
         self.asked.append((project_id, tuple(engines)))
         return {engine: self._factors.get(engine, 1.0) for engine in engines}
+
+
+class ScriptedBoundedLoop:
+    """Implements `BoundedClaudeLoopInterface`: each response in turn, each call recorded."""
+
+    def __init__(self, responses: Iterable[str]) -> None:
+        self._responses = list(responses)
+        self.calls: list[tuple[RunSpec, bool]] = []
+
+    async def run(self, spec: RunSpec, *, web_search: bool = False) -> ClaudeLoopResult:
+        self.calls.append((spec, web_search))
+        return ClaudeLoopResult(
+            "run-1", spec.worktree_path / ".claudeloop/runs/run-1", self._responses.pop(0)
+        )

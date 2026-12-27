@@ -74,11 +74,15 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
             "change-request": f"repos/{self._repository()}/pulls",
             "release": f"repos/{self._repository()}/releases",
             "label": f"repos/{self._repository()}/labels",
+            "comment": f"repos/{self._repository()}/issues/comments",
         }
         path = paths.get(forge_class)
         if path is None:
             return [], f"Forgejo adapter does not support artifact class {forge_class!r}"
         query = f"?page={page}&limit={limit}"
+        if forge_class in ("issue", "change-request"):
+            # Forgejo lists only open ones unless asked; a capture holds every state.
+            query += "&state=all"
         if since:
             query += f"&updated_after={since}"
         value, problem = self.transport.survey([path + query], cwd=self.root)
@@ -573,8 +577,11 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         return (False, problem) if problem else (True, "")
 
     def create_change_request(
-        self, *, base: str, head: str, title: str, body: str
+        self, *, base: str, head: str, title: str, body: str, draft: bool = False
     ) -> tuple[int | None, str]:
+        if draft:
+            # Forgejo reads a pull request's draft state from its title.
+            title = f"{self.wip_prefixes[0]} {title}"
         payload = {"base": base, "head": head, "title": title, "body": body}
         value, problem = self.transport.survey(
             [f"repos/{self._repository()}/pulls", "POST", json.dumps(payload)], cwd=self.root

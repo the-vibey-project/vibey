@@ -75,11 +75,11 @@ RUN set -eu; \
     tag="rust-v${CODEX_VERSION}"; \
     mkdir -p /opt/codex/bin /opt/codex/share /tmp/codex; \
     cd /tmp/codex; \
-    curl --proto '=https' --tlsv1.2 -fsSL -o codex.tar.gz \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 -fsSL -o codex.tar.gz \
       "https://github.com/openai/codex/releases/download/${tag}/codex-${triple}.tar.gz"; \
-    curl --proto '=https' --tlsv1.2 -fsSL -o LICENSE \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 -fsSL -o LICENSE \
       "https://raw.githubusercontent.com/openai/codex/${tag}/LICENSE"; \
-    curl --proto '=https' --tlsv1.2 -fsSL -o NOTICE \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 -fsSL -o NOTICE \
       "https://raw.githubusercontent.com/openai/codex/${tag}/NOTICE"; \
     printf '%s  %s\n' \
       "$sha" codex.tar.gz \
@@ -140,7 +140,7 @@ RUN uv sync --frozen --no-dev --extra operator --extra skills
 # Python 3.12): the virtualenv built there is copied into this stage and only works under the
 # interpreter that made it. tests/meta/test_container_python_versions_agree.py holds the two
 # together, and .github/dependabot.yml stops Dependabot moving this tag's minor version.
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS runtime
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS runtime
 
 # tini is here for one reason, and it is not tidiness. Linux discards a signal sent to
 # PID 1 while its disposition is still SIG_DFL, so whatever runs as PID 1 must have its

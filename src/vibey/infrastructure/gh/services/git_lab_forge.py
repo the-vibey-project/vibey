@@ -570,12 +570,13 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
         return (False, problem) if problem else (True, "")
 
     def create_change_request(
-        self, *, base: str, head: str, title: str, body: str
+        self, *, base: str, head: str, title: str, body: str, draft: bool = False
     ) -> tuple[int | None, str]:
         payload = {
             "source_branch": head,
             "target_branch": base,
-            "title": title,
+            # GitLab reads a merge request's draft state from its title.
+            "title": f"Draft: {title}" if draft else title,
             "description": body,
         }
         value, problem = self.transport.survey(

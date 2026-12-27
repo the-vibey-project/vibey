@@ -27,6 +27,9 @@ from vibey.application.engine.services.interfaces.engine_health_service_interfac
 from vibey.application.engine.services.interfaces.engine_selector_interface import (
     EngineSelectorInterface,
 )
+from vibey.application.engine.services.interfaces.evidence_weights_deriver_interface import (
+    EvidenceWeightsDeriverInterface,
+)
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
 )
@@ -72,11 +75,14 @@ class EngineSelector(EngineSelectorInterface):
         cursor_repository: RotationCursorRepositoryInterface,
         descriptors: dict[EngineId, EngineDescriptor],
         dispatcher: EngineDispatcherInterface = EngineDispatch.engine_dispatcher(),
+        evidence: EvidenceWeightsDeriverInterface | None = None,
     ) -> None:
         self._health_service = health_service
         self._cursor_repository = cursor_repository
         self._descriptors = descriptors
         self._dispatcher = dispatcher
+        # 8.g: measured runs multiply each candidate's weight; None weighs all alike.
+        self._evidence = evidence
 
     def _circuit_state(self, record: EngineHealthRecord, *, now: datetime) -> CircuitState | None:
         """The stored circuit, half-opened once its probe time has arrived; None
@@ -358,7 +364,15 @@ class EngineSelector(EngineSelectorInterface):
                 await self._cursor_repository.list_for_project(project_id)
             )
 
-        # Build candidates
+        # Build candidates. Evidence is read once per selection, never per engine. A later
+        # loop-level selector (ADR-0046) that reuses these candidates keeps this factor.
+        factors = (
+            {}
+            if self._evidence is None
+            else await self._evidence.factors(
+                project_id, tuple(runtime.engine_id for runtime in eligible_runtimes)
+            )
+        )
         candidates: list[Candidate] = []
         for runtime in eligible_runtimes:
             cursor = cursor_map.get(runtime.engine_id)
@@ -388,6 +402,7 @@ class EngineSelector(EngineSelectorInterface):
                     cost_factor=c_factor,
                     affinity_factor=a_factor,
                     tier=runtime.descriptor.tier,
+                    evidence_factor=factors.get(runtime.engine_id, 1.0),
                 )
             )
         return WeightedCandidates(project_id, tuple(candidates), ordered)

@@ -237,7 +237,10 @@ model, through `claudeloop`, and paidloop turns to its other adapters only when
 Claude cannot carry the work; **VS Code** is the default IDE for paid loops; **AWS**
 is the default paid cloud; **GitHub** is the default paid forge. A default among paid
 options never makes paid a default over sovereign (8.a): it only settles which paid
-option a declaration reaches.
+option a declaration reaches. **Interim, for the cloud** *(ruled by the operator
+2026-12-26; ratified by the merge that carries this sentence)*: until an AWS deployment
+adapter exists, a declaration that names no cloud reaches **Azure**; the merge that
+delivers that adapter returns the default to AWS.
 
 **The cap, and the one path to no cap.** A declaration of paid use carries a budget
 cap, and the brake stops paid work when the ledger's own tally of spend reaches it:
@@ -618,6 +621,8 @@ Durable storage is necessary and not sufficient, because one disk is one failure
 **10.n — drive the runners, never the provider** *(ratified by the merge that carried this entry; ADR-0001)*: vibey orchestrates the family's runners and does not reimplement them. Build work reaches a model only through a runner the family ships, started as a subprocess from its descriptor, and never through a provider's interface called from the conductor itself. The runner is where a model's limits, credentials, capacity signals and failures are handled once and tested once (10.e); a conductor that also spoke to providers would hold a second, untested copy of all of it.
 
 **10.o — no citation without a fetch** *(ratified by the merge that carried this entry; ADR-0027)*: no citation, link or quoted source is emitted that the system did not itself retrieve and read for the work that cites it. A model's recollection of a source is a claim, not evidence (10.f): a design, a review or a document names only the sources it fetched, and where nothing could be fetched it says so and parks the question for a human instead of inventing a reference.
+
+**10.p — an archive claims only what it holds** *(proposed; ratification requires the operator's merge; ADR-0135)*: whatever this project calls an archive, or offers as the whole record, keeps every record of the span it claims, never makes room by dropping one, and states that span as far as it has verified it (10.f). A record it cannot produce or verify is reported missing, with the reason, and never answered as a shorter history. It serves what it withholds from the public to no one who has not proved who they are (7.c, 10.c).
 
 ## 11 — The living roadmap
 

@@ -21,8 +21,8 @@ and it is deliberately narrow:
 
 - **Read-only.** It never writes to the forge. Every call is a `GET` listing.
 - **GitHub by default, any adapted forge on request.** `--forge` reads another forge through its adapter, into the same envelope (see [one envelope](#one-envelope-on-every-forge)).
-- **Files only, from this command.** The ledger store exists (vibey#1573, ADR-0112) and no
-  command writes through it yet.
+- **Files only, from this command.** `vibey ledger forge-capture` writes the same records into
+  the vibey ledger instead (vibey#1573, ADR-0112).
 - **Native payloads.** Only the envelope is neutral. A payload is never translated, so no
   meaning is lost to a mapping a later slice might want to draw differently.
 
@@ -372,6 +372,37 @@ check.
 A class left out with `--classes` is added to the list for that capture, with the reason
 that it was not selected, and its file and chain are left exactly as they were.
 
+## Restoring into Forgejo
+
+```bash
+vibey-gh forge-replay forge-state                        # the plan; writes and asks nothing
+vibey-gh forge-replay forge-state --apply --repo owner/name --out forge-restored
+```
+
+The target is an empty Forgejo repository, reached through `[platform]` (its host and the
+environment variable holding its token). Mirror the git history first (`git clone --mirror`,
+then push); this restores only what git does not carry.
+
+It writes labels, issues, the comments on them and each issue's open or closed state. It then
+captures the target into `--out`, compares titles, bodies, states, label names, colours and
+descriptions, and the issue each comment hangs on, and writes `round-trip.json`: the instance,
+both repositories, the date, both manifest digests, the id mapping, the exclusions and every
+difference.
+
+- Each restored issue and comment starts with a notice saying it was machine-restored, from
+  where and by whom, then a hidden marker naming the source object. The author is written
+  without an `@`, but mentions inside the original body are kept verbatim and the target will
+  notify them.
+- The marker makes a rerun safe: what an earlier run restored is reused. A target holding any
+  other issue or comment is refused before anything is written.
+- Not restored, and listed by every run: change requests, reviews, review comments, comments
+  on change requests, milestones, releases, tags and every other class; ids, numbers, authors,
+  timestamps, assignees, reactions and edit history.
+- `--per-page` must not exceed the server's `MAX_RESPONSE_ITEMS` (Forgejo's default is 50).
+
+It has been tested against an in-memory Forgejo only. The round trip on a real server is
+still owed ([vibey#1575](https://github.com/the-vibey-project/vibey/issues/1575)).
+
 ## Verifying a snapshot
 
 ```bash
@@ -418,9 +449,9 @@ This slice is S1 of vibey#136. The rest, in order:
 - **S2, a `--verify` walk:** shipped (#1570); see [Verifying a snapshot](#verifying-a-snapshot).
 - **S3, more classes:** the exclusions above that the REST API can serve, starting with
   timelines, commit comments and repository metadata.
-- **S4, the vibey ledger writer:** the store is built (vibey#1573): `LedgerSnapshotStore`
-  writes the same sealed records into `forge_record`, redacting credentials before it seals
-  them. Still owed: a command that uses it, per-class redaction paths with counts in the
-  manifest, and tiering (vibey#114). Records are not published.
+- **S4, the vibey ledger writer:** built (vibey#1573). `vibey ledger forge-capture` writes the
+  same sealed records into `forge_record`, redacting credentials before it seals them. Still
+  owed: per-class redaction paths with counts in the manifest, and tiering (vibey#114).
+  Records are not published.
 - **S5, the round trip:** restore a snapshot into a clean Forgejo, capture it again, and
   compare. The acceptance proof of #136, and it needs a Forgejo to run against.

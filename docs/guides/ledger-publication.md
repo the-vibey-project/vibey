@@ -18,6 +18,7 @@ This page is for the operator deciding whether to publish a project's ledger. Th
 serves is [sub-doctrine 7.a, the searchable ledger](https://github.com/the-vibey-project/vibey/blob/main/docs/governance/doctrines.md):
 anyone, no matter who, can search the ledger, the full ledger where a deployment holds it, or the
 shard a repository holds. The commands are in the [CLI reference](../reference/cli.md#vibey-ledger).
+What sealing a ledger costs and saves is measured in [ledger benchmarks](../reference/ledger-benchmarks.md).
 
 ## The lesson
 
@@ -172,6 +173,7 @@ policy cannot yet be narrowed by configuration (see [Widening or narrowing](#wid
     the account that set them);
   - the ULTRA controls `UltraStarted`, `UltraStopped`, `UltraPassCompleted` and
     `UltraNoCapChanged` (they name the account and device);
+  - `EternityBackedOff` (the host and what it was doing when ETERNITY held back);
   - the failover kinds `EngineFailedOver`, `EngineProbed` and `EngineHandedBack` (which engines
     and accounts ran out, and when they were probed; ADR-0070);
   - the hybrid dispatch kinds `EngineSlotWaitStarted`, `EngineOverflowSelected` and
