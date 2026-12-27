@@ -124,6 +124,7 @@ type Sleep = Callable[[float], Awaitable[None]]
 class AcpBootstrap(AcpBootstrapInterface):
     """Declared by `interfaces/acp_bootstrap_interface.py::AcpBootstrapInterface`.
 
+    `loop_services` names the loop services to keep running beside the worker (service mode).
     `checks`, `connector` and `postgres` are each optional: a step with nothing to run says
     nothing. Step 3 runs with `units`, `loader` and `hub` all given; `keep_alive` is told what
     it manages. `wait`, `step_timeout` and `sleep` are the clock seams (`asyncio.wait`,
@@ -198,6 +199,7 @@ class AcpBootstrap(AcpBootstrapInterface):
         wait: StepWait | None = None,
         step_timeout: StepTimeout | None = None,
         sleep: Sleep = asyncio.sleep,
+        loop_services: Callable[[], tuple[str, ...]] = tuple,
     ) -> None:
         self._settings = settings
         self._checks = checks
@@ -214,6 +216,9 @@ class AcpBootstrap(AcpBootstrapInterface):
         self._hub = hub
         self._keep_alive = keep_alive
         self._searxng = searxng
+        # The loop services the install needs (none outside service mode, vibey#1029): asked
+        # each time, and kept running ahead of the worker that sends them runs.
+        self._loop_services = loop_services
         self._searxng_said = False
         """The SearXNG held back by `[acp] searxng = "never"` was said: once per process."""
         self._sleep = sleep
@@ -431,6 +436,10 @@ class AcpBootstrap(AcpBootstrapInterface):
         if units is None or loader is None or hub is None or not self._settings.auto_services:
             return True
         names = self._settings.services
+        if Supervisor.WORKER in names:
+            loops = await asyncio.to_thread(self._loop_services)
+            at = names.index(Supervisor.WORKER)
+            names = (*names[:at], *loops, *names[at:])
         if self._searxng is not None:
             if await asyncio.to_thread(self._searxng.wanted):
                 names = (

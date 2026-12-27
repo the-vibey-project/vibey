@@ -39,6 +39,10 @@ class Supervisor:
 
     SEARXNG: Final = "searxng"
 
+    SOVEREIGNLOOP: Final = "sovereignloop"
+
+    PAIDLOOP: Final = "paidloop"
+
     DELIVERY: Final = "delivery"
 
     DELIVERY_SCRIPT: Final = "scripts/triaged_delivery.py"
@@ -49,4 +53,6 @@ class Supervisor:
 
     LABEL: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
-    _ACP_NAMES: Final = (HUB, WORKER, SEARXNG)
+    LOOPS: Final = (SOVEREIGNLOOP, PAIDLOOP)
+
+    _ACP_NAMES: Final = (HUB, WORKER, SEARXNG, *LOOPS)

@@ -14,7 +14,7 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class UpCommandInterface(Protocol):
-    """Brings up what runs vibey on this computer: database reachable, hub, one worker."""
+    """Brings up what runs vibey on this computer: database reachable, loop services, hub, one worker."""
 
     def run(
         self,
@@ -23,6 +23,7 @@ class UpCommandInterface(Protocol):
         install_postgres: bool,
         hub: bool,
         worker: bool,
+        loops: bool,
         worker_args: Sequence[str],
         log: Path | None,
         dry_run: bool,

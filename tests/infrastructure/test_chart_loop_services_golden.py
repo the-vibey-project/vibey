@@ -132,3 +132,44 @@ def test_what_the_chart_refuses(args: tuple[str, ...], refusal: str) -> None:
 
     assert result.returncode != 0
     assert refusal in result.stderr
+
+
+def test_service_mode_with_ollama_seats_the_sovereign_loop_by_itself() -> None:
+    specs = _golden("loop-services-auto")
+
+    assert {ROUTER, SEAT} == set(specs)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "args",
+    [
+        (),
+        ("--set", "ollama.enabled=true"),
+        ("--set", "engines.invocation=service"),
+        (
+            "--set",
+            "engines.invocation=service",
+            "--set",
+            "ollama.enabled=true",
+            "--set",
+            "loopServices.sovereignloop.enabled=false",
+        ),
+    ],
+)
+def test_no_loop_renders_without_service_mode_and_ollama_or_when_declined(
+    args: tuple[str, ...],
+) -> None:
+    assert not [name for name in _deployments(*args) if "loop-" in name or "loop-seat" in name]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "value",
+    ["loopServices.paidloop.enabled=auto", "loopServices.sovereignloop.enabled=sometimes"],
+)
+def test_an_enabled_value_that_means_nothing_fails_the_render(value: str) -> None:
+    result = _render("--set", value)
+
+    assert result.returncode != 0
+    assert "loopServices." in result.stderr
