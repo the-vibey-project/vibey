@@ -158,6 +158,7 @@ class WholeReview(WholeReviewInterface):
         sources: Sequence[str] = (),
         sources_cut: Sequence[str] = (),
         sources_dropped: Sequence[str] = (),
+        route: str = "",
     ) -> dict[str, Any]:
         from vibey.infrastructure.gh.services.local_review import LocalReview
 
@@ -182,10 +183,11 @@ class WholeReview(WholeReviewInterface):
         # alone, so only a document cut or left out makes it so.
         notice += LocalReview.source_context().evidence(sources, sources_cut, sources_dropped)
         partial = bool(cut or dropped)
+        via = f" — {route}" if route else ""
         if partial:
             notice += LocalReview.WHOLE_REVIEW_PARTIAL
         verdict["summary"] = (
-            f"[SOVEREIGN LANE — {model} — whole review] {verdict.get('summary', '').strip()} "
+            f"[SOVEREIGN LANE — {model} — whole review{via}] {verdict.get('summary', '').strip()} "
             f"{notice}"
         ).strip()
         # Judged against less than the repository declared, the documentation half is not
