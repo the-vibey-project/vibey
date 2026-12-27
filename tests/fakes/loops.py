@@ -7,10 +7,13 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
+from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
+from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -390,3 +393,107 @@ class FakeOllamaJsonTransport:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+
+class FakeResidentScheduler:
+    """ResidentSeatSchedulerInterface in memory: `next_seat` scripts the next switch."""
+
+    def __init__(
+        self,
+        *,
+        resident_seat: str = "gpt-oss-20b",
+        resident_model: str = "gpt-oss:20b",
+        next_seat: str | None = None,
+    ) -> None:
+        self._resident_seat = resident_seat
+        self._resident_model = resident_model
+        self.next_seat = next_seat
+        self.started = False
+        self.finished: list[str] = []
+        self.ticks = 0
+        self._stopping = asyncio.Event()
+
+    @property
+    def resident_seat(self) -> str:
+        return self._resident_seat
+
+    @property
+    def resident_model(self) -> str:
+        return self._resident_model
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def on_run_finished(self, seat: str) -> None:
+        self.finished.append(seat)
+        await self.tick()
+
+    async def tick(self) -> str | None:
+        self.ticks += 1
+        target, self.next_seat = self.next_seat, None
+        if target is not None:
+            self._resident_seat = target
+        return target
+
+    async def run_forever(self) -> None:
+        await self._stopping.wait()
+
+    async def stop(self) -> None:
+        self._stopping.set()
+
+
+class FakeMeasuredResidencyBounds:
+    """MeasuredResidencyBoundsInterface in memory: `tuned` overrides the defaults."""
+
+    def __init__(self, *, tuned: ResidencyBounds | None = None) -> None:
+        self.tuned = tuned
+        self.asked: list[str] = []
+
+    async def bounds(self, model: str, defaults: ResidencyBounds) -> ResidencyBounds:
+        self.asked.append(model)
+        return self.tuned or defaults
+
+
+class FakeLoopRouter:
+    """LoopRouterInterface in memory: routes every request to the scripted engine and
+    seat, or answers UNROUTABLE when none is scripted."""
+
+    def __init__(
+        self,
+        *,
+        engine_id: str | None = None,
+        seat: str | None = None,
+        model: str | None = None,
+        reason: str = "",
+    ) -> None:
+        self.engine_id = engine_id
+        self.seat = seat
+        self.model = model
+        self.reason = reason
+        self.requests: list[RouteRequest] = []
+        self.started = False
+        self.stopped = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.stopped = True
+
+    async def route(self, request: RouteRequest) -> RunRouted:
+        self.requests.append(request)
+        routed = self.engine_id is not None and self.seat is not None
+        return RunRouted(
+            route_id=request.route_id,
+            loop_id=request.loop_id,
+            status=RouteStatus.ROUTED if routed else RouteStatus.UNROUTABLE,
+            engine_id=self.engine_id if routed else None,
+            seat=self.seat if routed else None,
+            model=self.model if routed else None,
+            switched=False,
+            reason=self.reason or ("" if routed else "FakeLoopRouter has no scripted route"),
+            routed_at=request.requested_at,
+            route_ms=0.0,
+            seat_depth=None,
+            seat_oldest_wait_seconds=None,
+        )
