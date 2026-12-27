@@ -804,6 +804,20 @@ ADR-0078: a `vibey.toml` that names either — in `[engines]`, `[phases.*].engin
 Name another paid adapter to add it. A weight for both `paidloop` and `claudeloop`
 is refused. `sovereignloop` is not accepted this way.
 
+### `invocation`: local processes or loop services { #engine-invocation }
+
+`[engines] invocation` (`VIBEY_ENGINE_INVOCATION`) is `subprocess`, the default, or `service`,
+which reaches the same engine pool through the two [loop services](cli.md#vibey-loop-service)
+over the message bus (`VIBEY_BUS_AMQP_URL`). Rotation, [failover](#failover), [hybrid
+dispatch](#engine-dispatch), login rechecks and the `EngineSelected` record work the same in
+both. Service mode is not yet the default, because a run request carries no environment:
+
+- a project that declares `isolation.level` other than `worktree`, or `engine_environment`, is
+  refused when the worker is composed;
+- a BUILD session gets no web access (`VIBEY_WEB_STATE=none:not-given`);
+- `[test_harness] route_engines` is read by the **loop service**, from its own `vibey.toml` and
+  environment. Set it there; the worker's value does not reach a run sent over the bus.
+
 ### `[engines.slots]` { #enginesslots }
 
 Copied by `vibey new` with the other dispatch keys, and read by the worker under `hybrid`.

@@ -15,6 +15,7 @@ from tests.fakes.app import InMemoryResourcesFactory
 from vibey.application.engine.services.selecting_loop_provider import SelectingLoopProvider
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.engine.services.service_mode_composition import ServiceModeComposition
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
@@ -122,7 +123,19 @@ async def test_service_mode_composes_the_loop_backed_worker_over_one_client(
         )
         assert isinstance(provider, SelectingLoopProvider)
         assert provider.pool == frozenset(POOL)
+        composed = ServiceModeComposition.provider
+        seen: list[dict[str, Any]] = []
+
+        def spy(self: ServiceModeComposition, *args: Any, **kwargs: Any) -> Any:
+            seen.append(kwargs)
+            return composed(self, *args, **kwargs)
+
+        monkeypatch.setattr(ServiceModeComposition, "provider", spy)
         assert await worker(resources, tmp_path, {}) is not None
+        [given_to_the_provider] = seen
+        # The service-mode worker honours what the in-process one does (ADR-0070, ADR-0079).
+        for feature in ("dispatch", "failover", "failover_prober"):
+            assert given_to_the_provider[feature] is not None, feature
         assert resources.loop_client is client
     [(settings, _)] = brokers.built
     assert settings.url == URL

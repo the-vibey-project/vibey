@@ -10,6 +10,18 @@ from vibey.application.engine.services.interfaces.clock_interface import ClockIn
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.engine_dispatch_service_interface import (
+    EngineDispatchServiceInterface,
+)
+from vibey.application.engine.services.interfaces.engine_failover_guard_interface import (
+    EngineFailoverGuardInterface,
+)
+from vibey.application.engine.services.interfaces.engine_failover_prober_interface import (
+    EngineFailoverProberInterface,
+)
+from vibey.application.engine.services.interfaces.telemetry_metrics_interface import (
+    TelemetryMetricsInterface,
+)
 from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.selecting_loop_provider import SelectingLoopProvider
 from vibey.bootstrap.engine.models.app_resources import AppResources
@@ -118,6 +130,10 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
         owner: str,
         allow_list: frozenset[EngineId] | None,
         local_engines: tuple[EngineId, ...],
+        metrics: TelemetryMetricsInterface | None = None,
+        dispatch: EngineDispatchServiceInterface | None = None,
+        failover: EngineFailoverGuardInterface | None = None,
+        failover_prober: EngineFailoverProberInterface | None = None,
     ) -> SelectingLoopProvider:
         descriptors = ClaudeloopLocalDescriptors.by_engine_id()
         ledger = PostgresReviewLedger(resources.ledger, phase=Phase.BUILD)
@@ -147,4 +163,8 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
                 )
             ),
             local_engines=local_engines,
+            metrics=metrics,
+            dispatch=dispatch,
+            failover=failover,
+            failover_prober=failover_prober,
         )

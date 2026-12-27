@@ -10,8 +10,20 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.engine_adapter_interface import (
         EngineAdapterInterface,
     )
+    from vibey.application.engine.services.interfaces.engine_dispatch_service_interface import (
+        EngineDispatchServiceInterface,
+    )
+    from vibey.application.engine.services.interfaces.engine_failover_guard_interface import (
+        EngineFailoverGuardInterface,
+    )
+    from vibey.application.engine.services.interfaces.engine_failover_prober_interface import (
+        EngineFailoverProberInterface,
+    )
     from vibey.application.engine.services.interfaces.selecting_loop_provider_interface import (
         SelectingLoopProviderInterface,
+    )
+    from vibey.application.engine.services.interfaces.telemetry_metrics_interface import (
+        TelemetryMetricsInterface,
     )
     from vibey.bootstrap.engine.models.app_resources import AppResources
     from vibey.domain.engine.models.engine_id import EngineId
@@ -53,6 +65,10 @@ class ServiceModeCompositionInterface(Protocol):
         owner: str,
         allow_list: frozenset[EngineId] | None,
         local_engines: tuple[EngineId, ...],
+        metrics: TelemetryMetricsInterface | None = None,
+        dispatch: EngineDispatchServiceInterface | None = None,
+        failover: EngineFailoverGuardInterface | None = None,
+        failover_prober: EngineFailoverProberInterface | None = None,
     ) -> SelectingLoopProviderInterface:
         """The provider that asks each loop which engine takes a job."""
         ...

@@ -3,8 +3,7 @@
 from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import replace
-from datetime import datetime, timedelta
-from uuid import UUID
+from datetime import timedelta
 
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.weighted_candidates import WeightedCandidates
@@ -13,6 +12,7 @@ from vibey.application.engine.models.selection_inputs import SelectionInputs
 from vibey.application.engine.services.bounded_preflight import BoundedPreflight
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selection import EngineSelection
+from vibey.application.engine.services.engine_selection_recorder import EngineSelectionRecorder
 from vibey.application.engine.services.engine_selector import EngineSelector
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
@@ -42,6 +42,7 @@ from vibey.application.engine.services.interfaces.selecting_engine_provider_inte
 from vibey.application.engine.services.interfaces.telemetry_metrics_interface import (
     TelemetryMetricsInterface,
 )
+from vibey.application.engine.services.login_refresher import LoginRefresher
 from vibey.domain.engine.models.dispatch_mode import DispatchMode
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.engine_tier import EngineTier
@@ -89,7 +90,6 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         self._health = health
         self._adapters = adapters
         self._jobs = jobs
-        self._ledger = ledger
         self._clock = clock
         self._owner = owner
         self._backoff = backoff
@@ -98,14 +98,17 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         # Local engines have no cron that records their health, so each selection
         # refreshes theirs first -- only for those this worker can dispatch to.
         self._local_engines = tuple(engine for engine in local_engines if engine in self._pool)
-        # A paid engine's login is otherwise checked only at worker startup, and the
-        # selector stops trusting it after AUTH_TTL -- so a worker up for a day stopped
-        # selecting every paid engine and deferred engine work every five minutes,
-        # forever, saying nothing. Selection rechecks a login past half its life, and an
-        # engine whose check keeps failing is asked at most once per interval.
-        self._auth_refresh_after = auth_refresh_after
-        self._auth_recheck_every = auth_recheck_every
-        self._auth_checked_at: dict[tuple[UUID, EngineId], datetime] = {}
+        self._logins = LoginRefresher(
+            health=health,
+            adapters=adapters,
+            pool=self._pool,
+            local_engines=self._local_engines,
+            clock=clock,
+            refresh_after=auth_refresh_after,
+            recheck_every=auth_recheck_every,
+            preflight_timeout=preflight_timeout,
+        )
+        self._recorder = EngineSelectionRecorder(ledger=ledger, pool=self._pool)
         if (decisions is None) != (loop_selector is None):
             raise ValueError("decisions and loop_selector are given together or not at all")
         # Sub-doctrine 8.a: a paid choice that passed over a sovereign engine is declared,
@@ -147,12 +150,12 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
                 preflight,
                 conformance_ok=preflight.installed and preflight.auth_ok,
             )
-        await self._refresh_ageing_logins(job.project_id)
+        await self._logins.refresh(job.project_id)
         try:
             engine_id, selection, weighted = await self._select(job, inputs)
         except NoEligibleEngine as exc:
-            await self._record_selection(
-                job, inputs, None, None, outcome="no_eligible_engine", detail=str(exc)
+            await self._recorder.record(
+                job, inputs, None, (), outcome="no_eligible_engine", detail=str(exc)
             )
             raise CapacityDeferred(self._clock.now() + self._backoff, str(exc)) from exc
         adapter = self._adapters.get(engine_id)
@@ -161,13 +164,23 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             # (e.g. an --engines allow-list narrower than the health table
             # should prevent this; defend anyway).
             detail = f"selected engine {engine_id.value} has no configured adapter"
-            await self._record_selection(
-                job, inputs, engine_id, selection, outcome="no_adapter", detail=detail
+            await self._recorder.record(
+                job,
+                inputs,
+                engine_id,
+                () if selection is None else selection.candidates,
+                outcome="no_adapter",
+                detail=detail,
             )
             raise CapacityDeferred(self._clock.now() + self._backoff, detail)
         await self._health.record_selection(job.project_id, engine_id)
-        await self._record_selection(
-            job, inputs, engine_id, selection, outcome="selected", detail=None
+        await self._recorder.record(
+            job,
+            inputs,
+            engine_id,
+            () if selection is None else selection.candidates,
+            outcome="selected",
+            detail=None,
         )
         if self._metrics is not None:
             with suppress(Exception):
@@ -214,58 +227,6 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             job.id,
             EventKind.PAID_FALLBACK_DECLARED,
             declaration.to_payload(),
-        )
-
-    async def _record_selection(
-        self,
-        job: JobRecord,
-        inputs: SelectionInputs,
-        winner: EngineId | None,
-        selection: Selection | None,
-        *,
-        outcome: str,
-        detail: str | None,
-    ) -> None:
-        """Ledger the decision as ``EngineSelected`` (7.c).
-
-        ``candidates`` are the round SWRR ran over -- the preferred tier, or on the hybrid
-        path the dispatcher's planned set -- with ``current`` as it stood after the round. A
-        job held for a local slot, or one that lost the race for the day's last overflow,
-        selected nothing and records nothing here. A replay after a crash writes a second
-        event for the same job and ``attempt``. No capacity field ever enters the payload.
-        """
-        requirement = inputs.requirement
-        await self._ledger.append_event(
-            job.project_id,
-            job.cycle,
-            job.id,
-            EventKind.ENGINE_SELECTED,
-            {
-                "outcome": outcome,
-                "winner": None if winner is None else winner.value,
-                "attempt": job.attempts,
-                "effort": requirement.effort.name,
-                "excluded": sorted(e.value for e in requirement.excluded),
-                "affinity": None if inputs.affinity is None else inputs.affinity.value,
-                "independence_waived": inputs.independence_waived,
-                "pool": sorted(e.value for e in self._pool),
-                "candidates": [
-                    {
-                        "engine_id": c.engine_id.value,
-                        "tier": c.tier.value,
-                        "base_weight": c.base_weight,
-                        "health_factor": c.health_factor,
-                        "fidelity_factor": c.fidelity_factor,
-                        "cost_factor": c.cost_factor,
-                        "affinity_factor": c.affinity_factor,
-                        "effective_weight": c.effective_weight,
-                        "current": c.current,
-                        "order": c.order,
-                    }
-                    for c in (() if selection is None else selection.candidates)
-                ],
-                "detail": detail,
-            },
         )
 
     async def _select(
@@ -360,26 +321,3 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
                 f"today's paid overflow cap of {policy.paid_daily_cap} was reached first",
             )
         return chosen.engine_id, chosen.selection
-
-    async def _refresh_ageing_logins(self, project_id: UUID) -> None:
-        now = self._clock.now()
-        for record in await self._health.list_for_project(project_id):
-            engine_id = record.engine_id
-            if (
-                not isinstance(engine_id, EngineId)
-                or engine_id not in self._pool
-                or engine_id in self._local_engines
-            ):
-                continue
-            if record.auth_ok_at is not None and now - record.auth_ok_at < self._auth_refresh_after:
-                continue
-            checked = self._auth_checked_at.get((project_id, engine_id))
-            if checked is not None and now - checked < self._auth_recheck_every:
-                continue
-            self._auth_checked_at[(project_id, engine_id)] = now
-            # record_preflight, not update_from_preflight: a login check refreshes the
-            # login and never grants or revokes conformance, which is doctor's.
-            preflight = await BoundedPreflight.bounded_preflight(
-                self._adapters[engine_id], timeout=self._preflight_timeout
-            )
-            await self._health.record_preflight(project_id, engine_id, preflight)
