@@ -17,6 +17,10 @@ from typing import TYPE_CHECKING, ClassVar, TextIO
 
 import pytest
 
+from vibey.cli.engine.services.harness_prerequisites import HarnessPrerequisites
+from vibey.cli.engine.services.interfaces.harness_prerequisites_interface import (
+    HarnessPrerequisitesInterface,
+)
 from vibey.cli.engine.services.interfaces.pytest_harness_route_interface import (
     PytestHarnessRouteInterface,
 )
@@ -69,6 +73,7 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
             [Mapping[str, str], pytest.Config], HarnessCompositionInterface
         ]
         | None = None,
+        prerequisites: HarnessPrerequisitesInterface | None = None,
     ) -> None:
         self._environ = os.environ if environ is None else environ
         self._settings_loader = settings_loader or (
@@ -78,6 +83,7 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
         self._stderr = stderr
         self._stdout = stdout
         self._composition_factory = composition_factory or self.compose
+        self._prerequisites = prerequisites or HarnessPrerequisites()
         self._hold: object | None = None
 
     def mode(self, config: pytest.Config) -> TestRouteMode:
@@ -115,12 +121,20 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
         loaded = ConfigLoader.load_config_from_path(path, environ)
         return HarnessComposition.from_sources(loaded, environ, config_path=path)
 
-    def _queued(self, config: pytest.Config) -> int:
+    def _direct(self, reason: str) -> None:
+        self._say(f"{reason}; running directly (not serialised, not recorded)")
+        self._environ[self.MARKER] = f"direct-{os.getpid()}"
+
+    def _queued(self, config: pytest.Config) -> int | None:
         from vibey.cli.engine.services.harness_run_report import HarnessRunReport
 
         report = HarnessRunReport()
         try:
             composition = self._composition_factory(self._environ, config)
+            reason = self._prerequisites.check(composition.settings)
+            if reason is not None:
+                self._direct(reason)
+                return None
             result, announcement = asyncio.run(self._request(composition, config))
             stream = self._stdout if self._stdout is not None else sys.stdout
             stream.write(report.render(result, announcement=announcement) + "\n")
@@ -152,6 +166,10 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
             settings = self._settings_loader(self._environ)
         except ValueError as exc:
             raise pytest.UsageError(str(exc)) from exc
+        reason = self._prerequisites.check(settings)
+        if reason is not None:
+            self._direct(reason)
+            return None
         lock = self._lock_factory(settings.lock_path)
         try:
             hold = asyncio.run(
@@ -166,11 +184,7 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
             )
         except OSError as exc:
             # A missing prerequisite is not a broken harness (amendment A6).
-            self._say(
-                f"no writable state_dir {settings.state_dir} ({exc.strerror or exc}); "
-                "running directly (not serialised, not recorded)"
-            )
-            self._environ[self.MARKER] = f"direct-{os.getpid()}"
+            self._direct(f"no writable state_dir {settings.state_dir} ({exc.strerror or exc})")
             return None
         if hold is None:
             found = lock.holder()

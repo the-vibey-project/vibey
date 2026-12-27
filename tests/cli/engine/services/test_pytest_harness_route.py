@@ -16,11 +16,16 @@ from types import SimpleNamespace
 import pytest
 
 from tests.fakes.harness_composition import InMemoryHarnessComposition
+from tests.fakes.process import FakeExecutableLocator
 from vibey.cli.engine.services import pytest_harness_route as pr
 from vibey.cli.engine.services import pytest_harness_route_plugin as plugin_module
+from vibey.cli.engine.services.harness_prerequisites import HarnessPrerequisites
 from vibey.cli.engine.services.interfaces import (
     pytest_harness_route_interface,
     pytest_harness_route_plugin_interface,
+)
+from vibey.cli.engine.services.interfaces.harness_prerequisites_interface import (
+    HarnessPrerequisitesInterface,
 )
 from vibey.infrastructure.engine.services import machine_lock
 from vibey.infrastructure.engine.services import test_harness_settings as settings_module
@@ -97,6 +102,11 @@ def test_a_bad_harness_variable_is_a_usage_error(tmp_path: Path) -> None:
         rig.route.pytest_cmdline_main(_config(tmp_path))  # type: ignore[arg-type]
 
 
+class _Met:
+    def check(self, settings: object) -> str | None:
+        return None
+
+
 def _queued(
     tmp_path: Path, composition: InMemoryHarnessComposition, **environ: str
 ) -> tuple[pr.PytestHarnessRoute, io.StringIO, io.StringIO]:
@@ -106,6 +116,7 @@ def _queued(
         stderr=err,
         stdout=out,
         composition_factory=lambda env, config: composition,
+        prerequisites=_Met(),
     )
     return route, out, err
 
@@ -213,6 +224,66 @@ def test_end_to_end_queue_runs_once_then_reuses(tmp_path: Path) -> None:
     assert marker.read_text() == "x\n"
 
 
+class _Unopenable:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    async def acquire(self, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+
+def test_a_lock_that_cannot_be_opened_runs_directly(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    route = pr.PytestHarnessRoute(
+        rig.environ,
+        settings_loader=rig.settings,
+        lock_factory=_Unopenable,  # type: ignore[arg-type]
+        stderr=rig.stderr,
+    )
+
+    assert route.pytest_cmdline_main(_config(tmp_path)) is None  # type: ignore[arg-type]
+    assert "(Permission denied); running directly" in rig.stderr.getvalue()
+
+
+@pytest.mark.parametrize("ini", ["locked", "queue"])
+def test_a_missing_command_executable_runs_directly_and_says_so(tmp_path: Path, ini: str) -> None:
+    rig = Rig(tmp_path)
+    composition = InMemoryHarnessComposition(settings=rig.settings({}))
+    route = pr.PytestHarnessRoute(
+        rig.environ,
+        settings_loader=rig.settings,
+        stderr=rig.stderr,
+        composition_factory=lambda env, config: composition,
+        prerequisites=HarnessPrerequisites(locator=FakeExecutableLocator({})),
+    )
+
+    assert route.pytest_cmdline_main(_config(tmp_path, ini=ini)) is None  # type: ignore[arg-type]
+    assert rig.environ["VIBEY_HARNESS_RUN"] == f"direct-{os.getpid()}"
+    name = rig.settings({}).command[0]
+    assert f"executable {name!r} is not on PATH; running directly" in rig.stderr.getvalue()
+
+
+def test_prerequisites_report_the_first_missing_one(tmp_path: Path) -> None:
+    sealed = tmp_path / "file"
+    sealed.write_text("")
+    rig = Rig(tmp_path, VIBEY_HARNESS_STATE_DIR=str(sealed / "state"))
+    check = HarnessPrerequisites(locator=FakeExecutableLocator({})).check
+    reason = check(rig.settings(rig.environ))
+    assert reason is not None and reason.startswith(f"no writable state_dir {sealed / 'state'} (")
+    present = Rig(tmp_path).settings({})
+    found = HarnessPrerequisites(locator=FakeExecutableLocator({present.command[0]: "/x"}))
+    assert found.check(present) is None
+    assert isinstance(found, HarnessPrerequisitesInterface)
+
+
+def test_end_to_end_direct_run_with_nothing_running(tmp_path: Path) -> None:
+    sealed = tmp_path / "file"
+    sealed.write_text("")
+    done = _child(tmp_path, VIBEY_HARNESS_STATE_DIR=str(sealed / "state"), expect="direct-")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "running directly (not serialised, not recorded)" in done.stderr
+
+
 async def _free(path: Path) -> bool:
     hold = await machine_lock.MachineLock(path, poll_seconds=0.01).acquire(
         timeout_seconds=0.05, holder={}
@@ -296,13 +367,15 @@ def test_the_plugin_declares_the_ini_key_and_delegates(tmp_path: Path) -> None:
     importlib.reload(pytest_harness_route_plugin_interface)
 
 
-def _child(tmp_path: Path, **extra: str) -> subprocess.CompletedProcess[str]:
+def _child(
+    tmp_path: Path, *, expect: str = "locked-", **extra: str
+) -> subprocess.CompletedProcess[str]:
     project = tmp_path / "project"
     project.mkdir(exist_ok=True)
     (project / "pytest.ini").write_text("[pytest]\nvibey_harness_route = locked\n")
     (project / "test_x.py").write_text(
         "import os\n\ndef test_marked():\n"
-        "    assert os.environ['VIBEY_HARNESS_RUN'].startswith('locked-')\n"
+        f"    assert os.environ['VIBEY_HARNESS_RUN'].startswith({expect!r})\n"
     )
     env = {
         k: v
