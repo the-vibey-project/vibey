@@ -11,4 +11,9 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class DumpSourceInterface(Protocol):
+    @property
+    def corpus(self) -> str:
+        """The one corpus this source announces dumps of."""
+        ...
+
     async def latest(self) -> DumpRelease: ...
