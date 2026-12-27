@@ -80,6 +80,7 @@ from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
     FakeLocalRun,
     FakeLocalRunExecutor,
+    FakeMeasuredResidencyBounds,
     FakeModelRuntime,
     FakeOllamaJsonTransport,
     FakeResidentScheduler,
@@ -567,6 +568,9 @@ from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interfa
 from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
     MachineLockInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.measured_residency_bounds_interface import (
+    MeasuredResidencyBoundsInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.model_runtime_interface import (
     ModelRuntimeInterface,
 )
@@ -805,6 +809,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=MeasuredResidencyBoundsInterface, build=FakeMeasuredResidencyBounds),
     FakeRegistration(
         port=SeatBacklogInterface,
         build=SeatBacklog,
@@ -1425,6 +1430,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    MeasuredResidencyBoundsInterface,
     SeatBacklogInterface,
     ResidentSeatSchedulerInterface,
     ModelRuntimeInterface,

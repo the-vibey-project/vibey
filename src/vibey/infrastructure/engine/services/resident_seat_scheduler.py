@@ -19,6 +19,7 @@ from vibey.application.engine.services.interfaces.logger_interface import Logger
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
 from vibey.domain.engine.models.measurement_subject import MeasurementSubject
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
 from vibey.domain.engine.models.seat_load import SeatLoad
 from vibey.domain.engine.services.interfaces.loop_config_interface import LoopConfigInterface
 from vibey.domain.engine.services.interfaces.residency_schedule_interface import (
@@ -32,6 +33,9 @@ from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface im
 )
 from vibey.infrastructure.engine.repositories.interfaces.loop_measurement_log_interface import (
     LoopMeasurementLogInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.measured_residency_bounds_interface import (
+    MeasuredResidencyBoundsInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.model_runtime_interface import (
     ModelRuntimeInterface,
@@ -66,6 +70,7 @@ class ResidentSeatScheduler(ResidentSeatSchedulerInterface):
         clock: ClockInterface,
         measurements: LoopMeasurementLogInterface,
         logger: LoggerInterface | None = None,
+        tuner: MeasuredResidencyBoundsInterface | None = None,
     ) -> None:
         if default_seat not in hosts:
             raise ValueError(f"the default seat {default_seat} has no seat host")
@@ -86,6 +91,7 @@ class ResidentSeatScheduler(ResidentSeatSchedulerInterface):
         self._log: LoggerInterface = (
             logger if logger is not None else structlog.get_logger(__name__)
         )
+        self._tuner = tuner
         self._resident = default_seat
         self._runs_since_switch = 0
         self._stopping = asyncio.Event()
@@ -131,13 +137,19 @@ class ResidentSeatScheduler(ResidentSeatSchedulerInterface):
             self._backlog.trim(seat, depth)
             wait = self._backlog.oldest_wait_seconds(seat, now)
             loads.append(SeatLoad(seat=seat, depth=depth, oldest_wait_seconds=wait))
+        bounds = ResidencyBounds(
+            max_wait_seconds=float(self._config.residency_max_wait_seconds),
+            min_hold_runs=self._config.residency_min_hold_runs,
+        )
+        if self._tuner is not None:
+            bounds = await self._tuner.bounds(self.resident_model, bounds)
         target = self._schedule.next_seat(
             resident=self._resident,
             resident_busy=self._hosts[self._resident].busy,
             runs_since_switch=self._runs_since_switch,
             loads=loads,
-            max_wait_seconds=float(self._config.residency_max_wait_seconds),
-            min_hold_runs=self._config.residency_min_hold_runs,
+            max_wait_seconds=bounds.max_wait_seconds,
+            min_hold_runs=bounds.min_hold_runs,
         )
         if target is not None:
             await self._switch(target)

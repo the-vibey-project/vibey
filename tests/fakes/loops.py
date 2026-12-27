@@ -11,6 +11,7 @@ from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
 from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -437,3 +438,15 @@ class FakeResidentScheduler:
 
     async def stop(self) -> None:
         self._stopping.set()
+
+
+class FakeMeasuredResidencyBounds:
+    """MeasuredResidencyBoundsInterface in memory: `tuned` overrides the defaults."""
+
+    def __init__(self, *, tuned: ResidencyBounds | None = None) -> None:
+        self.tuned = tuned
+        self.asked: list[str] = []
+
+    async def bounds(self, model: str, defaults: ResidencyBounds) -> ResidencyBounds:
+        self.asked.append(model)
+        return self.tuned or defaults

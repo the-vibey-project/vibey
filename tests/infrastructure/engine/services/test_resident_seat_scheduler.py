@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 from tests.fakes.loops import (
+    FakeMeasuredResidencyBounds,
     FakeModelRuntime,
     FakeResidentScheduler,
     FakeSeatHost,
@@ -16,6 +17,7 @@ from tests.fakes.loops import (
 )
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.measurement_subject import MeasurementSubject
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
 from vibey.domain.engine.services.loop_config import LoopConfig
 from vibey.domain.engine.services.residency_schedule import ResidencySchedule
 from vibey.domain.engine.services.run_queue_names import RunQueueNames
@@ -57,6 +59,7 @@ class _Rig:
         runtime: FakeModelRuntime | None = None,
         config: LoopConfig | None = None,
         first: FakeSeatHost | None = None,
+        tuner: FakeMeasuredResidencyBounds | None = None,
     ) -> None:
         self.hosts = {
             A: first or FakeSeatHost(seat=A, model=MODELS[A]),
@@ -80,6 +83,7 @@ class _Rig:
             config=config or LoopConfig(),
             clock=_Clock(),
             measurements=self.measurements,
+            tuner=tuner,
         )
 
     async def start(self) -> "_Rig":
@@ -259,3 +263,21 @@ async def test_classes_and_fakes_satisfy_their_interfaces() -> None:
     task = asyncio.create_task(fake.run_forever())
     await fake.stop()
     await asyncio.wait_for(task, 2)
+
+
+async def test_measured_bounds_replace_the_configured_ones_at_a_switch() -> None:
+    tuner = FakeMeasuredResidencyBounds(
+        tuned=ResidencyBounds(max_wait_seconds=600.0, min_hold_runs=3)
+    )
+    rig = await _Rig(tuner=tuner).start()
+    await rig.work(A)
+    await rig.work(B)
+    rig.backlog.forwarded(B, uuid4(), NOW - timedelta(seconds=601))
+
+    await rig.scheduler.on_run_finished(A)
+    await rig.scheduler.on_run_finished(A)
+    assert rig.scheduler.resident_seat == A
+    await rig.scheduler.on_run_finished(A)
+
+    assert rig.scheduler.resident_seat == B
+    assert tuner.asked == [MODELS[A]] * 3
