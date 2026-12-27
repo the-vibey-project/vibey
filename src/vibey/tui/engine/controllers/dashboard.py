@@ -23,6 +23,7 @@ from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import StoredJobState
 from vibey.domain.engine.services.phase_support import StoredPhase
+from vibey.domain.engine.services.queue_record_policy import QueueRecordPolicy
 from vibey.domain.engine.services.status_claim import StatusClaim
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -193,8 +194,10 @@ class Dashboard(DashboardInterface):
 
         for ev in events:
             tail.append(ev)
-            current_phase = ev.phase
-            current_cycle = ev.cycle
+            # A queue record carries its job's phase and cycle, not the project's.
+            if not QueueRecordPolicy().describes_a_job(ev.kind):
+                current_phase = ev.phase
+                current_cycle = ev.cycle
 
             if ev.kind == EventKind.VISUAL_DESIGN_OPTED_IN:
                 visual_decision = "OPTED_IN"

@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 import hashlib
-import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Any
 from uuid import UUID
-
-import asyncpg
 
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
@@ -34,12 +32,30 @@ from vibey.domain.engine.services.dead_letter import DeadLetter
 from vibey.domain.engine.services.interfaces.queue_reap_policy_interface import (
     QueueReapPolicyInterface,
 )
+from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.domain.engine.services.queue_reap import QueueReap
 from vibey.domain.engine.services.reap_verdict import ReapVerdict
+from vibey.infrastructure.engine.repositories.dispatch_outbox_writer import DispatchOutboxWriter
+from vibey.infrastructure.engine.repositories.dispatch_statements import DispatchStatements
+from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
+    DispatchOutboxWriterInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder_interface import (
+    JobEventDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
+from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer import (
+    LedgeredDispatchOutboxWriter,
+)
+from vibey.infrastructure.engine.repositories.queue_reap_statements import QueueReapStatements
 from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -48,8 +64,6 @@ from vibey.infrastructure.engine.services.interfaces.reap_event_draft_builder_in
     ReapEventDraftBuilderInterface,
 )
 
-type _Connection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
-
 
 class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
     """Reaps the job queue's leases, measures its ready work and parks dead letters,
@@ -57,41 +71,45 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         thresholds: ReapThresholds = QueueReapStoreSupport.DEFAULT_THRESHOLDS,
         policy: QueueReapPolicyInterface = QueueReap.queue_reap_policy(),
         drafts: ReapEventDraftBuilderInterface | None = None,
+        job_drafts: JobEventDraftBuilderInterface | None = None,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         exhausted_gate: DeliveryExhaustedGateInterface = QueueReaper.delivery_exhausted_gate(),
         dead_letter_gate: BusDeadLetterGateInterface = BusDeadLetterHandler.bus_dead_letter_gate(),
+        writer: DispatchOutboxWriterInterface | None = None,
     ) -> None:
         if drafts is None:
             drafts = QueueReapStoreSupport.reap_event_drafts()
-        self._pool = pool
+        self._orm = orm
+        self._statements = QueueReapStatements()
+        self._dispatches = DispatchStatements()
+        self._writer = (
+            LedgeredDispatchOutboxWriter(DispatchOutboxWriter()) if writer is None else writer
+        )
         self._thresholds = thresholds
         self._policy = policy
         self._drafts = drafts
+        self._job_drafts = job_drafts if job_drafts is not None else JobEventDraftBuilder()
         self._appender = appender
         self._exhausted_gate = exhausted_gate
         self._dead_letter_gate = dead_letter_gate
 
     async def preview_leases(self) -> tuple[ReapVerdict, ...]:
-        async with self._pool.acquire() as conn:
-            now = await conn.fetchval("SELECT now()")
-            rows = await conn.fetch(
-                QueueReapStoreSupport._EXPIRED, list(QueueReapStoreSupport.KNOWN_PHASES)
-            )
+        statement = self._statements.expired(QueueReapStoreSupport.KNOWN_PHASES)
+        async with self._orm.connect() as conn:
+            now = await conn.scalar(self._statements.now())
+            rows = (await conn.execute(statement)).mappings().all()
+        assert now is not None  # nosec B101 -- SELECT now() always returns one value
         return tuple(verdict for row in rows if (verdict := self._judge(row, now)) is not None)
 
     async def reap_leases(self) -> tuple[ReapVerdict, ...]:
-        async with self._pool.acquire() as conn:
-            expired = [
-                row["id"]
-                for row in await conn.fetch(
-                    QueueReapStoreSupport._EXPIRED, list(QueueReapStoreSupport.KNOWN_PHASES)
-                )
-            ]
+        statement = self._statements.expired(QueueReapStoreSupport.KNOWN_PHASES)
+        async with self._orm.connect() as conn:
+            expired = [row["id"] for row in (await conn.execute(statement)).mappings().all()]
         reaped: list[ReapVerdict] = []
         failures: list[str] = []
         for job_id in expired:
@@ -108,18 +126,21 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         return tuple(reaped)
 
     async def _reap_one(self, job_id: UUID) -> ReapVerdict | None:
-        async with self._pool.acquire() as conn, conn.transaction():
-            row = await conn.fetchrow(QueueReapStoreSupport._EXPIRED_ONE, job_id)
+        async with self._orm.transaction() as conn:
+            locked = self._statements.expired_one(job_id)
+            row = (await conn.execute(locked)).mappings().first()
             if row is None:
                 return None
-            now = await conn.fetchval("SELECT now()")
+            now = await conn.scalar(self._statements.now())
+            assert now is not None  # nosec B101 -- SELECT now() always returns one value
             verdict = self._judge(row, now)
             if verdict is None:
                 return None
             if verdict.action is ReapAction.REQUEUE:
-                await conn.execute(QueueReapStoreSupport._REQUEUE, row["id"])
+                written = await self._requeue(conn, row["id"])
             else:
-                await conn.execute(QueueReapStoreSupport._PARK_LEASED, row["id"])
+                parked = await conn.execute(self._statements.park_leased(row["id"]))
+                written = parked.mappings().one()
                 request = self._exhausted_gate.request(kind=row["kind"], verdict=verdict)
                 await self._raise_gate(conn, row["project_id"], row["id"], request)
             await self._appender.append(
@@ -133,9 +154,43 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
                     at=now,
                 ),
             )
+            # Who held the lease and when it ran out, read before the update cleared them.
+            await self._appender.append(
+                conn,
+                self._job_drafts.lease_expired(
+                    JobRepositorySupport.strict_job_rows().to_record(dict(written)),
+                    expired_owner=row["lease_owner"],
+                    expired_at=row["lease_expires_at"],
+                ),
+            )
+            if verdict.action is ReapAction.REQUEUE:
+                await self._redispatch(conn, written)
             return verdict
 
-    def _judge(self, row: asyncpg.Record, now: datetime) -> ReapVerdict | None:
+    async def _requeue(self, conn: Any, job_id: UUID) -> Mapping[Any, Any]:
+        """Re-ready the row. Returns the row as written."""
+        statement = self._statements.requeue(job_id)
+        row: Mapping[Any, Any] | None = (await conn.execute(statement)).mappings().first()
+        assert row is not None  # nosec B101 -- locked by the caller's transaction
+        return row
+
+    async def _redispatch(self, conn: Any, row: Mapping[Any, Any]) -> None:
+        """The next dispatch of a re-readied row that was dispatched before, written after
+        the events that caused it, on the same transaction."""
+        if row["dispatch_seq"] == 0:
+            return
+        await self._writer.write(
+            conn,
+            JobDispatch(
+                job_id=row["id"],
+                project_id=row["project_id"],
+                dispatch_seq=row["dispatch_seq"],
+                kind=row["kind"],
+                not_before=row["run_after"],
+            ),
+        )
+
+    def _judge(self, row: Mapping[Any, Any], now: datetime) -> ReapVerdict | None:
         return self._policy.judge_held(
             HeldWork(
                 subject=str(row["id"]),
@@ -150,10 +205,9 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         )
 
     async def ready_depths(self) -> tuple[tuple[UUID, QueueDepth], ...]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                QueueReapStoreSupport._READY, list(QueueReapStoreSupport.KNOWN_PHASES)
-            )
+        statement = self._statements.ready(QueueReapStoreSupport.KNOWN_PHASES)
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
         return tuple(
             (
                 row["project_id"],
@@ -172,13 +226,9 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         )
 
     async def parked_count(self, queue: str) -> int:
-        async with self._pool.acquire() as conn:
-            count: int = await conn.fetchval(
-                QueueReapStoreSupport._PARKED_COUNT,
-                BusDeadLetterHandler.BUS_DEAD_LETTER_KIND,
-                queue,
-            )
-        return count
+        statement = self._statements.parked_count(BusDeadLetterHandler.BUS_DEAD_LETTER_KIND, queue)
+        async with self._orm.connect() as conn:
+            return int(await conn.scalar(statement) or 0)
 
     async def park_dead_letter(
         self, project_id: UUID, item: DeadLetter, verdict: ReapVerdict, *, origin_owned: bool
@@ -188,24 +238,23 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         async with self._project(project_id) as (conn, cycle, phase, now):
             # One dead letter is one decision, whichever project's worker read it first:
             # the park is keyed across projects, under a lock on the key (finding 9).
-            await conn.execute(QueueReapStoreSupport._LOCK_KEY, key)
-            if (
-                await conn.fetchval(
-                    QueueReapStoreSupport._PARKED_ANYWHERE,
-                    BusDeadLetterHandler.BUS_DEAD_LETTER_KIND,
-                    key,
-                )
-                is not None
-            ):
+            await conn.execute(self._statements.lock_key(key))
+            parked = self._statements.parked_anywhere(
+                BusDeadLetterHandler.BUS_DEAD_LETTER_KIND, key
+            )
+            if await conn.scalar(parked) is not None:
                 return None
-            job_id: UUID | None = await conn.fetchval(
-                QueueReapStoreSupport._PARK_DEAD_LETTER,
-                project_id,
-                cycle,
-                phase.value,
-                BusDeadLetterHandler.BUS_DEAD_LETTER_KIND,
-                key,
-                json.dumps(payload),
+            job_id: UUID | None = await conn.scalar(
+                self._statements.park_dead_letter(
+                    {
+                        "project_id": project_id,
+                        "cycle": cycle,
+                        "phase": phase.value,
+                        "kind": BusDeadLetterHandler.BUS_DEAD_LETTER_KIND,
+                        "idempotency_key": key,
+                        "payload": payload,
+                    }
+                )
             )
             if job_id is None:  # pragma: no cover - the lock above makes this unreachable
                 return None
@@ -234,14 +283,12 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
             return True
 
     async def open_sightings(self) -> tuple[tuple[UUID, ReapVerdict], ...]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(QueueReapStoreSupport._OPEN_SIGHTINGS)
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(self._statements.open_sightings())).mappings().all()
         opened: list[tuple[UUID, ReapVerdict]] = []
         for row in rows:
             try:
-                opened.append(
-                    (row["project_id"], ReapVerdict.from_payload(json.loads(row["payload"])))
-                )
+                opened.append((row["project_id"], ReapVerdict.from_payload(row["payload"])))
             except ValueError:
                 continue  # not a payload any vibey wrote as a sighting; nothing to close
         return tuple(opened)
@@ -253,20 +300,17 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
             await self._append(conn, verdict.cleared(), project_id, cycle, phase, now)
             return True
 
-    async def _latest(self, conn: _Connection, verdict: ReapVerdict) -> str | None:
+    async def _latest(self, conn: Any, verdict: ReapVerdict) -> str | None:
         """The sighting's latest record, read under a lock on its key, so two processes
         deciding at once decide one after the other."""
-        await conn.execute(
-            QueueReapStoreSupport._LOCK_KEY, "vibey.queue_reap:" + "\x1f".join(verdict.sighting)
-        )
-        latest: str | None = await conn.fetchval(
-            QueueReapStoreSupport._LATEST_SIGHTING, *verdict.sighting
-        )
+        key = "vibey.queue_reap:" + "\x1f".join(verdict.sighting)
+        await conn.execute(self._statements.lock_key(key))
+        latest: str | None = await conn.scalar(self._statements.latest_sighting(verdict.sighting))
         return latest
 
     async def _append(
         self,
-        conn: _Connection,
+        conn: Any,
         verdict: ReapVerdict,
         project_id: UUID,
         cycle: int,
@@ -291,32 +335,34 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         )
 
     @asynccontextmanager
-    async def _project(
-        self, project_id: UUID
-    ) -> AsyncIterator[tuple[_Connection, int, Phase, datetime]]:
+    async def _project(self, project_id: UUID) -> AsyncIterator[tuple[Any, int, Phase, datetime]]:
         """One transaction, and the project's current cycle and phase to file under."""
-        async with self._pool.acquire() as conn, conn.transaction():
-            row = await conn.fetchrow(QueueReapStoreSupport._PROJECT, project_id)
+        async with self._orm.transaction() as conn:
+            current = self._statements.project(project_id)
+            row = (await conn.execute(current)).mappings().first()
             if row is None:
                 raise LookupError(f"no project {project_id} to record a reap under")
-            now = await conn.fetchval("SELECT now()")
+            now = await conn.scalar(self._statements.now())
+            assert now is not None  # nosec B101 -- SELECT now() always returns one value
             yield conn, row["cycle"], Phase(row["phase"]), now
 
     async def _raise_gate(
-        self, conn: _Connection, project_id: UUID, job_id: UUID, request: HumanGateRequest
+        self, conn: Any, project_id: UUID, job_id: UUID, request: HumanGateRequest
     ) -> None:
-        gate_id = await conn.fetchval(
-            QueueReapStoreSupport._RAISE_GATE,
-            project_id,
-            job_id,
-            request.kind,
-            request.prompt,
-            json.dumps(list(request.options)),
-            request.default_answer,
-            request.timeout_at,
+        gate_id = await conn.scalar(
+            self._statements.raise_gate(
+                {
+                    "project_id": project_id,
+                    "job_id": job_id,
+                    "kind": request.kind,
+                    "prompt": request.prompt,
+                    "options": list(request.options),
+                    "default_answer": request.default_answer,
+                    "timeout_at": request.timeout_at,
+                }
+            )
         )
-        # The payload cannot be a bind parameter; gate_id is a UUID the insert returned.
-        await conn.execute(f"NOTIFY vibey_gate_raised, '{gate_id}'")
+        await conn.execute(self._dispatches.gate_raised(gate_id))
 
     @staticmethod
     def _dead_letter_payload(item: DeadLetter, *, origin_owned: bool) -> dict[str, object]:

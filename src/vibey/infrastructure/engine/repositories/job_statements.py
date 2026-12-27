@@ -170,12 +170,7 @@ class JobStatements(JobStatementsInterface):
         pick = (
             select(j.c["id"])
             .where(j.c["project_id"] == project_id, *self.claimable(j))
-            .order_by(
-                j.c["bump_seq"].asc().nulls_last(),
-                j.c["priority"].desc(),
-                j.c["run_after"].asc(),
-                j.c["id"].asc(),
-            )
+            .order_by(*self._claim_order(j))
             .limit(1)
             .with_for_update(skip_locked=True)
             .scalar_subquery()
@@ -193,8 +188,24 @@ class JobStatements(JobStatementsInterface):
             .returning(*jobs.c)
         )
 
-    def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> Update:
-        return self._leased_by(job_id, owner).values(lease_expires_at=self._from_now(lease))
+    def claimable_projects(self) -> Select[Any]:
+        """Every project holding a claimable job, ordered by the best one each holds."""
+        j = self._jobs.alias("j")
+        best = (
+            select(j.c["project_id"], j.c["bump_seq"], j.c["priority"], j.c["run_after"], j.c["id"])
+            .distinct(j.c["project_id"])
+            .where(*self.claimable(j))
+            .order_by(j.c["project_id"], *self._claim_order(j))
+            .subquery("best")
+        )
+        return select(best.c["project_id"]).order_by(*self._claim_order(best))
+
+    def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> ReturningUpdate[Any]:
+        return (
+            self._leased_by(job_id, owner)
+            .values(lease_expires_at=self._from_now(lease))
+            .returning(*self._jobs.c)
+        )
 
     def ack(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
         return (
@@ -205,7 +216,7 @@ class JobStatements(JobStatementsInterface):
                 lease_expires_at=None,
                 updated_at=func.now(),
             )
-            .returning(self._jobs.c["project_id"])
+            .returning(*self._jobs.c)
         )
 
     def nack(
@@ -235,7 +246,7 @@ class JobStatements(JobStatementsInterface):
                 last_error=dict(error),
                 updated_at=func.now(),
             )
-            .returning(jobs.c["project_id"])
+            .returning(*jobs.c)
         )
 
     def park(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
@@ -248,14 +259,17 @@ class JobStatements(JobStatementsInterface):
                 attempts=self._attempt_refunded(),
                 updated_at=func.now(),
             )
-            .returning(self._jobs.c["project_id"])
+            .returning(*self._jobs.c)
         )
 
-    def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> Update:
+    def grant_attempts(
+        self, job_id: UUID, *, owner: str, max_attempts: int
+    ) -> ReturningUpdate[Any]:
         return (
             self._owned_by(job_id, owner)
             .where(self._jobs.c["max_attempts"] < max_attempts)
             .values(max_attempts=max_attempts, updated_at=func.now())
+            .returning(*self._jobs.c)
         )
 
     def defer(
@@ -277,7 +291,7 @@ class JobStatements(JobStatementsInterface):
                 last_error=dict(error),
                 updated_at=func.now(),
             )
-            .returning(self._jobs.c["project_id"])
+            .returning(*self._jobs.c)
         )
 
     def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> Update:
@@ -311,6 +325,16 @@ class JobStatements(JobStatementsInterface):
         if project_id is None:
             return statement
         return statement.where(jobs.c["project_id"] == project_id)
+
+    @staticmethod
+    def _claim_order(job: FromClause) -> tuple[ColumnElement[Any], ...]:
+        """The order jobs are claimed in: bumped first, then priority, age and id."""
+        return (
+            job.c["bump_seq"].asc().nulls_last(),
+            job.c["priority"].desc(),
+            job.c["run_after"].asc(),
+            job.c["id"].asc(),
+        )
 
     def _owned_by(self, job_id: UUID, owner: str) -> Update:
         """The row a settlement may move: only while this owner holds it."""

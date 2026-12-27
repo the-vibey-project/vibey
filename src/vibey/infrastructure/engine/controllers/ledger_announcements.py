@@ -21,8 +21,6 @@ from contextlib import contextmanager
 from typing import Any, Final
 from uuid import UUID
 
-import asyncpg
-
 from vibey.infrastructure.engine.controllers.interfaces.ledger_announcements_interface import (
     LedgerAnnouncementsInterface,
 )
@@ -64,7 +62,7 @@ class LedgerAnnouncements(LedgerAnnouncementsInterface):
             if not listeners:
                 del self._subscribers[project_id]
 
-    def _heard(self, _conn: asyncpg.Connection, _pid: int, _channel: str, payload: str) -> None:
+    def _heard(self, _conn: object, _pid: int, _channel: str, payload: str) -> None:
         try:
             announced = json.loads(payload)
             project_id, seq = UUID(str(announced["project_id"])), int(announced["seq"])

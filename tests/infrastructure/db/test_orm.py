@@ -39,6 +39,8 @@ EXPECTED_TABLE_NAMES = frozenset(
         "ledger_segment",
         "forge_record",
         "forge_capture",
+        "acp_session",
+        "acp_session_event",
     }
 )
 
