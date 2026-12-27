@@ -19,6 +19,8 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- **rotation:** the loop routing and routed-adapter-binder ports, with in-memory implementations (ADR-0046, #554).
+
 ## [0.8.0] (2026-09-16)
 
 ### Features
