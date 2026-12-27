@@ -60,6 +60,28 @@ basis = "unmeasured"
 timeout_minutes = 30
 basis = "unmeasured"
 
+[jobs.tests-arch]
+# One shard of the suite on Arch Linux (#500). Unmeasured until its first runs: a pacman upgrade
+# and an uncached toolchain on top of the Ubuntu shard's work, so more room than its 30.
+timeout_minutes = 45
+basis = "unmeasured"
+
+[jobs.gates-arch]
+# The static gates, the combined coverage and the floors on Arch Linux (#500). Unmeasured.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.tests-macos]
+# One shard of the suite on macOS (#502). Unmeasured until its first runs; Homebrew installs
+# PostgreSQL first, and hosted macOS runners are slower.
+timeout_minutes = 45
+basis = "unmeasured"
+
+[jobs.gates-macos]
+# The static gates, the combined coverage and the floors on macOS (#502). Unmeasured.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs.image-arm64]
 # The arm64 build moved out of `image` onto its own arm64 runner (ADR-0120). Unmeasured: under
 # emulation the step took 401 s on 2026-12-21; a native runner is expected to be faster.

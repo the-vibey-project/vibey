@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.llm_interface import LlmInterface
 from vibey.infrastructure.engine.services.run_event_formatter import RunEventFormatter
 from vibey.infrastructure.engine.services.wire_formatter import WireFormatter
@@ -102,7 +103,8 @@ class Llm(LlmInterface):
         if not follow:
             return
         try:
-            for source, record, _ in WireLogReader.follow_live(
+            follower = CliComposition.current().wire_follow or WireLogReader.follow_live
+            for source, record, _ in follower(
                 path, offset, session=session, session_offset=session_offset
             ):
                 show(source, record)

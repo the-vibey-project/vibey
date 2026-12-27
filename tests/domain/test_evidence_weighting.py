@@ -93,7 +93,9 @@ def test_weighting_satisfies_its_interface():
 
 
 def test_weights_derived_is_a_withheld_ledger_kind():
-    assert EventKind("WeightsDerived") is list(EventKind)[-1]
+    # Kinds are only ever appended, so a later kind sits behind this one.
+    kinds = list(EventKind)
+    assert kinds.index(EventKind.LANE_CAPACITY_CHANGED) < kinds.index(EventKind("WeightsDerived"))
     assert EventKind.WEIGHTS_DERIVED in PublicationPolicy.WITHHELD_KINDS
 
 

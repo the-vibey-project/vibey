@@ -5,14 +5,14 @@ back, and that a file the host would have written is not written through the lin
 
 import asyncio
 import json
-import shutil
+from dataclasses import replace
 from pathlib import Path
-from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 from structlog.testing import capture_logs
 
+from tests.fakes.process import ScriptedProcess
 from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.domain.engine.models.effort import Effort
@@ -54,6 +54,13 @@ def secret(tmp_path: Path) -> Path:
     return path
 
 
+class _EveryProgram:
+    """Every program is on this machine, under /bin."""
+
+    def which(self, name: str) -> str | None:
+        return f"/bin/{name}"
+
+
 def _handle(tmp_path: Path) -> tuple[RunHandle, Path]:
     worktree = tmp_path / "wt"
     run_id = uuid4()
@@ -82,14 +89,8 @@ def test_container_isolation_guards_reads_and_worktree_isolation_does_not(
 async def test_a_symlinked_stop_summary_is_not_read(tmp_path: Path, secret: Path) -> None:
     handle, _ = _handle(tmp_path)
     (handle.run_dir / "stop-summary.md").symlink_to(secret)
-    adapter = _container_adapter()
-    module_sleep = AsyncMock()
-    original = asyncio.sleep
-    asyncio.sleep = module_sleep  # type: ignore[assignment]
-    try:
-        summary = await adapter.stop(handle)
-    finally:
-        asyncio.sleep = original  # type: ignore[assignment]
+    adapter = replace(_container_adapter(), stop_summary_wait_seconds=0.01, stop_grace_seconds=0.01)
+    summary = await adapter.stop(handle)
     assert SECRET not in summary.summary
     assert summary.complete is False
 
@@ -108,7 +109,7 @@ async def test_a_symlinked_meta_does_not_end_the_run(tmp_path: Path, secret: Pat
     (handle.run_dir / "meta.json").symlink_to(secret)
     (handle.run_dir / "events.jsonl").write_text("")
     adapter = _container_adapter()
-    process = AsyncMock()
+    process = ScriptedProcess()
     process.returncode = 0  # exited, so the tail gives up after its grace instead of hanging
     LoopProcessAdapter._active_processes[handle.run_id] = process
     with capture_logs() as logs:
@@ -148,14 +149,13 @@ async def test_a_prompt_is_not_written_through_a_planted_inbox_link(
 
 
 async def test_a_plan_and_diagnostics_are_not_written_through_a_planted_link(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     worktree = tmp_path / "wt"
     outside = tmp_path / "outside"
     worktree.mkdir()
     outside.mkdir()
     (worktree / ".vibey").symlink_to(outside)
-    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=worktree,
@@ -164,7 +164,7 @@ async def test_a_plan_and_diagnostics_are_not_written_through_a_planted_link(
         isolation=IsolationLevel.CONTAINER,
     )
     with pytest.raises(OSError, match="link"):
-        await _container_adapter().start(spec)
+        await replace(_container_adapter(), locator=_EveryProgram()).start(spec)
     assert list(outside.iterdir()) == []
 
 

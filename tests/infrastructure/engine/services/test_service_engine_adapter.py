@@ -263,7 +263,7 @@ async def test_a_cancelled_start_cancels_the_submission(tmp_path: Path) -> None:
 
         async def submit_and_wait(self, request: Any, **waits: Any) -> RunResult:
             try:
-                await asyncio.sleep(60)
+                await asyncio.Event().wait()  # never set: only a cancel ends it
             except asyncio.CancelledError:
                 Silent.cancelled = True
                 raise

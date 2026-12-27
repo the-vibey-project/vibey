@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
@@ -258,7 +257,7 @@ def test_the_command_passes_its_options_and_the_arguments_after_dashes(
         async def run(self, project_id: UUID, **kwargs: Any) -> None:
             seen.update(project_id=project_id, **kwargs)
 
-    monkeypatch.setattr(RetryCommand, "retry", Mock(return_value=Recorder()))
+    monkeypatch.setattr(RetryCommand, "retry", lambda *_, **__: Recorder())
 
     result = CliRunner().invoke(
         Main.app,

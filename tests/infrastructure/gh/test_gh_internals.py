@@ -30,6 +30,7 @@ from vibey.infrastructure.gh.services.realign import Realign
 from vibey.infrastructure.gh.services.report import Report
 from vibey.infrastructure.gh.services.verdict import Verdict
 from vibey.infrastructure.gh.services.versioning import Versioning
+from vibey.infrastructure.gh.services.workflow_dialects import WorkflowDialects
 
 
 def git(cwd: Path, *a: str) -> str:
@@ -157,7 +158,7 @@ def test_an_outdated_vibey_hook_is_replaced_not_chained(repo):
     Action.install(cfg)
     hook = repo / Action.HOOKS_DIR / "pre-push"
     hook.write_text(hook.read_text() + "\n# stale vibey-gh copy\n")
-    (repo / Action.WORKFLOWS_DIR / "provenance.yml").write_text("stale\n")
+    (repo / WorkflowDialects.GITHUB.directory / "provenance.yml").write_text("stale\n")
     release_asset = repo / Action.RELEASE_ASSETS_DIR / "vibey.css"
     release_asset.write_text("stale\n")
 
