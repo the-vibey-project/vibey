@@ -53,6 +53,10 @@ esac
 # Retried: one unreachable mirror must not fail the proof.
 docker exec "$name" sh -c \
     'for a in 1 2 3; do pacman -Syu --noconfirm --needed git uv sudo && exit 0; sleep 30; done; exit 1'
+# postgresql.service waits for network-online.target. networkd manages no link in a container,
+# so its wait-online unit can only time out, after the same two minutes the installer gives a
+# command, and the start is killed. A real host has a link to find.
+docker exec "$name" systemctl mask --now systemd-networkd-wait-online.service
 docker exec "$name" sh -c \
     'useradd -m vibey && echo "vibey ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/vibey'
 docker cp "$root/." "$name:/home/vibey/src"
