@@ -747,7 +747,7 @@ rest.** Hardware availability is the machine's ceiling (memory plus paging, the 
 ceiling `fit` floors against) divided by the size of the local model, capped at 1. It is 1
 exactly when `fit` would not declare the hardware floor. Software availability is 1 when
 the local runner holds the model, whether loaded or on disk. The command then runs four
-probes: software (stability from `[estimate.pins]`, reliability from the managed-automation
+probes: software (stability from `[estimate.pins]` and `locked_pins`, reliability from the managed-automation
 drift `vibey-gh check --ci` reports), agency (availability, read from the forge), network
 (`[estimate.endpoints]`) and the hardware series (stability and reliability). A coordinate
 nothing measured is `unknown`, and names what would measure it. None is defaulted to
@@ -795,7 +795,9 @@ series appends one `hardware_sample` line to it on each run, and `--no-journal` 
 | `endpoints` | table of string lists / empty | Per stage, the `tcp://host:port`, `http://` or `https://` endpoints the network probe samples. Empty leaves the network coordinates unknown. |
 | `network_samples` | integer / `3` | Attempts per endpoint. |
 | `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
-| `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. Empty leaves `software.stability` unknown. |
+| `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. |
+| `locked_pins` | string list / empty | Distributions whose pin is the version `pin_lock` resolved, so it is not written twice. With `pins` also empty, `software.stability` is unknown; so it is when the lock cannot be read or resolves no version for a name. |
+| `pin_lock` | string / `"uv.lock"` | The TOML lockfile `locked_pins` reads, relative to the repository. |
 
 `[estimate.phi]` says when a fitted duration dilation is trusted (ADR gh/0005). Below it the
 repair ranking and the forecast's first repair read "no gradient yet", with the graded runs

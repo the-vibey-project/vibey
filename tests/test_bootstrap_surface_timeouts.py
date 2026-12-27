@@ -47,7 +47,7 @@ def _all_surfaces(**extra: object) -> VibeyConfig:
         bus=BusConfig(url="http://bus:15672", username="u", password="p"),
         blob=BlobConfig(url="http://blob:3900", access_key="ak", secret_key="sk"),
         siem=SiemConfig(url="http://siem:9200"),
-        **extra,  # type: ignore[arg-type]
+        **{"surfaces": SurfacesConfig(transport="direct"), **extra},  # type: ignore[arg-type]
     )
 
 
@@ -72,7 +72,7 @@ def _timeouts(resources: AppResources) -> dict[str, float]:
 
 @pytest.mark.asyncio
 async def test_build_app_hands_the_declared_timeout_to_every_real_adapter() -> None:
-    cfg = _all_surfaces(surfaces=SurfacesConfig(adapter_timeout_seconds=7))
+    cfg = _all_surfaces(surfaces=SurfacesConfig(transport="direct", adapter_timeout_seconds=7))
     async with BootstrapSupport.build_app(
         config=cfg, resources_factory=InMemoryResourcesFactory()
     ) as resources:

@@ -11,6 +11,18 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class LedgerRotationPolicyInterface(Protocol):
+    @property
+    def standard_n(self) -> int | None: ...
+
+    @property
+    def segment_records(self) -> int: ...
+
+    @property
+    def codec(self) -> str: ...
+
+    @property
+    def archive_bucket(self) -> str: ...
+
     def next_window(self, *, latest_seq: int, sealed_through: int) -> LedgerWindow | None:
         """The window due to be sealed next, or None."""
         ...

@@ -36,9 +36,9 @@ drop the cache surface.
 
 ## Consequences
 
-- **Nothing is built yet.** No lane code exists in the tree. This record removes a blocker for the lane
-  that flips the default (the draft's S33); it does not remove the others: the lanes merged, the cluster
-  smoke green in `queue` mode, and 8.f ratified.
+- **This record did not build anything.** When it was decided no lane code existed; the lanes have since
+  been built and `queue` is now the default
+  ([ADR-0133](0133-every-sovereign-surface-runs-in-one-lane.md)).
 - **The measurement is still owed, and is not waived.** The draft's lane S32 measures p50, p95 and p99 and
   throughput for four modes (the direct adapter, the pipelined adapter, the queue with a memo hit, the
   queue with a memo miss) at concurrency 1 and 16, on the operator's laptop and on a Linux node. Until it

@@ -113,14 +113,24 @@ def test_a_declared_claudeloop_local_joins_the_pool_with_its_profile_adapter() -
 
 
 @pytest.mark.parametrize(
-    "tables",
+    ("tables", "enabled", "build"),
     [
-        '[engines]\nenabled = ["claudeloop-local"]\n',
-        '[phases.build]\nengines = ["claudeloop-local"]\n',
+        ('[engines]\nenabled = ["claudeloop-local"]\n', ("claudeloop-local",), None),
+        (
+            '[phases.build]\nengines = ["claudeloop-local"]\n',
+            Config.DEFAULT_ENGINES,
+            ("claudeloop-local",),
+        ),
     ],
 )
-def test_config_takes_claudeloop_local_without_any_feature(tables: str) -> None:
-    Config.load_config_from_string(f'[project]\nname = "x"\n\n{tables}')
+def test_config_takes_claudeloop_local_without_any_feature(
+    tables: str, enabled: tuple[str, ...], build: tuple[str, ...] | None
+) -> None:
+    config = Config.load_config_from_string(f'[project]\nname = "x"\n\n{tables}')
+
+    assert config.features.claudeloop_local is False
+    assert config.engines.enabled == enabled
+    assert config.phases.build.engines == build
 
 
 def test_the_legacy_feature_key_still_parses_and_joins_nothing() -> None:

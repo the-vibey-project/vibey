@@ -10,7 +10,7 @@ this to the source tree: a new port fails there until it is entered here.
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -40,6 +40,7 @@ from tests.fakes.design import (
     ScriptedResearchProvider,
     ScriptedSpecSynthesizer,
 )
+from tests.fakes.encyclopaedia import FakeCorpusSource
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
@@ -168,6 +169,8 @@ from vibey.application.engine.models.skills_context_result import SkillsContextR
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.application.engine.services.corpus_refresher import CorpusRefresher
+from vibey.application.engine.services.corpus_shadow_recorder import CorpusShadowRecorder
+from vibey.application.engine.services.engine_selection_recorder import EngineSelectionRecorder
 from vibey.application.engine.services.interfaces.acp_session_repository_interface import (
     AcpSessionRepositoryInterface,
 )
@@ -209,11 +212,17 @@ from vibey.application.engine.services.interfaces.contextual_research_provider_i
 )
 from vibey.application.engine.services.interfaces.corpus_interface import CorpusInterface
 from vibey.application.engine.services.interfaces.corpus_meter_interface import CorpusMeterInterface
+from vibey.application.engine.services.interfaces.corpus_packet_source_interface import (
+    CorpusPacketSourceInterface,
+)
 from vibey.application.engine.services.interfaces.corpus_refresh_record_interface import (
     CorpusRefreshRecordInterface,
 )
 from vibey.application.engine.services.interfaces.corpus_refresher_interface import (
     CorpusRefresherInterface,
+)
+from vibey.application.engine.services.interfaces.corpus_shadow_recorder_interface import (
+    CorpusShadowRecorderInterface,
 )
 from vibey.application.engine.services.interfaces.deployment_consent_store_interface import (
     DeploymentConsentStoreInterface,
@@ -250,6 +259,9 @@ from vibey.application.engine.services.interfaces.engine_health_repository_inter
 )
 from vibey.application.engine.services.interfaces.engine_provider_interface import (
     EngineProviderInterface,
+)
+from vibey.application.engine.services.interfaces.engine_selection_recorder_interface import (
+    EngineSelectionRecorderInterface,
 )
 from vibey.application.engine.services.interfaces.eternity_gate_interface import (
     EternityGateInterface,
@@ -309,6 +321,9 @@ from vibey.application.engine.services.interfaces.job_ready_notifier_interface i
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_archive_store_interface import (
+    LedgerArchiveStoreInterface,
+)
 from vibey.application.engine.services.interfaces.ledger_reader_interface import (
     LedgerReaderInterface,
 )
@@ -330,6 +345,9 @@ from vibey.application.engine.services.interfaces.ledger_shard_store_interface i
 from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
     LedgerSiteWriterInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_storage_interface import (
+    LedgerStorageInterface,
+)
 from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
     LocalStackFactoryInterface,
 )
@@ -338,6 +356,9 @@ from vibey.application.engine.services.interfaces.log_correlation_scope_interfac
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
+)
+from vibey.application.engine.services.interfaces.login_refresher_interface import (
+    LoginRefresherInterface,
 )
 from vibey.application.engine.services.interfaces.loop_routing_port_interface import (
     LoopRoutingPortInterface,
@@ -400,6 +421,9 @@ from vibey.application.engine.services.interfaces.run_feasibility_evaluator_inte
     RunFeasibilityEvaluatorInterface,
 )
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
+from vibey.application.engine.services.interfaces.segment_deep_verifier_interface import (
+    SegmentDeepVerifierInterface,
+)
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.skills_context_compiler_interface import (
     SkillsContextCompilerInterface,
@@ -439,6 +463,8 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
     WorkPlanProducerInterface,
 )
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.engine.services.ledger_storage import LedgerStorage
+from vibey.application.engine.services.login_refresher import LoginRefresher
 from vibey.application.explorer.services.interfaces.skip_store_interface import SkipStoreInterface
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
@@ -482,6 +508,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
 from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
 from vibey.cli.engine.services.interfaces.sigterm_latch_interface import SigtermLatchInterface
 from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.corpus_config import CorpusConfig
 from vibey.domain.engine.models.dump_release import DumpRelease
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gpu_vendor import GpuVendor
@@ -499,6 +526,7 @@ from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface im
 from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_interface import (
     AsyncEngineFactoryInterface,
 )
+from vibey.infrastructure.engine.repositories.blob_ledger_archive import BlobLedgerArchive
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.fleet_ledger_project_interface import (
@@ -803,6 +831,7 @@ from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
 from vibey.infrastructure.engine.services.seat_backlog import SeatBacklog
+from vibey.infrastructure.engine.services.segment_deep_verifier import SegmentDeepVerifier
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
     SurfaceDeadLetterReconciler,
@@ -843,6 +872,43 @@ class FakeRegistration:
     port: type
     build: Callable[[], object]
     note: str = ""
+
+
+def _corpus_shadow_recorder() -> CorpusShadowRecorder:
+    return CorpusShadowRecorder(
+        ledger=LedgerViews.design(InMemoryLedgerRepository()),
+        source=FakeCorpusSource(),
+        clock=FakeClock(),
+        config=CorpusConfig(),
+    )
+
+
+def _selection_recorder() -> EngineSelectionRecorder:
+    return EngineSelectionRecorder(
+        ledger=LedgerViews.review(InMemoryLedgerRepository()), pool=frozenset()
+    )
+
+
+def _ledger_storage() -> LedgerStorage:
+    return LedgerStorage(
+        ledger=InMemoryLedgerRepository(),
+        segments=FaultableLedgerSegmentStore(),
+        archive=BlobLedgerArchive(InMemoryBlob()),
+        verifier=SegmentDeepVerifier(),
+    )
+
+
+def _login_refresher() -> LoginRefresher:
+    return LoginRefresher(
+        health=RecordingPreflightHealthService(),
+        adapters={},
+        pool=frozenset(),
+        local_engines=(),
+        clock=FakeClock(),
+        refresh_after=timedelta(hours=1),
+        recheck_every=timedelta(minutes=5),
+        preflight_timeout=1.0,
+    )
 
 
 def _local_run() -> FakeLocalRun:
@@ -890,6 +956,37 @@ def _corpus_refresher() -> CorpusRefresher:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=CorpusPacketSourceInterface, build=FakeCorpusSource),
+    FakeRegistration(
+        port=CorpusShadowRecorderInterface,
+        build=_corpus_shadow_recorder,
+        note="the real recorder over the corpus and ledger fakes",
+    ),
+    FakeRegistration(
+        port=EngineSelectionRecorderInterface,
+        build=_selection_recorder,
+        note="the real recorder over InMemoryLedgerRepository",
+    ),
+    FakeRegistration(
+        port=LedgerArchiveStoreInterface,
+        build=lambda: BlobLedgerArchive(InMemoryBlob()),
+        note="the real archive over InMemoryBlob",
+    ),
+    FakeRegistration(
+        port=LedgerStorageInterface,
+        build=_ledger_storage,
+        note="the real storage verbs over the ledger, segment and blob fakes",
+    ),
+    FakeRegistration(
+        port=LoginRefresherInterface,
+        build=_login_refresher,
+        note="the real refresher with an empty pool",
+    ),
+    FakeRegistration(
+        port=SegmentDeepVerifierInterface,
+        build=SegmentDeepVerifier,
+        note="the real verifier: it only decompresses bytes it is handed",
+    ),
     FakeRegistration(port=DumpSourceInterface, build=_dump_source),
     FakeRegistration(port=CorpusInterface, build=InMemoryCorpus),
     FakeRegistration(port=CorpusRefreshRecordInterface, build=InMemoryCorpusRefreshRecord),

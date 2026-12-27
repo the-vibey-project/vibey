@@ -673,6 +673,26 @@ context_window = 65536
 # while choosing a different archive or empirical dilation.
 # When a fitted duration dilation is trusted (ADR gh/0005). N = 30 graded runs is the
 # operator's ruling (#1561); the other two are starting values, not measurements.
+# `vibey-gh estimate` (#134). The versions compared for `software.stability` are the ones
+# uv.lock resolved for the tools the gates run, so no version is written twice.
+[estimate]
+locked_pins = [
+    "bandit", "import-linter", "mypy", "pip-audit", "pytest", "pytest-cov", "ruff",
+]
+
+# What `software`, `network` and the rest of the path reach, per stage. Each is a host this
+# repository already depends on: the forge ([platform]), the package index the toolchain
+# comes from, and the two indexes .github/workflows/vibey-engine.yml publishes to. Offline
+# (the default) none is contacted; `--online` samples them.
+[estimate.endpoints]
+install = ["https://pypi.org/simple/", "https://github.com"]
+develop = ["https://api.github.com"]
+develop-deployment = ["https://test.pypi.org/legacy/"]
+develop-validation = ["https://test.pypi.org/simple/"]
+main = ["https://api.github.com"]
+main-deployment = ["https://upload.pypi.org/legacy/"]
+main-validation = ["https://pypi.org/simple/"]
+
 [estimate.phi]
 min_graded_runs = 30
 min_varied = 8

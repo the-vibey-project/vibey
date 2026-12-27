@@ -27,11 +27,13 @@ class LedgerRotationPolicy(LedgerRotationPolicyInterface):
     # Rotating a window writes a few records of its own (its job's events and the seal), so
     # a window that small would feed itself.
     MIN_SEGMENT_RECORDS: ClassVar[int] = 64
-    KEYS: ClassVar[tuple[str, ...]] = ("codec", "segment_records", "standard_n")
+    ARCHIVE_BUCKET: ClassVar[str] = "vibey-ledger"
+    KEYS: ClassVar[tuple[str, ...]] = ("archive_bucket", "codec", "segment_records", "standard_n")
 
     standard_n: int | None = None
     segment_records: int = DEFAULT_SEGMENT_RECORDS
     codec: str = CODEC
+    archive_bucket: str = ARCHIVE_BUCKET
 
     @classmethod
     def from_config(cls, config: Mapping[str, object]) -> LedgerRotationPolicy:
@@ -48,11 +50,15 @@ class LedgerRotationPolicy(LedgerRotationPolicyInterface):
         codec = table.get("codec", cls.CODEC)
         if codec != cls.CODEC:
             raise ConfigError(f"{cls.TABLE}.codec", f"must be {cls.CODEC!r}")
+        bucket = table.get("archive_bucket", cls.ARCHIVE_BUCKET)
+        if not isinstance(bucket, str) or not bucket.strip():
+            raise ConfigError(f"{cls.TABLE}.archive_bucket", "must be a bucket name")
         size = table.get("segment_records", cls.DEFAULT_SEGMENT_RECORDS)
         standard_n = table.get("standard_n")
         return cls(
             standard_n=None if standard_n is None else cls._whole("standard_n", standard_n, 1),
             segment_records=cls._whole("segment_records", size, cls.MIN_SEGMENT_RECORDS),
+            archive_bucket=bucket,
         )
 
     @classmethod
