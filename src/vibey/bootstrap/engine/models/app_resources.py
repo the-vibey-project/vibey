@@ -121,6 +121,7 @@ from vibey.application.engine.services.rotation_handoff_service import RotationH
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
+from vibey.domain.engine.models.corpus_config import CorpusConfig
 from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
@@ -272,6 +273,9 @@ class AppResources:
     # its provider can obtain no evidence -- park for a person (the default) or record the
     # topic as not researched.
     design_research: DesignResearchConfig = field(default_factory=DesignResearchConfig)
+    # `[design.corpus]` (ADR-0139): whether DESIGN research records a shadow packet from the
+    # local corpus. Off unless declared.
+    design_corpus: CorpusConfig = field(default_factory=CorpusConfig)
     # What routes every engine's pytest to the test harness (ADR-0045 section 10), read once
     # from `[test_harness]` and the environment; empty when `route_engines` is off.
     harness_routing: Mapping[str, str] = field(default_factory=dict)

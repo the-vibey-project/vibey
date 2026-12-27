@@ -21,6 +21,9 @@ from vibey.application.engine.services.interfaces.clock_interface import ClockIn
 from vibey.application.engine.services.interfaces.contextual_research_provider_interface import (
     ContextualResearchProviderInterface,
 )
+from vibey.application.engine.services.interfaces.corpus_shadow_recorder_interface import (
+    CorpusShadowRecorderInterface,
+)
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
@@ -56,7 +59,9 @@ class DesignResearchHandler(DesignResearchHandlerInterface):
         engine_id: EngineId | None,
         on_unavailable: ResearchOnUnavailable = ResearchGap.DEFAULT_RESEARCH_ON_UNAVAILABLE,
         gaps: ResearchGapRecordsInterface = ResearchGapRecords.research_gap_records(),
+        corpus_shadow: CorpusShadowRecorderInterface | None = None,
     ) -> None:
+        self._corpus_shadow = corpus_shadow
         self._ledger = ledger
         self._researcher = researcher
         self._clock = clock
@@ -70,6 +75,9 @@ class DesignResearchHandler(DesignResearchHandlerInterface):
         topic = str(job.payload.get("topic", "")).strip()
         if not topic:
             return Failure(FailureClass.WORK, "design.research requires a topic")
+        if self._corpus_shadow is not None:
+            # Before the provider: the offline packet is recorded even when research stops.
+            await self._corpus_shadow.record(job, topic)
         try:
             result = await self._research(job, topic)
         except SovereignResearchUnavailable as refusal:

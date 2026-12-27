@@ -57,6 +57,9 @@
     "DDL": 1,
     "sql": 1
   },
+  "infrastructure/engine/repositories/sqlite_corpus_index.py": {
+    "sql": 6
+  },
   "infrastructure/engine/services/database_check.py": {
     "get_raw_connection": 1
   },

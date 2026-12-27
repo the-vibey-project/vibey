@@ -2581,6 +2581,30 @@ when the service runs; `WARN` when it is not installed, not loaded or stopped, n
 is missing; `FAIL` instead of `WARN` with `[supervisor] required = true`. An unreadable
 `[supervisor]` table is a `FAIL`.
 
+## `vibey corpus`
+
+The local, offline corpus DESIGN research reads in shadow mode
+([`[design.corpus]`](configuration.md#designcorpus), ADR-0139). Neither command uses the network.
+
+### `vibey corpus build DUMP`
+
+Indexes a MediaWiki XML export (`.xml` or `.xml.bz2`) already on this machine, replacing the
+index atomically. vibey downloads nothing.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--dump-date` | required | The dump's date, `YYYY-MM-DD`. |
+| `--source` | `wikipedia` | `wikipedia`. `grokipedia` is refused: its terms have not been shown to allow copying. |
+| `--index` | state folder | The index file to write. |
+
+Exit 0 when built; 1 when the dump or source is refused, with the reason on stderr, and the
+previous index kept.
+
+### `vibey corpus query WORDS`
+
+Prints, as JSON, the cited packet those words draw from the index (`--index` names another
+file). Exit 1 when there is no readable index.
+
 ## `vibey state`
 
 Keeps this database and a sealed copy of it on the repository's `vibey-state` branch the

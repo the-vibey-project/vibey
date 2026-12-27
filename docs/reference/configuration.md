@@ -82,6 +82,7 @@ project.
 | [`[queue.reap]`](#queuereap), [`[queue.defect]`](#queuedefect) | This folder's, or the environment | Anyone | `build_app` | Live. A malformed `[queue]` fails the start even when the rest of the file is skipped. |
 | [`[design.interview]`](#designinterview) | The project's | The repository | `vibey new` copies; the `design.interview` handler reads | Copied. `vibey new --design-default-scope` overrides it. |
 | [`[design.research]`](#designresearch) | This folder's, or the environment | Anyone | `build_app` | Live. `vibey new` also copies it, but the copy is not read. |
+| [`[design.corpus]`](#designcorpus) | This folder's | The repository | `build_app` | Live. |
 | [`[build.slicing]`](#buildslicing) | The project's | The repository | `vibey new` copies; `build.decompose` reads | Copied. |
 | [`[publish]`](#publish) | The project's | The repository | `vibey new` copies; the REVIEW handler reads | Copied. |
 | [`[verify]`](#verify) | The project's record | — | The worker (`bootstrap._independent_review_required`) | Parsed only from a file: `vibey new` never copies `[verify]`, so declaring it in `vibey.toml` does nothing. |
@@ -1995,6 +1996,40 @@ there too.
 [design.research]
 on_unavailable = "record_gap"
 ```
+
+## `[design.corpus]` { #designcorpus }
+
+A local, offline copy of Wikipedia that a DESIGN research job reads
+([ADR-0139](../architecture/decisions/0139-design-reads-a-local-encyclopaedia-in-shadow.md)).
+In `shadow` mode the job records a cited packet on the ledger and changes nothing else: no
+prompt is built from it, and the research outcome is what it would have been. There is no mode
+that feeds the packet to a model yet. Read like [`[design.research]`](#designresearch), from
+the worker's `./vibey.toml`.
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `mode` | `off` or `shadow` | `off` | Any other value is refused at load. |
+| `index` | string | `""` | The file `vibey corpus build` wrote. Empty means `corpus/wikipedia.sqlite3` in vibey's state folder. |
+| `max_passages` | integer, 1 to 20 | `5` | At most one passage per article. |
+| `budget_chars` | integer, 500 to 64000 | `8000` | Characters of article text in one packet. |
+
+```toml
+[design.corpus]
+mode = "shadow"
+```
+
+To get a corpus, download a dump yourself (vibey downloads nothing) and index it. Simple
+English Wikipedia is the small one to try first:
+
+```bash
+curl -fLO https://dumps.wikimedia.org/simplewiki/latest/simplewiki-latest-pages-articles.xml.bz2
+vibey corpus build simplewiki-latest-pages-articles.xml.bz2 --dump-date YYYY-MM-DD
+vibey corpus query "device authorization"
+```
+
+Wikipedia text is under CC BY-SA 4.0: whoever quotes it must credit the page and share changes
+under the same licence, and every passage in a packet says so. Grokipedia is not supported: its
+terms have not been shown to allow copying.
 
 ## Concurrent local runs: `[local_models]` in `.vibey-gh.toml` { #local_models }
 
