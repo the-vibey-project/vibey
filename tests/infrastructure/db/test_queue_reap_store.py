@@ -76,7 +76,7 @@ async def _gates(pool: asyncpg.Pool, job_id: UUID) -> list[asyncpg.Record]:
 
 def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
     assert isinstance(QueueReapStoreSupport.reap_event_drafts(), ReapEventDraftBuilderInterface)
-    store = PostgresQueueReapStore(pool=None)  # type: ignore[arg-type]
+    store = PostgresQueueReapStore(orm=None)  # type: ignore[arg-type]
     assert isinstance(store, PostgresQueueReapStoreInterface)
 
 
