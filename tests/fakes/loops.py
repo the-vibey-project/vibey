@@ -1,11 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """In-memory fakes for the loop service's seams (ADR-0046)."""
 
+from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
 from vibey.domain.engine.models.run_result import RunResult
+from vibey.domain.engine.models.run_routed import RunRouted
+from vibey.domain.engine.models.seat_cursor import SeatCursor
 
 
 class InMemoryRunResultStore:
@@ -43,3 +47,42 @@ class InMemoryLoopMeasurementLog:
 
     def record(self, measurement: LoopMeasurement) -> None:
         self.records.append(measurement)
+
+
+class InMemoryRouteStore:
+    """RouteStoreInterface in memory: the first route stored for an id wins."""
+
+    def __init__(self) -> None:
+        self.routes: dict[UUID, RunRouted] = {}
+        self.created: list[UUID] = []
+
+    def create_once(self, routed: RunRouted) -> RunRouted:
+        if routed.route_id in self.routes:
+            return self.routes[routed.route_id]
+        self.routes[routed.route_id] = routed
+        self.created.append(routed.route_id)
+        return routed
+
+    def get(self, route_id: UUID) -> RunRouted | None:
+        return self.routes.get(route_id)
+
+    def prune(self, older_than: datetime) -> int:
+        old = [key for key, routed in self.routes.items() if routed.routed_at < older_than]
+        for key in old:
+            del self.routes[key]
+        return len(old)
+
+
+class InMemoryLoopCursorStore:
+    """LoopCursorStoreInterface in memory; `saves` records every save, in order."""
+
+    def __init__(self) -> None:
+        self.cursors: dict[UUID | None, tuple[SeatCursor, ...]] = {}
+        self.saves: list[tuple[UUID | None, tuple[SeatCursor, ...]]] = []
+
+    def load(self, project_id: UUID | None) -> tuple[SeatCursor, ...]:
+        return self.cursors.get(project_id, ())
+
+    def save(self, project_id: UUID | None, cursors: Sequence[SeatCursor]) -> None:
+        self.cursors[project_id] = tuple(cursors)
+        self.saves.append((project_id, tuple(cursors)))
