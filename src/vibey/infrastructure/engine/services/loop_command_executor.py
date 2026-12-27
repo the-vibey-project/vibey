@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -36,6 +37,7 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
         *,
         loop_id: Loop,
         engine_id: str,
+        binary: str,
         client: LoopClientInterface,
         config: LoopConfigInterface,
         clock: ClockInterface,
@@ -45,6 +47,7 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
     ) -> None:
         self._loop_id = loop_id
         self._engine_id = engine_id
+        self._binary = binary
         self._client = client
         self._config = config
         self._clock = clock
@@ -53,6 +56,13 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
         self._run_ids = run_ids
 
     async def execute(self, argv: tuple[str, ...]) -> CommandResult:
+        # The seat puts its own binary in front of `args`, so argv[0] is not sent. It must
+        # still name this adapter: dropping anything else would run a different program.
+        if not argv or Path(argv[0]).name != self._binary:
+            raise ValueError(
+                f"a pinned command for {self._engine_id} must start with {self._binary}, "
+                f"not {argv[0] if argv else 'nothing'}"
+            )
         now = self._clock.now()
         accept_wait = timedelta(seconds=self._config.run_queue_wait_seconds)
         request = RunRequest(
@@ -62,7 +72,7 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
             route_id=None,
             model_pin=None,
             purpose=RunPurpose.RUN,
-            args=argv,
+            args=argv[1:],
             cwd=self._cwd,
             run_dir=None,
             supersedes=None,
