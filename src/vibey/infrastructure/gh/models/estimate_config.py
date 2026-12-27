@@ -43,6 +43,8 @@ class EstimateConfig:
       seconds each may take.
     - `pins` (empty): `distribution = "version"` pairs the software probe compares with what
       is installed; a pin is exact.
+    - `locked_pins` (empty) and `pin_lock` ("uv.lock"): distributions whose pin is whatever
+      the lockfile resolved, so a version is written once, in the lock.
 
     Only the SHAPE is checked here. Whether `agency` is a material and `develop` a stage
     is `vibey.infrastructure.gh.services.feasibility`'s vocabulary, and it is checked there, where the words are
@@ -100,6 +102,10 @@ class EstimateConfig:
     # [estimate.pins]: distribution = "exact version". Empty pins nothing, so version drift is
     # unknown.
     pins: tuple[tuple[str, str], ...] = ()
+    # Distributions compared with the version `pin_lock` (repository-relative) resolved, so
+    # the version is not copied here.
+    locked_pins: tuple[str, ...] = ()
+    pin_lock: str = "uv.lock"
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -211,6 +217,14 @@ class EstimateConfig:
                 raise ValueError(
                     f"estimate.pins.{name} must be a non-empty version string: {version!r}"
                 )
+        InfrastructureGhConfig._unique_nonempty("estimate.locked_pins", self.locked_pins)
+        twice = sorted(set(self.locked_pins) & {name for name, _ in self.pins})
+        if twice:
+            raise ValueError(
+                f"estimate.locked_pins and estimate.pins both name {twice}: declare each once"
+            )
+        if not self.pin_lock.strip():
+            raise ValueError("estimate.pin_lock must be a non-empty path")
 
     @classmethod
     def from_table(cls, section: TomlTable) -> EstimateConfig:
@@ -250,6 +264,9 @@ class EstimateConfig:
         pins = section.get("pins", {})
         if not isinstance(pins, dict):
             raise TypeError('estimate.pins must be a table of distribution = "version"')
+        locked_pins = section.get("locked_pins", [])
+        if not isinstance(locked_pins, list) or not all(isinstance(n, str) for n in locked_pins):
+            raise TypeError("estimate.locked_pins must be a list of distribution names")
         return cls(
             offline=bool(section.get("offline", True)),
             model=str(section.get("model", "")),
@@ -301,4 +318,6 @@ class EstimateConfig:
                 "estimate.network_timeout_s", section.get("network_timeout_s", 5.0)
             ),
             pins=tuple((str(name), version) for name, version in pins.items()),
+            locked_pins=tuple(locked_pins),
+            pin_lock=str(section.get("pin_lock", "uv.lock")),
         )
