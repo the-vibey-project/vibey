@@ -523,3 +523,16 @@ class FakeControlConsumer:
 
     async def stop(self) -> None:
         self.started = False
+
+
+class FakeProbeConsumer:
+    """ProbeConsumerInterface in memory: records whether it is running."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
