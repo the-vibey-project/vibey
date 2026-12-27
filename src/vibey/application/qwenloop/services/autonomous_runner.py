@@ -295,6 +295,7 @@ class AutonomousRunner(AutonomousRunnerInterface):
         economy: ContextEconomy = ContextEconomy(),  # noqa: B008 - frozen, shared safely
         capabilities: str = "",
         opening_events: Sequence[Mapping[str, object]] = (),
+        model_selection: Mapping[str, str] | None = None,
     ) -> RunState:
         state = RunState(run_id=run_id, status=RunStatus.RUNNING)
         # Consecutive turns with no tool call and no text. Each retry is its own model call
@@ -320,31 +321,32 @@ class AutonomousRunner(AutonomousRunnerInterface):
                 ChatMessage("user", plan),
             ]
         )
-        self._store.create(
-            run_id,
-            {
-                "run_id": run_id,
-                "backend": server_info.backend.value,
-                "profile": profile.name,
-                "repository": profile.repository,
-                "revision": profile.revision,
-                "artifact_sha256": profile.sha256 or "provider-managed",
-                "quantization": profile.quantization,
-                "context_window": profile.context_window,
-                "cwd": str(cwd),
-                "host": host,
-                "server_settings": self._server_settings(server_info),
-                # The bounds this run was held to, so a failure can be attributed to them.
-                "max_turns": max_turns,
-                "max_empty_reply_retries": max_empty_reply_retries,
-                "max_recorded_argument_chars": max_recorded_argument_chars,
-                "empty_reply_reasoning_excerpt_chars": empty_reply_reasoning_excerpt_chars,
-                "max_tool_result_chars": max_tool_result_chars,
-                "context_renewal_tokens": context_renewal_tokens,
-                "max_stalled_turns": max_stalled_turns,
-                "economy": asdict(economy),
-            },
-        )
+        metadata: dict[str, object] = {
+            "run_id": run_id,
+            "backend": server_info.backend.value,
+            "profile": profile.name,
+            "repository": profile.repository,
+            "revision": profile.revision,
+            "artifact_sha256": profile.sha256 or "provider-managed",
+            "quantization": profile.quantization,
+            "context_window": profile.context_window,
+            "cwd": str(cwd),
+            "host": host,
+            "server_settings": self._server_settings(server_info),
+            # The bounds this run was held to, so a failure can be attributed to them.
+            "max_turns": max_turns,
+            "max_empty_reply_retries": max_empty_reply_retries,
+            "max_recorded_argument_chars": max_recorded_argument_chars,
+            "empty_reply_reasoning_excerpt_chars": empty_reply_reasoning_excerpt_chars,
+            "max_tool_result_chars": max_tool_result_chars,
+            "context_renewal_tokens": context_renewal_tokens,
+            "max_stalled_turns": max_stalled_turns,
+            "economy": asdict(economy),
+        }
+        # Which model the run used and why it was chosen (#383, sub-doctrine 8.g).
+        if model_selection is not None:
+            metadata["model_selection"] = dict(model_selection)
+        self._store.create(run_id, metadata)
         # What the run was set up with before its first turn (the capability snapshot it was
         # given), first in its events so a reader never has to search for it.
         for event in opening_events:

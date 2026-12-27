@@ -32,6 +32,13 @@ class QwenConfig:
     model: str = ConfigSupport.DEFAULT_ENDPOINT_MODEL
     # How long doctor, health, and start wait for an endpoint's model list.
     endpoint_timeout_seconds: int = 5
+    # Whether an unconfigured sovereign model is chosen by this machine's memory (#383). Off, the
+    # model is this era's default (sub-doctrine 8.d) on every machine.
+    model_by_memory: bool = True
+    # Derived, never read from a file or the environment: whether `model` was set by the config
+    # file, the environment or --model, and why the model is the one it is.
+    model_configured: bool = False
+    model_reason: str = ""
     # How long the shell tool lets one command run before killing it (ADR-0045 §11).
     shell_timeout_seconds: int = 120
     # A tracked file shorter than this at HEAD is never judged gutted by a storm attempt.

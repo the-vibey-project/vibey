@@ -65,6 +65,7 @@ class SettingsLoader(SettingsLoaderInterface):
         return {
             self._identity.env_base_url: "base_url",
             self._identity.env_model: "model",
+            self._identity.env_model_by_memory: "model_by_memory",
             self._identity.env_shell_timeout: "shell_timeout_seconds",
         }
 
