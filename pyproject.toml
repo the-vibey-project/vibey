@@ -558,6 +558,24 @@ modules = ["vibey.domain.engine.models.vibey_version"]
 packages = ["asyncpg", "psycopg", "sqlalchemy", "sqlmodel", "alembic"]
 free_layers = ["application", "tui"]
 
+# asyncpg is the notifier's: LISTEN has no SQLAlchemy API (#771). `debt` is what still names
+# the driver. It only shrinks: an entry whose import is gone fails lint-imports until removed.
+[tool.vibey.layout.driver]
+package = "asyncpg"
+exempt = ["vibey.infrastructure.engine.repositories.postgres_job_ready_notifier"]
+debt = [
+    "vibey.cli.engine.services.serve_command",
+    "vibey.infrastructure.engine.controllers.ledger_announcements",
+    "vibey.infrastructure.engine.models.passfile_connector",
+    "vibey.infrastructure.engine.repositories.database_role_reconciler",
+    "vibey.infrastructure.engine.repositories.ledger_guard_inspector",
+    "vibey.infrastructure.engine.repositories.local_auth_probe",
+    "vibey.infrastructure.engine.repositories.owner_migration",
+    "vibey.infrastructure.engine.repositories.passwordless_reach_probe",
+    "vibey.infrastructure.engine.repositories.postgres_reachability",
+    "vibey.infrastructure.engine.services.database_security_checks",
+]
+
 [tool.vibey.layout.domain]
 forbidden_external = ["asyncpg", "psycopg", "sqlalchemy", "sqlmodel", "alembic", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]
 

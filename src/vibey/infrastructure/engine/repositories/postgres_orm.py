@@ -1,8 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The one way vibey reaches PostgreSQL: connections, transactions and sessions.
 
-Repositories move onto this seam lane by lane; until each has, it keeps its own
-asyncpg pool.
+Every repository reaches PostgreSQL through here with SQLAlchemy Core or ORM
+statements. What still names the driver is listed in `.importlinter`, and
+`tests/meta/test_raw_sql_budget.py` counts the SQL text left.
 """
 
 from __future__ import annotations
