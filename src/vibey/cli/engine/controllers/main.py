@@ -277,6 +277,8 @@ class Main(MainInterface):
 
     app.add_typer(LoopSupport.loop_app, name="loop")
 
+    app.command("loop-service")(LoopSupport.loop_service)
+
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)

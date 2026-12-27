@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -2189,6 +2189,31 @@ worktree the run edits (default: the current directory) and `--model` pins a mod
 | `69` | unroutable: the loop cannot run this pin |
 | `2` | unknown engine, or no AMQP URL |
 | `1` | any other ending, or the bus failed |
+
+## `vibey loop-service`
+
+```bash
+vibey loop-service --loop sovereignloop|paidloop [--role all|router|seat] [--seat NAME] [--capacity N]
+```
+
+Serves one loop over the message bus until SIGTERM or SIGINT, then drains it: the consumers
+stop, and a running session gets `supersede_grace_seconds` before it is superseded. It needs
+`VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no database, and reads `vibey.toml` from the
+current directory when there is one (`[loop_services]`).
+
+| Option | What it does |
+|---|---|
+| `--loop` | The loop to serve. Required. |
+| `--role` | `all` (default): the router, every declared seat and the resident-seat scheduler. `router`: the router and its control, dead-letter and probe consumers. `seat`: one seat host only. |
+| `--seat` | The one declared seat to host, with `--role seat`. |
+| `--capacity` | Runs a hosted seat takes at once (default: the seat's `prefetch`). |
+
+| Exit | Meaning |
+|---|---|
+| `0` | drained cleanly |
+| `2` | an unknown loop or role, a wrong `--seat`, or no AMQP URL |
+| `78` | another instance already consumes the queue (sub-doctrine 8.c: a single instance per model) |
+| `1` | the bus failed |
 
 ## `vibey models`
 
