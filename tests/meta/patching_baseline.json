@@ -216,8 +216,8 @@
   },
   "tests/infrastructure/bootstrap/composition_roots/engine/test_build_app_and_searxng.py": {
     "setattr": 1,
-    "patch": 4,
-    "mock": 3
+    "patch": 2,
+    "mock": 2
   },
   "tests/infrastructure/bootstrap/composition_roots/skills/test_package_facade.py": {
     "setattr": 0,

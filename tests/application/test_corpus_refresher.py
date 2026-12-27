@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from tests.fakes.corpus import InMemoryCorpus, InMemoryCorpusRefreshRecord, InMemoryDumpSource
 from tests.fakes.ledger_publication import InMemoryLedgerSearch
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.measurement import InMemoryFleetLedgerProject, InMemoryMeasurements
@@ -30,32 +31,6 @@ OLD = DumpRelease("test-corpus", date(2026, 11, 1), "sha256:old")
 NEW = DumpRelease("test-corpus", date(2026, 12, 1), "sha256:new")
 
 
-class Source:
-    corpus = "test-corpus"
-
-    def __init__(self, release: DumpRelease) -> None:
-        self.release = release
-
-    async def latest(self) -> DumpRelease:
-        return self.release
-
-
-class Corpus:
-    def __init__(self) -> None:
-        self.held: dict[str, DumpRelease] = {}
-        self.installs: list[DumpRelease] = []
-
-    async def size_bytes(self, corpus: str) -> int:
-        return 1000 * len(self.installs)
-
-    async def installed(self, corpus: str) -> DumpRelease | None:
-        return self.held.get(corpus)
-
-    async def install(self, release: DumpRelease) -> None:
-        self.installs.append(release)
-        self.held[release.corpus] = release
-
-
 class Clock:
     """Moves one second on every reading."""
 
@@ -70,8 +45,8 @@ class Clock:
 class Rig:
     def __init__(self) -> None:
         self.ledger = InMemoryLedgerRepository(projects=None)
-        self.source = Source(OLD)
-        self.corpus = Corpus()
+        self.source = InMemoryDumpSource(OLD)
+        self.corpus = InMemoryCorpus()
         self.record = LedgerCorpusRefreshRecord(
             self.ledger,
             InMemoryLedgerSearch(self.ledger),
@@ -174,6 +149,19 @@ def test_a_release_that_cannot_be_found_again_is_refused(corpus: str, digest: st
 
 def test_the_event_is_withheld_from_publication() -> None:
     assert EventKind.CORPUS_REFRESHED in PublicationPolicy.WITHHELD_KINDS
+
+
+async def test_the_refresher_runs_over_the_in_memory_record() -> None:
+    record = InMemoryCorpusRefreshRecord()
+    meter = CorpusMeter(InMemoryMeasurements(), Clock())
+    refresher = CorpusRefresher(InMemoryDumpSource(NEW), InMemoryCorpus(), record, meter)
+
+    await refresher.refresh()
+    again = await refresher.refresh()
+
+    assert record.records == [(NEW, None)]
+    assert (again.installed, again.recorded) == (False, False)
+    assert await record.latest("test") is None
 
 
 def test_the_parts_satisfy_their_interfaces() -> None:

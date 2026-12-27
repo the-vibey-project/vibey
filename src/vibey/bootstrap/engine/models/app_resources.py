@@ -92,6 +92,9 @@ from vibey.application.engine.services.interfaces.project_budget_service_interfa
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
+)
 from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
@@ -244,6 +247,7 @@ class AppResources:
     # The surface lanes' records (ADR-0047): what each operation came to, and what was parked.
     surface_operations: PostgresSurfaceOperationRepositoryInterface
     surface_dead_letters: PostgresSurfaceDeadLetterRepositoryInterface
+    queue_consumer: QueueConsumerControlInterface
     integration_lock: IntegrationLockInterface | None = None
     # Service mode's one caller of the loop bus (ADR-0046), and `[engines] invocation` as
     # resolved. No client in subprocess mode, or in service mode with no broker URL.

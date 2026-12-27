@@ -120,11 +120,17 @@ from vibey.application.engine.services.interfaces.job_handler_interface import J
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
+)
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
 )
 from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
     RunInputsServiceInterface,
@@ -208,6 +214,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
 )
 from vibey.bootstrap.engine.services.loop_client_composition import LoopClientComposition
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
+from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
 from vibey.bootstrap.engine.services.service_mode_composition import ServiceModeComposition
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
@@ -256,6 +263,7 @@ from vibey.domain.engine.services.interfaces.queue_reap_config_interface import 
 )
 from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
+from vibey.domain.engine.services.queue_names import QueueNames
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
@@ -303,6 +311,7 @@ from vibey.infrastructure.engine.repositories.postgres_review_ledger import Post
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
 )
+from vibey.infrastructure.engine.repositories.rabbit_mq_queue_sampler import RabbitMqQueueSampler
 from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
 from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
@@ -375,11 +384,15 @@ from vibey.infrastructure.engine.services.measure_config_loader import MeasureCo
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
+from vibey.infrastructure.engine.services.postgres_queue_consumer_control import (
+    PostgresQueueConsumerControl,
+)
 from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 from vibey.infrastructure.engine.services.project_checkout_locator import ProjectCheckoutLocator
 from vibey.infrastructure.engine.services.project_priority_grant_reader import (
     ProjectPriorityGrantReader,
 )
+from vibey.infrastructure.engine.services.queue_backend_resolver import QueueBackendResolver
 from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
 from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
@@ -1416,6 +1429,7 @@ limit, not a policy limit -- about 1.4 million years."""
         telemetry_exporter: TelemetryExporterInterface | None = None
         surface_composition: SurfaceComposition | None = None
         loop_composition: LoopClientComposition | None = None
+        queue_client: AmqpClientInterface | None = None
         try:
             resolved_config = config
             vibey_toml = Path("vibey.toml")
@@ -1568,6 +1582,12 @@ limit, not a policy limit -- about 1.4 million years."""
                 sms=surfaces.wrap("sms", selected.sms, SmsPortInterface),
                 caller=surface_composition.caller,
             )
+            queue_backend = QueueBackendResolver().resolve(declared, os.environ)
+            queue_composition = (
+                RabbitMqQueueComposition(queue_backend, clock=SystemClock())
+                if queue_backend.backend == "rabbitmq"
+                else None
+            )
             async with factory.open(
                 url,
                 notifications=notifications,
@@ -1582,6 +1602,12 @@ limit, not a policy limit -- about 1.4 million years."""
                     store.jobs,
                     store.gates,
                 )
+                wakeup = store.wakeup
+                queue_consumer: QueueConsumerControlInterface = PostgresQueueConsumerControl()
+                if queue_composition is not None:
+                    queue = queue_composition.compose(store, telemetry_metrics)
+                    jobs, gates, wakeup = queue.jobs, queue.gates, queue.wakeup
+                    queue_consumer, queue_client = queue.consumer, queue.client
                 engine_health_repo = store.engine_health_repo
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
@@ -1651,6 +1677,22 @@ limit, not a policy limit -- about 1.4 million years."""
                     logger=StructlogAppLogger(owner="gate-reminder"),
                     interval_seconds=notice_settings.sweep_interval_seconds,
                 )
+                measurement_sources: tuple[MeasurementSourceInterface, ...] = (
+                    JobQueueSampler(store.orm, clock=clock),
+                    surfaces,
+                )
+                if queue_client is not None:
+                    # The job rows are measured above; this is what the broker itself holds.
+                    measurement_sources += (
+                        RabbitMqQueueSampler(
+                            queue_client,
+                            (
+                                QueueNames(queue_backend.prefix).dead_queue(),
+                                *measure_settings.amqp_queues,
+                            ),
+                            clock=clock,
+                        ),
+                    )
                 yield AppResources(
                     projects=projects,
                     jobs=jobs,
@@ -1721,7 +1763,8 @@ limit, not a policy limit -- about 1.4 million years."""
                         device=platform.node() or "unknown host",
                     ),
                     gate_answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
-                    wakeup=store.wakeup,
+                    wakeup=wakeup,
+                    queue_consumer=queue_consumer,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
                     measurements=BootstrapSupport.compose_measurements(
@@ -1734,7 +1777,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         measure_settings,
                     ),
                     measure=measure_settings,
-                    measurement_sources=(JobQueueSampler(store.orm, clock=clock), surfaces),
+                    measurement_sources=measurement_sources,
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,
@@ -1768,6 +1811,8 @@ limit, not a policy limit -- about 1.4 million years."""
         finally:
             if loop_composition is not None:
                 await loop_composition.aclose()
+            if queue_client is not None:
+                await queue_client.close()
             if surface_composition is not None:
                 await surface_composition.aclose()
             if telemetry_exporter is not None:

@@ -35,13 +35,6 @@ class JobFailureHistorySupport(JobFailureHistorySupportInterface):
 
     """How much of a failure's own text the record keeps. The signature covers all of it."""
 
-    _RECENT: Final = """
-SELECT payload FROM event
-WHERE project_id = $1 AND kind = $2 AND job_id = $3
-ORDER BY seq DESC
-LIMIT $4
-"""
-
     @classmethod
     @functools.cache
     def job_failed_drafts(cls) -> JobFailedDraftBuilder:

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import functools
-from typing import Final
 
 from vibey.infrastructure.engine.repositories.gate_withdrawn_draft_builder import (
     GateWithdrawnDraftBuilder,
@@ -45,37 +44,6 @@ class ProjectAbandonmentStoreSupport(ProjectAbandonmentStoreSupportInterface):
     ledger (`ledger_guard.APP_ROLE_GRANTS`): everything this needs, and the ledger stays
     append-only -- nothing here updates or deletes an event, and no row is deleted.
     """
-
-    _PROJECT: Final = "SELECT * FROM project WHERE id = $1"
-
-    _LOCK_PROJECT: Final = "SELECT * FROM project WHERE id = $1 FOR NO KEY UPDATE"
-
-    _UNSETTLED: Final = """
-SELECT * FROM job
-WHERE project_id = $1 AND state::text = ANY($2::text[])
-ORDER BY created_at ASC, id ASC
-"""
-
-    _LOCK_UNSETTLED: Final = _UNSETTLED + "FOR UPDATE"
-
-    _CANCEL: Final = """
-UPDATE job SET
-    state = 'cancelled', lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
-WHERE id = ANY($1::uuid[])
-"""
-
-    _OPEN_GATES: Final = """
-SELECT * FROM human_gate
-WHERE project_id = $1 AND answered_at IS NULL
-ORDER BY raised_at ASC, gate_id ASC
-"""
-
-    _WITHDRAW: Final = """
-UPDATE human_gate SET
-    answer = $2::jsonb, answered_at = now(), answered_by = $3, answer_request_id = $4
-WHERE project_id = $1 AND answered_at IS NULL
-RETURNING *
-"""
 
     @classmethod
     @functools.cache

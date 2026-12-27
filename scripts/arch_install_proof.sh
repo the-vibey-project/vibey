@@ -3,8 +3,9 @@
 #
 # Proves #1603 on a clean Arch Linux container: `vibey install --postgres` and
 # `vibey install --database` succeed for an unprivileged user, and `vibey doctor` then
-# sees PostgreSQL ready. Each command's output and exit code are kept as evidence in the
-# directory given.
+# sees PostgreSQL ready. It then builds the package in deploy/arch, installs it with
+# pacman, and runs the installed `vibey doctor` the same way. Each command's output and
+# exit code are kept as evidence in the directory given.
 #
 # The container boots systemd, as a real Arch host does, so the installer's `systemctl`
 # step is the one that runs. `vibey doctor` may exit 1 for reasons that are not Arch's (no
@@ -21,9 +22,13 @@ mkdir -p "$out"
 install_postgres=not-run
 install_database=not-run
 doctor=not-run
+package=not-run
+package_doctor=not-run
 finish() {
-    printf '{"image":"%s","install_postgres":"%s","install_database":"%s","doctor":"%s"}\n' \
+    printf '{"image":"%s","install_postgres":"%s","install_database":"%s","doctor":"%s",' \
         "$image" "$install_postgres" "$install_database" "$doctor" >"$out/result.json"
+    printf '"package":"%s","package_doctor":"%s"}\n' \
+        "$package" "$package_doctor" >>"$out/result.json"
     docker rm -f "$name" >/dev/null 2>&1 || :
 }
 trap finish EXIT
@@ -104,13 +109,29 @@ install_database="$code"
 url="$(sed -n 's/^ *export VIBEY_PG_URL=//p' "$out/install-database.log")"
 [ -n "$url" ] || { echo "the database step printed no VIBEY_PG_URL" >&2; exit 1; }
 
+# Holds a doctor run to a report whose PostgreSQL line says ready.
+ready() {
+    case "$code" in
+        0 | 1) ;;
+        *) echo "vibey doctor exited $code, which is not a report" >&2; exit 1 ;;
+    esac
+    grep -q '^postgresql  *READY' "$out/$1.log" || {
+        echo "vibey doctor does not report PostgreSQL ready ($1)" >&2
+        exit 1
+    }
+}
+
 record doctor env VIBEY_PG_URL="$url" uv run vibey doctor
 doctor="$code"
-case "$code" in
-    0 | 1) ;;
-    *) echo "vibey doctor exited $code, which is not a report" >&2; exit 1 ;;
-esac
-grep -q '^postgresql  *READY' "$out/doctor.log" || {
-    echo "vibey doctor does not report PostgreSQL ready" >&2
-    exit 1
-}
+ready doctor
+
+# makepkg refuses root; pacman installs what it built.
+docker exec "$name" sh -c \
+    'for a in 1 2 3; do pacman -S --noconfirm --needed base-devel python && exit 0; sleep 30; done; exit 1'
+record package sh -c 'cd deploy/arch && makepkg -f --noconfirm && sudo pacman -U --noconfirm vibey-*.pkg.tar.*'
+package="$code"
+[ "$code" -eq 0 ] || { echo "building or installing the package exited $code" >&2; exit 1; }
+
+record package-doctor env VIBEY_PG_URL="$url" /usr/bin/vibey doctor
+package_doctor="$code"
+ready package-doctor
