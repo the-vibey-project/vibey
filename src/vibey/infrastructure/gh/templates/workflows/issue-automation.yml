@@ -82,11 +82,24 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge workflow dispatch --help >/dev/null 2>&1; then
+            dispatch() {
+              vibey-gh forge workflow dispatch issue-automation.yml --repo "$REPO" \
+                --ref "${{ github.event.repository.default_branch }}" --field "issue=$1"
+            }
+          else
+            # bootstrap-fallback: begin
+            dispatch() {
+              gh workflow run issue-automation.yml --repo "$REPO" \
+                --ref "${{ github.event.repository.default_branch }}" -f "issue=$1"
+            }
+            # bootstrap-fallback: end
+          fi
           vibey-gh issue-automation list-eligible | jq -r '.[].issue' |
           while read -r number; do
             [ -n "$number" ] || continue
-            gh workflow run issue-automation.yml --repo "$REPO" \
-              --ref "${{ github.event.repository.default_branch }}" -f "issue=${number}"
+            dispatch "$number"
           done
 
   evaluate:
@@ -254,7 +267,15 @@ jobs:
         run: |
           set -euo pipefail
           vibey-gh issue-automation ensure-labels
-          gh issue edit "$ISSUE" --repo "$REPO" --add-label vibey-gh:solving
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge issue label --help >/dev/null 2>&1; then
+            label() { vibey-gh forge issue label "$ISSUE" --repo "$REPO" "--$1" "$2"; }
+          else
+            # bootstrap-fallback: begin
+            label() { gh issue edit "$ISSUE" --repo "$REPO" "--$1-label" "$2"; }
+            # bootstrap-fallback: end
+          fi
+          label add vibey-gh:solving
       - name: Write the bounded untrusted issue briefing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -417,8 +438,22 @@ jobs:
             echo "::notice::pull-request creation is disabled by configuration"
             exit 0
           fi
-          existing=$(gh pr list --repo "$REPO" --state open --head "$BRANCH" \
-            --json number --jq '.[0].number // empty')
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request create --help >/dev/null 2>&1; then
+            find_request() {
+              vibey-gh forge change-request find --repo "$REPO" --head "$BRANCH" --limit 1000
+            }
+            open_request() { vibey-gh forge change-request create "$@"; }
+          else
+            # bootstrap-fallback: begin
+            find_request() {
+              gh pr list --repo "$REPO" --state open --head "$BRANCH" \
+                --json number --jq '.[0].number // empty'
+            }
+            open_request() { gh pr create "$@"; }
+            # bootstrap-fallback: end
+          fi
+          existing=$(find_request)
           if [ -n "$existing" ]; then
             echo "pull_request=$existing" >> "$GITHUB_OUTPUT"
             exit 0
@@ -434,9 +469,8 @@ jobs:
           set -- --repo "$REPO" --base "$BASE_REF" --head "$BRANCH" \
             --title "$PR_TITLE" --body "$body"
           if [ "$DRAFT_PR" = true ]; then set -- "$@" --draft; fi
-          gh pr create "$@"
-          number=$(gh pr list --repo "$REPO" --state open --head "$BRANCH" \
-            --json number --jq '.[0].number // empty')
+          open_request "$@"
+          number=$(find_request)
           echo "pull_request=$number" >> "$GITHUB_OUTPUT"
       - name: Persist the solution attempt and report back on the issue
         # Unconditional: an agent or publisher failure must still clear the in-progress
@@ -454,20 +488,37 @@ jobs:
           AGENT_RESULT: ${{ steps.claude.outcome }}
         run: |
           set -euo pipefail
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge issue comment --help >/dev/null 2>&1; then
+            label() { vibey-gh forge issue label "$ISSUE" --repo "$REPO" "--$1" "$2"; }
+            comment_once() {
+              vibey-gh forge issue comment "$ISSUE" --repo "$REPO" --once "$1" --body "$2"
+            }
+          else
+            # bootstrap-fallback: begin
+            label() { gh issue edit "$ISSUE" --repo "$REPO" "--$1-label" "$2"; }
+            comment_once() {
+              if ! gh issue view "$ISSUE" --repo "$REPO" --json comments --jq '.comments[].body' \
+                   | grep -Fq "$1"; then
+                gh issue comment "$ISSUE" --repo "$REPO" --body "$2"
+              fi
+            }
+            # bootstrap-fallback: end
+          fi
+          failed=0
           if [ -z "${STRUCTURED:-}" ]; then
             # An attempt that produces nothing must still say so on the issue. Silence
             # here costs the same tokens and minutes as a refusal but leaves the issue
             # looking untouched, so nobody knows an attempt was made or why it stopped.
             marker='<!-- vibey-gh-issue-attempt-failed -->'
-            if ! gh issue view "$ISSUE" --repo "$REPO" --json comments --jq '.comments[].body' | grep -Fq "$marker"; then
-              gh issue comment "$ISSUE" --repo "$REPO" --body "$marker
+            # A comment that fails still has to leave the in-progress label cleared below.
+            comment_once "$marker" "$marker
           An automated solution attempt ran and returned no result (agent step: ${AGENT_RESULT}). Nothing was changed.
 
           The usual cause is a request too large to complete in one attempt — several distinct changes asked for together, or a wide audit before any of them. Splitting it into separate issues, each with its own acceptance criteria, makes each one solvable. Infrastructure failures such as an exhausted API credit balance produce the same symptom; the run log distinguishes them.
 
-          Run: ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}"
-            fi
-            gh issue edit "$ISSUE" --repo "$REPO" --add-label vibey-gh:solve-blocked || true
+          Run: ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}" || failed=1
+            label add vibey-gh:solve-blocked || true
           fi
           if [ -n "${STRUCTURED:-}" ]; then
             payload=$(jq -c \
@@ -482,12 +533,13 @@ jobs:
               }' <<<"$STRUCTURED")
             vibey-gh issue-automation record-solution --issue "$ISSUE" --input "$payload"
             if [ "$(jq -r '.needs_human // false' <<<"$payload")" = true ]; then
-              gh issue edit "$ISSUE" --repo "$REPO" --add-label vibey-gh:solve-blocked
+              label add vibey-gh:solve-blocked
             elif [ -n "${PULL_REQUEST:-}" ]; then
-              gh issue edit "$ISSUE" --repo "$REPO" --add-label vibey-gh:solution-proposed
+              label add vibey-gh:solution-proposed
             fi
           fi
-          gh issue edit "$ISSUE" --repo "$REPO" --remove-label vibey-gh:solving || true
+          label remove vibey-gh:solving || true
+          [ "$failed" = 0 ]
       - name: Say why the model call failed
         # The action reports only "did not return structured_output", which names the
         # symptom and not the cause, and the gate then tells an operator to read a log
@@ -617,8 +669,15 @@ jobs:
           ISSUE: ${{ needs.evaluate.outputs.issue }}
         run: |
           set -euo pipefail
-          gh issue view "$ISSUE" --repo "$REPO" --json title,body \
-            --jq '"# " + .title + "\n\n" + .body' > "${RUNNER_TEMP}/issue.md"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge issue view --help >/dev/null 2>&1; then
+            facts=$(vibey-gh forge issue view "$ISSUE" --repo "$REPO")
+          else
+            # bootstrap-fallback: begin
+            facts=$(gh issue view "$ISSUE" --repo "$REPO" --json title,body)
+            # bootstrap-fallback: end
+          fi
+          jq -r '"# " + .title + "\n\n" + .body' <<<"$facts" > "${RUNNER_TEMP}/issue.md"
       - name: Triage with the local model
         id: verdict
         run: |
@@ -650,21 +709,29 @@ jobs:
           # Once per issue. The schedule retries the solve, and a failed solve would
           # otherwise re-post this every sweep until credits return.
           marker="<!-- vibey-gh:local-triage -->"
-          if gh issue view "$ISSUE" --repo "$REPO" --json comments \
-               --jq '.comments[].body' | grep -Fq "$marker"; then
-            echo "triage comment already present; not repeating it"
-            exit 0
-          fi
           {
             echo "$marker"
             echo "**Local triage fallback** — the automated solver could not run"
             echo "(no API verdict), so a local model produced this bounded analysis."
             echo "No code was written; the solver retries on its own schedule."
             echo
-            jq -r '"**Root cause:** \(.root_cause)\n\n**Approach:** \(.approach)\n\n**Files likely involved:** \(.files_likely_involved | if length == 0 then \"unknown\" else join(\", \") end)\n\n**Risks:** \(.risks | if length == 0 then \"none identified\" else join(\"; \") end)\n\n> \(.summary)"' \
+            jq -r '"**Root cause:** \(.root_cause)\n\n**Approach:** \(.approach)\n\n**Files likely involved:** \(.files_likely_involved | if length == 0 then "unknown" else join(", ") end)\n\n**Risks:** \(.risks | if length == 0 then "none identified" else join("; ") end)\n\n> \(.summary)"' \
               "${RUNNER_TEMP}/triage.json"
           } > "${RUNNER_TEMP}/comment.md"
-          gh issue comment "$ISSUE" --repo "$REPO" --body-file "${RUNNER_TEMP}/comment.md"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge issue comment --help >/dev/null 2>&1; then
+            vibey-gh forge issue comment "$ISSUE" --repo "$REPO" --once "$marker" \
+              --body-file "${RUNNER_TEMP}/comment.md"
+          else
+            # bootstrap-fallback: begin
+            if gh issue view "$ISSUE" --repo "$REPO" --json comments \
+                 --jq '.comments[].body' | grep -Fq "$marker"; then
+              echo "triage comment already present; not repeating it"
+            else
+              gh issue comment "$ISSUE" --repo "$REPO" --body-file "${RUNNER_TEMP}/comment.md"
+            fi
+            # bootstrap-fallback: end
+          fi
       - name: Archive the triage verdict
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

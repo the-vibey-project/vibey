@@ -14,9 +14,13 @@ class RunOutcome:
     failed_at: str | None
     source: str
     recorded_at: str
+    elapsed_seconds: float | None = None  # how long the run took, for φ (#1561)
 
     def to_payload(self) -> dict[str, Any]:
-        return asdict(self)
+        payload = asdict(self)
+        if payload["elapsed_seconds"] is None:
+            del payload["elapsed_seconds"]
+        return payload
 
     @classmethod
     def from_payload(cls, payload: Mapping[str, Any]) -> RunOutcome:
@@ -25,4 +29,9 @@ class RunOutcome:
             failed_at=None if payload["failed_at"] is None else str(payload["failed_at"]),
             source=str(payload["source"]),
             recorded_at=str(payload["recorded_at"]),
+            elapsed_seconds=(
+                None
+                if payload.get("elapsed_seconds") is None
+                else float(payload["elapsed_seconds"])
+            ),
         )

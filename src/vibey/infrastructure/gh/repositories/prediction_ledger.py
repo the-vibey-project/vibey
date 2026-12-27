@@ -98,4 +98,7 @@ class PredictionLedger(PredictionLedgerInterface):
 
     @staticmethod
     def _claim(payload: Mapping[str, object]) -> Mapping[str, object]:
-        return {key: value for key, value in payload.items() if key != "recorded_at"}
+        # The state read beside a prediction moves between runs of the same command; the
+        # first record stands, so a replay writes nothing rather than being refused.
+        unclaimed = ("recorded_at", "coordinates")
+        return {key: value for key, value in payload.items() if key not in unclaimed}

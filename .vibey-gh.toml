@@ -668,6 +668,13 @@ context_window = 65536
 # operator's machine (#1560); the hourly workflow only reads. These paths and
 # the four phi constants are still keys so another adopter can keep the same calculator
 # while choosing a different archive or empirical dilation.
+# When a fitted duration dilation is trusted (ADR gh/0005). N = 30 graded runs is the
+# operator's ruling (#1561); the other two are starting values, not measurements.
+[estimate.phi]
+min_graded_runs = 30
+min_varied = 8
+ridge = 1.0
+
 [estimate.forecast]
 ledger = ".vibey/delivery-estimates.jsonl"
 report = "docs/estimate.md"

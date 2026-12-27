@@ -18,9 +18,19 @@ class FeasibilityPrediction:
     blocked_at: str | None
     confidence: float
     recorded_at: str
+    # What φ is fitted from (#1561): the measured coordinates, and the duration predicted
+    # before dilation. Absent from a record that had neither.
+    coordinates: tuple[tuple[str, float], ...] = ()
+    base_seconds: float | None = None
 
     def to_payload(self) -> dict[str, Any]:
-        return {**asdict(self), "stages": list(self.stages)}
+        payload = {**asdict(self), "stages": list(self.stages)}
+        coordinates = dict(payload.pop("coordinates"))
+        if coordinates:
+            payload["coordinates"] = coordinates
+        if payload["base_seconds"] is None:
+            del payload["base_seconds"]
+        return payload
 
     @classmethod
     def from_payload(cls, payload: Mapping[str, Any]) -> FeasibilityPrediction:
@@ -33,4 +43,10 @@ class FeasibilityPrediction:
             blocked_at=None if payload["blocked_at"] is None else str(payload["blocked_at"]),
             confidence=float(payload["confidence"]),
             recorded_at=str(payload["recorded_at"]),
+            coordinates=tuple(
+                (str(name), float(value)) for name, value in payload.get("coordinates", {}).items()
+            ),
+            base_seconds=(
+                None if payload.get("base_seconds") is None else float(payload["base_seconds"])
+            ),
         )

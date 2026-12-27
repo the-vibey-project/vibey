@@ -1,0 +1,7 @@
+review	passed	528da35a018fce9e54312b999925c0d26a1889f1	local-review exit 0, pass=true, change request #1
+gate	passed	528da35a018fce9e54312b999925c0d26a1889f1	held first (gate-held.log); both gates green (statuses-feature.json)
+merge	passed	528da35a018fce9e54312b999925c0d26a1889f1	merge-train; merged head equals reviewed head; develop 96a084f
+promote	passed	546ed17cb00bcc3da8d3b7a599331dc3c9e1bac1	change request #2 rebase-merged; main 8242b87
+release	passed	8242b878ef6a20886b971d7bff46b4180c039934	tag and release v0.2.0
+realign	passed	8242b878ef6a20886b971d7bff46b4180c039934	vibey-gh: develop realigned to main — identical trees, histories converged
+provenance	passed	8242b878ef6a20886b971d7bff46b4180c039934	vibey-gh provenance-check on each new range
