@@ -660,3 +660,56 @@ async def test_recover_leased_scopes_to_one_project_or_takes_all(
     assert {
         (r["state"], r["lease_owner"], r["lease_expires_at"], r["assigned_engine"]) for r in rows
     } == {("ready", None, None, None)}
+
+
+async def test_two_concurrent_claims_take_one_job_once(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id))
+
+    claimed = await asyncio.gather(
+        repo.claim(project_id, owner="a", lease=LEASE),
+        PostgresJobRepository(migrated_pool).claim(project_id, owner="b", lease=LEASE),
+    )
+
+    assert sorted(job is None for job in claimed) == [False, True]
+
+
+async def test_a_stale_owner_cannot_settle(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id))
+    job = await repo.claim(project_id, owner="a", lease=LEASE)
+    assert job is not None
+
+    assert await repo.ack(job.id, owner="b") is False
+
+    held = await repo.get(job.id)
+    assert held is not None
+    assert (held.state, held.lease_owner) == (JobState.LEASED, "a")
+
+
+async def test_nack_at_the_bound_fails_the_job(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id, max_attempts=1))
+    job = await repo.claim(project_id, owner="a", lease=LEASE)
+    assert job is not None
+
+    assert await repo.nack(job.id, owner="a", error={"why": "boom"}) is True
+
+    failed = await repo.get(job.id)
+    assert failed is not None
+    assert failed.state is JobState.FAILED
+
+
+async def test_reap_counts_the_leases_it_returned(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    for subject in ("one", "two"):
+        await repo.enqueue(_request(project_id, subject=subject))
+        assert await repo.claim(project_id, owner="a", lease=timedelta(seconds=-1)) is not None
+
+    assert await repo.reap() == 2

@@ -110,7 +110,7 @@ async def test_job_claim_stays_within_its_query_budget(
     repo = PostgresJobRepository(migrated_pool)
     await repo.enqueue(_request(project_id))
 
-    async with query_counter.count(migrated_pool) as log:
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         claimed = await repo.claim(project_id, owner="worker-1", lease=LEASE)
 
     assert claimed is not None
@@ -124,7 +124,7 @@ async def test_job_ack_stays_within_its_query_budget(
     job = await repo.enqueue(_request(project_id))
     await repo.claim(project_id, owner="worker-1", lease=LEASE)
 
-    async with query_counter.count(migrated_pool) as log:
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         acked = await repo.ack(job.id, owner="worker-1")
 
     assert acked is True

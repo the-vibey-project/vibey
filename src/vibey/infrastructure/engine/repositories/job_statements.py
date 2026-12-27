@@ -170,12 +170,7 @@ class JobStatements(JobStatementsInterface):
         pick = (
             select(j.c["id"])
             .where(j.c["project_id"] == project_id, *self.claimable(j))
-            .order_by(
-                j.c["bump_seq"].asc().nulls_last(),
-                j.c["priority"].desc(),
-                j.c["run_after"].asc(),
-                j.c["id"].asc(),
-            )
+            .order_by(*self._claim_order(j))
             .limit(1)
             .with_for_update(skip_locked=True)
             .scalar_subquery()
@@ -192,6 +187,18 @@ class JobStatements(JobStatementsInterface):
             )
             .returning(*jobs.c)
         )
+
+    def claimable_projects(self) -> Select[Any]:
+        """Every project holding a claimable job, ordered by the best one each holds."""
+        j = self._jobs.alias("j")
+        best = (
+            select(j.c["project_id"], j.c["bump_seq"], j.c["priority"], j.c["run_after"], j.c["id"])
+            .distinct(j.c["project_id"])
+            .where(*self.claimable(j))
+            .order_by(j.c["project_id"], *self._claim_order(j))
+            .subquery("best")
+        )
+        return select(best.c["project_id"]).order_by(*self._claim_order(best))
 
     def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> Update:
         return self._leased_by(job_id, owner).values(lease_expires_at=self._from_now(lease))
@@ -311,6 +318,16 @@ class JobStatements(JobStatementsInterface):
         if project_id is None:
             return statement
         return statement.where(jobs.c["project_id"] == project_id)
+
+    @staticmethod
+    def _claim_order(job: FromClause) -> tuple[ColumnElement[Any], ...]:
+        """The order jobs are claimed in: bumped first, then priority, age and id."""
+        return (
+            job.c["bump_seq"].asc().nulls_last(),
+            job.c["priority"].desc(),
+            job.c["run_after"].asc(),
+            job.c["id"].asc(),
+        )
 
     def _owned_by(self, job_id: UUID, owner: str) -> Update:
         """The row a settlement may move: only while this owner holds it."""

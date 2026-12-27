@@ -1,12 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
+from sqlalchemy import Update
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql.dml import ReturningUpdate
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -29,6 +30,9 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_job_repository
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
+    PostgresQueueReapStoreInterface,
+)
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.job_statements import JobStatements
 from vibey.infrastructure.engine.repositories.postgres_queue_reap_store import (
@@ -42,21 +46,24 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         self,
         orm: PostgresOrmInterface,
         *,
-        pool: Any = None,
+        reaper: PostgresQueueReapStoreInterface | None = None,
         reap_thresholds: ReapThresholds = QueueReapStoreSupport.DEFAULT_THRESHOLDS,
         telemetry: RepositoryTelemetryInterface | None = None,
         statements: JobStatementsInterface | None = None,
     ) -> None:
         self._orm = orm
         self._statements = JobStatements() if statements is None else statements
-        # Transitional: the claim/settle methods still use a pool, until they move to the
-        # seam; without one given, the seam itself is the pool (the test harness).
-        self._pool: Any = orm if pool is None else pool
         # Reports each committed transition (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
         # `reap` is the queue reaper's lease reap (ADR-0056): bounded by each job's
-        # attempts, and recorded on the ledger in the same transaction as each move.
-        self._reaper = PostgresQueueReapStore(self._pool, thresholds=reap_thresholds)
+        # attempts, and recorded on the ledger in the same transaction as each move. The
+        # reap store still takes a raw pool, so the composition root hands it in; the
+        # default is for the test harness, whose seam is also a pool.
+        self._reaper = (
+            PostgresQueueReapStore(cast(Any, orm), thresholds=reap_thresholds)
+            if reaper is None
+            else reaper
+        )
 
     def _transition(self, project_id: UUID, transition: str) -> None:
         if self._telemetry is not None:
@@ -161,130 +168,36 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return tuple(self._record(row) for row in rows)
 
     async def claim(self, project_id: UUID, *, owner: str, lease: timedelta) -> JobRecord | None:
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                f"""
-                UPDATE job SET
-                    state            = 'leased',
-                    lease_owner      = $2,
-                    lease_expires_at = now() + $3::interval,
-                    attempts         = attempts + 1,
-                    updated_at       = now()
-                WHERE id = (
-                    SELECT j.id FROM job j
-                    WHERE j.project_id = $4 AND {JobRepositorySupport._CLAIMABLE}
-                    ORDER BY {JobRepositorySupport._CLAIM_ORDER}
-                    FOR UPDATE SKIP LOCKED
-                    LIMIT 1
-                )
-                RETURNING *
-                """,  # nosec B608 -- module constants only; every value is a bind parameter
-                list(JobRepositorySupport.KNOWN_PHASES),
-                owner,
-                lease,
-                project_id,
-            )
+        statement = self._statements.claim(project_id, owner=owner, lease=lease)
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(statement)).mappings().first()
         if row is None:
             return None
         self._transition(project_id, "claimed")
-        return JobRepositorySupport.strict_job_rows().to_record(row)
+        return self._record(row)
 
     async def claimable_projects(self) -> tuple[UUID, ...]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                f"""
-                SELECT j.project_id FROM (
-                    SELECT DISTINCT ON (j.project_id)
-                           j.project_id, j.bump_seq, j.priority, j.run_after, j.id
-                    FROM job j
-                    WHERE {JobRepositorySupport._CLAIMABLE}
-                    ORDER BY j.project_id, {JobRepositorySupport._CLAIM_ORDER}
-                ) j
-                ORDER BY {JobRepositorySupport._CLAIM_ORDER}
-                """,  # nosec B608 -- module constants only; every value is a bind parameter
-                list(JobRepositorySupport.KNOWN_PHASES),
-            )
-            return tuple(row["project_id"] for row in rows)
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(self._statements.claimable_projects())).mappings().all()
+        return tuple(row["project_id"] for row in rows)
 
     async def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> bool:
-        async with self._pool.acquire() as conn:
-            result = await conn.execute(
-                """
-                UPDATE job SET lease_expires_at = now() + $2::interval
-                WHERE id = $1 AND lease_owner = $3 AND state = 'leased'
-                """,
-                job_id,
-                lease,
-                owner,
-            )
-            return JobRepositorySupport._rowcount(result) == 1
+        return await self._matched(self._statements.heartbeat(job_id, owner=owner, lease=lease))
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
-        async with self._pool.acquire() as conn:
-            project = await conn.fetchval(
-                """
-                UPDATE job SET
-                    state = 'succeeded', lease_owner = NULL,
-                    lease_expires_at = NULL, updated_at = now()
-                WHERE id = $1 AND lease_owner = $2
-                RETURNING project_id
-                """,
-                job_id,
-                owner,
-            )
-        return self._moved(project, "acked")
+        return await self._settle(self._statements.ack(job_id, owner=owner), "acked")
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
-        async with self._pool.acquire() as conn:
-            project = await conn.fetchval(
-                """
-                UPDATE job SET
-                    state = (CASE WHEN attempts >= max_attempts
-                             THEN 'failed' ELSE 'ready' END)::job_state,
-                    lease_owner      = NULL,
-                    lease_expires_at = NULL,
-                    run_after        = now() + (least(power(2, attempts) * interval '2 seconds',
-                                                      interval '15 minutes') * random()),
-                    last_error       = $3::jsonb,
-                    updated_at       = now()
-                WHERE id = $1 AND lease_owner = $2
-                RETURNING project_id
-                """,
-                job_id,
-                owner,
-                json.dumps(dict(error)),
-            )
-        return self._moved(project, "nacked")
+        statement = self._statements.nack(job_id, owner=owner, error=error)
+        return await self._settle(statement, "nacked")
 
     async def park(self, job_id: UUID, *, owner: str) -> bool:
-        async with self._pool.acquire() as conn:
-            project = await conn.fetchval(
-                """
-                UPDATE job SET
-                    state = 'awaiting_human', lease_owner = NULL,
-                    lease_expires_at = NULL,
-                    attempts = greatest(attempts - 1, 0),
-                    updated_at = now()
-                WHERE id = $1 AND lease_owner = $2
-                RETURNING project_id
-                """,
-                job_id,
-                owner,
-            )
-        return self._moved(project, "parked")
+        return await self._settle(self._statements.park(job_id, owner=owner), "parked")
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:
-        async with self._pool.acquire() as conn:
-            result = await conn.execute(
-                """
-                UPDATE job SET max_attempts = $3, updated_at = now()
-                WHERE id = $1 AND lease_owner = $2 AND max_attempts < $3
-                """,
-                job_id,
-                owner,
-                max_attempts,
-            )
-            return JobRepositorySupport._rowcount(result) == 1
+        return await self._matched(
+            self._statements.grant_attempts(job_id, owner=owner, max_attempts=max_attempts)
+        )
 
     async def defer(
         self,
@@ -294,22 +207,8 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         retry_at: datetime,
         error: Mapping[str, object],
     ) -> bool:
-        async with self._pool.acquire() as conn:
-            project = await conn.fetchval(
-                """
-                UPDATE job SET
-                    state = 'ready', lease_owner = NULL, lease_expires_at = NULL,
-                    attempts = greatest(attempts - 1, 0), run_after = $3,
-                    last_error = $4::jsonb, updated_at = now()
-                WHERE id = $1 AND lease_owner = $2 AND state = 'leased'
-                RETURNING project_id
-                """,
-                job_id,
-                owner,
-                retry_at,
-                json.dumps(dict(error)),
-            )
-        return self._moved(project, "deferred")
+        statement = self._statements.defer(job_id, owner=owner, retry_at=retry_at, error=error)
+        return await self._settle(statement, "deferred")
 
     async def reap(self) -> int:
         """Every expired lease: requeued while attempts remain, parked with a
@@ -321,39 +220,27 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return reaped
 
     async def recover_leased(self, project_id: UUID | None) -> int:
-        async with self._pool.acquire() as conn:
-            result = await conn.execute(
-                """
-                UPDATE job SET state = 'ready', lease_owner = NULL, lease_expires_at = NULL,
-                    assigned_engine = NULL, run_after = greatest(run_after, now()),
-                    updated_at = now()
-                WHERE state = 'leased' AND ($1::uuid IS NULL OR project_id = $1)
-                """,
-                project_id,
-            )
-            return JobRepositorySupport._rowcount(result)
+        async with self._orm.transaction() as conn:
+            return int((await conn.execute(self._statements.recover_leased(project_id))).rowcount)
 
     async def count_leased(self, project_id: UUID | None) -> int:
-        async with self._pool.acquire() as conn:
-            count = await conn.fetchval(
-                "SELECT count(*) FROM job "
-                "WHERE state = 'leased' AND ($1::uuid IS NULL OR project_id = $1)",
-                project_id,
-            )
-            return int(count)
+        async with self._orm.connect() as conn:
+            return int(await conn.scalar(self._statements.count_leased(project_id)))
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
-        async with self._pool.acquire() as conn:
-            result = await conn.execute(
-                """
-                UPDATE job SET assigned_engine = $3, updated_at = now()
-                WHERE id = $1 AND lease_owner = $2 AND state = 'leased'
-                """,
-                job_id,
-                owner,
-                engine_id.value,
-            )
-            return JobRepositorySupport._rowcount(result) == 1
+        return await self._matched(
+            self._statements.assign_engine(job_id, owner=owner, engine_id=engine_id)
+        )
+
+    async def _matched(self, statement: Update) -> bool:
+        """One lease-guarded write in its own transaction: did it find the row?"""
+        async with self._orm.transaction() as conn:
+            return bool((await conn.execute(statement)).rowcount == 1)
+
+    async def _settle(self, statement: ReturningUpdate[Any], transition: str) -> bool:
+        async with self._orm.transaction() as conn:
+            project: UUID | None = await conn.scalar(statement)
+        return self._moved(project, transition)
 
     async def count_unsettled(
         self, project_id: UUID, *, cycle: int, phase: Phase, exclude: UUID | None = None

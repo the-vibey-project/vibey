@@ -157,7 +157,9 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     projects=projects,
                     ledger=ledger,
                     jobs=PostgresJobRepository(
-                        orm, pool=pool, reap_thresholds=reap_thresholds, telemetry=telemetry
+                        orm,
+                        reaper=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
+                        telemetry=telemetry,
                     ),
                     gates=PostgresHumanGateRepository(orm, telemetry=telemetry),
                     design_ledger=PostgresDesignLedger(ledger),

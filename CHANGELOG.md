@@ -19,6 +19,8 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- refactor(db): the job claim and every lease-fenced settle go through the ORM seam (#595).
+
 ## [0.8.0] (2026-09-16)
 
 ### Features
