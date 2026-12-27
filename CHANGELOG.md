@@ -19,6 +19,7 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- **engine:** a worktree fence, so one run at a time owns a worktree and a newer attempt stops the older one (ADR-0046, #574).
 - **engine:** the seat host, one model's consumer of its seat queue, refusing a second instance of a model (ADR-0046, #573).
 - **engine:** a local run executor for the loop services, running one request against one local engine binary (ADR-0046, #560).
 - **engine:** a route store and a loop cursor store, so a route is decided once (ADR-0046, #558).

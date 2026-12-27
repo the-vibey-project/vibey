@@ -85,6 +85,7 @@ from tests.fakes.loops import (
     InMemoryLoopMeasurementLog,
     InMemoryRouteStore,
     InMemoryRunResultStore,
+    InMemoryWorktreeFence,
 )
 from tests.fakes.measurement import (
     InMemoryFleetLedgerProject,
@@ -481,6 +482,9 @@ from vibey.infrastructure.engine.repositories.interfaces.route_store_interface i
 from vibey.infrastructure.engine.repositories.interfaces.run_result_store_interface import (
     RunResultStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.worktree_fence_interface import (
+    WorktreeFenceInterface,
+)
 from vibey.infrastructure.engine.services.cache_lane_handler import CacheLaneHandler
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -785,6 +789,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
     FakeRegistration(port=LocalRunExecutorInterface, build=FakeLocalRunExecutor),
@@ -1396,6 +1401,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    WorktreeFenceInterface,
     SeatHostInterface,
     LocalRunInterface,
     LocalRunExecutorInterface,

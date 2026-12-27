@@ -15,6 +15,9 @@ from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.models.seat_cursor import SeatCursor
+from vibey.infrastructure.engine.models.fence_decision import FenceDecision
+from vibey.infrastructure.engine.models.fence_holder import FenceHolder
+from vibey.infrastructure.engine.models.fence_outcome import FenceOutcome
 
 
 class InMemoryRunResultStore:
@@ -257,3 +260,40 @@ class FakeSeatHost:
     async def start(self) -> None:
         await self.declare()
         await self.consume()
+
+
+class InMemoryWorktreeFence:
+    """WorktreeFenceInterface in memory, keyed by str(cwd). It never breaks a stale lock
+    (it has no clock); a superseding stop is recorded in `stops`, not written."""
+
+    def __init__(self) -> None:
+        self.holders: dict[str, FenceHolder] = {}
+        self.marks: dict[tuple[str, str], int] = {}
+        self.stops: list[UUID] = []
+
+    def acquire(self, cwd: Path, holder: FenceHolder) -> FenceDecision:
+        place = str(cwd)
+        if holder.key is not None:
+            high = self.marks.get((place, holder.key))
+            if high is not None and holder.attempt < high:
+                return FenceDecision(FenceOutcome.SUPERSEDED)
+            self.marks[(place, holder.key)] = holder.attempt
+        existing = self.holders.get(place)
+        if existing is None or existing.run_id == holder.run_id:
+            self.holders[place] = holder
+            return FenceDecision(FenceOutcome.ACQUIRED)
+        same_key = holder.key is not None and existing.key == holder.key
+        if same_key and existing.attempt < holder.attempt:
+            self.stops.append(existing.run_id)
+            return FenceDecision(FenceOutcome.BUSY_SUPERSEDING, holder_run_id=existing.run_id)
+        return FenceDecision(FenceOutcome.BUSY, holder_run_id=existing.run_id)
+
+    def release(self, cwd: Path, run_id: UUID) -> bool:
+        existing = self.holders.get(str(cwd))
+        if existing is None or existing.run_id != run_id:
+            return False
+        del self.holders[str(cwd)]
+        return True
+
+    def high_water(self, cwd: Path, key: str) -> int | None:
+        return self.marks.get((str(cwd), key))
