@@ -1133,6 +1133,20 @@ spec:
                         type: array
                         items:
                           type: string
+                loopProfile:
+                  type: object
+                  description: >-
+                    The loop service profile that gives this project's isolation and
+                    engineEnvironment when engines run in service mode, stored as the
+                    project record's `loop_profile` object (vibey.toml's [loop_profile]).
+                    The loop service declares it under [loop_services.profiles.<name>];
+                    the worker refuses a project whose declaration the profile does
+                    not match.
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
                 answers:
                   type: object
                   description: >-
