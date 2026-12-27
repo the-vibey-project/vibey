@@ -237,7 +237,10 @@ model, through `claudeloop`, and paidloop turns to its other adapters only when
 Claude cannot carry the work; **VS Code** is the default IDE for paid loops; **AWS**
 is the default paid cloud; **GitHub** is the default paid forge. A default among paid
 options never makes paid a default over sovereign (8.a): it only settles which paid
-option a declaration reaches.
+option a declaration reaches. **Interim, for the cloud** *(ruled by the operator
+2026-12-26; ratified by the merge that carries this sentence)*: until an AWS deployment
+adapter exists, a declaration that names no cloud reaches **Azure**; the merge that
+delivers that adapter returns the default to AWS.
 
 **The cap, and the one path to no cap.** A declaration of paid use carries a budget
 cap, and the brake stops paid work when the ledger's own tally of spend reaches it:

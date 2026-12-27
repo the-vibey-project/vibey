@@ -968,7 +968,7 @@ REVIEW's deployment `choice` gate with `deploy`; declining it, or the gate's def
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `enabled` | boolean | `false` | Accepted and currently without effect. Meant to opt the project into the deployment stage set. |
-| `target` | string | `"openstack"` | `"openstack"` or `"azure"`, the targets with an adapter; any other value is refused. The default is the sovereign cloud (sub-doctrine 8.b). The synthesized deployment spec takes its provider and default region (`RegionOne`, `eastus`) from it. `vibey new` stores the table with the project; Azure is still the only implemented deployment adapter. |
+| `target` | string | `"openstack"` | `"openstack"` or `"azure"`, the targets with an adapter, or `"paid"` for sub-doctrine 8.b's default paid cloud (Azure until the AWS adapter exists); any other value is refused. The default is the sovereign cloud (sub-doctrine 8.b). The synthesized deployment spec takes its provider and default region (`RegionOne`, `eastus`) from it. `vibey new` stores the table with the project; Azure is still the only implemented deployment adapter. |
 | `iac` | string | the target's first format | `openstack` runs `"heat"`; `azure` runs `"bicep"` (default) or `"arm"`. A format the target does not run is refused. The synthesized spec uses it unless an interview answer names another. |
 
 ```toml
