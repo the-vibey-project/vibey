@@ -74,11 +74,15 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
             "change-request": f"repos/{self._repository()}/pulls",
             "release": f"repos/{self._repository()}/releases",
             "label": f"repos/{self._repository()}/labels",
+            "comment": f"repos/{self._repository()}/issues/comments",
         }
         path = paths.get(forge_class)
         if path is None:
             return [], f"Forgejo adapter does not support artifact class {forge_class!r}"
         query = f"?page={page}&limit={limit}"
+        if forge_class in ("issue", "change-request"):
+            # Forgejo lists only open ones unless asked; a capture holds every state.
+            query += "&state=all"
         if since:
             query += f"&updated_after={since}"
         value, problem = self.transport.survey([path + query], cwd=self.root)
