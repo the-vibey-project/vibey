@@ -115,6 +115,7 @@ async def test_real_queue_runs_and_resumes_all_seven_interview_stages(
         EventKind.JOB_ATTEMPT_FAILED,
         EventKind.JOB_DEFERRED,
         EventKind.JOB_LEASE_RENEWED,
+        EventKind.JOB_RELEASED,
     }
     assert all(
         event.produced_at == datetime(2026, 8, 14, tzinfo=UTC)

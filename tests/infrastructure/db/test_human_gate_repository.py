@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -13,11 +14,19 @@ from vibey.application.engine.services.interfaces.human_gate_repository_interfac
     HumanGateRepositoryInterface,
 )
 from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
     PostgresHumanGateRepository,
 )
 from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 from .test_job_repository import LEASE, _request
 
@@ -241,3 +250,86 @@ async def test_a_defect_gate_answered_abandon_cancels_its_job(
     assert record.state is state
     if state is JobState.CANCELLED:
         assert await jobs.claim(project_id, owner="w2", lease=LEASE) is None
+
+
+class _ReleaseRefusingAppender:
+    """Appends everything but `JobReleased` (implements `EventAppenderInterface`)."""
+
+    def __init__(self) -> None:
+        self._real = LedgerRepository.default_event_appender()
+
+    async def append(self, conn: Any, draft: LedgerEventDraft) -> LedgerEvent:
+        if draft.kind is EventKind.JOB_RELEASED:
+            raise RuntimeError("ledger down")
+        return await self._real.append(conn, draft)
+
+
+async def _parked_gate(pool: asyncpg.Pool, project_id: UUID) -> tuple[UUID, UUID]:
+    jobs = PostgresJobRepository(pool)
+    job = await jobs.enqueue(_request(project_id))
+    assert await jobs.claim(project_id, owner="w1", lease=LEASE) is not None
+    assert await jobs.park(job.id, owner="w1")
+    gate = await PostgresHumanGateRepository(pool).raise_gate(
+        project_id, job.id, HumanGateRequest(kind="approval", prompt="proceed?")
+    )
+    return job.id, gate.gate_id
+
+
+async def _released(pool: asyncpg.Pool, project_id: UUID) -> list[LedgerEvent]:
+    events = await PostgresLedgerRepository(pool).all_for_project(project_id)
+    return [e for e in events if e.kind is EventKind.JOB_RELEASED]
+
+
+async def test_answering_a_parked_jobs_gate_ledgers_job_released(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    job_id, gate_id = await _parked_gate(migrated_pool, project_id)
+    gates = PostgresHumanGateRepository(migrated_pool)
+
+    await gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    (event,) = await _released(migrated_pool, project_id)
+    assert event.job_id == job_id
+    assert event.payload["gate_id"] == str(gate_id)
+    assert (event.payload["gate_kind"], event.payload["answered_by"]) == ("approval", "op")
+
+
+async def test_a_second_answer_ledgers_nothing_more(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    _, gate_id = await _parked_gate(migrated_pool, project_id)
+    gates = PostgresHumanGateRepository(migrated_pool)
+    await gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    with pytest.raises(GateAlreadyAnswered):
+        await gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    assert len(await _released(migrated_pool, project_id)) == 1
+
+
+async def test_a_gate_without_a_parked_job_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    gates = PostgresHumanGateRepository(migrated_pool)
+    ask = HumanGateRequest(kind="approval", prompt="proceed?")
+    ready = await PostgresJobRepository(migrated_pool).enqueue(_request(project_id))
+    for job_id in (None, ready.id):
+        gate = await gates.raise_gate(project_id, job_id, ask)
+        await gates.answer(gate.gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    assert await _released(migrated_pool, project_id) == []
+
+
+async def test_a_failed_append_leaves_the_gate_unanswered_and_the_job_parked(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    job_id, gate_id = await _parked_gate(migrated_pool, project_id)
+    gates = PostgresHumanGateRepository(migrated_pool, appender=_ReleaseRefusingAppender())
+
+    with pytest.raises(RuntimeError):
+        await gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    gate = await gates.get(gate_id)
+    job = await PostgresJobRepository(migrated_pool).get(job_id)
+    assert gate is not None and gate.answered_at is None
+    assert job is not None and job.state is JobState.AWAITING_HUMAN

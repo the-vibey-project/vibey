@@ -32,12 +32,17 @@ from vibey.infrastructure.engine.repositories.human_gate_row_mapper import Human
 from vibey.infrastructure.engine.repositories.interfaces.human_gate_row_mapper_interface import (
     HumanGateRowMapperInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder_interface import (
+    JobEventDraftBuilderInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_human_gate_repository_interface import (
     PostgresHumanGateRepositoryInterface,
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
+from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
@@ -55,6 +60,7 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
         orm: PostgresOrmInterface,
         *,
         drafts: GateAnsweredDraftBuilderInterface | None = None,
+        job_drafts: JobEventDraftBuilderInterface | None = None,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         rows: ProjectRowMapper = ProjectRepository.project_rows(),
         defect_answers: DefectAnswerPolicyInterface = Defect.defect_answers(),
@@ -72,6 +78,7 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
         # Reports each gate raised and answered (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
         self._drafts = drafts
+        self._job_drafts = job_drafts if job_drafts is not None else JobEventDraftBuilder()
         self._appender = appender
         self._rows = rows
         self._defect_answers = defect_answers
@@ -176,16 +183,32 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
                 if self._defect_answers.abandons(gate.kind, gate.answer):
                     await conn.execute(self._leave_waiting(gate.job_id, state="cancelled"))
                 else:
-                    jobs = self._jobs
-                    await conn.execute(
-                        self._leave_waiting(gate.job_id, state="ready").values(
-                            run_after=func.greatest(jobs.c["run_after"], func.now())
-                        )
-                    )
+                    await self._release(conn, gate, gate.job_id)
                     await conn.execute(
                         select(func.pg_notify("vibey_job_ready", str(gate.project_id)))
                     )
             return GateAnswerOutcome(record=gate)
+
+    async def _release(self, conn: AsyncConnection, gate: HumanGateRecord, job_id: UUID) -> None:
+        """Make the parked job ready and ledger the release, in the answer's transaction.
+
+        A job no longer parked on the gate matches no row, and writes no event."""
+        jobs = self._jobs
+        statement = (
+            self._leave_waiting(job_id, state="ready")
+            .values(run_after=func.greatest(jobs.c["run_after"], func.now()))
+            .returning(*jobs.c)
+        )
+        row = (await conn.execute(statement)).mappings().first()
+        if row is None:
+            return
+        draft = self._job_drafts.released(
+            JobRepositorySupport.strict_job_rows().to_record(dict(row)),
+            gate_id=gate.gate_id,
+            gate_kind=gate.kind,
+            answered_by=gate.answered_by,
+        )
+        await self._appender.append(conn, draft)
 
     def _leave_waiting(self, job_id: UUID, *, state: str) -> Update:
         """The gate's job moves only while it is still parked on the gate."""
