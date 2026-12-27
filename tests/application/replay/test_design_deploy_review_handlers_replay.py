@@ -68,6 +68,7 @@ from vibey.application.engine.models.deploy_step import DeployStep
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_cancel_handler import DeployCancelHandler
 from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
@@ -448,6 +449,49 @@ def _deploy_execute(*, fails: bool) -> Callable[[Path], ReplayRig]:
                 # deployment, and it is compared with the first delivery's calls, not forbidden.
                 # A step more, fewer, out of order or doubled inside one delivery fails.
                 "azure_steps": graph.after_delivery(),
+            },
+        )
+
+    return build
+
+
+# ----------------------------------------------------------------------- deploy_cancel
+
+
+def _deploy_cancel(*, consented: bool) -> Callable[[Path], ReplayRig]:
+    def build(scratch: Path) -> ReplayRig:
+        project_id = uuid4()
+        job = _job("deploy.cancel", Phase.DEPLOY_EXECUTE, project_id)
+        jobs = FakeJobRepository([job])
+        gates = FakeHumanGateRepository(store=jobs.store)
+        ledger = PhaseEntries(Phase.DEPLOY_EXECUTE)
+        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE)
+        cloud = FaultyCloudClient()
+        spec = _execute_spec()
+        consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
+
+        def handler() -> DeployCancelHandler:
+            return DeployCancelHandler(
+                ledgers={Phase.DEPLOY_EXECUTE: ledger},
+                jobs=jobs,
+                gates=gates,
+                projects=projects,
+                cloud_client=cloud,
+                clock=_Clock(),
+                spec_provider=lambda _pid: spec if consented else None,
+                consent_provider=lambda _pid: consent,
+            )
+
+        return ReplayRig(
+            handler=handler(),
+            job=job,
+            jobs=jobs,
+            redeliver=handler,
+            snapshot=lambda: {
+                "ledger": ledger.after_delivery(),
+                "jobs": jobs_content(jobs, job.id),
+                "project": projects.standing(),
+                "gates": _gates_content(gates),
             },
         )
 
@@ -1054,6 +1098,16 @@ CASES = (
         name="the synthesis saves the spec and enqueues it",
         kind="deploy_synthesize",
         build=_deploy_synthesize,
+    ),
+    ReplayCase(
+        name="a cancel with nothing deployed abandons the project",
+        kind="deploy_cancel",
+        build=_deploy_cancel(consented=True),
+    ),
+    ReplayCase(
+        name="a cancel without a spec abandons the project",
+        kind="deploy_cancel",
+        build=_deploy_cancel(consented=False),
     ),
     ReplayCase(
         name="a verified deployment hands over to review",

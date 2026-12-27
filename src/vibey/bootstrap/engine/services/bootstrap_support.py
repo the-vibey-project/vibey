@@ -40,6 +40,7 @@ from vibey.application.engine.services.conductor_preflight import ConductorPrefl
 from vibey.application.engine.services.deferring_handler import DeferringHandler
 from vibey.application.engine.services.dependency_wait import DependencyWait
 from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_cancel_handler import DeployCancelHandler
 from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
@@ -1217,6 +1218,21 @@ limit, not a policy limit -- about 1.4 million years."""
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
                 evaluator=DeploymentPlanEvaluator(),
+            ),
+            "deploy.cancel": DeployCancelHandler(
+                ledgers={
+                    Phase.DEPLOY: deploy_execute_ledger,
+                    Phase.DEPLOY_DESIGN: deploy_design_ledger,
+                    Phase.DEPLOY_EXECUTE: deploy_execute_ledger,
+                    Phase.DEPLOY_REVIEW: resources.deploy_review_ledger,
+                },
+                jobs=resources.jobs,
+                gates=resources.gates,
+                projects=resources.projects,
+                cloud_client=azure,
+                clock=clock,
+                spec_provider=deploy_state.load_spec,
+                consent_provider=deploy_state.load_consent,
             ),
             "deploy.plan": DeployPlanHandler(
                 # A plan may run in any deployment phase, so it records in the job's own.

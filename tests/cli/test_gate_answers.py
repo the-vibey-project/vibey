@@ -79,6 +79,12 @@ EVERY_KIND: list[tuple[str, tuple[str, ...], str | None, str]] = [
         "LOOP_DEPLOY_DESIGN",
         "--choice LOOP_DEPLOY_DESIGN",
     ),
+    (
+        "deploy_cancel_unreleased",
+        ("abandon_keep_resources", "keep_deployment"),
+        "keep_deployment",
+        "--choice keep_deployment",
+    ),
     ("bus_dead_lettered", ("replay", "dismiss"), None, "--choice replay"),
     ("defect", ("requeue", "abandon"), None, "--choice requeue"),
     ("budget_exhausted", (), None, """--raw '{"max_dollars": N}'"""),
