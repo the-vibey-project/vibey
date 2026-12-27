@@ -1,0 +1,1 @@
+- The corpus refresh composition now types its `disk` argument by the disk-check interface, so the source-shape gate passes again (#226).

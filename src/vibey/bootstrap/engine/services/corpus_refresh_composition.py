@@ -29,7 +29,9 @@ from vibey.infrastructure.engine.repositories.ledger_corpus_refresh_record impor
 )
 from vibey.infrastructure.engine.repositories.local_dump_corpus import LocalDumpCorpus
 from vibey.infrastructure.engine.services.corpus_location import CorpusLocation
-from vibey.infrastructure.engine.services.disk_fit_check import DiskFitCheck
+from vibey.infrastructure.engine.services.interfaces.disk_fit_check_interface import (
+    DiskFitCheckInterface,
+)
 from vibey.infrastructure.engine.services.local_dump_source import LocalDumpSource
 
 
@@ -53,7 +55,7 @@ class CorpusRefreshComposition(CorpusRefreshCompositionInterface):
         dump: Path,
         dumped_on: date,
         index: str,
-        disk: DiskFitCheck,
+        disk: DiskFitCheckInterface,
     ) -> CorpusRefresherInterface:
         measurements = resources.measurements
         if measurements is None:
