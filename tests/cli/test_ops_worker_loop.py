@@ -28,7 +28,11 @@ from tests.fakes.cli import (
     ScriptedSweep,
 )
 from tests.fakes.cloud_cli import ScriptedCloudCli
-from tests.fakes.queue import InMemoryJobReadyNotifier, InMemoryJobWakeupOpener
+from tests.fakes.queue import (
+    InMemoryJobReadyNotifier,
+    InMemoryJobWakeupOpener,
+    RecordingQueueConsumerControl,
+)
 from vibey.application.engine.contracts.auto_answered_gate import AutoAnsweredGate
 from vibey.application.engine.contracts.design_auto_accept_report import DesignAutoAcceptReport
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -1389,3 +1393,34 @@ def test_a_worker_with_no_measurement_port_starts_no_ticker(
 
     assert res.exit_code == 0, res.output
     assert "no ready job" in res.output
+
+
+class _ComposedWithRecordingConsumer(_ComposedWithFakeWakeup):
+    """Records what the worker tells its queue consumer."""
+
+    def __init__(self, app: InMemoryApp) -> None:
+        super().__init__(app)
+        self.consumer = RecordingQueueConsumerControl()
+
+    @asynccontextmanager
+    async def open_app(self) -> AsyncIterator[AppResources]:
+        async with super().open_app() as resources:
+            yield dataclasses.replace(resources, queue_consumer=self.consumer)
+
+
+def test_worker_sets_prefetch_to_its_parallelism_and_drains_on_exit(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    async def seed_empty() -> None:
+        async with app.open_app() as resources:
+            await resources.projects.create("prefetch-worker", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+
+    wired = _ComposedWithRecordingConsumer(app)
+    res = runner.invoke(Main.app, ["worker", "-j", "3", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    (count,) = wired.consumer.prefetch
+    assert f"parallelism={count}" in res.output
+    assert wired.consumer.drains == 1
