@@ -1,6 +1,10 @@
 ## Title
 feat(domain): one pure catalogue of 8.b's four paid defaults, and the rule that an unnamed paid declaration reaches them
 
+> **Interim ruling (operator, 2026-12-26):** until an AWS deployment adapter exists, the default
+> paid cloud is **Azure** (`azure`). Where this spec says `aws` or `AWS` for that default, read
+> Azure; the change that delivers the AWS adapter returns it to AWS (sub-doctrine 8.b).
+
 ## Why
 Sub-doctrine 8.b's *Paid defaults* paragraph (`docs/governance/doctrines.md:188-194` at
 integration HEAD `d3b4a388`) fixes, "always, no exceptions", which paid counterparty a human
