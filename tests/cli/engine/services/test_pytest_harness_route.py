@@ -5,6 +5,7 @@ import asyncio
 import importlib
 import importlib.metadata
 import io
+import json
 import os
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.fakes.harness_composition import InMemoryHarnessComposition
 from vibey.cli.engine.services import pytest_harness_route as pr
 from vibey.cli.engine.services import pytest_harness_route_plugin as plugin_module
 from vibey.cli.engine.services.interfaces import (
@@ -95,9 +97,120 @@ def test_a_bad_harness_variable_is_a_usage_error(tmp_path: Path) -> None:
         rig.route.pytest_cmdline_main(_config(tmp_path))  # type: ignore[arg-type]
 
 
-def test_queue_is_refused_in_this_build(tmp_path: Path) -> None:
-    with pytest.raises(pytest.UsageError, match="queue is not available"):
-        Rig(tmp_path).route.pytest_cmdline_main(_config(tmp_path, ini="queue"))  # type: ignore[arg-type]
+def _queued(
+    tmp_path: Path, composition: InMemoryHarnessComposition, **environ: str
+) -> tuple[pr.PytestHarnessRoute, io.StringIO, io.StringIO]:
+    out, err = io.StringIO(), io.StringIO()
+    route = pr.PytestHarnessRoute(
+        dict(environ),
+        stderr=err,
+        stdout=out,
+        composition_factory=lambda env, config: composition,
+    )
+    return route, out, err
+
+
+def test_queue_renders_the_answer_and_returns_its_code(tmp_path: Path) -> None:
+    composition = InMemoryHarnessComposition()
+    route, out, _ = _queued(tmp_path, composition)
+    config = _config(tmp_path, "-q", "tests/x.py", ini="queue")
+
+    code = route.pytest_cmdline_main(config)  # type: ignore[arg-type]
+
+    client = composition._client
+    assert client.requests[0]["argv"] == ("-q", "tests/x.py")
+    assert client.requests[0]["fresh"] is False
+    assert code == 0
+    assert out.getvalue().startswith("vibey test-harness: backend=")
+    assert composition.closed
+
+
+def test_queue_honours_fresh_from_the_environment(tmp_path: Path) -> None:
+    composition = InMemoryHarnessComposition()
+    route, _, _ = _queued(tmp_path, composition, VIBEY_HARNESS_FRESH="1")
+
+    route.pytest_cmdline_main(_config(tmp_path, ini="queue"))  # type: ignore[arg-type]
+
+    assert composition._client.requests[0]["fresh"] is True
+
+
+def test_queue_failure_is_exit_3_and_names_the_bypass(tmp_path: Path) -> None:
+    composition = InMemoryHarnessComposition(fail_client=RuntimeError("boom"))
+    route, _, err = _queued(tmp_path, composition)
+
+    assert route.pytest_cmdline_main(_config(tmp_path, ini="queue")) == 3  # type: ignore[arg-type]
+    assert err.getvalue() == "vibey test-harness: boom; bypass with VIBEY_HARNESS_ROUTE=off\n"
+
+
+@pytest.mark.parametrize("with_file", [True, False])
+def test_the_default_composition_reads_the_rootpath_vibey_toml(
+    tmp_path: Path, with_file: bool
+) -> None:
+    if with_file:
+        (tmp_path / "vibey.toml").write_text(
+            f'[project]\nname = "scratch"\n[test_harness]\nstate_dir = "{tmp_path / "s"}"\n'
+        )
+    config = SimpleNamespace(rootpath=tmp_path)
+    environ = {"HOME": str(tmp_path)}
+
+    composition = pr.PytestHarnessRoute(environ).compose(environ, config)  # type: ignore[arg-type]
+
+    assert composition.config_path == (tmp_path / "vibey.toml" if with_file else None)
+    assert (composition.settings.state_dir == tmp_path / "s") is with_file
+
+
+@pytest.mark.slow
+def test_end_to_end_queue_runs_once_then_reuses(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    marker = tmp_path / "configured.txt"
+    (repo / "pytest.ini").write_text("[pytest]\nvibey_harness_route = queue\n")
+    (repo / ".gitignore").write_text("__pycache__/\n")
+    (repo / "conftest.py").write_text(
+        f"def pytest_configure() -> None:\n    open({str(marker)!r}, 'a').write('x\\n')\n"
+    )
+    (repo / "test_ok.py").write_text("def test_ok() -> None:\n    assert True\n")
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider"]
+    (repo / "vibey.toml").write_text(
+        f'[project]\nname = "scratch"\n[test_harness]\nstate_dir = "{tmp_path / "state"}"\n'
+        f'root = "{tmp_path}"\ndatabase_env = ""\ncommand = {json.dumps(command)}\n'
+    )
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "one"]):
+        subprocess.run([*git, *args], check=True)
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in (
+            "VIBEY_HARNESS_RUN",
+            "VIBEY_HARNESS_ROUTE",
+            "VIBEY_TEST_DATABASE_URL",
+            "VIBEY_BUS_AMQP_URL",
+        )
+        and not k.startswith(("COV_", "PYTEST_"))
+    }
+
+    def run() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    first = run()
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert first.stdout.startswith("vibey test-harness: backend=local")
+    assert "1 passed" in first.stdout
+    assert marker.read_text() == "x\n"
+
+    second = run()
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert "reused" in second.stdout.splitlines()[0]
+    assert marker.read_text() == "x\n"
 
 
 async def _free(path: Path) -> bool:

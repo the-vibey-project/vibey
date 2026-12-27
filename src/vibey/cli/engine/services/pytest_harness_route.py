@@ -1,14 +1,19 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 """Route a pytest run through the test harness (sub-doctrine 8.e, ADR-0045 sections 10 and 15,
-issue #460). This build ships `locked`: one test run at a time on the machine."""
+issues #460 and #465).
+
+`locked` takes the machine's lock and lets pytest run here. `queue` hands the run to the harness
+and replaces the pytest run with its answer."""
+
+from __future__ import annotations
 
 import asyncio
 import os
 import sys
 from collections.abc import Callable, Mapping, MutableMapping
 from pathlib import Path
-from typing import ClassVar, TextIO
+from typing import TYPE_CHECKING, ClassVar, TextIO
 
 import pytest
 
@@ -21,6 +26,14 @@ from vibey.infrastructure.engine.services.interfaces.machine_lock_interface impo
 )
 from vibey.infrastructure.engine.services.machine_lock import MachineLock
 from vibey.infrastructure.engine.services.test_harness_settings import TestHarnessSettings
+
+if TYPE_CHECKING:
+    # The composition is imported when a run asks for the queue: pytest loads this module in
+    # every project vibey is installed in.
+    from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
+        HarnessCompositionInterface,
+    )
+    from vibey.domain.engine.models.test_run_result import TestRunResult
 
 
 class PytestHarnessRoute(PytestHarnessRouteInterface):
@@ -41,6 +54,8 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
     MARKER: ClassVar[str] = "VIBEY_HARNESS_RUN"
     OVERRIDE: ClassVar[str] = "VIBEY_HARNESS_ROUTE"
     TEMPFAIL: ClassVar[int] = 75
+    BROKEN: ClassVar[int] = 3
+    FRESH: ClassVar[str] = "VIBEY_HARNESS_FRESH"
 
     def __init__(
         self,
@@ -49,6 +64,11 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
         settings_loader: Callable[[Mapping[str, str]], TestHarnessSettings] | None = None,
         lock_factory: Callable[[Path], MachineLockInterface] | None = None,
         stderr: TextIO | None = None,
+        stdout: TextIO | None = None,
+        composition_factory: Callable[
+            [Mapping[str, str], pytest.Config], HarnessCompositionInterface
+        ]
+        | None = None,
     ) -> None:
         self._environ = os.environ if environ is None else environ
         self._settings_loader = settings_loader or (
@@ -56,6 +76,8 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
         )
         self._lock_factory = lock_factory or MachineLock
         self._stderr = stderr
+        self._stdout = stdout
+        self._composition_factory = composition_factory or self.compose
         self._hold: object | None = None
 
     def mode(self, config: pytest.Config) -> TestRouteMode:
@@ -78,9 +100,52 @@ class PytestHarnessRoute(PytestHarnessRouteInterface):
             return None
         if mode is TestRouteMode.LOCKED:
             return self._locked(config)
-        raise pytest.UsageError(
-            "vibey_harness_route = queue is not available in this build; use off or locked"
-        )
+        return self._queued(config)
+
+    def compose(
+        self, environ: Mapping[str, str], config: pytest.Config
+    ) -> HarnessCompositionInterface:
+        """The harness for this project: its `vibey.toml`, when the root directory has one."""
+        from vibey.bootstrap.engine.services.harness_composition import HarnessComposition
+        from vibey.infrastructure.engine.services.config_loader import ConfigLoader
+
+        path = config.rootpath / "vibey.toml"
+        if not path.exists():
+            return HarnessComposition.from_sources(None, environ)
+        loaded = ConfigLoader.load_config_from_path(path, environ)
+        return HarnessComposition.from_sources(loaded, environ, config_path=path)
+
+    def _queued(self, config: pytest.Config) -> int:
+        from vibey.cli.engine.services.harness_run_report import HarnessRunReport
+
+        report = HarnessRunReport()
+        try:
+            composition = self._composition_factory(self._environ, config)
+            result, announcement = asyncio.run(self._request(composition, config))
+            stream = self._stdout if self._stdout is not None else sys.stdout
+            stream.write(report.render(result, announcement=announcement) + "\n")
+            stream.flush()
+            return report.exit_code(result)
+        except Exception as exc:  # any fault of the harness is named, with the way past it
+            self._say(f"{exc}; bypass with {self.OVERRIDE}=off")
+            return self.BROKEN
+
+    async def _request(
+        self, composition: HarnessCompositionInterface, config: pytest.Config
+    ) -> tuple[TestRunResult, str | None]:
+        try:
+            client = await composition.client()
+            result = await client.request(
+                cwd=Path(config.invocation_params.dir),
+                argv=tuple(config.invocation_params.args),
+                gates=(),
+                fresh=self._environ.get(self.FRESH) == "1",
+                grant=False,
+                environ=dict(self._environ),
+            )
+            return result, composition.announcement
+        finally:
+            await composition.aclose()
 
     def _locked(self, config: pytest.Config) -> int | None:
         try:
