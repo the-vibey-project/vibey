@@ -14,7 +14,6 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
@@ -123,7 +122,7 @@ class _World:
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_World]:
     made = _World(tmp_path)
-    monkeypatch.setattr(InputsCommands, "inputs", Mock(return_value=made.commands()))
+    monkeypatch.setattr(InputsCommands, "inputs", lambda *_, **__: made.commands())
     yield made
 
 
@@ -402,13 +401,11 @@ def test_an_unreachable_store_is_exit_69_and_names_the_store_not_the_key(
     monkeypatch.setattr(
         InputsCommands,
         "inputs",
-        Mock(
-            return_value=InputsCommands(
-                open_service=unreachable,
-                settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
-                user_config=lambda: world.user_config,
-                project_config=lambda: world.project_config,
-            )
+        lambda *_, **__: InputsCommands(
+            open_service=unreachable,
+            settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
+            user_config=lambda: world.user_config,
+            project_config=lambda: world.project_config,
         ),
     )
     for args in (("add", str(world.project_id), "--paste", "hi"), ("list", str(world.project_id))):
@@ -453,13 +450,11 @@ def test_credentials_missing_at_composition_are_exit_78(
     monkeypatch.setattr(
         InputsCommands,
         "inputs",
-        Mock(
-            return_value=InputsCommands(
-                open_service=refusing,
-                settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
-                user_config=lambda: world.user_config,
-                project_config=lambda: world.project_config,
-            )
+        lambda *_, **__: InputsCommands(
+            open_service=refusing,
+            settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
+            user_config=lambda: world.user_config,
+            project_config=lambda: world.project_config,
         ),
     )
     for args in (("add", str(world.project_id), "--paste", "hi"), ("list", str(world.project_id))):

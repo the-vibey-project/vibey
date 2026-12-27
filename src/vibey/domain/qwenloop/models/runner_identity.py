@@ -36,6 +36,11 @@ class RunnerIdentity:
         return f"{self.env_prefix}_MODEL"
 
     @property
+    def env_model_by_memory(self) -> str:
+        """Whether an unconfigured model is chosen by memory (`model_by_memory`)."""
+        return f"{self.env_prefix}_MODEL_BY_MEMORY"
+
+    @property
     def env_shell_timeout(self) -> str:
         """How long the shell tool lets one command run (`shell_timeout_seconds`); 120 when
         unset."""

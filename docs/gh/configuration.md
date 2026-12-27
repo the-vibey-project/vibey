@@ -56,6 +56,13 @@ questions ([ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md),
 | `host` | string / `""` | The forge's host, as a bare host name with an optional port (`forgejo.local`, `ghe.example.com`, `git.internal:8443`); a scheme, path or whitespace is refused. Empty, the selected adapter's own default applies: `forgejo.local` for Forgejo, `github.com` for GitHub (which `gh` assumes on its own, so a `GH_HOST` already in the environment still applies), `gitlab.com` for GitLab, `api.bitbucket.org` for Bitbucket Cloud (which takes an access token, or `username:app-password`, from `token_env`). Any non-empty host is handed to the selected adapter's transport. |
 | `hosted_origin_hosts` | string list / `["github.com", "gitlab.com", "bitbucket.org"]` | Which `origin` hosts count as a hosted forge: `vibey-gh doctor` warns when the clone's origin is on one and no `kind` is declared. Bare host names; the list replaces the default. |
 
+A declared `kind = "forgejo"` also moves the managed workflows
+([ADR 0006](../architecture/decisions/gh/0006-rendering-the-managed-workflow-set-per-forge.md)):
+`install` and `check` use `.forgejo/workflows`, render only the templates ported to Forgejo
+(`provenance.yml` and `skip-markers.yml` so far), name every other declared one with the reason it is
+not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
+rendering has been run on a live runner. Every other repository keeps `.github/workflows`.
+
 Apart from that refusal, which every command makes, only the reads that have moved onto the
 adapter use this table today: the open pull request heads and the releases that the
 clean-repo survey (`vibey-gh tidy`, `check --ci`) reads.

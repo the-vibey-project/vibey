@@ -1,0 +1,27 @@
+# What `scripts/ledger_codec_benchmark.py` measures (ADR-0122, vibey#1521). Every value the
+# benchmark could be argued about is a key here rather than a constant in the script.
+
+[ledger_codec_benchmark]
+# The append-only record: one line per run, never an edit, so earlier runs stay tracked.
+record = "docs/measurements/ledger-codec.jsonl"
+# The page whose GENERATED block is written from the record.
+page = "docs/reference/ledger-benchmarks.md"
+# ADR-0122 decision 1's candidates. A codec that cannot be imported here is recorded as not
+# measured, with the reason; no dependency is added for it (decision 3).
+codecs = [
+    "zlib-6",
+    "zlib-9",
+    "lzma-6",
+    "lzma-9e",
+    "bz2-9",
+    "zstd-3",
+    "zstd-19",
+    "zstd-22",
+    "lz4",
+]
+# ADR-0122 decision 4: the chunk sizes, in records, that the benchmark chooses among.
+windows = [256, 1024, 4096]
+# The baseline: one record compressed alone, as `TierManager` does it today.
+baseline_codec = "zlib-9"
+# ADR-0122: at least five runs per cell; the first is reported as cold, the rest as warm.
+runs = 5

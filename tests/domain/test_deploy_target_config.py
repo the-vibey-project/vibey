@@ -34,7 +34,8 @@ def test_unknown_target_is_refused() -> None:
 
     assert caught.value.path == "deploy.target"
     assert caught.value.message == (
-        "must be one of azure, openstack (the targets with an adapter), got 'aws'"
+        "must be one of azure, openstack (the targets with an adapter), "
+        "or 'paid' for 8.b's default paid cloud, got 'aws'"
     )
 
 

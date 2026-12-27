@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
@@ -129,7 +128,7 @@ def _invoke(
 ) -> Any:
     monkeypatch.setattr(
         "vibey.cli.engine.services.local_install_command.LocalInstallCommand.local_install",
-        Mock(return_value=command),
+        lambda *_, **__: command,
     )
     return runner.invoke(Main.app, ["install", *args], obj=composition)
 

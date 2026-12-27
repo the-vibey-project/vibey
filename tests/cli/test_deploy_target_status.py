@@ -28,6 +28,16 @@ def test_the_stored_target_sits_between_cycle_and_endpoint(tmp_path: Path) -> No
     assert output.index("Cycle:") < output.index("Target:") < output.index("Endpoint:")
 
 
+def test_a_paid_declaration_is_named_beside_the_cloud_it_reached(tmp_path: Path) -> None:
+    result = _status(tmp_path, {"deploy": {"target": "paid"}})
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Target:     azure (declared 'paid': Azure is the default paid cloud until the AWS "
+        "adapter exists, sub-doctrine 8.b)\n"
+    ) in result.output
+
+
 def test_a_project_with_no_deploy_table_says_the_target_is_a_default(tmp_path: Path) -> None:
     result = _status(tmp_path, {"project": {"name": "p"}})
 

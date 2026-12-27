@@ -14,6 +14,7 @@ runner is rarely ready, so what it proves is that both commands run on that OS a
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +49,7 @@ def _names(job: dict[str, Any]) -> list[str]:
     return [step.get("name", step.get("uses", "")) for step in job["steps"]]
 
 
-OS_SWEEPS = {"arch": "Arch Linux"}
+OS_SWEEPS = {"arch": "Arch Linux", "macos": "macOS"}
 
 
 @pytest.mark.parametrize("os_id", OS_SWEEPS)
@@ -105,13 +106,68 @@ def test_the_arch_gates_run_in_the_arch_container_as_an_ordinary_user() -> None:
 
     for name in ("tests-arch", "gates-arch"):
         job = jobs[name]
-        assert job["container"].startswith("archlinux:"), name
+        container = job["container"]
+        image = container["image"] if isinstance(container, dict) else container
+        assert image.startswith("archlinux:"), name
         assert job["defaults"]["run"]["shell"].startswith("runuser -u ci "), name
         assert "An unprivileged user for the suite" in _names(job), name
     postgres = jobs["tests-arch"]["services"]["postgres"]
     assert postgres["image"].startswith("postgres:17@sha256:")
     assert postgres["env"]["POSTGRES_HOST_AUTH_METHOD"] == "scram-sha-256"
-    assert "@postgres:5432/" in jobs["tests-arch"]["env"]["VIBEY_TEST_DATABASE_URL"]
+    # Dotted, so the preflight's `dsn-host` check reads it as resolving beyond one namespace.
+    assert "--network-alias postgres.ci.test" in postgres["options"]
+    assert "@postgres.ci.test:5432/" in jobs["tests-arch"]["env"]["VIBEY_TEST_DATABASE_URL"]
+
+
+def test_the_arch_suite_has_a_reaping_init_and_the_tools_the_ubuntu_runner_ships() -> None:
+    job = _jobs()["tests-arch"]
+
+    # GitHub's job container runs `tail` as PID 1, which leaves killed orphans as zombies.
+    assert "--init" in job["container"]["options"].split()
+    (install,) = [line for line in _runs(job).splitlines() if "pacman -Syu" in line]
+    assert {"jq", "sudo", "postgresql-libs"} <= set(install.split())
+
+
+def test_the_macos_gates_run_on_macos_with_their_own_postgres() -> None:
+    jobs = _jobs()
+
+    for name in ("tests-macos", "gates-macos"):
+        job = jobs[name]
+        assert job["runs-on"] == "macos-latest", name
+        assert "services" not in job, name
+        assert "container" not in job, name
+    server = "\n".join(step.get("run", "") for step in jobs["tests-macos"]["steps"])
+    assert "brew install postgresql@17" in server
+    assert "--auth=scram-sha-256" in server
+    assert "@localhost:5432/" in jobs["tests-macos"]["env"]["VIBEY_TEST_DATABASE_URL"]
+
+
+@pytest.mark.parametrize("os_id", OS_SWEEPS)
+def test_the_os_gates_set_up_what_the_typescript_gate_needs(os_id: str) -> None:
+    for name in (f"tests-{os_id}", f"gates-{os_id}"):
+        job = _jobs()[name]
+        names = _names(job)
+        checkout = next(
+            s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")
+        )
+        assert checkout["with"]["fetch-depth"] == 0, name
+        assert any(n.startswith("actions/setup-node@") for n in names), name
+        assert "Install the TypeScript compiler" in names, name
+
+
+def test_both_rulesets_require_the_default_os_gates() -> None:
+    rulesets = tomllib.loads((REPO / ".vibey-gh.toml").read_text(encoding="utf-8"))["rulesets"]
+    jobs = _jobs()
+
+    for ruleset in ("integration", "release"):
+        required = rulesets[ruleset]["required_checks"]
+        # In addition to what was required, never instead of it.
+        assert {"gates", "Lint and static gates", "No skip markers"} <= set(required), ruleset
+        for os_id, label in OS_SWEEPS.items():
+            name = f"gates ({label})"
+            assert name in required, f"{ruleset} does not require {name!r}"
+            # The job publishes exactly this name on every run a ruleset judges.
+            assert jobs[f"gates-{os_id}"]["name"].endswith(f"|| '{name}' }}}}"), os_id
 
 
 def test_the_installer_is_smoked_on_both_default_oses() -> None:

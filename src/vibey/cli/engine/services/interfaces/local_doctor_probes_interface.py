@@ -33,6 +33,7 @@ class LocalDoctorProbesInterface(Protocol):
         web_search: Callable[[], tuple[list[str], bool]] | None = ...,
         run_inputs: Callable[[], tuple[list[str], bool]] | None = ...,
         isolation: Callable[[], tuple[list[str], bool]] | None = ...,
+        eternity: Callable[[], tuple[list[str], bool]] | None = ...,
         ollama_residency: OllamaResidencyInterface | None = ...,
         loop_bus: Callable[[], Awaitable[tuple[list[str], bool]]] | None = ...,
     ) -> tuple[LocalDoctorProbeInterface, ...]:

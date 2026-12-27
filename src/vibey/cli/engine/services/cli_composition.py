@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import typer
 
@@ -62,6 +62,9 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.host_health_doctor_interface import (
         HostHealthDoctorInterface,
     )
+    from vibey.cli.engine.services.interfaces.llm_tooling_section_interface import (
+        LlmToolingSectionInterface,
+    )
     from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
         LocalDatabaseDoctorInterface,
     )
@@ -74,9 +77,15 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.supervisor_command_interface import (
         SupervisorCommandInterface,
     )
+    from vibey.cli.engine.services.interfaces.web_search_doctor_interface import (
+        WebSearchDoctorInterface,
+    )
     from vibey.domain.engine.models.log_plan import LogPlan
     from vibey.infrastructure.engine.services.interfaces.claude_loop_process_factory_interface import (
         ClaudeLoopProcessFactoryInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.cluster_preflight_interface import (
+        ClusterPreflightInterface,
     )
     from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
         DatabaseSecurityChecksInterface,
@@ -134,7 +143,17 @@ class CliComposition(CliCompositionInterface):
         design_auto_accept: Callable[..., DesignAutoAcceptInterface] | None = None,
         worker_stopper: Callable[[], WorkerStopperInterface] | None = None,
         log_plan: Callable[..., LogPlan] | None = None,
+        llm_tooling: LlmToolingSectionInterface | None = None,
+        web_search: WebSearchDoctorInterface | None = None,
+        cluster_preflight: Callable[..., ClusterPreflightInterface] | None = None,
+        cpu_count: Callable[[], int | None] = os.cpu_count,
+        wire_follow: Callable[..., Iterator[Any]] | None = None,
     ) -> None:
+        self._wire_follow = wire_follow
+        self._llm_tooling = llm_tooling
+        self._web_search = web_search
+        self._cluster_preflight = cluster_preflight
+        self._cpu_count = cpu_count
         self._postgres_local = postgres_local
         self._locator = locator or ExecutableLocator()
         self._runner = runner or SyncCommandRunner()
@@ -216,6 +235,26 @@ class CliComposition(CliCompositionInterface):
     @property
     def on_a_terminal(self) -> Callable[[], bool] | None:
         return self._on_a_terminal
+
+    @property
+    def llm_tooling(self) -> LlmToolingSectionInterface | None:
+        return self._llm_tooling
+
+    @property
+    def web_search(self) -> WebSearchDoctorInterface | None:
+        return self._web_search
+
+    @property
+    def cluster_preflight(self) -> Callable[..., ClusterPreflightInterface] | None:
+        return self._cluster_preflight
+
+    @property
+    def cpu_count(self) -> Callable[[], int | None]:
+        return self._cpu_count
+
+    @property
+    def wire_follow(self) -> Callable[..., Iterator[Any]] | None:
+        return self._wire_follow
 
     @property
     def engine_adapter(self) -> Callable[[EngineAdapterInterface], EngineAdapterInterface] | None:

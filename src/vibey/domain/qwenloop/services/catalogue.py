@@ -7,6 +7,7 @@ from vibey.domain.qwenloop.models.backend import Backend
 from vibey.domain.qwenloop.models.model_entry import ModelEntry
 from vibey.domain.qwenloop.models.model_profile import ModelProfile
 from vibey.domain.qwenloop.models.ollama_artifact import OllamaArtifact
+from vibey.domain.qwenloop.models.ram_tier import RamTier
 from vibey.domain.qwenloop.services.interfaces.catalogue_interface import CatalogueInterface
 
 
@@ -132,6 +133,112 @@ class Catalogue(CatalogueInterface):
 
     @classmethod
     @functools.cache
+    def gemma_4_e2b(cls) -> ModelEntry:
+        return ModelEntry(
+            name="gemma-4-e2b",
+            family="gemma4",
+            total_params_b=5.1,
+            active_params_b=2.3,
+            license_spdx="Apache-2.0",
+            license_osi=True,
+            min_ram_gib=8,
+            context_window=131072,
+            ollama=OllamaArtifact("gemma4:e2b"),
+            gguf=None,
+            evidence=(
+                "Operator's tier table (2026-09-22), 8 GB tier; licence read from the Hugging"
+                " Face API; Ollama tag read from ollama.com; not load-tested; its llama.cpp GGUF"
+                " is not pinned yet"
+            ),
+            recorded="2026-12-27",
+            unverified=("llama.cpp", "ollama"),
+        )
+
+    @classmethod
+    @functools.cache
+    def qwen35_4b(cls) -> ModelEntry:
+        return ModelEntry(
+            name="qwen3.5-4b",
+            family="qwen3.5",
+            total_params_b=4.7,
+            active_params_b=4.7,
+            license_spdx="Apache-2.0",
+            license_osi=True,
+            min_ram_gib=8,
+            context_window=262144,
+            ollama=OllamaArtifact("qwen3.5:4b"),
+            gguf=None,
+            evidence=(
+                "Operator's tier table (2026-09-22), 8 GB tier; licence read from the Hugging"
+                " Face API; Ollama tag read from ollama.com; not load-tested; its llama.cpp GGUF"
+                " is not pinned yet"
+            ),
+            recorded="2026-12-27",
+            unverified=("llama.cpp", "ollama"),
+        )
+
+    @classmethod
+    @functools.cache
+    def ram_tiers(cls) -> tuple[RamTier, ...]:
+        """The operator's RAM-tier table, ascending; only catalogued names are candidates."""
+        return (
+            RamTier(
+                8,
+                ("gemma-4-e2b", "qwen3.5-4b"),
+                (
+                    "Operator's tier table (2026-09-22), 8 GB (base M1-M4): Gemma 4 E2B, then Qwen "
+                    "3.5 4B, 25-45 tok/s for chat and summarization (operator guidance, not a vibey "
+                    "measurement). gpt-oss-20b does not fit, so the tier's own default applies, and "
+                    "an OSI licence wins a tie (operator ruling 2026-09-22)."
+                ),
+                "2026-09-22",
+            ),
+            RamTier(
+                16,
+                ("gpt-oss-20b", "qwen2.5-coder-14b"),
+                (
+                    "Operator's tier table (2026-09-22), 16 GB (M2-M4 Pro/Max): Qwen 3.5 9B Q4 and "
+                    "Llama 3.1 8B Q4, ~25-40 tok/s (guidance; not yet catalogued). gpt-oss-20b fits "
+                    "at its 16 GiB floor, so it is the default (8.d); the rest are opt-in "
+                    "alternatives."
+                ),
+                "2026-09-22",
+            ),
+            RamTier(
+                24,
+                ("gpt-oss-20b",),
+                (
+                    "Operator's tier table (2026-09-22), 24-32 GB (M4 Pro / M5 Pro): GPT-OSS 20B, "
+                    "then Qwen3.6-27B (an opt-in alternative). 8.d's measurement: 86 s for a ten-turn"
+                    " session at 131,072 tokens in 13.1 GB on an M5 24 GB."
+                ),
+                "2026-09-22",
+            ),
+            RamTier(
+                48,
+                ("gpt-oss-20b",),
+                (
+                    "Operator's tier table (2026-09-22), 48-64 GB (M4 Max / M5 Max) named "
+                    "Qwen3.6-35B-A3B and Llama 3.3 70B Q4; under the operator's ruling of 2026-09-22 "
+                    "gpt-oss-20b stays the default wherever it fits (8.d) and those are opt-in "
+                    "alternatives."
+                ),
+                "2026-09-22",
+            ),
+            RamTier(
+                128,
+                ("gpt-oss-20b",),
+                (
+                    "Operator's tier table (2026-09-22), 128 GB (M5 Max / Studio) named DeepSeek V4 "
+                    "Flash (284B) and Qwen3 235B-A22B; under the operator's ruling of 2026-09-22 they"
+                    " are opt-in alternatives and gpt-oss-20b is the default (8.d)."
+                ),
+                "2026-09-22",
+            ),
+        )
+
+    @classmethod
+    @functools.cache
     def catalogue(cls) -> tuple[ModelEntry, ...]:
         return (
             ModelEntry(
@@ -175,4 +282,6 @@ class Catalogue(CatalogueInterface):
             Catalogue.qwen36_27b(),
             Catalogue.qwen36_35b_a3b(),
             Catalogue.qwen38_27b(),
+            Catalogue.gemma_4_e2b(),
+            Catalogue.qwen35_4b(),
         )

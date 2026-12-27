@@ -79,4 +79,5 @@ class ConfigSupport(ConfigSupportInterface):
     def _keys(cls) -> frozenset[str]:
         from vibey.domain.qwenloop.models.qwen_config import QwenConfig
 
-        return frozenset(item.name for item in fields(QwenConfig))
+        derived = {"model_configured", "model_reason"}
+        return frozenset(item.name for item in fields(QwenConfig)) - derived
