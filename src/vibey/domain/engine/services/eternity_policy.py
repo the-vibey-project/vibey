@@ -58,6 +58,11 @@ class EternityPolicy(EternityPolicyInterface):
             unmeasured.append("swap rate")
         elif rate > envelope.swapout_pages_per_minute:
             strains.append(f"swapping {rate:.0f} pages a minute")
+        if envelope.require_ac:
+            if reading.on_ac is None:
+                unmeasured.append("power")
+            elif not reading.on_ac:
+                strains.append("running on battery")
         kept = state
         aged = state.swapouts is None or now - state.swapouts_at >= envelope.swap_window_seconds
         if reading.swapouts is not None and aged:

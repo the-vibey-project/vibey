@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 from vibey.infrastructure.engine.services.interfaces.host_eternity_gate_interface import (
@@ -18,4 +19,8 @@ class EternityCommandInterface(Protocol):
 
     def status(self) -> list[str]:
         """What `vibey eternity` prints."""
+        ...
+
+    def doctor_section(self) -> Callable[[], tuple[list[str], bool]] | None:
+        """`vibey doctor`'s lines, or None while ETERNITY is off."""
         ...

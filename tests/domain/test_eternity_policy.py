@@ -11,7 +11,7 @@ from vibey.domain.engine.models.host_reading import HostReading
 from vibey.domain.engine.services.eternity_policy import EternityPolicy
 
 ENVELOPE = EternityEnvelope()
-CALM = HostReading(free_fraction=0.5, thermal=1.0, load_per_cpu=0.2, swapouts=100)
+CALM = HostReading(free_fraction=0.5, thermal=1.0, load_per_cpu=0.2, swapouts=100, on_ac=True)
 POLICY = EternityPolicy()
 
 
@@ -29,7 +29,7 @@ def test_a_calm_host_runs_and_lists_the_swap_rate_as_unmeasured_on_the_first_loo
 def test_an_unreadable_host_runs_and_says_every_signal_is_unmeasured() -> None:
     decision = POLICY.judge(EternityState(), HostReading(), ENVELOPE, 1.0)
     assert decision.hold is None
-    assert decision.unmeasured == ("free memory", "thermals", "load", "swap rate")
+    assert decision.unmeasured == ("free memory", "thermals", "load", "swap rate", "power")
     assert decision.state.swapouts is None
 
 
@@ -39,6 +39,7 @@ def test_an_unreadable_host_runs_and_says_every_signal_is_unmeasured() -> None:
         ({"free_fraction": 0.1}, "free memory 10%"),
         ({"thermal": 0.6}, "thermally throttled to 60%"),
         ({"load_per_cpu": 1.5}, "load 1.50 per CPU"),
+        ({"on_ac": False}, "running on battery"),
         ({"swapouts": 100 + 5000}, "swapping 5000 pages a minute"),
     ],
 )
@@ -71,7 +72,7 @@ def test_recovery_needs_the_limit_cleared_by_the_margin() -> None:
     decision = POLICY.judge(strained, near, ENVELOPE, 1.0)
     assert decision.hold is not None
     assert "free memory" in decision.hold.detail and "load" in decision.hold.detail
-    clear = HostReading(free_fraction=0.5, thermal=1.0, load_per_cpu=0.5)
+    clear = HostReading(free_fraction=0.5, thermal=1.0, load_per_cpu=0.5, on_ac=True)
     assert POLICY.judge(strained, clear, ENVELOPE, 1.0).state.strain == 0
     assert POLICY.judge(EternityState(), near, ENVELOPE, 1.0).hold is None
 
@@ -108,6 +109,7 @@ def test_a_finished_lane_earns_rest_and_raises_the_duty_back_to_target() -> None
         {"thermal_floor": 1.5},
         {"load_ceiling": -1},
         {"backoff_seconds": True},
+        {"require_ac": "yes"},
         {"recovery_margin": "x"},
         {"backoff_seconds": 100.0, "max_backoff_seconds": 10.0},
     ],
@@ -115,3 +117,9 @@ def test_a_finished_lane_earns_rest_and_raises_the_duty_back_to_target() -> None
 def test_an_envelope_out_of_range_is_refused(bad: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="eternity"):
         EternityEnvelope(**bad)  # type: ignore[arg-type]
+
+
+def test_a_host_that_need_not_be_on_mains_ignores_power() -> None:
+    reading = dataclasses.replace(CALM, on_ac=False)
+    decision = POLICY.judge(EternityState(), reading, EternityEnvelope(require_ac=False), 0.0)
+    assert decision.hold is None and "power" not in decision.unmeasured

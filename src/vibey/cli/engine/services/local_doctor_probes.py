@@ -47,6 +47,7 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
         web_search: Callable[[], tuple[list[str], bool]] | None = None,
         run_inputs: Callable[[], tuple[list[str], bool]] | None = None,
         isolation: Callable[[], tuple[list[str], bool]] | None = None,
+        eternity: Callable[[], tuple[list[str], bool]] | None = None,
     ) -> tuple[LocalDoctorProbeInterface, ...]:
         from vibey.cli.engine.services.doctor_probes import DoctorProbes
         from vibey.cli.engine.services.section_probe import SectionProbe
@@ -62,6 +63,7 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
                 host_health=host_health,
                 ollama_enabled=ollama_enabled,
             ),
+            *(() if eternity is None else (SectionProbe.listed("eternity", eternity),)),
             *(
                 ()
                 if run_inputs is None

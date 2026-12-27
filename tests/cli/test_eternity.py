@@ -36,3 +36,20 @@ def test_vibey_eternity_refuses_a_bad_table(
     result = CliRunner().invoke(Main.app, ["eternity"])
     assert result.exit_code == 2
     assert "no key 'speed'" in result.output
+
+
+def test_doctor_has_a_section_only_while_on(tmp_path: Path) -> None:
+    assert EternityCommand(root=tmp_path, environ={}, home=tmp_path).doctor_section() is None
+    on = EternityCommand(root=tmp_path, environ={"VIBEY_ETERNITY": "1"}, home=tmp_path)
+    section = on.doctor_section()
+    assert section is not None
+    lines, ok = section()
+    assert ok and lines[0] == "eternity  enabled: one lane at a time"
+
+
+def test_doctor_fails_loudly_for_a_bad_table(tmp_path: Path) -> None:
+    (tmp_path / "vibey.toml").write_text("[eternity]\nspeed = 1\n", encoding="utf-8")
+    section = EternityCommand(root=tmp_path, environ={}, home=tmp_path).doctor_section()
+    assert section is not None
+    lines, ok = section()
+    assert not ok and "no key 'speed'" in lines[0]

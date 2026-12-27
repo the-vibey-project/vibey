@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from vibey.cli.engine.services.interfaces.eternity_command_interface import (
@@ -45,3 +45,14 @@ class EternityCommand(EternityCommandInterface):
                 "or run `vibey worker --eternity`"
             ]
         return gate.describe()
+
+    def doctor_section(self) -> Callable[[], tuple[list[str], bool]] | None:
+        """`vibey doctor`'s lines, or None while ETERNITY is off; a bad table is a FAIL."""
+        try:
+            gate = self.gate()
+        except ValueError as exc:
+            failed = [f"eternity  FAIL: {exc}"]
+            return lambda: (failed, False)
+        if gate is None:
+            return None
+        return lambda: ([f"eternity  {line}" for line in gate.describe()], True)

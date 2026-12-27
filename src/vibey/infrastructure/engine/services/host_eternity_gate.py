@@ -37,6 +37,7 @@ from vibey.infrastructure.engine.services.interfaces.host_eternity_gate_interfac
 from vibey.infrastructure.gh.models.pressure_reading import PressureReading
 from vibey.infrastructure.gh.services.darwin_pressure_sampler import DarwinPressureSampler
 from vibey.infrastructure.gh.services.linux_pressure_sampler import LinuxPressureSampler
+from vibey.infrastructure.gh.services.power_sampler import PowerSampler
 
 
 class HostEternityGate(HostEternityGateInterface):
@@ -51,6 +52,7 @@ class HostEternityGate(HostEternityGateInterface):
         envelope: EternityEnvelope,
         *,
         sample: Callable[[], PressureReading],
+        power: Callable[[], bool | None] = lambda: None,
         lane: Path,
         clock: Callable[[], float] = time.monotonic,
         lock: SidecarLockInterface | None = None,
@@ -58,6 +60,7 @@ class HostEternityGate(HostEternityGateInterface):
     ) -> None:
         self._envelope = envelope
         self._sample = sample
+        self._power = power
         self._lane = lane
         self._clock = clock
         self._lock = SidecarLock(timeout_seconds=0) if lock is None else lock
@@ -114,9 +117,9 @@ class HostEternityGate(HostEternityGateInterface):
         envelope = EternityEnvelope(**{key: table[key] for key in limits if key in table})
         lock_file = str(table.get("lock_file", ""))
         lane = Path(lock_file).expanduser() if lock_file else home / cls.DEFAULT_LOCK
-        linux = (platform.system() if system is None else system) == "Linux"
-        sampler = LinuxPressureSampler() if linux else DarwinPressureSampler()
-        return cls(envelope, sample=sampler.sample, lane=lane)
+        kind = platform.system() if system is None else system
+        sampler = LinuxPressureSampler() if kind == "Linux" else DarwinPressureSampler()
+        return cls(envelope, sample=sampler.sample, power=PowerSampler(kind).on_ac, lane=lane)
 
     def admit(self) -> EternityHold | None:
         if self._held is not None:
@@ -158,7 +161,8 @@ class HostEternityGate(HostEternityGateInterface):
             f"duty cycle: {limits.duty_cycle:.0%} (never below {limits.duty_floor:.0%})",
             f"limits: free memory >= {limits.free_memory_floor:.0%}, "
             f"load <= {limits.load_ceiling:.2f} per CPU, thermal >= {limits.thermal_floor:.0%}, "
-            f"swap <= {limits.swapout_pages_per_minute:.0f} pages a minute",
+            f"swap <= {limits.swapout_pages_per_minute:.0f} pages a minute"
+            f"{', on mains power' if limits.require_ac else ''}",
             f"host now: {'may run' if decision.hold is None else decision.hold.detail}",
         ]
         if decision.unmeasured:
@@ -176,4 +180,5 @@ class HostEternityGate(HostEternityGateInterface):
             thermal=seen.thermal,
             load_per_cpu=load,
             swapouts=seen.swapouts,
+            on_ac=self._power(),
         )

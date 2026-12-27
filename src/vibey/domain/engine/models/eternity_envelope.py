@@ -22,9 +22,14 @@ class EternityEnvelope:
     recovery_margin: float = 0.05
     backoff_seconds: float = 60.0
     max_backoff_seconds: float = 900.0
+    require_ac: bool = True
 
     def __post_init__(self) -> None:
+        if not isinstance(self.require_ac, bool):
+            raise ValueError("eternity require_ac must be true or false")
         for field in fields(self):
+            if field.name == "require_ac":
+                continue
             value = getattr(self, field.name)
             if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
                 raise ValueError(f"eternity {field.name} must be a number of at least 0")

@@ -19,7 +19,7 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
-- ETERNITY pacing (#1178): `vibey worker --eternity` or `[eternity] enabled` runs one job at a time on a host, rests to an 80% duty cycle and backs off when memory, swap, load or thermals are strained; `vibey eternity` shows it.
+- ETERNITY pacing (#1178): `vibey worker --eternity` or `[eternity] enabled` runs one job at a time on a host, rests to an 80% duty cycle and backs off when memory, swap, load or thermals are strained or the host is on a battery; `vibey eternity` and `vibey doctor` show it.
 
 ## [0.8.0] (2026-09-16)
 

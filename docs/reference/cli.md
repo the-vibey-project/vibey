@@ -1394,6 +1394,8 @@ hard one job works, and it does not imply `vibey ultra`.
 vibey eternity
 ```
 
+`vibey doctor` prints the same lines in an `eternity` section while the mode is on.
+
 ## `vibey projects`
 
 List every project, newest first (by creation time, then id), with its phase,
@@ -3074,6 +3076,7 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 | `--project ID` | latest | Project to work on. |
 | `--all-projects` | off | Serve every project ([#1189](https://github.com/the-vibey-project/vibey/issues/1189)). Each pass asks the queue which projects have a job the claim would hand out now, ordered by each project's next job in the claim's own order (bump, priority, due time), and claims through that project's own loop — the same `FOR UPDATE SKIP LOCKED` claim, budgets, Sabbath gate, capacity circuits, phase gates and engine selection a single-project worker uses. A project's loops are built, and its engines preflighted, the first time it has work. A project that cannot be served (an unknown phase, an `--engines` list matching none of its engines, a forbidden `engine_environment`) prints `project <name> refused: its jobs stay queued for a worker that can serve them` and the worker goes on with the others. With nothing queued anywhere it waits on any project's `vibey_job_ready` instead of exiting, so a supervised worker never restart-loops. Parallel loops (`-j`) are clamped to the CPU count only. Exits 2 with `--project`, `--wait-for-project` or `--auto-answer`. This is what `vibey supervisor install` runs. |
 | `--wait-for-project SECONDS` | unset (min 1.0) | Poll every N seconds for a project instead of exiting 1 when none exists yet — for long-lived deployments, where exiting means a restart loop. |
+| `--eternity` | off | Run one lane at a time inside the host's sustainable envelope for this worker (see [`vibey eternity`](#vibey-eternity)). |
 | `--ignore-sabbath` | off | Claim jobs through a Sabbath window that would otherwise leave this worker claiming nothing. For this worker only, said on stderr when a window would have held, never stored (see the [Sabbath guide](../guides/sabbath.md#turning-it-off-for-one-run)). |
 | `--auto-answer` | off | Answer this project's waiting gates for you, so an unattended run keeps going: the DESIGN interview's questions with their own defaults (`accept_defaults`), `{"max_attempts": 10}` for an `escalation_exhausted` gate, `{"max_rounds": 6}` for `verify_repair_exhausted` and `integrate_repair_exhausted`, and `{}` to deliver a `delivery_exhausted` job once more. **Never** a spending gate (`budget_exhausted`), `engine_misconfigured`, `research_evidence`, an approval or a review: those wait for you, and each sweep names them. The consent is the flag, for this one worker and one project (exits 2 with `--all-projects`), and nothing is stored. Each answer is recorded on the ledger as `GateAnswered` by `auto-answer`, under a request id derived from the gate so a replay is a no-op. |
 | `--auto-answer-limit N` | `30` | The most answers `--auto-answer` gives before it says so and leaves every gate to a person (min 1), so a job that cannot finish does not retry for ever. |

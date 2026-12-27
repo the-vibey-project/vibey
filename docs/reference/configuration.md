@@ -2505,6 +2505,7 @@ worker starts without it. The Sabbath is checked first and is unaffected.
 | `thermal_floor` | `1.0` | Least speed the OS reports (1.0 is unthrottled). |
 | `load_ceiling` | `0.8` | Most one-minute load per logical CPU. |
 | `swapout_pages_per_minute` | `1000` | Most pages written to swap per minute. |
+| `require_ac` | `true` | Hold while the host is on a battery or UPS; an unreadable power source is reported unmeasured. |
 | `swap_window_seconds` | `10` | Shortest span a swap rate is taken over; a sooner look reports it unmeasured. |
 | `recovery_margin` | `0.05` | Extra clearance needed to leave a back-off. |
 | `backoff_seconds` | `60` | First back-off wait. |

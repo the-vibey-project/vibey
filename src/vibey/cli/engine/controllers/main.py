@@ -2565,6 +2565,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     web_search=WebSearchDoctor.web_search_doctor().doctor_lines,
                     isolation=IsolationDoctor.isolation_doctor().doctor_lines,
                     run_inputs=RunInputsDoctor.run_inputs_doctor().doctor_lines,
+                    eternity=EternityCommand().doctor_section(),
                 )
             )
             found: list[DoctorResult] = []

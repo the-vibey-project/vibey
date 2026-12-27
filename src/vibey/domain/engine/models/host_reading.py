@@ -14,3 +14,4 @@ class HostReading:
     load_per_cpu: float | None = None
     # Pages written to swap since boot: a counter, not a rate.
     swapouts: int | None = None
+    on_ac: bool | None = None
