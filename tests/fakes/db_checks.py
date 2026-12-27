@@ -87,6 +87,23 @@ CHECKS: Mapping[str, tuple[str, Predicate]] = {
         "ledger_segment",
         lambda r: _DIGEST.fullmatch(r["digest"]) is not None,
     ),
+    "ledger_segment_manifest": (
+        "ledger_segment",
+        lambda r: (
+            sum(
+                r[c] is None
+                for c in (
+                    "plaintext_digest",
+                    "plaintext_bytes",
+                    "prev_link",
+                    "end_link",
+                    "chain_scheme",
+                    "event_digests",
+                )
+            )
+            in (0, 6)
+        ),
+    ),
     "forge_record_position": ("forge_record", lambda r: r["position"] >= 1),
     "forge_record_head": ("forge_record", lambda r: (r["position"] == 1) == (r["prev"] is None)),
     "forge_record_digests": (
