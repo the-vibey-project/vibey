@@ -20,7 +20,7 @@ from vibey.bootstrap.engine.services.interfaces.harness_composition_interface im
 )
 from vibey.cli.engine.services.harness_operator_base import HarnessOperatorBase
 from vibey.cli.engine.services.harness_run_report import HarnessRunReport
-from vibey.cli.engine.services.interfaces.harness_operator_command_interface import (
+from vibey.cli.engine.services.interfaces.harness_requeue_command_interface import (
     HarnessRequeueCommandInterface,
 )
 from vibey.domain.engine.models.dead_letter import DeadLetter

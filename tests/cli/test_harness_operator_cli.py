@@ -19,12 +19,16 @@ from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services.harness_dead_letters_command import HarnessDeadLettersCommand
 from vibey.cli.engine.services.harness_requeue_command import HarnessRequeueCommand
 from vibey.cli.engine.services.harness_status_command import HarnessStatusCommand
+from vibey.cli.engine.services.interfaces.harness_dead_letters_command_interface import (
+    HarnessDeadLettersCommandInterface,
+)
 from vibey.cli.engine.services.interfaces.harness_operator_base_interface import (
     HarnessOperatorBaseInterface,
 )
-from vibey.cli.engine.services.interfaces.harness_operator_command_interface import (
-    HarnessDeadLettersCommandInterface,
+from vibey.cli.engine.services.interfaces.harness_requeue_command_interface import (
     HarnessRequeueCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.harness_status_command_interface import (
     HarnessStatusCommandInterface,
 )
 from vibey.domain.engine.models.dead_letter import DeadLetter

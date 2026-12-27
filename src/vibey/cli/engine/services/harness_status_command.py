@@ -15,7 +15,7 @@ from typing import Annotated, Final
 import typer
 
 from vibey.cli.engine.services.harness_operator_base import HarnessOperatorBase
-from vibey.cli.engine.services.interfaces.harness_operator_command_interface import (
+from vibey.cli.engine.services.interfaces.harness_status_command_interface import (
     HarnessStatusCommandInterface,
 )
 from vibey.domain.engine.services.test_harness_codec import TestHarnessCodec
