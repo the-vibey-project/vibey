@@ -372,6 +372,37 @@ check.
 A class left out with `--classes` is added to the list for that capture, with the reason
 that it was not selected, and its file and chain are left exactly as they were.
 
+## Restoring into Forgejo
+
+```bash
+vibey-gh forge-replay forge-state                        # the plan; writes and asks nothing
+vibey-gh forge-replay forge-state --apply --repo owner/name --out forge-restored
+```
+
+The target is an empty Forgejo repository, reached through `[platform]` (its host and the
+environment variable holding its token). Mirror the git history first (`git clone --mirror`,
+then push); this restores only what git does not carry.
+
+It writes labels, issues, the comments on them and each issue's open or closed state. It then
+captures the target into `--out`, compares titles, bodies, states, label names, colours and
+descriptions, and the issue each comment hangs on, and writes `round-trip.json`: the instance,
+both repositories, the date, both manifest digests, the id mapping, the exclusions and every
+difference.
+
+- Each restored issue and comment starts with a notice saying it was machine-restored, from
+  where and by whom, then a hidden marker naming the source object. The author is written
+  without an `@`, but mentions inside the original body are kept verbatim and the target will
+  notify them.
+- The marker makes a rerun safe: what an earlier run restored is reused. A target holding any
+  other issue or comment is refused before anything is written.
+- Not restored, and listed by every run: change requests, reviews, review comments, comments
+  on change requests, milestones, releases, tags and every other class; ids, numbers, authors,
+  timestamps, assignees, reactions and edit history.
+- `--per-page` must not exceed the server's `MAX_RESPONSE_ITEMS` (Forgejo's default is 50).
+
+It has been tested against an in-memory Forgejo only. The round trip on a real server is
+still owed ([vibey#1575](https://github.com/the-vibey-project/vibey/issues/1575)).
+
 ## Verifying a snapshot
 
 ```bash

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import os
 import sys
@@ -1078,6 +1079,105 @@ class Cli(CliInterface):
             file=sys.stderr,
         )
         return 0
+
+    @staticmethod
+    def _forge_replay(args: argparse.Namespace) -> int:
+        """Restore a snapshot into a Forgejo repository and prove the round trip (#1575).
+
+        Without `--apply` nothing is written and no forge is asked. Exit 0 for a plan, or for a
+        replay whose re-capture matches; 1 when it stopped or differs; 2 for bad arguments.
+        """
+        import json
+        from dataclasses import asdict, replace
+
+        from vibey.infrastructure.gh.models.snapshot_store_error import SnapshotStoreError
+        from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
+        from vibey.infrastructure.gh.services.forge_replay import ForgeReplay
+        from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
+        from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+        from vibey.infrastructure.gh.services.round_trip_comparison import RoundTripComparison
+
+        prefix = "vibey-gh forge-replay:"
+        if args.apply and (args.out is None or not args.repo):
+            print(f"{prefix} --apply needs --repo and --out", file=sys.stderr)
+            return 2
+        root = Path(args.directory)
+        try:
+            manifest_bytes = (root / ForgeSnapshot.MANIFEST_NAME).read_bytes()
+            manifest = json.loads(manifest_bytes)
+            forge, repository = manifest["forge"], manifest["repository"]
+            source = JsonlSnapshotStore(root, forge=forge, repository=repository)
+            cfg = InfrastructureGhConfig.load_config()
+            platform = cfg.platform
+            if platform.kind != "forgejo":
+                platform = PlatformConfig(kind="forgejo")
+            selector = args.services.forge_selector()
+            adapter = selector.select(
+                replace(cfg, platform=replace(platform, repository=args.repo))
+            )
+            replay = ForgeReplay(adapter, per_page=args.per_page)
+            plan = replay.plan(source, forge, repository)
+        except (SnapshotStoreError, OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"{prefix} {root} cannot be replayed: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"{prefix} {forge} {repository}: {len(plan.labels)} label(s),"
+            f" {len(plan.issues)} issue(s), {len(plan.comments)} comment(s)"
+        )
+        for excluded in plan.exclusions:
+            print(f"  not restored: {excluded.subject}: {excluded.reason}")
+        if not args.apply:
+            print(f"{prefix} dry run, nothing written; --apply writes to the target")
+            return 0
+        report = replay.replay(plan)
+        if report.problem:
+            print(f"{prefix} stopped, rerun to finish: {report.problem}", file=sys.stderr)
+            return 1
+        out = Path(args.out)
+        try:
+            reader = selector.snapshot_reader(
+                cfg, forge="forgejo", repository=args.repo, per_page=args.per_page
+            )
+            captured = JsonlSnapshotStore(out, forge="forgejo", repository=args.repo)
+            again = ForgeSnapshot(reader, captured).capture(classes=list(ForgeReplay.REPLAYED))
+            unread = [
+                name
+                for name in ForgeReplay.REPLAYED
+                if again["classes"][name]["status"] != "captured"
+            ]
+            if unread:
+                print(
+                    f"{prefix} written, but the target could not be read back: {', '.join(unread)}",
+                    file=sys.stderr,
+                )
+                return 1
+            differences = RoundTripComparison().compare(plan, report, captured)
+            evidence = {
+                "instance": platform.host,
+                "source": {"forge": forge, "repository": repository},
+                "target": {"forge": "forgejo", "repository": args.repo},
+                "captured_at": again["captured_at"],
+                "source_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "target_manifest_sha256": hashlib.sha256(
+                    (out / ForgeSnapshot.MANIFEST_NAME).read_bytes()
+                ).hexdigest(),
+                "mapping": [asdict(item) for item in report.objects],
+                "excluded": [asdict(item) for item in report.exclusions],
+                "differences": [asdict(item) for item in differences],
+            }
+            (out / "round-trip.json").write_text(
+                json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+        except (SnapshotStoreError, OSError, ValueError) as exc:
+            print(f"{prefix} written, but not verified: {exc}", file=sys.stderr)
+            return 1
+        for found in differences:
+            print(
+                f"{prefix} DIFFERS {found.forge_class} {found.source_id} {found.field}",
+                file=sys.stderr,
+            )
+        print(f"{prefix} {len(differences)} difference(s); evidence in {out / 'round-trip.json'}")
+        return 1 if differences else 0
 
     @staticmethod
     def _verify_forge_snapshot(root: Path, prefix: str) -> int:
@@ -2864,6 +2964,23 @@ class Cli(CliInterface):
         )
         fq.add_argument("--native-id", help="the object's native id, as the record holds it")
         fq.set_defaults(func=Cli._forge_state)
+
+        fr = sub.add_parser(
+            "forge-replay",
+            help="restore a forge snapshot into an empty Forgejo repository and compare a"
+            " re-capture with it (#1575); a dry run unless --apply",
+        )
+        fr.add_argument("directory", help="a snapshot directory made by forge-snapshot")
+        fr.add_argument("--repo", default="", help="owner/name of the empty Forgejo repository")
+        fr.add_argument("--out", help="where the re-capture and round-trip.json are written")
+        fr.add_argument("--apply", action="store_true", help="write to the target")
+        fr.add_argument(
+            "--per-page",
+            type=int,
+            default=50,
+            help="listing page size; no larger than the server's MAX_RESPONSE_ITEMS (default 50)",
+        )
+        fr.set_defaults(func=Cli._forge_replay)
 
         rs = sub.add_parser(
             "release-surface-check",
