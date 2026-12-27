@@ -116,6 +116,21 @@ class Conversation(ConversationInterface):
         return ""
 
     @staticmethod
+    def legacy_trigger_notice(policy: ConversationConfig) -> str:
+        """`check`'s advisory for a trigger still set to a legacy handle, else "".
+
+        Advisory only: such a repository is answered exactly as it declared (ADR-0018), but
+        the current handle is not heard there, and nothing else would say so (#145).
+        """
+        current = ConversationConfig()
+        if not policy.enabled or policy.trigger not in current.legacy_triggers:
+            return ""
+        return (
+            f'[conversation] trigger = "{policy.trigger}" is a legacy handle; set it to '
+            f'"{current.trigger}" (or remove the key) so that {current.trigger} is answered'
+        )
+
+    @staticmethod
     def request_of(body: str, trigger: str) -> str:
         """The text after the mention, bounded and flattened, for logging and summaries.
 

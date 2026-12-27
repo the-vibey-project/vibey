@@ -264,6 +264,10 @@ class Cli(CliInterface):
             print(f"  notice: {pin.notice}", file=sys.stderr)
         for notice in args.services.action.forge_notices(cfg):
             print(f"  notice: {notice}", file=sys.stderr)
+        from vibey.infrastructure.gh.services.conversation import Conversation
+
+        if trigger_notice := Conversation.legacy_trigger_notice(cfg.conversation):
+            print(f"  notice: {trigger_notice}", file=sys.stderr)
 
         if clean:
             scope = f"{report.checked_files} source file(s)"
