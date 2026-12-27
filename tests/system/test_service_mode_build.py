@@ -19,6 +19,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -27,6 +28,7 @@ import pytest
 from tests.fakes.app import InMemoryApp, InMemoryResourcesFactory
 from tests.fakes.loops import FakeModelRuntime
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.build_dependency_wait import BuildDependencyWait
 from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.loop_service_composition import LoopServiceComposition
@@ -96,6 +98,20 @@ class OneBinary:
 
     def which(self, name: str) -> str | None:
         return str(self._path) if name == "claudeloop" else None
+
+
+class SkippingClock(SystemClock):
+    """The machine's clock, plus the waits the test has skipped. It keeps running, so rows
+    stamped one after another still sort in that order."""
+
+    def __init__(self) -> None:
+        self._skipped = timedelta()
+
+    def now(self) -> datetime:
+        return super().now() + self._skipped
+
+    def skip(self, wait: timedelta) -> None:
+        self._skipped += wait
 
 
 def _git(repo: Path, *argv: str) -> str:
@@ -188,7 +204,10 @@ async def test_a_build_runs_on_a_loop_service_and_its_work_is_integrated(
         clock=clock,
     )
     await client.start()
-    app = InMemoryApp(InMemoryResourcesFactory(clock))
+    # The queue's own clock, so an item waiting for what it builds on is not waited for in
+    # real time: the loop service and its client keep the machine's.
+    queue_clock = SkippingClock()
+    app = InMemoryApp(InMemoryResourcesFactory(queue_clock))
     try:
         async with (
             asyncio.timeout(90),
@@ -260,8 +279,9 @@ async def test_a_build_runs_on_a_loop_service_and_its_work_is_integrated(
                     ).accept(project_id, visual_choice=VisualDecision.DECLINED)
                     accepted = True
                 else:
-                    # A retry's backoff may be pending.
-                    await asyncio.sleep(0.1)
+                    # A job deferred until its dependency is integrated: that time has passed.
+                    queue_clock.skip(BuildDependencyWait.DEFAULT_DEPENDENCY_WAIT)
+                    await asyncio.sleep(0)
 
             health = await resources.engine_health_service.list_for_project(project_id)
             jobs = [
