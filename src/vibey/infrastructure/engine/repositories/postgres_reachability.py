@@ -10,6 +10,8 @@ Declared by `interfaces/reachability_interface.py` (ADR-0016).
 """
 
 import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 import asyncpg
@@ -20,7 +22,10 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_reachability_i
 
 
 class PostgresReachability(PostgresReachabilityInterface):
-    """Opens and closes one connection."""
+    """Opens and closes one connection, through `connect` (the driver's, by default)."""
+
+    def __init__(self, *, connect: Callable[..., Awaitable[Any]] = asyncpg.connect) -> None:
+        self._open = connect
 
     def check(self, dsn: str, *, timeout: float) -> str | None:
         try:
@@ -56,7 +61,6 @@ class PostgresReachability(PostgresReachabilityInterface):
             redacted = redacted.replace(secret, "<secret>")
         return redacted
 
-    @staticmethod
-    async def _connect(dsn: str, timeout: float) -> None:
-        connection = await asyncpg.connect(dsn, timeout=timeout)
+    async def _connect(self, dsn: str, timeout: float) -> None:
+        connection = await self._open(dsn, timeout=timeout)
         await connection.close()

@@ -13,6 +13,7 @@ from sqlalchemy import insert
 
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.db import InMemoryOrm
+from tests.fakes.sql_replay import RecordingOrm, ReplayOrm, SchemaDigest, SqlTranscript
 from tests.infrastructure.db.migrated_database import MigratedDatabase
 from tests.infrastructure.db.query_counter import QueryCounter
 from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
@@ -25,6 +26,7 @@ from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 _HERE = Path(__file__).resolve().parent
+TRANSCRIPTS = _HERE.parents[1] / "fixtures" / "sql_transcripts"
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -33,7 +35,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     # An item run over the in-memory database needs no service, so it is not marked (#437).
     for item in items:
         callspec = getattr(item, "callspec", None)
-        in_memory = callspec is not None and callspec.params.get("database") == "memory"
+        parameters = {} if callspec is None else callspec.params
+        in_memory = (
+            parameters.get("database") == "memory" or parameters.get("recording") == "replay"
+        )
         if item.path.resolve().is_relative_to(_HERE) and not in_memory:
             item.add_marker(pytest.mark.integration)
 
@@ -129,12 +134,9 @@ async def migrated_pool(
         yield migrated
 
 
-@pytest_asyncio.fixture
-async def orm(database: str, database_url: str) -> AsyncIterator[PostgresOrmInterface]:
-    """The ORM seam, in memory and against PostgreSQL."""
-    if database == "memory":
-        yield InMemoryOrm()
-        return
+@asynccontextmanager
+async def _fresh_application_database(database_url: str) -> AsyncIterator[MigratedDatabase]:
+    """An empty, migrated schema, as the application role."""
     owner = await asyncpg.create_pool(database_url, min_size=1, max_size=10)
     assert owner is not None
     try:
@@ -151,6 +153,48 @@ async def orm(database: str, database_url: str) -> AsyncIterator[PostgresOrmInte
 
 
 @pytest_asyncio.fixture
+async def orm(database: str, database_url: str) -> AsyncIterator[PostgresOrmInterface]:
+    """The ORM seam, in memory and against PostgreSQL."""
+    if database == "memory":
+        yield InMemoryOrm()
+        return
+    async with _fresh_application_database(database_url) as migrated:
+        yield migrated
+
+
+@pytest.fixture(
+    params=["replay", pytest.param("postgres", marks=pytest.mark.integration)],
+)
+def recording(request: pytest.FixtureRequest) -> str:
+    """Whether a test over `sql_orm` hears a transcript or PostgreSQL itself."""
+    return str(request.param)
+
+
+@pytest_asyncio.fixture
+async def sql_orm(
+    recording: str, request: pytest.FixtureRequest, database_url: str
+) -> AsyncIterator[PostgresOrmInterface]:
+    """For SQL only PostgreSQL can evaluate: replayed from
+    `tests/fixtures/sql_transcripts/<test name>.json`, which the `postgres` parameter
+    rewrites when `VIBEY_TEST_RECORD_SQL=1` (#438)."""
+    path = TRANSCRIPTS / f"{request.node.originalname}.json"
+    if recording == "replay":
+        if not path.is_file():
+            pytest.fail(f"no transcript {path.name}; record it with VIBEY_TEST_RECORD_SQL=1")
+        replay = ReplayOrm(SqlTranscript.load(path))
+        yield replay
+        assert list(replay.unplayed) == [], "recorded statements were never issued"
+        return
+    async with _fresh_application_database(database_url) as migrated:
+        if os.environ.get("VIBEY_TEST_RECORD_SQL") != "1":
+            yield migrated
+            return
+        transcript = SqlTranscript(SchemaDigest.current())
+        yield RecordingOrm(migrated, transcript)
+        transcript.dump(path)
+
+
+@pytest_asyncio.fixture
 async def orm_project_id(orm: PostgresOrmInterface) -> UUID:
     """`project_id`, made through the seam so it exists on either database."""
     projects = OrmTables().table("project")
@@ -160,6 +204,19 @@ async def orm_project_id(orm: PostgresOrmInterface) -> UUID:
         .returning(projects.c["id"])
     )
     async with orm.transaction() as conn:
+        return UUID(str((await conn.execute(statement)).scalar_one()))
+
+
+@pytest_asyncio.fixture
+async def sql_project_id(sql_orm: PostgresOrmInterface) -> UUID:
+    """`orm_project_id` over `sql_orm`: the database's id, replayed with its answers."""
+    projects = OrmTables().table("project")
+    statement = (
+        insert(projects)
+        .values(name="demo", repo_path="/tmp/demo", config={})
+        .returning(projects.c["id"])
+    )
+    async with sql_orm.transaction() as conn:
         return UUID(str((await conn.execute(statement)).scalar_one()))
 
 
