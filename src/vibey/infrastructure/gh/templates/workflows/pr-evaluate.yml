@@ -206,16 +206,29 @@ jobs:
           set -euo pipefail
           number="${INPUT_PR:-${TARGET_PR:-${EVENT_PR:-}}}"
           sha="${INPUT_SHA:-${TARGET_SHA:-${EVENT_SHA:-}}}"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge commit change-request --help >/dev/null 2>&1; then
+            request_of() { vibey-gh forge commit change-request "$1" --repo "$REPO" --open; }
+            head_of() { vibey-gh forge change-request view "$1" --repo "$REPO" --field headRefOid; }
+          else
+            # bootstrap-fallback: begin
+            request_of() {
+              gh api "repos/${REPO}/commits/$1/pulls" \
+                --jq '[.[] | select(.state == "open")][0].number // empty'
+            }
+            head_of() { gh pr view "$1" --repo "$REPO" --json headRefOid --jq .headRefOid; }
+            # bootstrap-fallback: end
+          fi
           if [ -z "$number" ]; then
-            number=$(gh api "repos/${REPO}/commits/${sha}/pulls" \
-              --jq '[.[] | select(.state == "open")][0].number // empty')
+            [ -n "$sha" ] || { echo "::error::neither a pull request nor a head was named"; exit 1; }
+            number=$(request_of "$sha")
           fi
           if [ -z "$number" ]; then
             echo "::notice::completed workflow is not associated with an open PR"
             exit 0
           fi
           if [ -z "$sha" ]; then
-            sha=$(gh pr view "$number" --repo "$REPO" --json headRefOid --jq .headRefOid)
+            sha=$(head_of "$number")
           fi
           echo "pr=$number" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sha" >> "$GITHUB_OUTPUT"
@@ -256,12 +269,27 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          meta=$(gh pr view "$PR" --repo "$REPO" --json headRefName,baseRefName,headRepository,isCrossRepository)
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request view --help >/dev/null 2>&1; then
+            fact() { vibey-gh forge change-request view "$PR" --repo "$REPO" --field "$1"; }
+            head_ref=$(fact headRefName)
+            base_ref=$(fact baseRefName)
+            head_repo=$(fact headRepository)
+            fork=$(fact isCrossRepository)
+          else
+            # bootstrap-fallback: begin
+            meta=$(gh pr view "$PR" --repo "$REPO" --json headRefName,baseRefName,headRepository,isCrossRepository)
+            head_ref=$(jq -r .headRefName <<<"$meta")
+            base_ref=$(jq -r .baseRefName <<<"$meta")
+            head_repo=$(jq -r .headRepository.nameWithOwner <<<"$meta")
+            fork=$(jq -r .isCrossRepository <<<"$meta")
+            # bootstrap-fallback: end
+          fi
           {
-            echo "head_ref=$(jq -r .headRefName <<<"$meta")"
-            echo "base_ref=$(jq -r .baseRefName <<<"$meta")"
-            echo "head_repo=$(jq -r .headRepository.nameWithOwner <<<"$meta")"
-            echo "fork=$(jq -r .isCrossRepository <<<"$meta")"
+            echo "head_ref=${head_ref}"
+            echo "base_ref=${base_ref}"
+            echo "head_repo=${head_repo}"
+            echo "fork=${fork}"
           } >> "$GITHUB_OUTPUT"
 
       # Doctrine 8.a, applied to review (#133): the sovereign lane goes FIRST. Two answers,

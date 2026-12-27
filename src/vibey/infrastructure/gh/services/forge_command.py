@@ -61,7 +61,9 @@ class ForgeCommand(ForgeCommandInterface):
     def _change_request(self, args: argparse.Namespace, forge: ForgeAdapterInterface) -> int:
         verb = args.verb
         if verb == "view":
-            return self._view(*forge.change_request_facts(args.number), args.field)
+            wanted = (args.field,) if args.field else ()
+            facts, problem = forge.change_request_facts(args.number, fields=wanted)
+            return self._view(facts, problem, args.field)
         if verb == "find":
             return self._find(args, forge)
         if verb == "create":

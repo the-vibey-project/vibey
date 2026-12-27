@@ -628,7 +628,9 @@ def test_the_rendered_workflow_fetches_sources_only_when_declared(tmp_path):
     assert fetch["env"]["EXCLUDE"] == "*.lock dist/*"
     assert fetch["env"]["HEAD_SHA"] == "${{ needs.evaluate.outputs.head_sha }}"
     # Read-only, at the exact head, never a checkout; a removed file is never asked for.
-    assert "contents/${path}?ref=${HEAD_SHA}" in fetch["run"]
+    assert 'forge file show "$1" --repo "$REPO" --ref "$HEAD_SHA"' in fetch["run"]
+    assert "forge change-request present-paths" in fetch["run"]
+    assert "contents/$1?ref=${HEAD_SHA}" in fetch["run"]
     assert 'select(.status != "removed")' in fetch["run"]
     assert "checkout" not in fetch["run"]
     assert review["env"]["SOURCE_CONTEXT"] is True

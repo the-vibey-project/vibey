@@ -109,8 +109,13 @@ class ForgeAdapterInterface(Protocol):
         """One `CheckResult` per check on the commit, and a problem."""
         ...
 
-    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
-        """A change request's facts, keyed as `forge.CHANGE_REQUEST_FACT_KEYS`."""
+    def change_request_facts(
+        self, number: int, *, fields: Sequence[str] = ()
+    ) -> tuple[dict[str, Any] | None, str]:
+        """A change request's facts, keyed as `forge.CHANGE_REQUEST_FACT_KEYS`.
+
+        `fields` names the only facts the caller will read, so a forge that can ask for just
+        those does, and needs no more permission than they do. An adapter may answer more."""
         ...
 
     def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:

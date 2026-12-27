@@ -910,10 +910,22 @@ jobs:
           #
           # The artifacts endpoint takes the name directly, returns newest first, and says
           # which entries have expired. Branch attribution stops mattering entirely.
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge run download --help >/dev/null 2>&1; then
+            download_docs() {
+              vibey-gh forge run download "$1" --repo "$GITHUB_REPOSITORY" \
+                --name "docs-${OTHER_CHANNEL}" --dir "pages/${OTHER_CHANNEL}"
+            }
+          else
+            # bootstrap-fallback: begin
+            download_docs() {
+              gh run download "$1" --name "docs-${OTHER_CHANNEL}" --dir "pages/${OTHER_CHANNEL}"
+            }
+            # bootstrap-fallback: end
+          fi
           while read -r other_run; do
             [ -n "$other_run" ] || continue
-            if gh run download "$other_run" --name "docs-${OTHER_CHANNEL}" \
-              --dir "pages/${OTHER_CHANNEL}" 2>/dev/null; then
+            if download_docs "$other_run" 2>/dev/null; then
               restored=true
               break
             fi

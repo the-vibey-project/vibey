@@ -82,6 +82,13 @@ def test_view_prints_every_fact_without_a_field(capsys: pytest.CaptureFixture[st
     assert gh.calls[0][3:5] == ["--repo", "a/b"]
 
 
+def test_view_asks_the_forge_for_the_one_field_it_prints() -> None:
+    """A narrow question needs no more permission than its field (#138)."""
+    gh = ScriptedGh((0, '{"headRefOid": "abc"}', ""))
+    assert forge_run(gh, "change-request", "view", "7", "--field", "headRefOid") == 0
+    assert gh.calls[0][5:] == ["--json", "headRefOid"]
+
+
 @pytest.mark.parametrize("answer", [FAILED, (0, "{}", "")])
 def test_view_never_prints_an_unanswered_question(
     answer: tuple[int, str, str], capsys: pytest.CaptureFixture[str]

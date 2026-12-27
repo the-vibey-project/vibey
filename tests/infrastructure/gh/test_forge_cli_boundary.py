@@ -38,17 +38,17 @@ ADAPTER = frozenset(
 TEMPLATE_GH_CALLS: dict[str, tuple[int, int]] = {
     "automation-bootstrap.yml": (6, 0),
     "branch-intake.yml": (0, 2),
-    "branch-sync.yml": (1, 1),
-    "conventional-commits.yml": (1, 0),
+    "branch-sync.yml": (0, 2),
+    "conventional-commits.yml": (0, 1),
     "conversation.yml": (4, 0),
     "documentation.yml": (1, 0),
     "github-release.yml": (2, 0),
     "issue-automation.yml": (5, 10),
     "merge-train.yml": (0, 2),
-    "pr-evaluate.yml": (9, 0),
-    "pr-review.yml": (42, 0),
+    "pr-evaluate.yml": (6, 3),
+    "pr-review.yml": (23, 17),
     "release-repair.yml": (5, 0),
-    "release-surfaces.yml": (7, 0),
+    "release-surfaces.yml": (6, 1),
     "repository-profile.yml": (0, 9),
 }
 
