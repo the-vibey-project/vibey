@@ -28,18 +28,26 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_rotatio
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.tiered_event_table_interface import (
+    TieredEventTableInterface,
+)
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.repositories.tiered_event_table import TieredEventTable
 
 
 class PostgresLedgerRotationRecord(
     PostgresLedgerRotationRecordInterface, LedgerRotationRecordInterface
 ):
     def __init__(
-        self, orm: PostgresOrmInterface, ledger: PostgresLedgerRepositoryInterface
+        self,
+        orm: PostgresOrmInterface,
+        ledger: PostgresLedgerRepositoryInterface,
+        *,
+        tiered: TieredEventTableInterface | None = None,
     ) -> None:
         self._orm = orm
         self._ledger = ledger
-        self._events = OrmTables().table("event")
+        self._tiered = tiered or TieredEventTable()
         self._segments = OrmTables().table("ledger_segment")
 
     async def latest_seq(self, project_id: UUID) -> int:
@@ -54,16 +62,17 @@ class PostgresLedgerRotationRecord(
             return int(await conn.scalar(statement) or 0)
 
     async def sealed_recorded(self, project_id: UUID, segment_digest: str) -> bool:
-        statement = (
-            select(self._events.c["seq"])
-            .where(
-                self._events.c["project_id"] == project_id,
-                self._events.c["kind"] == EventKind.LEDGER_SEGMENT_SEALED.value,
-                self._events.c["payload"]["segment_digest"].astext == segment_digest,
-            )
-            .limit(1)
-        )
         async with self._orm.connect() as conn:
+            events = await self._tiered.events(conn, project_id)
+            statement = (
+                select(events.c["seq"])
+                .where(
+                    events.c["project_id"] == project_id,
+                    events.c["kind"] == EventKind.LEDGER_SEGMENT_SEALED.value,
+                    events.c["payload"]["segment_digest"].astext == segment_digest,
+                )
+                .limit(1)
+            )
             return await conn.scalar(statement) is not None
 
     async def record_sealed(self, job: JobRecord, payload: Mapping[str, object]) -> None:

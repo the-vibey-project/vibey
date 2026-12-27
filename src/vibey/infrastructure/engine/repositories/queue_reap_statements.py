@@ -12,6 +12,7 @@ from sqlalchemy import Select, Text, Update, func, literal, select, tuple_, upda
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.sql.dml import ReturningInsert
+from sqlalchemy.sql.expression import FromClause
 
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
@@ -33,7 +34,6 @@ class QueueReapStatements(QueueReapStatementsInterface):
         tables = OrmTables()
         self._job = tables.table("job")
         self._dependencies = tables.table("job_dependency")
-        self._events = tables.table("event")
         self._gates = tables.table("human_gate")
         self._projects = tables.table("project")
         self._statements = JobStatements() if jobs is None else jobs
@@ -156,21 +156,20 @@ class QueueReapStatements(QueueReapStatementsInterface):
     def lock_key(self, key: str) -> Select[Any]:
         return select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
 
-    def latest_sighting(self, sighting: Sequence[str]) -> Select[Any]:
-        events = self._events
+    def latest_sighting(self, events: FromClause, sighting: Sequence[str]) -> Select[Any]:
         return (
             select(events.c["payload"]["action"].astext)
             .where(
-                *self._sightings(), tuple_(*self._sighting_key()) == tuple_(*map(literal, sighting))
+                *self._sightings(events),
+                tuple_(*self._sighting_key(events)) == tuple_(*map(literal, sighting)),
             )
             .order_by(events.c["produced_at"].desc(), events.c["seq"].desc())
             .limit(1)
         )
 
-    def open_sightings(self) -> Select[Any]:
+    def open_sightings(self, events: FromClause) -> Select[Any]:
         """Each sighting's latest record, where that record still surfaces it."""
-        events = self._events
-        key = self._sighting_key()
+        key = self._sighting_key(events)
         labels = [f"key_{index}" for index in range(len(key))]
         rank = func.row_number().over(
             partition_by=key,
@@ -183,7 +182,7 @@ class QueueReapStatements(QueueReapStatementsInterface):
                 rank.label("rank"),
                 *(part.label(label) for part, label in zip(key, labels, strict=True)),
             )
-            .where(*self._sightings())
+            .where(*self._sightings(events))
             .subquery("latest")
         )
         return (
@@ -220,17 +219,16 @@ class QueueReapStatements(QueueReapStatementsInterface):
         job = self._job
         return (job.c["state"] == JobState.LEASED.value, job.c["lease_expires_at"] < func.now())
 
-    def _sightings(self) -> tuple[Any, ...]:
-        events = self._events
+    def _sightings(self, events: FromClause) -> tuple[Any, ...]:
         actions = (ReapAction.SURFACE.value, ReapAction.CLEARED.value)
         return (
             events.c["kind"] == EventKind.QUEUE_REAPED.value,
             events.c["payload"]["action"].astext.in_(actions),
         )
 
-    def _sighting_key(self) -> list[Any]:
+    def _sighting_key(self, events: FromClause) -> list[Any]:
         """The columns `ReapVerdict.sighting` names, in its order."""
-        payload = self._events.c["payload"]
+        payload = events.c["payload"]
         return [
             func.coalesce(payload["source"].astext, "broker"),
             payload["queue"].astext,
