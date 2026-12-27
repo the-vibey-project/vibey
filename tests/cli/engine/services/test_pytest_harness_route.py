@@ -5,6 +5,7 @@ import asyncio
 import importlib
 import importlib.metadata
 import io
+import json
 import os
 import subprocess
 import sys
@@ -14,11 +15,17 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.fakes.harness_composition import InMemoryHarnessComposition
+from tests.fakes.process import FakeExecutableLocator
 from vibey.cli.engine.services import pytest_harness_route as pr
 from vibey.cli.engine.services import pytest_harness_route_plugin as plugin_module
+from vibey.cli.engine.services.harness_prerequisites import HarnessPrerequisites
 from vibey.cli.engine.services.interfaces import (
     pytest_harness_route_interface,
     pytest_harness_route_plugin_interface,
+)
+from vibey.cli.engine.services.interfaces.harness_prerequisites_interface import (
+    HarnessPrerequisitesInterface,
 )
 from vibey.infrastructure.engine.services import machine_lock
 from vibey.infrastructure.engine.services import test_harness_settings as settings_module
@@ -95,9 +102,186 @@ def test_a_bad_harness_variable_is_a_usage_error(tmp_path: Path) -> None:
         rig.route.pytest_cmdline_main(_config(tmp_path))  # type: ignore[arg-type]
 
 
-def test_queue_is_refused_in_this_build(tmp_path: Path) -> None:
-    with pytest.raises(pytest.UsageError, match="queue is not available"):
-        Rig(tmp_path).route.pytest_cmdline_main(_config(tmp_path, ini="queue"))  # type: ignore[arg-type]
+class _Met:
+    def check(self, settings: object) -> str | None:
+        return None
+
+
+def _queued(
+    tmp_path: Path, composition: InMemoryHarnessComposition, **environ: str
+) -> tuple[pr.PytestHarnessRoute, io.StringIO, io.StringIO]:
+    out, err = io.StringIO(), io.StringIO()
+    route = pr.PytestHarnessRoute(
+        dict(environ),
+        stderr=err,
+        stdout=out,
+        composition_factory=lambda env, config: composition,
+        prerequisites=_Met(),
+    )
+    return route, out, err
+
+
+def test_queue_renders_the_answer_and_returns_its_code(tmp_path: Path) -> None:
+    composition = InMemoryHarnessComposition()
+    route, out, _ = _queued(tmp_path, composition)
+    config = _config(tmp_path, "-q", "tests/x.py", ini="queue")
+
+    code = route.pytest_cmdline_main(config)  # type: ignore[arg-type]
+
+    client = composition._client
+    assert client.requests[0]["argv"] == ("-q", "tests/x.py")
+    assert client.requests[0]["fresh"] is False
+    assert code == 0
+    assert out.getvalue().startswith("vibey test-harness: backend=")
+    assert composition.closed
+
+
+def test_queue_honours_fresh_from_the_environment(tmp_path: Path) -> None:
+    composition = InMemoryHarnessComposition()
+    route, _, _ = _queued(tmp_path, composition, VIBEY_HARNESS_FRESH="1")
+
+    route.pytest_cmdline_main(_config(tmp_path, ini="queue"))  # type: ignore[arg-type]
+
+    assert composition._client.requests[0]["fresh"] is True
+
+
+def test_queue_failure_is_exit_3_and_names_the_bypass(tmp_path: Path) -> None:
+    composition = InMemoryHarnessComposition(fail_client=RuntimeError("boom"))
+    route, _, err = _queued(tmp_path, composition)
+
+    assert route.pytest_cmdline_main(_config(tmp_path, ini="queue")) == 3  # type: ignore[arg-type]
+    assert err.getvalue() == "vibey test-harness: boom; bypass with VIBEY_HARNESS_ROUTE=off\n"
+
+
+@pytest.mark.parametrize("with_file", [True, False])
+def test_the_default_composition_reads_the_rootpath_vibey_toml(
+    tmp_path: Path, with_file: bool
+) -> None:
+    if with_file:
+        (tmp_path / "vibey.toml").write_text(
+            f'[project]\nname = "scratch"\n[test_harness]\nstate_dir = "{tmp_path / "s"}"\n'
+        )
+    config = SimpleNamespace(rootpath=tmp_path)
+    environ = {"HOME": str(tmp_path)}
+
+    composition = pr.PytestHarnessRoute(environ).compose(environ, config)  # type: ignore[arg-type]
+
+    assert composition.config_path == (tmp_path / "vibey.toml" if with_file else None)
+    assert (composition.settings.state_dir == tmp_path / "s") is with_file
+
+
+@pytest.mark.slow
+def test_end_to_end_queue_runs_once_then_reuses(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    marker = tmp_path / "configured.txt"
+    (repo / "pytest.ini").write_text("[pytest]\nvibey_harness_route = queue\n")
+    (repo / ".gitignore").write_text("__pycache__/\n")
+    (repo / "conftest.py").write_text(
+        f"def pytest_configure() -> None:\n    open({str(marker)!r}, 'a').write('x\\n')\n"
+    )
+    (repo / "test_ok.py").write_text("def test_ok() -> None:\n    assert True\n")
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider"]
+    (repo / "vibey.toml").write_text(
+        f'[project]\nname = "scratch"\n[test_harness]\nstate_dir = "{tmp_path / "state"}"\n'
+        f'root = "{tmp_path}"\ndatabase_env = ""\ncommand = {json.dumps(command)}\n'
+    )
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "one"]):
+        subprocess.run([*git, *args], check=True)
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in (
+            "VIBEY_HARNESS_RUN",
+            "VIBEY_HARNESS_ROUTE",
+            "VIBEY_TEST_DATABASE_URL",
+            "VIBEY_BUS_AMQP_URL",
+        )
+        and not k.startswith(("COV_", "PYTEST_"))
+    }
+
+    def run() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    first = run()
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert first.stdout.startswith("vibey test-harness: backend=local")
+    assert "1 passed" in first.stdout
+    assert marker.read_text() == "x\n"
+
+    second = run()
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert "reused" in second.stdout.splitlines()[0]
+    assert marker.read_text() == "x\n"
+
+
+class _Unopenable:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    async def acquire(self, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+
+def test_a_lock_that_cannot_be_opened_runs_directly(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    route = pr.PytestHarnessRoute(
+        rig.environ,
+        settings_loader=rig.settings,
+        lock_factory=_Unopenable,  # type: ignore[arg-type]
+        stderr=rig.stderr,
+    )
+
+    assert route.pytest_cmdline_main(_config(tmp_path)) is None  # type: ignore[arg-type]
+    assert "(Permission denied); running directly" in rig.stderr.getvalue()
+
+
+@pytest.mark.parametrize("ini", ["locked", "queue"])
+def test_a_missing_command_executable_runs_directly_and_says_so(tmp_path: Path, ini: str) -> None:
+    rig = Rig(tmp_path)
+    composition = InMemoryHarnessComposition(settings=rig.settings({}))
+    route = pr.PytestHarnessRoute(
+        rig.environ,
+        settings_loader=rig.settings,
+        stderr=rig.stderr,
+        composition_factory=lambda env, config: composition,
+        prerequisites=HarnessPrerequisites(locator=FakeExecutableLocator({})),
+    )
+
+    assert route.pytest_cmdline_main(_config(tmp_path, ini=ini)) is None  # type: ignore[arg-type]
+    assert rig.environ["VIBEY_HARNESS_RUN"] == f"direct-{os.getpid()}"
+    name = rig.settings({}).command[0]
+    assert f"executable {name!r} is not on PATH; running directly" in rig.stderr.getvalue()
+
+
+def test_prerequisites_report_the_first_missing_one(tmp_path: Path) -> None:
+    sealed = tmp_path / "file"
+    sealed.write_text("")
+    rig = Rig(tmp_path, VIBEY_HARNESS_STATE_DIR=str(sealed / "state"))
+    check = HarnessPrerequisites(locator=FakeExecutableLocator({})).check
+    reason = check(rig.settings(rig.environ))
+    assert reason is not None and reason.startswith(f"no writable state_dir {sealed / 'state'} (")
+    present = Rig(tmp_path).settings({})
+    found = HarnessPrerequisites(locator=FakeExecutableLocator({present.command[0]: "/x"}))
+    assert found.check(present) is None
+    assert isinstance(found, HarnessPrerequisitesInterface)
+
+
+def test_end_to_end_direct_run_with_nothing_running(tmp_path: Path) -> None:
+    sealed = tmp_path / "file"
+    sealed.write_text("")
+    done = _child(tmp_path, VIBEY_HARNESS_STATE_DIR=str(sealed / "state"), expect="direct-")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "running directly (not serialised, not recorded)" in done.stderr
 
 
 async def _free(path: Path) -> bool:
@@ -183,13 +367,15 @@ def test_the_plugin_declares_the_ini_key_and_delegates(tmp_path: Path) -> None:
     importlib.reload(pytest_harness_route_plugin_interface)
 
 
-def _child(tmp_path: Path, **extra: str) -> subprocess.CompletedProcess[str]:
+def _child(
+    tmp_path: Path, *, expect: str = "locked-", **extra: str
+) -> subprocess.CompletedProcess[str]:
     project = tmp_path / "project"
     project.mkdir(exist_ok=True)
     (project / "pytest.ini").write_text("[pytest]\nvibey_harness_route = locked\n")
     (project / "test_x.py").write_text(
         "import os\n\ndef test_marked():\n"
-        "    assert os.environ['VIBEY_HARNESS_RUN'].startswith('locked-')\n"
+        f"    assert os.environ['VIBEY_HARNESS_RUN'].startswith({expect!r})\n"
     )
     env = {
         k: v
