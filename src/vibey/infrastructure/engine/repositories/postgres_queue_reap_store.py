@@ -36,9 +36,14 @@ from vibey.domain.engine.services.interfaces.queue_reap_policy_interface import 
 )
 from vibey.domain.engine.services.queue_reap import QueueReap
 from vibey.domain.engine.services.reap_verdict import ReapVerdict
+from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder_interface import (
+    JobEventDraftBuilderInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
+from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
@@ -62,6 +67,7 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         thresholds: ReapThresholds = QueueReapStoreSupport.DEFAULT_THRESHOLDS,
         policy: QueueReapPolicyInterface = QueueReap.queue_reap_policy(),
         drafts: ReapEventDraftBuilderInterface | None = None,
+        job_drafts: JobEventDraftBuilderInterface | None = None,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         exhausted_gate: DeliveryExhaustedGateInterface = QueueReaper.delivery_exhausted_gate(),
         dead_letter_gate: BusDeadLetterGateInterface = BusDeadLetterHandler.bus_dead_letter_gate(),
@@ -72,6 +78,7 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         self._thresholds = thresholds
         self._policy = policy
         self._drafts = drafts
+        self._job_drafts = job_drafts if job_drafts is not None else JobEventDraftBuilder()
         self._appender = appender
         self._exhausted_gate = exhausted_gate
         self._dead_letter_gate = dead_letter_gate
@@ -117,9 +124,9 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
             if verdict is None:
                 return None
             if verdict.action is ReapAction.REQUEUE:
-                await conn.execute(QueueReapStoreSupport._REQUEUE, row["id"])
+                written = await conn.fetchrow(QueueReapStoreSupport._REQUEUE, row["id"])
             else:
-                await conn.execute(QueueReapStoreSupport._PARK_LEASED, row["id"])
+                written = await conn.fetchrow(QueueReapStoreSupport._PARK_LEASED, row["id"])
                 request = self._exhausted_gate.request(kind=row["kind"], verdict=verdict)
                 await self._raise_gate(conn, row["project_id"], row["id"], request)
             await self._appender.append(
@@ -131,6 +138,15 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
                     phase=Phase(row["phase"]),
                     job_id=row["id"],
                     at=now,
+                ),
+            )
+            # Who held the lease and when it ran out, read before the update cleared them.
+            await self._appender.append(
+                conn,
+                self._job_drafts.lease_expired(
+                    JobRepositorySupport.strict_job_rows().to_record(written),
+                    expired_owner=row["lease_owner"],
+                    expired_at=row["lease_expires_at"],
                 ),
             )
             return verdict

@@ -476,6 +476,7 @@ class FakeJobRepository:
                 job
                 for job in self._jobs.values()
                 if job.state is JobState.LEASED
+                and isinstance(job.phase, Phase)  # a newer vibey's phase is left for it
                 and job.lease_expires_at is not None
                 and job.lease_expires_at < now
             ),
@@ -485,7 +486,7 @@ class FakeJobRepository:
         for job in lapsed:
             now = max(self.store.clock.now(), now + tick)
             if job.attempts >= job.max_attempts:
-                self._write(
+                reaped = self._updated(
                     job,
                     state=JobState.AWAITING_HUMAN,
                     lease_owner=None,
@@ -493,13 +494,19 @@ class FakeJobRepository:
                     attempts=max(job.attempts - 1, 0),
                 )
             else:
-                self._write(
+                reaped = self._updated(
                     job,
                     state=JobState.READY,
                     lease_owner=None,
                     lease_expires_at=None,
                     run_after=max(job.run_after, now),
                 )
+            await self.store.ledger.append(
+                self.store.drafts.lease_expired(
+                    reaped, expired_owner=job.lease_owner, expired_at=job.lease_expires_at
+                )
+            )
+            self._jobs[job.id] = reaped
         return len(lapsed)
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:

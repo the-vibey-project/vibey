@@ -23,6 +23,7 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
 from vibey.domain.engine.services.job import Job
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -377,3 +378,64 @@ async def test_a_widening_grant_ledgers_and_a_narrowing_one_does_not() -> None:
 
     (event,) = _of(q, EventKind.JOB_ATTEMPTS_GRANTED)
     assert event.payload["max_attempts"] == job.max_attempts + 1
+
+
+async def test_reap_ledgers_who_held_each_expired_lease() -> None:
+    q = _Queue()
+    job = await _leased(q)
+    q.clock.advance(_LEASE * 2)
+
+    assert await q.jobs.reap() == 1
+
+    (event,) = _of(q, EventKind.JOB_LEASE_EXPIRED)
+    assert event.job_id == job.id
+    assert job.lease_expires_at is not None
+    assert event.payload["expired_owner"] == "w1"
+    assert event.payload["expired_at"] == job.lease_expires_at.isoformat()
+
+
+async def test_reap_ledgers_a_parked_and_a_readied_job_with_their_states() -> None:
+    q = _Queue()
+    await q.jobs.enqueue(q.request("spent", max_attempts=1))
+    await q.jobs.enqueue(q.request("fresh"))
+    for owner in ("w1", "w2"):
+        assert await q.jobs.claim(q.project, owner=owner, lease=_LEASE) is not None
+    q.clock.advance(_LEASE * 2)
+
+    assert await q.jobs.reap() == 2
+
+    states = sorted(str(e.payload["state"]) for e in _of(q, EventKind.JOB_LEASE_EXPIRED))
+    assert states == ["awaiting_human", "ready"]
+
+
+async def test_reap_with_nothing_expired_ledgers_nothing() -> None:
+    q = _Queue()
+
+    assert await q.jobs.reap() == 0
+
+    assert _of(q, EventKind.JOB_LEASE_EXPIRED) == []
+
+
+async def test_a_live_lease_is_neither_reaped_nor_ledgered() -> None:
+    q = _Queue()
+    await _leased(q)
+
+    assert await q.jobs.reap() == 0
+
+    assert _of(q, EventKind.JOB_LEASE_EXPIRED) == []
+
+
+async def test_reap_leaves_a_job_in_an_unknown_phase_for_a_newer_worker() -> None:
+    q = _Queue()
+    job = replace(
+        make_job(q.project, state=JobState.LEASED),
+        phase=UnrecognizedPhase("hyperdrive"),
+        lease_owner="newer",
+        lease_expires_at=_T0 - _LEASE,
+    )
+    jobs = FakeJobRepository([job], store=q.store)
+
+    assert await jobs.reap() == 0
+
+    assert await jobs.get(job.id) == job
+    assert _of(q, EventKind.JOB_LEASE_EXPIRED) == []

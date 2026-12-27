@@ -935,3 +935,55 @@ async def test_a_widening_grant_ledgers_and_a_narrowing_one_does_not(
 
     (event,) = await _of(migrated_pool, project_id, EventKind.JOB_ATTEMPTS_GRANTED)
     assert event.payload["max_attempts"] == job.max_attempts + 1
+
+
+async def test_reap_ledgers_who_held_each_expired_lease(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id))
+    job = await repo.claim(project_id, owner="w1", lease=timedelta(seconds=-1))
+    assert job is not None and job.lease_expires_at is not None
+
+    assert await repo.reap() == 1
+
+    (event,) = await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED)
+    assert event.job_id == job.id
+    assert event.payload["expired_owner"] == "w1"
+    assert event.payload["expired_at"] == job.lease_expires_at.isoformat()
+
+
+async def test_reap_ledgers_a_parked_and_a_readied_job_with_their_states(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await repo.enqueue(_request(project_id, "spent", max_attempts=1))
+    await repo.enqueue(_request(project_id, "fresh"))
+    for owner in ("w1", "w2"):
+        assert await repo.claim(project_id, owner=owner, lease=timedelta(seconds=-1))
+
+    assert await repo.reap() == 2
+
+    events = await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED)
+    assert sorted(str(e.payload["state"]) for e in events) == ["awaiting_human", "ready"]
+
+
+async def test_reap_with_nothing_expired_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+
+    assert await repo.reap() == 0
+
+    assert await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED) == []
+
+
+async def test_a_live_lease_is_neither_reaped_nor_ledgered(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    await _leased(repo, project_id)
+
+    assert await repo.reap() == 0
+
+    assert await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED) == []
