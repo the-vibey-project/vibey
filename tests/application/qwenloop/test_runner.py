@@ -1921,3 +1921,27 @@ async def test_a_run_carries_its_capability_block_and_records_its_opening_events
     assert system.content == AutonomousRunner._system_prompt(tmp_path, None, _BLOCK)
     events = (tmp_path / ".qwenloop" / "runs" / "caps" / "events.jsonl").read_text()
     assert json.loads(events.splitlines()[0]) == opening
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("given", [{"model": "gpt-oss:20b", "reason": "r"}, None])
+async def test_meta_records_why_the_model_was_chosen(
+    tmp_path: Path, given: dict[str, str] | None
+) -> None:
+    server = ScriptedServer([[ChatChunk(text=_DONE)]])
+    info = ServerInfo(
+        Backend.OPENAI_COMPAT, Profiles.PORTABLE.name, "http://127.0.0.1", False, True
+    )
+    await AutonomousRunner(
+        server, FileRunStore(tmp_path), SandboxTools(tmp_path), clock=FakeClock()
+    ).run(
+        run_id="sel",
+        plan="do it",
+        cwd=tmp_path,
+        profile=Profiles.PORTABLE,
+        server_info=info,
+        max_turns=1,
+        model_selection=given,
+    )
+    meta = json.loads((tmp_path / ".qwenloop" / "runs" / "sel" / "meta.json").read_text())
+    assert meta.get("model_selection") == given

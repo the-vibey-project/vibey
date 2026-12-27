@@ -8,7 +8,7 @@ import signal
 import subprocess  # nosec B404
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Annotated, cast
@@ -16,6 +16,10 @@ from typing import Annotated, cast
 import typer
 
 from vibey.application.qwenloop.services.backend_selector import BackendSelector
+from vibey.application.qwenloop.services.default_model_selector import DefaultModelSelector
+from vibey.application.qwenloop.services.interfaces.default_model_selector_interface import (
+    DefaultModelSelectorInterface,
+)
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
 )
@@ -257,9 +261,38 @@ class QwenloopApp(QwenloopAppInterface):
         functions, and this is the step they share. A bad file or value exits 2 naming it.
         """
         try:
-            return SettingsLoader(os.environ, identity=QwenloopApp._who()).load(overrides)
+            config = SettingsLoader(os.environ, identity=QwenloopApp._who()).load(overrides)
         except (OSError, ValueError) as exc:
             raise typer.BadParameter(f"{QwenloopApp._who().name} configuration: {exc}") from exc
+        return QwenloopApp._with_default_model(config)
+
+    @staticmethod
+    def _with_default_model(
+        config: QwenConfig, *, selector: DefaultModelSelectorInterface | None = None
+    ) -> QwenConfig:
+        """`config` asking for the model this machine runs, said on stderr with the reason (#383).
+        Only the sovereign default is chosen by memory; `qwenloop` keeps its own (ADR-0064)."""
+        who = QwenloopApp._who()
+        sovereign = who.default_model == ConfigSupport.DEFAULT_ENDPOINT_MODEL
+        chosen = (
+            selector
+            or DefaultModelSelector(
+                ModelCatalogue(),
+                QwenloopComposition.current().total_memory,
+                default_tag=who.default_model,
+                default_entry="gpt-oss-20b" if sovereign else None,
+            )
+        ).select(config)
+        typer.echo(f"{who.name} model: {chosen.model} ({chosen.reason})", err=True)
+        return replace(config, model=chosen.model, model_reason=chosen.reason)
+
+    @staticmethod
+    def _model_selection(config: QwenConfig, profile: ModelProfile) -> dict[str, str]:
+        """What the run records of the model it actually runs, and why."""
+        if profile.backend is Backend.OPENAI_COMPAT:
+            return {"model": config.model, "reason": config.model_reason}
+        reason = f"the managed {profile.backend.value} server loads its pinned profile"
+        return {"model": profile.name, "reason": reason}
 
     @staticmethod
     def _choose_tool_protocol(
@@ -399,6 +432,7 @@ class QwenloopApp(QwenloopAppInterface):
                     mcp_limits=config.mcp,
                     capabilities=loaded,
                     shell_timeout_seconds=config.shell_timeout_seconds,
+                    model_selection=QwenloopApp._model_selection(config, profile),
                 )
             )
         except asyncio.CancelledError as exc:
@@ -445,6 +479,7 @@ class QwenloopApp(QwenloopAppInterface):
         capabilities: LoadedCapabilitiesInterface | None = None,
         shell_timeout_seconds: float = 120.0,
         composition: QwenloopComposition | None = None,
+        model_selection: Mapping[str, str] | None = None,
     ) -> RunState:
         """Start (or, for an attached endpoint, check) the server if it is not healthy, then
         drive one AutonomousRunner run to a verdict.
@@ -521,6 +556,7 @@ class QwenloopApp(QwenloopAppInterface):
                 max_tool_result_chars=max_tool_result_chars,
                 capabilities="" if capabilities is None else capabilities.prompt,
                 opening_events=() if capabilities is None else (capabilities.event(),),
+                model_selection=model_selection,
             )
         finally:
             loop.remove_signal_handler(signal.SIGTERM)
@@ -711,6 +747,7 @@ class QwenloopApp(QwenloopAppInterface):
                                 max_tool_result_chars=config.max_tool_result_chars,
                                 mcp_limits=config.mcp,
                                 shell_timeout_seconds=config.shell_timeout_seconds,
+                                model_selection=QwenloopApp._model_selection(config, profile),
                             )
                         )
                     except asyncio.CancelledError as exc:
@@ -945,7 +982,10 @@ class QwenloopApp(QwenloopAppInterface):
         config = QwenloopApp._load_config(backend=backend, base_url=base_url, model=model)
         choice = QwenloopApp._select(config)
         if choice.backend is Backend.OPENAI_COMPAT:
-            QwenloopApp._doctor_endpoint(QwenloopApp._attach(config), choice)
+            server = QwenloopApp._attach(config)
+            selection = QwenloopApp._model_selection(config, server.profile)
+            typer.echo(f"selected: {selection['model']} ({selection['reason']})")
+            QwenloopApp._doctor_endpoint(server, choice)
             return
         for line in QwenloopApp._doctor_model_lines(choice):
             typer.echo(line)

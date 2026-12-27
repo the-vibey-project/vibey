@@ -3,7 +3,6 @@
 
 import asyncio
 import json
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -11,16 +10,15 @@ from pathlib import Path
 from types import MappingProxyType
 from uuid import UUID, uuid4
 
-import asyncpg
 import pytest
 from typer.testing import CliRunner
 
+from tests.fakes.app import InMemoryApp
 from vibey.application.engine.models.ledger_shard import LedgerShard
 from vibey.application.engine.models.ledger_site_plan import LedgerSitePlan
 from vibey.application.engine.models.shard_header import ShardHeader
 from vibey.application.engine.models.shard_holding import ShardHolding
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services.interfaces.ledger_export_command_interface import (
     LedgerExportCommandInterface,
@@ -52,16 +50,8 @@ PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000006")
 
 
 @pytest.fixture
-async def database(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
-    )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(BootstrapSupport.database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-    await conn.close()
+def app() -> InMemoryApp:
+    return InMemoryApp()
 
 
 def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDraft:
@@ -84,8 +74,8 @@ def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDra
     return LedgerEventDraft(**fields)  # type: ignore[arg-type]
 
 
-async def _seed(repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
-    async with BootstrapSupport.build_app() as resources:
+async def _seed(app: InMemoryApp, repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
+    async with app.open_app() as resources:
         project = await resources.projects.create(
             "greeter", repo, max_cycles=5, config={"project": {"name": "greeter"}}
         )
@@ -112,8 +102,9 @@ async def _seed(repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
         return pid, await resources.ledger.all_for_project(pid)
 
 
-def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(Main.app, ["ledger", *args])
+def _run(*args: str, app: InMemoryApp | None = None) -> tuple[int, str]:
+    composition = None if app is None else app.composition()
+    result = runner.invoke(Main.app, ["ledger", *args], obj=composition)
     return result.exit_code, result.output
 
 
@@ -128,14 +119,14 @@ def test_the_commands_satisfy_their_seams() -> None:
 # -- export, then site ------------------------------------------------------------------
 
 
-@pytest.mark.integration
-@pytest.mark.usefixtures("database")
-def test_export_then_site_publishes_the_policys_projection(tmp_path: Path) -> None:
+def test_export_then_site_publishes_the_policys_projection(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
     repo = tmp_path / "private-checkout"
-    pid, events = asyncio.run(_seed(repo))
+    pid, events = asyncio.run(_seed(app, repo))
     shard = tmp_path / "ledger" / "greeter.jsonl"
 
-    code, out = _run("export", str(pid), "--out", str(shard))
+    code, out = _run("export", str(pid), "--out", str(shard), app=app)
 
     assert code == 0, out
     lines = out.strip().splitlines()
@@ -167,11 +158,9 @@ def test_export_then_site_publishes_the_policys_projection(tmp_path: Path) -> No
     assert "<script>" not in served
 
 
-@pytest.mark.integration
-@pytest.mark.usefixtures("database")
-def test_export_of_an_unknown_project_exits_1(tmp_path: Path) -> None:
+def test_export_of_an_unknown_project_exits_1(app: InMemoryApp, tmp_path: Path) -> None:
     missing = uuid4()
-    code, out = _run("export", str(missing), "--out", str(tmp_path / "x.jsonl"))
+    code, out = _run("export", str(missing), "--out", str(tmp_path / "x.jsonl"), app=app)
     assert code == 1
     assert out.strip() == f"unknown project {missing}"
     assert not (tmp_path / "x.jsonl").exists()

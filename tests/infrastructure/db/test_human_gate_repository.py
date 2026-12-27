@@ -19,6 +19,9 @@ from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
     PostgresHumanGateRepository,
@@ -108,22 +111,22 @@ async def test_raise_and_answer_round_trip(migrated_pool: asyncpg.Pool, project_
 
 
 async def test_answer_nonexistent_gate_raises_lookup_error(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     from uuid import uuid4
 
-    gates = PostgresHumanGateRepository(migrated_pool)
+    gates = PostgresHumanGateRepository(orm)
     with pytest.raises(LookupError, match="no gate"):
         await gates.answer(uuid4(), answer={"choice": "yes"}, answered_by="test")
 
 
 async def test_answer_gate_with_no_job_id_skips_job_requeue(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    gates = PostgresHumanGateRepository(migrated_pool)
+    gates = PostgresHumanGateRepository(orm)
 
     raised = await gates.raise_gate(
-        project_id,
+        orm_project_id,
         None,
         HumanGateRequest(kind="approval", prompt="proceed?"),
     )
@@ -158,14 +161,14 @@ async def test_parked_job_releases_lease_immediately_and_worker_is_free(
     assert next_claim.id == other.id
 
 
-async def test_the_repository_satisfies_its_port(migrated_pool: asyncpg.Pool) -> None:
-    assert isinstance(PostgresHumanGateRepository(migrated_pool), HumanGateRepositoryInterface)
+async def test_the_repository_satisfies_its_port(orm: PostgresOrmInterface) -> None:
+    assert isinstance(PostgresHumanGateRepository(orm), HumanGateRepositoryInterface)
 
 
 async def test_open_all_is_empty_when_nothing_waits(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    assert await PostgresHumanGateRepository(migrated_pool).open_all() == ()
+    assert await PostgresHumanGateRepository(orm).open_all() == ()
 
 
 async def test_open_all_lists_every_projects_unanswered_gates_oldest_first(
@@ -201,13 +204,13 @@ async def test_open_all_breaks_a_raised_at_tie_by_gate_id(
 
 
 async def test_open_all_reads_every_field_a_raised_gate_carries(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    jobs = PostgresJobRepository(migrated_pool)
-    gates = PostgresHumanGateRepository(migrated_pool)
-    job = await jobs.enqueue(_request(project_id))
+    jobs = PostgresJobRepository(orm)
+    gates = PostgresHumanGateRepository(orm)
+    job = await jobs.enqueue(_request(orm_project_id))
     raised = await gates.raise_gate(
-        project_id,
+        orm_project_id,
         job.id,
         HumanGateRequest(
             kind="choice",
@@ -219,7 +222,7 @@ async def test_open_all_reads_every_field_a_raised_gate_carries(
     )
 
     assert await gates.open_all() == (raised,)
-    assert await gates.open_all() == await gates.open_for_project(project_id)
+    assert await gates.open_all() == await gates.open_for_project(orm_project_id)
 
 
 @pytest.mark.parametrize(

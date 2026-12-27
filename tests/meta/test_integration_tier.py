@@ -30,7 +30,6 @@ _OPENS_A_DATABASE = (
 _MARKED_OR_OPT_IN = ("infrastructure/db/", "contracts/", "live/", "meta/")
 # Modules that name one of the strings above but are not database modules as a whole.
 PER_TEST_MODULES: dict[str, str] = {
-    "cli/test_ledger_publication_cli.py": "marks its database tests one by one; the rest need none",
     "cli/test_serve_cli.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_live.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_pairing.py": "marks its database tests one by one; the rest need none",
@@ -78,7 +77,13 @@ class TestTheDefaultTier:
 
         assert run.returncode == 0, run.stdout + run.stderr
         assert "tests/domain/" in run.stdout
-        assert "tests/infrastructure/db/" not in run.stdout
+        # A database test is in the default tier only when it needs no database: on its
+        # in-memory (#437) or replayed (#438) parameter.
+        database = [
+            line for line in run.stdout.splitlines() if line.startswith("tests/infrastructure/db/")
+        ]
+        assert database
+        assert [line for line in database if "[memory" not in line and "[replay" not in line] == []
 
     def test_the_default_tier_starts_with_nothing_running(self) -> None:
         run = self._pytest(

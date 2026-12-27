@@ -1,10 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import asyncpg
-
 from vibey.infrastructure.engine.models.auth_verdict import AuthVerdict
 from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
-from vibey.infrastructure.engine.repositories.ledger_guard_inspector import LedgerGuardInspector
+from vibey.infrastructure.engine.repositories.ledger_guard_inspector import (
+    LedgerGuardInspector,
+    OwnedConnection,
+)
 from vibey.infrastructure.engine.repositories.local_auth_probe import LocalAuthProbe
 from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
     DatabaseSecurityChecksInterface,
@@ -31,7 +32,7 @@ class DatabaseSecurityChecks(DatabaseSecurityChecksInterface):
         self._inspector = inspector if inspector is not None else LedgerGuardInspector()
         self._probe = probe if probe is not None else LocalAuthProbe()
 
-    async def run(self, conn: asyncpg.Connection, dsn: str) -> tuple[ClusterCheck, ...]:
+    async def run(self, conn: OwnedConnection, dsn: str) -> tuple[ClusterCheck, ...]:
         guard = await self._inspector.inspect(conn)
         finding = await self._probe.probe(conn, dsn)
         return (

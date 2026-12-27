@@ -22,6 +22,7 @@ from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer im
 from vibey.infrastructure.engine.repositories.rabbit_mq_job_repository import (
     RabbitMqJobRepository,
 )
+from vibey.infrastructure.engine.repositories.rabbit_mq_queue_sampler import RabbitMqQueueSampler
 from vibey.infrastructure.engine.services.postgres_queue_consumer_control import (
     PostgresQueueConsumerControl,
 )
@@ -128,3 +129,7 @@ async def test_build_app_composes_the_backend_the_config_names() -> None:
     async with InMemoryApp(config=rabbit).open_app() as composed:
         assert isinstance(composed.jobs, RabbitMqJobRepository)
         assert isinstance(composed.queue_consumer, RabbitMqQueueConsumerControl)
+        # What the broker holds is sampled too (8.g, #662).
+        assert any(
+            isinstance(source, RabbitMqQueueSampler) for source in composed.measurement_sources
+        )

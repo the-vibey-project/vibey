@@ -10,11 +10,11 @@ on a quorum queue -- is upstream behaviour, owed as verification against the pin
 from __future__ import annotations
 
 import base64
+import io
 import json
 import urllib.error
 from collections.abc import Callable
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -42,11 +42,18 @@ POLICY = BrokerPolicy(
 )
 
 
-def _response(payload: object) -> MagicMock:
-    resp = MagicMock()
-    raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
-    resp.__enter__.return_value.read.return_value = raw
-    return resp
+def _response(payload: object) -> io.BytesIO:
+    """A urllib response: a context manager whose `read` gives the body."""
+    return io.BytesIO(payload if isinstance(payload, bytes) else json.dumps(payload).encode())
+
+
+def _raises(error: BaseException) -> Callable[..., Any]:
+    """An opener that fails every request with `error`."""
+
+    def opener(*_: object, **__: object) -> Any:
+        raise error
+
+    return opener
 
 
 def _http_error(status: int) -> urllib.error.HTTPError:
@@ -60,7 +67,7 @@ class Broker:
         self.routes = routes
         self.sent: list[tuple[str, str, object]] = []
 
-    def __call__(self, req: Any, timeout: float | None = None) -> MagicMock:
+    def __call__(self, req: Any, timeout: float | None = None) -> io.BytesIO:
         path = req.full_url.split("/api/", 1)[1]
         body = json.loads(req.data.decode()) if req.data else None
         self.sent.append((req.get_method(), path, body))
@@ -102,7 +109,7 @@ def test_the_inspector_and_the_client_satisfy_their_seams() -> None:
 
 def test_an_http_error_carries_its_status() -> None:
     api = RabbitMqManagementApi(
-        url="http://bus", username="u", password="p", opener=MagicMock(side_effect=_http_error(403))
+        url="http://bus", username="u", password="p", opener=_raises(_http_error(403))
     )
     with pytest.raises(RabbitMqApiError, match="RabbitMQ API error 403") as caught:
         api.request("GET", "overview")
@@ -444,7 +451,7 @@ def test_an_unreachable_broker_is_named_without_the_password(error: BaseExceptio
         url="http://bus:15672",
         username="vibey",
         password="s3cretpw",
-        opener=MagicMock(side_effect=error),
+        opener=_raises(error),
     )
     with pytest.raises(
         RabbitMqUnreachable, match="cannot reach the RabbitMQ management API"
@@ -462,7 +469,7 @@ def test_an_http_error_reason_is_scrubbed_too() -> None:
         url="http://bus:15672",
         username="u",
         password="s3cretpw",
-        opener=MagicMock(side_effect=error),
+        opener=_raises(error),
     )
     with pytest.raises(RabbitMqApiError) as caught:
         api.request("GET", "overview")
@@ -474,7 +481,7 @@ def test_an_empty_password_scrubs_nothing() -> None:
         url="http://bus:15672",
         username="u",
         password="",
-        opener=MagicMock(side_effect=OSError("x")),
+        opener=_raises(OSError("x")),
     )
     with pytest.raises(RabbitMqUnreachable, match="OSError: x$"):
         api.request("GET", "overview")

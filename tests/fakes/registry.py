@@ -41,10 +41,13 @@ from tests.fakes.engines import (
     FixedEvidenceWeights,
     RecordingModelTurns,
     RecordingPreflightHealthService,
+    ScriptedBoundedLoop,
     ScriptedFeasibilityEvaluator,
     ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
+from tests.fakes.eternity_gate import InMemoryEternityGate
+from tests.fakes.eternity_recorder import InMemoryEternityRecorder
 from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_amqp import InMemoryHarnessTopology
@@ -226,6 +229,12 @@ from vibey.application.engine.services.interfaces.engine_health_repository_inter
 )
 from vibey.application.engine.services.interfaces.engine_provider_interface import (
     EngineProviderInterface,
+)
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
+)
+from vibey.application.engine.services.interfaces.eternity_recorder_interface import (
+    EternityRecorderInterface,
 )
 from vibey.application.engine.services.interfaces.evidence_weights_deriver_interface import (
     EvidenceWeightsDeriverInterface,
@@ -524,6 +533,9 @@ from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_int
 from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
     AtomicFileInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interface import (
+    BoundedClaudeLoopInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -532,6 +544,9 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 )
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.contained_command_executor_interface import (
+    ContainedCommandExecutorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
     CoverageDataKeeperInterface,
@@ -846,6 +861,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         note="scripted adapter per routed engine",
     ),
     FakeRegistration(port=SkipStoreInterface, build=InMemorySkipStore),
+    FakeRegistration(port=EternityGateInterface, build=InMemoryEternityGate),
+    FakeRegistration(port=EternityRecorderInterface, build=InMemoryEternityRecorder),
     FakeRegistration(
         port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
     ),
@@ -971,6 +988,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=PhaseLedgerInterface, build=lambda: LedgerViews.review(InMemoryLedgerRepository())
     ),
     FakeRegistration(port=CommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=ContainedCommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=BoundedClaudeLoopInterface, build=partial(ScriptedBoundedLoop, ())),
     FakeRegistration(port=AsyncioProcessSpawnerInterface, build=lambda: ScriptedProcessSpawner({})),
     FakeRegistration(port=SpawnedProcessInterface, build=ScriptedProcess),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
@@ -1440,6 +1459,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    BoundedClaudeLoopInterface,
     LoopRouterInterface,
     MeasuredResidencyBoundsInterface,
     SeatBacklogInterface,
@@ -1696,6 +1716,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,
+    "qwenloop.DefaultModelSelectorInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.ModelBenchInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.StormInterface": ExemptReason.CLASS_CONTRACT,
     "runners.CompletionInterface": ExemptReason.CLASS_CONTRACT,

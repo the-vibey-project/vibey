@@ -4,10 +4,12 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
 
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
@@ -168,3 +170,30 @@ async def test_a_spec_the_acceptance_refuses_stays_saved_so_it_can_be_fixed_and_
         )
 
     assert len(specs.saved) == 1 and projects.project.phase is Phase.DESIGN  # type: ignore[union-attr]
+
+
+class Priority:
+    """The bumped enqueue: records the request and answers with its job."""
+
+    def __init__(self) -> None:
+        self.requests: list[EnqueueRequest] = []
+        self.job_id = uuid4()
+
+    async def enqueue(self, request: EnqueueRequest) -> tuple[SimpleNamespace, None]:
+        self.requests.append(request)
+        return SimpleNamespace(id=self.job_id), None
+
+
+@pytest.mark.asyncio
+async def test_a_bumped_interview_is_enqueued_through_the_priority_grant() -> None:
+    projects, priority = Projects(_project(Phase.DESIGN)), Priority()
+
+    job_id = await ProjectKickoff.enqueue_design_interview(
+        projects=projects,  # type: ignore[arg-type]
+        jobs=None,  # type: ignore[arg-type]
+        project_id=uuid4(),
+        priority=priority,  # type: ignore[arg-type]
+    )
+
+    assert job_id == priority.job_id
+    assert [request.kind for request in priority.requests] == ["design.interview"]

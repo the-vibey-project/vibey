@@ -105,6 +105,9 @@ from vibey.application.engine.services.interfaces.email_port_interface import Em
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
+)
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.host_connector_interface import (
     HostConnectorInterface,
@@ -116,6 +119,9 @@ from vibey.application.engine.services.interfaces.issue_tracker_port_interface i
 from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
 )
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
@@ -254,6 +260,7 @@ from vibey.domain.engine.services.interfaces.queue_reap_config_interface import 
 )
 from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
+from vibey.domain.engine.services.queue_names import QueueNames
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
@@ -295,6 +302,7 @@ from vibey.infrastructure.engine.repositories.postgres_review_ledger import Post
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
 )
+from vibey.infrastructure.engine.repositories.rabbit_mq_queue_sampler import RabbitMqQueueSampler
 from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
 from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
@@ -313,6 +321,9 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
+    EternityLedgerRecorder,
+)
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
 )
@@ -342,6 +353,9 @@ from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface imp
 )
 from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
     SpanFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.startup_config_resolver_interface import (
+    StartupConfigResolverInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
@@ -863,6 +877,7 @@ limit, not a policy limit -- about 1.4 million years."""
         azure_client: CloudClientPortInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
         deploy: DeployConfig | None = None,
+        eternity: EternityGateInterface | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.
 
@@ -1293,6 +1308,13 @@ limit, not a policy limit -- about 1.4 million years."""
             metrics=metrics,
             telemetry_enabled=telemetry_enabled,
             sabbath=sabbath,
+            eternity=eternity,
+            eternity_recorder=EternityLedgerRecorder(
+                ledger=resources.ledger,
+                projects=resources.projects,
+                clock=resources.clock,
+                logger=StructlogAppLogger(owner=owner),
+            ),
             gate_notices=gate_notices,
             defects=defects,
         )
@@ -1339,6 +1361,7 @@ limit, not a policy limit -- about 1.4 million years."""
         url: str | None = None,
         config: VibeyConfig | None = None,
         resources_factory: ResourcesFactoryInterface | None = None,
+        config_resolver: StartupConfigResolverInterface | None = None,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
             database_url=BootstrapSupport.database_url
@@ -1361,7 +1384,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 # file). A file that cannot be used is logged by the resolver; its [queue] table is
                 # still read on its own below, so a skipped file cannot start the reaper on defaults
                 # (#1108 review).
-                resolver = StartupConfigResolver()
+                resolver = config_resolver or StartupConfigResolver()
                 resolved_config = resolver.resolve(Path.cwd())
                 skipped_toml = resolver.skipped_file
 
@@ -1586,6 +1609,22 @@ limit, not a policy limit -- about 1.4 million years."""
                     logger=StructlogAppLogger(owner="gate-reminder"),
                     interval_seconds=notice_settings.sweep_interval_seconds,
                 )
+                measurement_sources: tuple[MeasurementSourceInterface, ...] = (
+                    JobQueueSampler(store.orm, clock=clock),
+                    surfaces,
+                )
+                if queue_client is not None:
+                    # The job rows are measured above; this is what the broker itself holds.
+                    measurement_sources += (
+                        RabbitMqQueueSampler(
+                            queue_client,
+                            (
+                                QueueNames(queue_backend.prefix).dead_queue(),
+                                *measure_settings.amqp_queues,
+                            ),
+                            clock=clock,
+                        ),
+                    )
                 yield AppResources(
                     projects=projects,
                     jobs=jobs,
@@ -1670,7 +1709,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         measure_settings,
                     ),
                     measure=measure_settings,
-                    measurement_sources=(JobQueueSampler(store.orm, clock=clock), surfaces),
+                    measurement_sources=measurement_sources,
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,

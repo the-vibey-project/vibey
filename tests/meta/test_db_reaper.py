@@ -17,7 +17,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable, Iterator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import asyncpg
 import pytest
@@ -506,8 +506,11 @@ def test_a_test_that_patches_asyncio_sleep_never_reaches_the_hold() -> None:
         finally:
             await conn.close()
 
+    async def patched_sleep(*_: object) -> None:
+        raise RuntimeError("patched")
+
     try:
-        with patch("asyncio.sleep", new=AsyncMock(side_effect=RuntimeError("patched"))):
+        with patch("asyncio.sleep", new=patched_sleep):
             time.sleep(0.7)  # three of the hold's polls, on the real clock
         assert asyncio.run(still_held()), "a patched asyncio.sleep ended the hold"
     finally:

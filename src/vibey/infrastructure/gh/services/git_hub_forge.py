@@ -784,14 +784,12 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         return False, self._failed(run, "gh pr merge", with_stdout=True)
 
     def create_change_request(
-        self, *, base: str, head: str, title: str, body: str
+        self, *, base: str, head: str, title: str, body: str, draft: bool = False
     ) -> tuple[int | None, str]:
-        run, problem = self._run(
-            self._scoped(
-                ["pr", "create"],
-                ["--base", base, "--head", head, "--title", title, "--body", body],
-            )
-        )
+        options = ["--base", base, "--head", head, "--title", title, "--body", body]
+        if draft:
+            options.append("--draft")
+        run, problem = self._run(self._scoped(["pr", "create"], options))
         if run is None:
             return None, problem
         if run.returncode != 0:

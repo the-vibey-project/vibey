@@ -29,6 +29,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [Publishing a finished project](https://the-vibey-project.github.io/vibey/main/guides/publishing/): Turn on publishing so a finished vibey project pushes its branch and opens a draft pull request, or creates a private GitHub repository, only when you say so.
 - [Continuous delivery estimate](https://the-vibey-project.github.io/vibey/main/guides/delivery-estimate/): How `vibey-gh forecast` estimates the remaining delivery time and cost from real repository history, how to run it, and why the published estimate is currently stale and billing-free.
 - [Self-hosted sovereign surfaces](https://the-vibey-project.github.io/vibey/main/guides/self-hosted-surfaces/): What the vibey Helm chart deploys for its 18 self-hosted operational surfaces, which ones need a token pasted after install, and what the chart does not set up for you.
+- [The fully local reference deployment](https://the-vibey-project.github.io/vibey/main/guides/local-reference-deployment/): The fully local reference deployment of vibey, with Forgejo, Ollama and the self-hosted surfaces on Arch Linux, and what of it has not yet been proven.
 - [The Sabbath](https://the-vibey-project.github.io/vibey/main/guides/sabbath/): See when vibey rests from sundown Friday to sundown Saturday, where it thinks your machine is, and how to run one command through the rest when you must.
 - [Sovereign review runner](https://the-vibey-project.github.io/vibey/main/runbooks/sovereign-review-runner/): How to stand up, verify and remove the self-hosted runner that runs pr-review.yml's review-sovereign job on [self-hosted, vibey-local-vibey] (sub-doctrine 8.a).
 - [Host optimization](https://the-vibey-project.github.io/vibey/main/runbooks/host-optimization/): How the machine vibey runs on is kept healthy and fitted to its workload, with every change declared in the repository, applied under a gate, measured week after week, and reversible.
@@ -75,6 +76,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [System requirements](https://the-vibey-project.github.io/vibey/main/reference/system-requirements/): What a machine needs to run vibey, and how each figure is known.
 - [Distance from full autonomy](https://the-vibey-project.github.io/vibey/main/reference/autonomy/): How far vibey is from running its whole delivery loop without a person, stage by stage, measured weekly from the forge, the review canary, the code and the local queue.
 - [Host health](https://the-vibey-project.github.io/vibey/main/reference/host-health/): How healthy is the machine vibey runs on, and how long until it needs replacing?
+- [Ledger benchmarks](https://the-vibey-project.github.io/vibey/main/reference/ledger-benchmarks/): How much smaller does the ledger get when it is sealed into segments, and what does it cost to read one back?
 - [Context microslices](https://the-vibey-project.github.io/vibey/main/context-microslices/): The proposed microslice contract for anything loaded into a model's context, the converter that slices Markdown, the generated tree under docs/microslices, and the context engine that compiles bounded packets.
 
 ## Design
@@ -218,6 +220,9 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0131 — The ledger is searchable by anyone](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0131-the-ledger-is-searchable-by-anyone/)
 - [0132 — Stored vocabularies are read forward-compatibly](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly/)
 - [0133 — Every sovereign surface runs in one lane](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0133-every-sovereign-surface-runs-in-one-lane/)
+- [0134 — Lane storms become a family command](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0134-lane-storms-are-a-family-command/)
+- [0135 — The archival node: what it stores, serves and costs](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0135-the-archival-node-claims-only-what-it-holds/)
+- [0136 — Every persistence access goes through the ORM seam](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam/)
 
 ## Governance
 
