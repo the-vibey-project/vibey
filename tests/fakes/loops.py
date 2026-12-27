@@ -390,3 +390,50 @@ class FakeOllamaJsonTransport:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+
+class FakeResidentScheduler:
+    """ResidentSeatSchedulerInterface in memory: `next_seat` scripts the next switch."""
+
+    def __init__(
+        self,
+        *,
+        resident_seat: str = "gpt-oss-20b",
+        resident_model: str = "gpt-oss:20b",
+        next_seat: str | None = None,
+    ) -> None:
+        self._resident_seat = resident_seat
+        self._resident_model = resident_model
+        self.next_seat = next_seat
+        self.started = False
+        self.finished: list[str] = []
+        self.ticks = 0
+        self._stopping = asyncio.Event()
+
+    @property
+    def resident_seat(self) -> str:
+        return self._resident_seat
+
+    @property
+    def resident_model(self) -> str:
+        return self._resident_model
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def on_run_finished(self, seat: str) -> None:
+        self.finished.append(seat)
+        await self.tick()
+
+    async def tick(self) -> str | None:
+        self.ticks += 1
+        target, self.next_seat = self.next_seat, None
+        if target is not None:
+            self._resident_seat = target
+        return target
+
+    async def run_forever(self) -> None:
+        await self._stopping.wait()
+
+    async def stop(self) -> None:
+        self._stopping.set()

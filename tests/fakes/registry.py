@@ -82,6 +82,7 @@ from tests.fakes.loops import (
     FakeLocalRunExecutor,
     FakeModelRuntime,
     FakeOllamaJsonTransport,
+    FakeResidentScheduler,
     FakeSeatHost,
     InMemoryLoopCursorStore,
     InMemoryLoopMeasurementLog,
@@ -623,8 +624,14 @@ from vibey.infrastructure.engine.services.interfaces.queued_sms_interface import
 from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface import (
     QueuedTrackerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.resident_seat_scheduler_interface import (
+    ResidentSeatSchedulerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface import (
     ReuseFastPathInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.seat_backlog_interface import (
+    SeatBacklogInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.seat_host_interface import SeatHostInterface
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
@@ -724,6 +731,7 @@ from vibey.infrastructure.engine.services.scripted_visual_provider import Script
 from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
+from vibey.infrastructure.engine.services.seat_backlog import SeatBacklog
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
     SurfaceDeadLetterReconciler,
@@ -797,6 +805,12 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(
+        port=SeatBacklogInterface,
+        build=SeatBacklog,
+        note="production in-memory: the backlog lives in memory by design (ADR-0046)",
+    ),
+    FakeRegistration(port=ResidentSeatSchedulerInterface, build=FakeResidentScheduler),
     FakeRegistration(port=ModelRuntimeInterface, build=FakeModelRuntime),
     FakeRegistration(port=OllamaJsonTransportInterface, build=FakeOllamaJsonTransport),
     FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
@@ -1411,6 +1425,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    SeatBacklogInterface,
+    ResidentSeatSchedulerInterface,
     ModelRuntimeInterface,
     OllamaJsonTransportInterface,
     WorktreeFenceInterface,
