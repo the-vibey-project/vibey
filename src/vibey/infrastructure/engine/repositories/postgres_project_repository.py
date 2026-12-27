@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any, NoReturn
 from uuid import UUID
 
-import asyncpg
-from sqlalchemy import Executable, Select, insert, literal_column, select
+from sqlalchemy import Executable, Select, func, insert, literal_column, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
@@ -39,9 +39,8 @@ from vibey.infrastructure.engine.services.interfaces.phase_transitioned_draft_bu
 class PostgresProjectRepository(PostgresProjectRepositoryInterface):
     def __init__(
         self,
-        pool: asyncpg.Pool,
-        *,
         orm: PostgresOrmInterface,
+        *,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         drafts: PhaseTransitionedDraftBuilderInterface | None = None,
         rows: ProjectRowMapper | None = None,
@@ -51,9 +50,6 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
             drafts = ProjectRepository.default_transition_drafts()
         if rows is None:
             rows = ProjectRepository.project_rows()
-        # The phase move is still on the pool: it shares its connection with the ledger
-        # append and with `vibey abandon`'s transaction.
-        self._pool = pool
         self._orm = orm
         self._projects = OrmTables().table("project")
         self._events = appender
@@ -152,10 +148,12 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         `CheckoutHeld`, naming the holder; any other error the database raised is the
         driver's own, unwrapped; anything else is itself."""
         driver = getattr(getattr(failure, "orig", None), "__cause__", None)
-        if not isinstance(driver, asyncpg.PostgresError):
+        # The server's errors carry a SQLSTATE; anything else is not the database's answer.
+        if driver is None or not hasattr(driver, "sqlstate"):
             raise failure
+        unique_violation = "23505"
         if (
-            not isinstance(driver, asyncpg.exceptions.UniqueViolationError)
+            driver.sqlstate != unique_violation
             or driver.constraint_name != ProjectRepository.LIVE_CHECKOUT_INDEX
         ):
             raise driver
@@ -201,16 +199,17 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         the payload and defaults to None rather than to any phrase this layer
         invents on the caller's behalf.
         """
-        async with self._pool.acquire() as conn, conn.transaction():
+        async with self._orm.transaction() as conn:
             # Locked, so a concurrent move cannot land between this read and the CAS.
-            row = await conn.fetchrow("SELECT * FROM project WHERE id = $1 FOR UPDATE", project_id)
+            locked = select(self._projects).where(self._projects.c["id"] == project_id)
+            row = (await conn.execute(locked.with_for_update())).mappings().first()
             if (
                 row is not None
                 and expected is not to
                 and row["phase"] == to.value
                 and (cycle is None or row["cycle"] == cycle)
             ):
-                return self._rows.to_record(row)
+                return self._rows.to_record(dict(row))
             settled = await self.transition_on(
                 conn, project_id, expected=expected, to=to, cycle=cycle, guard=guard
             )
@@ -219,7 +218,7 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
 
     async def transition_on(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         project_id: UUID,
         *,
         expected: Phase,
@@ -233,34 +232,22 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         whose move is one part of a larger change (`vibey abandon`) runs it in that
         change's, so the move, its event and the rest commit or roll back together.
         Announcing the move is the caller's, once its transaction has committed."""
+        values: dict[str, object] = {"phase": to.value, "updated_at": func.now()}
         if cycle is not None:
-            row = await conn.fetchrow(
-                """
-                UPDATE project
-                SET phase = $3, cycle = $4, updated_at = now()
-                WHERE id = $1 AND phase = $2
-                RETURNING *
-                """,
-                project_id,
-                expected.value,
-                to.value,
-                cycle,
+            values["cycle"] = cycle
+        statement = (
+            update(self._projects)
+            .where(
+                self._projects.c["id"] == project_id,
+                self._projects.c["phase"] == expected.value,
             )
-        else:
-            row = await conn.fetchrow(
-                """
-                UPDATE project
-                SET phase = $3, updated_at = now()
-                WHERE id = $1 AND phase = $2
-                RETURNING *
-                """,
-                project_id,
-                expected.value,
-                to.value,
-            )
+            .values(values)
+            .returning(*self._projects.c)
+        )
+        row = (await conn.execute(statement)).mappings().first()
         if row is None:
             raise ValueError(f"project {project_id} is not in expected phase {expected.value!r}")
-        settled = self._rows.to_record(row)
+        settled = self._rows.to_record(dict(row))
         await self._events.append(
             conn, self._drafts.build(settled, expected, guard, attribution=attribution)
         )

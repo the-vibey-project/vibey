@@ -138,7 +138,7 @@ async def test_an_unbound_scaler_counts_the_project_an_unbound_worker_binds_to(
     migrated_pool: asyncpg.Pool,
 ) -> None:
     newest = await _seed(migrated_pool)
-    latest = await PostgresProjectRepository(migrated_pool, orm=migrated_pool).get_latest()
+    latest = await PostgresProjectRepository(migrated_pool).get_latest()
     assert latest is not None
     async with migrated_pool.acquire() as conn:
         counted = await conn.fetchval(_scaler_query("keda-latest"))

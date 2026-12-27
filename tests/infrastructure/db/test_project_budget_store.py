@@ -294,7 +294,7 @@ async def test_the_row_lock_never_holds_up_the_ledger_or_the_queue(
     async with migrated_pool.acquire() as conn, conn.transaction():
         await conn.fetchrow(ProjectBudgetStoreSupport._LOCK_PROJECT, project_id)
         draft = ProjectBudgetStoreSupport.budget_cap_drafts().build(
-            (await PostgresProjectRepository(migrated_pool, orm=migrated_pool).get(project_id)),  # type: ignore[arg-type]
+            (await PostgresProjectRepository(migrated_pool).get(project_id)),  # type: ignore[arg-type]
             CapChange(TURNS, None, 5),
             by="elsewhere",
             account="adam",
@@ -326,7 +326,7 @@ async def test_every_project_is_listed_newest_first_then_by_id(
             )
         ]
 
-    listed = await PostgresProjectRepository(migrated_pool, orm=migrated_pool).list_all()
+    listed = await PostgresProjectRepository(migrated_pool).list_all()
 
     twins = sorted(ids[1:3], reverse=True)
     assert [p.project_id for p in listed] == [ids[3], *twins, ids[0]]

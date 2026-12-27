@@ -151,7 +151,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                         conn, endpoints, MigrationCatalog.packaged().migrations()
                     )
 
-                projects = PostgresProjectRepository(pool, orm=orm, notifications=notifications)
+                projects = PostgresProjectRepository(orm, notifications=notifications)
                 ledger = PostgresLedgerRepository(orm, telemetry=telemetry)
                 yield Persistence(
                     projects=projects,
@@ -176,7 +176,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     job_failures=PostgresJobFailureHistory(pool),
                     job_priorities=PostgresJobPriorityStore(pool),
                     budgets=PostgresProjectBudgetStore(pool),
-                    abandonments=PostgresProjectAbandonmentStore(pool, projects=projects),
+                    abandonments=PostgresProjectAbandonmentStore(orm, projects=projects),
                     ultra_controls=PostgresUltraControlStore(pool),
                     queue_reap_store=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
                     engine_dispatch_store=PostgresEngineDispatchStore(pool),
