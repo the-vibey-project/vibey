@@ -17,9 +17,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Final
 
-import asyncpg
+from sqlalchemy import select
 
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
@@ -34,10 +33,14 @@ from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDra
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_pairing_ledger_interface import (
     PostgresPairingLedgerInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -49,17 +52,16 @@ class PostgresPairingLedger(PostgresPairingLedgerInterface):
 
     Declared by `interfaces/pairing_interface.py::PairingLedgerInterface`."""
 
-    _PROJECTS: Final = "SELECT * FROM project ORDER BY id FOR KEY SHARE"
-
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         rows: ProjectRowMapper = ProjectRepository.project_rows(),
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
     ) -> None:
-        self._pool = pool
+        self._orm = orm
+        self._projects = OrmTables().table("project")
         self._appender = appender
         self._rows = rows
         self._correlation = correlation
@@ -68,9 +70,15 @@ class PostgresPairingLedger(PostgresPairingLedgerInterface):
         """Appends `kind` with `payload` to every project; the number of projects written."""
         body = dict(payload)
         written = 0
-        async with self._pool.acquire() as conn, conn.transaction():
-            for row in await conn.fetch(PostgresPairingLedger._PROJECTS):
-                project = self._rows.to_record(row)
+        async with self._orm.transaction() as conn:
+            # FOR KEY SHARE, in id order: a project cannot be removed under the pairing.
+            statement = (
+                select(self._projects)
+                .order_by(self._projects.c["id"])
+                .with_for_update(read=True, key_share=True)
+            )
+            for row in (await conn.execute(statement)).mappings().all():
+                project = self._rows.to_record(dict(row))
                 if not isinstance(project.phase, Phase):
                     raise WrongPhase(
                         f"project {project.project_id} is in phase {project.phase.value!r}, "
