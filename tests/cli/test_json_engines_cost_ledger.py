@@ -2,7 +2,7 @@
 """`engines`, `cost` and `ledger show` take `--json` (#1686).
 
 One parseable document on stdout; a refusal goes to stderr with the exit code the text form has.
-The text forms are untouched (their own tests are in test_operational_commands.py).
+The text forms are untouched (their own tests are in the test_ops_* files).
 """
 
 from __future__ import annotations
@@ -19,15 +19,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from tests.cli.test_operational_commands import (  # noqa: F401 -- the two autouse fixtures are the point
-    _database_security_passes,
-    _seed_cost_project,
-    _seed_engines_project,
-    _use_test_database,
-)
+from tests.cli.ops_support import seed_cost_project, seed_engines_project
+from tests.fakes.app import InMemoryApp
 from vibey.bootstrap.engine.models.database_not_configured import DatabaseNotConfigured
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.cost import Cost
 from vibey.cli.engine.services.cost_command import CostCommand
 from vibey.cli.engine.services.engines import Engines
@@ -41,8 +37,6 @@ from vibey.cli.engine.services.interfaces.engines_presenter_interface import (
 from vibey.cli.engine.services.interfaces.project_target_interface import ProjectTargetInterface
 from vibey.cli.engine.services.project_target import ProjectTarget
 from vibey.domain.engine.models.event_kind import EventKind
-
-pytestmark = pytest.mark.integration
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -59,6 +53,11 @@ ENGINE_KEYS = {
 }
 
 
+@pytest.fixture
+def memory_app() -> InMemoryApp:
+    return InMemoryApp()
+
+
 def test_the_new_classes_honour_their_interfaces() -> None:
     assert isinstance(Engines.engines_presenter(), EnginesPresenterInterface)
     assert isinstance(EnginesCommand(), EnginesCommandInterface)
@@ -70,9 +69,13 @@ def test_the_new_classes_honour_their_interfaces() -> None:
 # ------------------------------------------------------------------------------- engines
 
 
-def test_engines_json_is_one_document_with_the_documented_keys(tmp_path: Path) -> None:
-    project_id = asyncio.run(_seed_engines_project(tmp_path))
-    result = runner.invoke(Main.app, ["engines", str(project_id), "--json"])
+def test_engines_json_is_one_document_with_the_documented_keys(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    project_id = asyncio.run(seed_engines_project(memory_app, tmp_path))
+    result = runner.invoke(
+        Main.app, ["engines", str(project_id), "--json"], obj=memory_app.composition()
+    )
     assert result.exit_code == 0, result.output
     assert result.stderr == ""
     document = json.loads(result.stdout)
@@ -86,34 +89,48 @@ def test_engines_json_is_one_document_with_the_documented_keys(tmp_path: Path) -
 
 
 def test_engines_json_carries_exactly_what_status_json_carries_under_circuits(
+    memory_app: InMemoryApp,
     tmp_path: Path,
 ) -> None:
-    project_id = asyncio.run(_seed_engines_project(tmp_path))
-    engines = json.loads(runner.invoke(Main.app, ["engines", str(project_id), "--json"]).stdout)
-    status = runner.invoke(Main.app, ["status", str(project_id), "--json"])
+    project_id = asyncio.run(seed_engines_project(memory_app, tmp_path))
+    engines = json.loads(
+        runner.invoke(
+            Main.app, ["engines", str(project_id), "--json"], obj=memory_app.composition()
+        ).stdout
+    )
+    status = runner.invoke(
+        Main.app, ["status", str(project_id), "--json"], obj=memory_app.composition()
+    )
     assert status.exit_code == 0, status.output
     assert engines["engines"] == json.loads(status.stdout)["circuits"]
 
 
-def test_engines_json_without_an_id_uses_the_newest_project(tmp_path: Path) -> None:
-    project_id = asyncio.run(_seed_engines_project(tmp_path))
-    document = json.loads(runner.invoke(Main.app, ["engines", "--json"]).stdout)
+def test_engines_json_without_an_id_uses_the_newest_project(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    project_id = asyncio.run(seed_engines_project(memory_app, tmp_path))
+    document = json.loads(
+        runner.invoke(Main.app, ["engines", "--json"], obj=memory_app.composition()).stdout
+    )
     assert document["project_id"] == str(project_id)
 
 
 def test_a_project_with_no_engines_recorded_is_an_empty_list_not_a_failure(
+    memory_app: InMemoryApp,
     tmp_path: Path,
 ) -> None:
     async def bare() -> str:
-        async with BootstrapSupport.build_app() as resources:
+        async with memory_app.open_app() as resources:
             project = await resources.projects.create("bare", tmp_path, max_cycles=3, config={})
             return str(project.project_id)
 
     project_id = asyncio.run(bare())
-    result = runner.invoke(Main.app, ["engines", project_id, "--json"])
+    result = runner.invoke(
+        Main.app, ["engines", project_id, "--json"], obj=memory_app.composition()
+    )
     assert result.exit_code == 0
     assert json.loads(result.stdout) == {"project_id": project_id, "engines": []}
-    text = runner.invoke(Main.app, ["engines", project_id])
+    text = runner.invoke(Main.app, ["engines", project_id], obj=memory_app.composition())
     assert text.exit_code == 0 and "no engines recorded for project" in text.stdout
 
 
@@ -146,11 +163,15 @@ def test_with_no_project_the_message_stays_on_stdout_in_text_and_moves_to_stderr
 # --------------------------------------------------------------------------------- cost
 
 
-def test_cost_json_is_the_budget_document_plus_the_per_engine_spend(tmp_path: Path) -> None:
+def test_cost_json_is_the_budget_document_plus_the_per_engine_spend(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     project_id = asyncio.run(
-        _seed_cost_project(tmp_path, {"max_cycle_dollars": 10.0, "max_cycle_turns": 50})
+        seed_cost_project(memory_app, tmp_path, {"max_cycle_dollars": 10.0, "max_cycle_turns": 50})
     )
-    result = runner.invoke(Main.app, ["cost", str(project_id), "--json"])
+    result = runner.invoke(
+        Main.app, ["cost", str(project_id), "--json"], obj=memory_app.composition()
+    )
     assert result.exit_code == 0, result.output
     assert result.stderr == ""
     document = json.loads(result.stdout)
@@ -173,29 +194,43 @@ def test_cost_json_is_the_budget_document_plus_the_per_engine_spend(tmp_path: Pa
     ]
 
 
-def test_cost_json_agrees_with_budget_show_json_where_they_overlap(tmp_path: Path) -> None:
-    project_id = asyncio.run(_seed_cost_project(tmp_path, {"max_cycle_dollars": 3.0}))
-    cost = json.loads(runner.invoke(Main.app, ["cost", str(project_id), "--json"]).stdout)
+def test_cost_json_agrees_with_budget_show_json_where_they_overlap(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    project_id = asyncio.run(seed_cost_project(memory_app, tmp_path, {"max_cycle_dollars": 3.0}))
+    cost = json.loads(
+        runner.invoke(
+            Main.app, ["cost", str(project_id), "--json"], obj=memory_app.composition()
+        ).stdout
+    )
     budget = json.loads(
-        runner.invoke(Main.app, ["budget", "show", str(project_id), "--json"]).stdout
+        runner.invoke(
+            Main.app, ["budget", "show", str(project_id), "--json"], obj=memory_app.composition()
+        ).stdout
     )
     for key in ("project_id", "name", "cycle", "caps", "spend", "exhausted"):
         assert cost[key] == budget[key], key
     assert cost["exhausted"] is True and "history" not in cost
 
 
-def test_cost_json_without_an_id_uses_the_newest_project(tmp_path: Path) -> None:
-    project_id = asyncio.run(_seed_cost_project(tmp_path))
-    assert json.loads(runner.invoke(Main.app, ["cost", "--json"]).stdout)["project_id"] == str(
-        project_id
-    )
+def test_cost_json_without_an_id_uses_the_newest_project(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    project_id = asyncio.run(seed_cost_project(memory_app, tmp_path))
+    assert json.loads(
+        runner.invoke(Main.app, ["cost", "--json"], obj=memory_app.composition()).stdout
+    )["project_id"] == str(project_id)
 
 
-def test_cost_for_an_unknown_project_keeps_exit_1_and_moves_to_stderr_under_json() -> None:
+def test_cost_for_an_unknown_project_keeps_exit_1_and_moves_to_stderr_under_json(
+    memory_app: InMemoryApp,
+) -> None:
     unknown = uuid4()
-    text = runner.invoke(Main.app, ["cost", str(unknown)])
+    text = runner.invoke(Main.app, ["cost", str(unknown)], obj=memory_app.composition())
     assert text.exit_code == 1 and f"unknown project {unknown}" in text.stdout
-    as_json = runner.invoke(Main.app, ["cost", str(unknown), "--json"])
+    as_json = runner.invoke(
+        Main.app, ["cost", str(unknown), "--json"], obj=memory_app.composition()
+    )
     assert as_json.exit_code == 1
     assert as_json.stdout == "" and f"unknown project {unknown}" in as_json.stderr
 
@@ -203,9 +238,13 @@ def test_cost_for_an_unknown_project_keeps_exit_1_and_moves_to_stderr_under_json
 # ------------------------------------------------------------------------- ledger show
 
 
-def test_ledger_show_json_is_every_field_of_every_event(tmp_path: Path) -> None:
-    project_id = asyncio.run(_seed_cost_project(tmp_path))
-    result = runner.invoke(Main.app, ["ledger", "show", str(project_id), "--json"])
+def test_ledger_show_json_is_every_field_of_every_event(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    project_id = asyncio.run(seed_cost_project(memory_app, tmp_path))
+    result = runner.invoke(
+        Main.app, ["ledger", "show", str(project_id), "--json"], obj=memory_app.composition()
+    )
     assert result.exit_code == 0, result.output
     document = json.loads(result.stdout)
     assert set(document) == {"project_id", "events"}
@@ -219,20 +258,27 @@ def test_ledger_show_json_is_every_field_of_every_event(tmp_path: Path) -> None:
     assert seqs == sorted(seqs)
     # --limit and the text form behave as before.
     limited = json.loads(
-        runner.invoke(Main.app, ["ledger", "show", str(project_id), "--json", "-n", "1"]).stdout
+        runner.invoke(
+            Main.app,
+            ["ledger", "show", str(project_id), "--json", "-n", "1"],
+            obj=memory_app.composition(),
+        ).stdout
     )
     assert len(limited["events"]) == 1 and limited["events"][0]["seq"] == seqs[-1]
-    assert "#" in runner.invoke(Main.app, ["ledger", "show", str(project_id)]).stdout
+    assert (
+        "#"
+        in runner.invoke(
+            Main.app, ["ledger", "show", str(project_id)], obj=memory_app.composition()
+        ).stdout
+    )
 
 
-def test_ledger_show_json_with_no_project_is_a_stderr_message_and_exit_1(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(BootstrapSupport, "build_app", _no_projects)
-    result = runner.invoke(Main.app, ["ledger", "show", "--json"])
+def test_ledger_show_json_with_no_project_is_a_stderr_message_and_exit_1() -> None:
+    empty = CliComposition(open_app=_no_projects)
+    result = runner.invoke(Main.app, ["ledger", "show", "--json"], obj=empty)
     assert result.exit_code == 1
     assert result.stdout == "" and "no projects found" in result.stderr
-    text = runner.invoke(Main.app, ["ledger", "show"])
+    text = runner.invoke(Main.app, ["ledger", "show"], obj=empty)
     assert text.exit_code == 1 and "no projects found" in text.stdout
 
 
@@ -248,7 +294,7 @@ def test_the_help_of_the_new_flags_names_them(command: str) -> None:
 def test_without_a_database_engines_and_cost_say_so_with_a_code_and_exit_3(
     command: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("VIBEY_PG_URL")
+    monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     for args in ([command], [command, "--json"]):
         result = runner.invoke(Main.app, args)
         assert result.exit_code == 3, args
@@ -261,14 +307,22 @@ def test_without_a_database_engines_and_cost_say_so_with_a_code_and_exit_3(
 def test_traceback_keeps_the_raw_python_error_reachable(
     command: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("VIBEY_PG_URL")
+    monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     result = runner.invoke(Main.app, [command, "--traceback"])
     assert isinstance(result.exception, DatabaseNotConfigured)
     assert result.exit_code == 1 and "vibey explain" not in result.output
 
 
-def test_traceback_changes_nothing_when_there_is_no_error(tmp_path: Path) -> None:
-    project_id = asyncio.run(_seed_engines_project(tmp_path))
-    plain = runner.invoke(Main.app, ["engines", str(project_id), "--json"])
-    raw = runner.invoke(Main.app, ["engines", str(project_id), "--json", "--traceback"])
+def test_traceback_changes_nothing_when_there_is_no_error(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    project_id = asyncio.run(seed_engines_project(memory_app, tmp_path))
+    plain = runner.invoke(
+        Main.app, ["engines", str(project_id), "--json"], obj=memory_app.composition()
+    )
+    raw = runner.invoke(
+        Main.app,
+        ["engines", str(project_id), "--json", "--traceback"],
+        obj=memory_app.composition(),
+    )
     assert raw.exit_code == 0 and raw.stdout == plain.stdout
