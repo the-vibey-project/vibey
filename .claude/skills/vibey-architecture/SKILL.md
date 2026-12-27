@@ -40,7 +40,7 @@ are behaviour, and an `interfaces/` folder sits beside each.
    `Protocol` in the `interfaces/` folder beside the port's services
    (`application/<context>/services/interfaces/` for the application's ports). Persistence goes
    through `PostgresOrmInterface` (`infrastructure/engine/repositories/`), SQLAlchemy 2 async over
-   asyncpg (ADR-0134, proposed). Never `import asyncpg` or vendor SDKs elsewhere: the modules
+   asyncpg (ADR-0136, proposed). Never `import asyncpg` or vendor SDKs elsewhere: the modules
    allowed the driver are listed in `[tool.vibey.layout.driver]`, a list that only shrinks, and
    `tests/meta/test_raw_sql_budget.py` fails when the raw SQL in a file differs from
    `tests/meta/raw_sql_budget.json`.
