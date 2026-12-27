@@ -2041,7 +2041,9 @@ class Cli(CliInterface):
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action in ("evaluate", "context"):
-                subject = args.services.conversation.fetch_subject(args.subject)
+                talk = args.services.conversation
+                fetch = talk.fetch_discussion if args.discussion else talk.fetch_subject
+                subject = fetch(args.subject)
                 # Resolved, never guessed: an ID naming no comment on this thread or its review
                 # is an error here, not a licence to answer the newest comment in its place.
                 comment = ConversationThread(subject).comment(args.comment_id or "")
@@ -2061,14 +2063,16 @@ class Cli(CliInterface):
                         print(document, end="")
             elif args.action == "reply":
                 body = Cli._read_text(args.body, args.services.stdin)
-                comment_id, problem = args.services.conversation.reply(args.subject, body, cfg)
+                talk = args.services.conversation
+                post = talk.reply_to_discussion if args.discussion else talk.reply
+                comment_id, problem = post(args.subject, body, cfg)
                 if problem:
                     raise RuntimeError(f"could not post the reply: {problem}")
                 print(f"vibey-gh: replied on #{args.subject} (comment {comment_id})")
             else:  # record-response
-                state = args.services.conversation.record(
-                    args.subject, Cli._read_json(args.input, args.services.stdin)
-                )
+                talk = args.services.conversation
+                keep = talk.record_discussion if args.discussion else talk.record
+                state = keep(args.subject, Cli._read_json(args.input, args.services.stdin))
                 print(json.dumps(asdict(state), sort_keys=True))
         except (OSError, RuntimeError, TypeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
@@ -3372,6 +3376,9 @@ class Cli(CliInterface):
             item = talk_sub.add_parser(name, help=helptext)
             item.add_argument("--subject", type=int, required=True, help="issue or PR number")
             item.add_argument("--comment-id", help="exact comment; omit for the newest")
+            item.add_argument(
+                "--discussion", action="store_true", help="--subject is a discussion number"
+            )
             if name == "context":
                 item.add_argument("--output", type=Path)
                 item.add_argument(

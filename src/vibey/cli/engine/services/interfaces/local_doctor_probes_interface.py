@@ -9,6 +9,9 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.local_doctor_probe_interface import (
         LocalDoctorProbeInterface,
     )
+    from vibey.infrastructure.engine.services.interfaces.ollama_residency_interface import (
+        OllamaResidencyInterface,
+    )
 
 
 @runtime_checkable
@@ -31,6 +34,7 @@ class LocalDoctorProbesInterface(Protocol):
         run_inputs: Callable[[], tuple[list[str], bool]] | None = ...,
         isolation: Callable[[], tuple[list[str], bool]] | None = ...,
         eternity: Callable[[], tuple[list[str], bool]] | None = ...,
+        ollama_residency: OllamaResidencyInterface | None = ...,
     ) -> tuple[LocalDoctorProbeInterface, ...]:
         """The sections `vibey doctor` runs, from the printing helpers it names; the run-inputs
         section after host health when `run_inputs` is given, the web-search section after it

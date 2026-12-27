@@ -25,6 +25,10 @@ from vibey.infrastructure.engine.services.local_engine_settings import LocalEngi
 from vibey.infrastructure.engine.services.ollama_residency import OllamaResidency
 
 if TYPE_CHECKING:
+    from vibey.infrastructure.engine.services.interfaces.ollama_residency_interface import (
+        OllamaResidencyInterface,
+    )
+
     pass
     from vibey.cli.engine.services.section_probe import SectionProbe
 
@@ -48,6 +52,7 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
         run_inputs: Callable[[], tuple[list[str], bool]] | None = None,
         isolation: Callable[[], tuple[list[str], bool]] | None = None,
         eternity: Callable[[], tuple[list[str], bool]] | None = None,
+        ollama_residency: OllamaResidencyInterface | None = None,
     ) -> tuple[LocalDoctorProbeInterface, ...]:
         from vibey.cli.engine.services.doctor_probes import DoctorProbes
         from vibey.cli.engine.services.section_probe import SectionProbe
@@ -62,6 +67,7 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
                 supervisor=supervisor,
                 host_health=host_health,
                 ollama_enabled=ollama_enabled,
+                ollama_residency=ollama_residency,
             ),
             *(() if eternity is None else (SectionProbe.listed("eternity", eternity),)),
             *(
@@ -130,13 +136,14 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
         supervisor: Callable[[], tuple[list[str], bool]],
         host_health: Callable[[], tuple[list[str], bool]],
         ollama_enabled: Callable[[], bool],
+        ollama_residency: OllamaResidencyInterface | None = None,
     ) -> tuple[SectionProbe, ...]:
         from vibey.cli.engine.services.doctor_probes import DoctorProbes
         from vibey.cli.engine.services.section_probe import SectionProbe
 
         async def residency() -> str:
             # Built when it runs, so whatever stands under the name then is what runs.
-            return await OllamaResidency().line(os.environ)
+            return await (ollama_residency or OllamaResidency()).line(os.environ)
 
         return (
             hub_exposure,

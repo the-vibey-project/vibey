@@ -34,6 +34,9 @@ from vibey.application.engine.services.interfaces.design_auto_accept_interface i
 from vibey.application.engine.services.interfaces.design_provider_interface import (
     DesignProviderInterface,
 )
+from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+    EngineAdapterInterface,
+)
 from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interface import (
     GateAutoAnswerSweepInterface,
 )
@@ -81,6 +84,9 @@ from vibey.cli.engine.services.hub_pair import HubPair
 from vibey.cli.engine.services.inputs_commands import InputsCommands
 from vibey.cli.engine.services.install_command import InstallCommand
 from vibey.cli.engine.services.interfaces.doctor_output_interface import DoctorOutputInterface
+from vibey.cli.engine.services.interfaces.sabbath_command_interface import (
+    SabbathCommandInterface,
+)
 from vibey.cli.engine.services.interfaces.up_command_interface import UpCommandInterface
 from vibey.cli.engine.services.isolation_doctor import IsolationDoctor
 from vibey.cli.engine.services.json_doctor_output import JsonDoctorOutput
@@ -90,6 +96,7 @@ from vibey.cli.engine.services.llm import Llm
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
 from vibey.cli.engine.services.local_install_command import LocalInstallCommand
 from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
+from vibey.cli.engine.services.loop_support import LoopSupport
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
@@ -167,6 +174,9 @@ from vibey.infrastructure.engine.services.engine_environment_policy import Engin
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
 from vibey.infrastructure.engine.services.gptossloop_visual_provider import GptossloopVisualProvider
+from vibey.infrastructure.engine.services.interfaces.claude_loop_process_factory_interface import (
+    ClaudeLoopProcessFactoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
 )
@@ -266,6 +276,8 @@ class Main(MainInterface):
 
     app.add_typer(SurfaceSupport.surface_app, name="surface")
 
+    app.add_typer(LoopSupport.loop_app, name="loop")
+
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)
@@ -341,9 +353,8 @@ class Main(MainInterface):
             typer.echo("Error: -w/--workflows is read by the `vibey` command itself", err=True)
             raise typer.Exit(code=2)
         try:
-            plan = EngineVerbosity.resolve_log_plan(
-                verbose=verbose, quiet=quiet, log_level=log_level
-            )
+            resolve = CliComposition.current().log_plan or EngineVerbosity.resolve_log_plan
+            plan = resolve(verbose=verbose, quiet=quiet, log_level=log_level)
         except ValueError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
@@ -358,6 +369,20 @@ class Main(MainInterface):
     app.command("search")(Web.search_command)
 
     app.command("fetch")(Web.fetch_command)
+
+    @staticmethod
+    def _claude_processes() -> ClaudeLoopProcessFactoryInterface:
+        return CliComposition.current().claude_processes or ClaudeLoopProcessFactory()
+
+    @staticmethod
+    def _sabbath() -> SabbathCommandInterface:
+        return CliComposition.current().sabbath or Sabbath.sabbath()
+
+    @staticmethod
+    def _composed_engine(adapter: EngineAdapterInterface) -> EngineAdapterInterface:
+        """`adapter`, or what the composition puts in its place (#426)."""
+        replace_with = CliComposition.current().engine_adapter
+        return adapter if replace_with is None else replace_with(adapter)
 
     @staticmethod
     async def _enqueue_design(project_id: UUID, *, priority: bool = False) -> str:
@@ -1132,7 +1157,7 @@ kept under this name for the same reason as `_database_security_section`."""
             elif provider == "claudeloop":
                 # Given no web grant, the session is told so (`none:not-given`), as the worker's own
                 # DESIGN session is: its `vibey search` then refuses rather than search as a person's.
-                claude_process, session_isolation = ClaudeLoopProcessFactory().build(
+                claude_process, session_isolation = Main._claude_processes().build(
                     project.config,
                     max_turns=max_turns,
                     max_dollars=max_dollars,
@@ -1466,7 +1491,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 raise typer.Exit(1)
 
             if stop_workers_first and not Recover.stop_workers(
-                WorkerStopper(),
+                (CliComposition.current().worker_stopper or WorkerStopper)(),
                 grace_seconds=grace,
                 dry_run=dry_run,
                 project_id=None if all_projects or project_id is None else str(project_id),
@@ -1475,7 +1500,7 @@ kept under this name for the same reason as `_database_security_section`."""
             ):
                 raise typer.Exit(1)
 
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 scope = None if all_projects else project_id
                 if dry_run:
                     count = await resources.jobs.count_leased(scope)
@@ -2466,7 +2491,9 @@ kept under this name for the same reason as `_database_security_section`."""
                     raise typer.Exit(Errors.EXIT_USAGE) from exc
 
             for eid in eids:
-                adapter = engine_environment.applied_to(local.adapter(eid, endpoint))
+                adapter = Main._composed_engine(
+                    engine_environment.applied_to(local.adapter(eid, endpoint))
+                )
                 desc = adapter.descriptor
                 preflight = await adapter.preflight()
 
@@ -2493,7 +2520,10 @@ kept under this name for the same reason as `_database_security_section`."""
                     unique_worktree = str(
                         Path(tempfile.gettempdir()) / f"vibey-conformance-{conformance_id}"
                     )
-                    report = await Conformance.run_conformance(
+                    run_conformance = (
+                        CliComposition.current().conformance or Conformance.run_conformance
+                    )
+                    report = await run_conformance(
                         adapter,
                         capacity_fixtures=capacity_fixtures,
                         trivial_worktree=unique_worktree,
@@ -2551,15 +2581,24 @@ kept under this name for the same reason as `_database_security_section`."""
             # - web search, before LLM tooling: whether the local SearXNG answers (a WARN when it
             #   does not) and whether a Brave backup is configured, by variable, never the key.
             # Each is built from the name it stands under here when doctor runs.
+            composed = CliComposition.current()
+            database = composed.database_doctor
             checks = DoctorChecks(
                 DoctorProbes.local_doctor().for_doctor(
-                    database_security=Main._database_security_section,
-                    passwordless_reach=Main._passwordless_reach_section,
+                    database_security=Main._database_security_section
+                    if database is None
+                    else database.security,
+                    passwordless_reach=Main._passwordless_reach_section
+                    if database is None
+                    else database.passwordless,
                     hub_exposure=Serve.serve_instance().exposure_line,
                     sabbath=Sabbath.sabbath().doctor_lines,
                     gate_notices=GateNoticesSupport.gate_notice_doctor().line,
-                    supervisor=SupervisorCommand.supervisor().doctor_lines,
-                    host_health=HostHealthDoctor.host_health().doctor_lines,
+                    supervisor=(composed.supervisor or SupervisorCommand.supervisor()).doctor_lines,
+                    host_health=(
+                        composed.host_health or HostHealthDoctor.host_health()
+                    ).doctor_lines,
+                    ollama_residency=composed.ollama_residency,
                     ollama_enabled=lambda: local.any_enabled,
                     llm_tooling=LlmToolingSection.llm_tooling_section().doctor_lines,
                     web_search=WebSearchDoctor.web_search_doctor().doctor_lines,
@@ -2596,7 +2635,10 @@ kept under this name for the same reason as `_database_security_section`."""
             except ValueError as exc:
                 out.error(f"Invalid worker flag: {exc}")
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
-            preflight: ClusterPreflightInterface = ClusterPreflight(engine_auth=engine_auth)
+            preflight: ClusterPreflightInterface = ClusterPreflight(
+                engine_auth=engine_auth,
+                database_security=CliComposition.current().database_security,
+            )
             checks = await preflight.run(
                 dsn=BootstrapSupport.database_url(),
                 workspace=Path.cwd(),
@@ -3179,8 +3221,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 # 8.i: one gate for every loop. The worker keeps running through the window,
                 # claiming nothing, and claims again on the first poll after it.
                 if ignore_sabbath:
-                    Sabbath.sabbath().decline_if_resting("worker", ignore=True)
-                sabbath = Sabbath.sabbath().gate(ignore=ignore_sabbath)
+                    Main._sabbath().decline_if_resting("worker", ignore=True)
+                sabbath = Main._sabbath().gate(ignore=ignore_sabbath)
                 # #1178: one gate for every loop, so the host has one lane and one rest.
                 try:
                     eternity = EternityCommand().gate(force=eternity_mode)
@@ -3215,7 +3257,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         publish=auto_publish,
                         record_research_gaps=record_gaps_on,
                     )
-                    auto_answers = GateAutoAnswerSweep(
+                    build_answers = (
+                        CliComposition.current().gate_auto_answer_sweep or GateAutoAnswerSweep
+                    )
+                    auto_answers = build_answers(
                         gates=resources.gates,
                         answers=resources.gate_answers,
                         policy=policy,
@@ -3226,7 +3271,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
                 design_accept: DesignAutoAcceptInterface | None = None
                 if accept_design_on:
-                    design_accept = DesignAutoAccept(
+                    build_accept = CliComposition.current().design_auto_accept or DesignAutoAccept
+                    design_accept = build_accept(
                         projects=resources.projects,
                         jobs=resources.jobs,
                         specs=resources.design_specs,
@@ -3289,7 +3335,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # reuses it; under any other provider VISUAL_DESIGN builds its own.
                     chat: OllamaChatClientInterface | None = None
                     if provider == "claudeloop":
-                        claude_process, session_isolation = ClaudeLoopProcessFactory().build(
+                        claude_process, session_isolation = Main._claude_processes().build(
                             project.config,
                             max_turns=max_turns,
                             max_dollars=max_dollars,
@@ -3366,7 +3412,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         project.config
                     ).with_vibey_command(running_vibey)
                     adapters = {
-                        engine_id: engine_environment.applied_to(adapter)
+                        engine_id: Main._composed_engine(engine_environment.applied_to(adapter))
                         for engine_id, adapter in adapters.items()
                     }
                     if allow_list is not None:
