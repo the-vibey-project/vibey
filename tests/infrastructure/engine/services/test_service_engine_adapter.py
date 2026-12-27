@@ -16,15 +16,27 @@ import pytest
 from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
+from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+    EngineAdapterInterface,
+)
+from vibey.application.engine.services.interfaces.routed_adapter_binder_interface import (
+    RoutedAdapterBinderInterface,
+)
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
+from vibey.domain.engine.models.run_control_command import RunControlCommand
+from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
+from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.models.run_status import RunStatus
 from vibey.domain.engine.models.run_supersede import RunSupersede
 from vibey.domain.engine.services.loop_config import LoopConfig
+from vibey.domain.engine.services.loop_services_config import LoopServicesConfig
 from vibey.infrastructure.engine.models.process_error import ProcessError
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -33,10 +45,14 @@ from vibey.infrastructure.engine.services.in_memory_loop_client import InMemoryL
 from vibey.infrastructure.engine.services.interfaces.service_engine_adapter_interface import (
     ServiceEngineAdapterInterface,
 )
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.routed_adapter_binder import RoutedAdapterBinder
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
 from vibey.infrastructure.engine.services.service_engine_adapter import ServiceEngineAdapter
 
 NOW = datetime(2026, 12, 26, 12, tzinfo=UTC)
+# The binder takes the job for its seam and reads nothing from it.
+JOB: Any = object()
 DESCRIPTOR = ClaudeloopLocalDescriptors.by_engine_id()[EngineId.CLAUDELOOP]
 
 
@@ -121,7 +137,9 @@ def adapter(client: InMemoryLoopClient, **changes: Any) -> ServiceEngineAdapter:
         "config": LoopConfig(supersede_grace_seconds=1),
         "clock": Clock(),
         "caller": "w1",
+        "probe_cwd": Path("/work"),
         "events_wait_seconds": 0.05,
+        "stop_summary_wait_seconds": 0.05,
     }
     return ServiceEngineAdapter(**{**settings, **changes})
 
@@ -266,3 +284,155 @@ async def test_another_isolation_is_refused(tmp_path: Path) -> None:
         await adapter(InMemoryLoopClient(clock=Clock())).start(
             spec(tmp_path, isolation=IsolationLevel.CONTAINER)
         )
+
+
+def handle_in(tmp_path: Path) -> RunHandle:
+    return RunHandle(
+        run_id=uuid4(), engine_id=EngineId.CLAUDELOOP, run_dir=tmp_path / "run", pid=None
+    )
+
+
+@pytest.mark.parametrize(
+    ("now", "command"),
+    [(True, RunControlCommand.PROMPT_NOW), (False, RunControlCommand.PROMPT_AT_BREAK)],
+)
+async def test_a_prompt_is_a_control(tmp_path: Path, now: bool, command: RunControlCommand) -> None:
+    client = InMemoryLoopClient(clock=Clock())
+    handle = handle_in(tmp_path)
+
+    await adapter(client).send_prompt(handle, "hi", now=now)
+
+    assert client.controls == [(Loop.PAIDLOOP, RunControl(handle.run_id, command, "hi", None))]
+
+
+async def test_stop_is_a_control_and_the_summary_is_read_from_the_volume(
+    tmp_path: Path,
+) -> None:
+    client = InMemoryLoopClient(clock=Clock())
+    handle = handle_in(tmp_path)
+    (handle.run_dir / "snapshots").mkdir(parents=True)
+    (handle.run_dir / "stop-summary.md").write_text(f"done {DESCRIPTOR.done_marker}")
+    (handle.run_dir / "snapshots" / "latest.json").write_text('{"remaining_work": ["a"]}')
+
+    summary = await adapter(client).stop(handle)
+
+    assert [control.command for _, control in client.controls] == [RunControlCommand.STOP]
+    assert (summary.complete, summary.remaining_work) == (True, ("a",))
+
+
+async def test_a_stop_without_a_summary_says_only_that_it_stopped(tmp_path: Path) -> None:
+    handle = handle_in(tmp_path)
+
+    summary = await adapter(InMemoryLoopClient(clock=Clock())).stop(handle)
+
+    assert (summary.complete, summary.summary, summary.remaining_work) == (
+        False,
+        f"Stopped run {handle.run_id}",
+        (),
+    )
+
+
+class Probed(InMemoryLoopClient):
+    """Answers each probe by its first argument."""
+
+    def __init__(self, **answers: dict[str, Any]) -> None:
+        super().__init__(clock=Clock())
+        self.answers = answers
+
+    async def submit_and_wait(self, request: Any, **waits: Any) -> RunResult:
+        self.submitted.append(request)
+        changes = self.answers["doctor" if request.args[0] == "doctor" else "version"]
+        return result(spec(Path("/work")), **{"exit_code": 0, **changes})
+
+
+async def test_preflight_probes_over_the_bus() -> None:
+    client = Probed(version={"stdout": "claudeloop 1.2.3\n"}, doctor={})
+
+    preflight = await adapter(client).preflight()
+
+    assert (preflight.installed, preflight.version, preflight.auth_ok, preflight.detail) == (
+        True,
+        "1.2.3",
+        True,
+        "",
+    )
+    assert client.controls == []
+    assert [r.purpose for r in client.submitted] == [RunPurpose.PROBE, RunPurpose.PROBE]
+    assert client.submitted[0].args == ("--version",)
+    assert client.submitted[1].args == ("doctor", *DESCRIPTOR.doctor_args)
+    assert client.submitted[0].cwd == "/work"
+
+
+async def test_a_failing_doctor_and_a_silent_version() -> None:
+    client = Probed(version={}, doctor={"exit_code": 1, "stderr": "not signed in"})
+
+    preflight = await adapter(client).preflight()
+
+    assert (preflight.version, preflight.auth_ok, preflight.detail) == (
+        None,
+        False,
+        "not signed in",
+    )
+
+
+async def test_an_unrunnable_or_unanswered_probe_is_not_installed() -> None:
+    refused = {"status": RunStatus.UNROUTABLE, "exit_code": None, "detail": "no seat"}
+
+    unroutable = await adapter(Probed(version=refused, doctor=refused)).preflight()
+    saturated = await adapter(InMemoryLoopClient(clock=Clock())).preflight()
+
+    assert (unroutable.installed, unroutable.detail) == (False, "no seat")
+    assert saturated.installed is False
+    assert "no scripted result" in saturated.detail
+
+
+async def test_what_needs_no_process_answers_as_the_subprocess_adapter_does(
+    tmp_path: Path,
+) -> None:
+    service = adapter(InMemoryLoopClient(clock=Clock()))
+    local = LoopProcessAdapter(descriptor=DESCRIPTOR)
+
+    assert await service.snapshot(handle_in(tmp_path)) is None
+    assert service.classify({}) == local.classify({})
+    assert service.attribute(1, "boom") == local.attribute(1, "boom")
+    assert isinstance(service, EngineAdapterInterface)
+
+
+def routed(engine_id: str) -> RunRouted:
+    return RunRouted(
+        route_id=uuid4(),
+        loop_id=Loop.PAIDLOOP,
+        status=RouteStatus.ROUTED,
+        engine_id=engine_id,
+        seat="claudeloop",
+        model=None,
+        switched=False,
+        reason="pinned",
+        routed_at=NOW,
+        route_ms=1.0,
+        seat_depth=0,
+        seat_oldest_wait_seconds=None,
+    )
+
+
+async def test_the_binder_builds_the_routed_adapter(tmp_path: Path) -> None:
+    run = spec(tmp_path)
+    client = InMemoryLoopClient(clock=Clock(), results={run.run_id: result(run)})
+    binder = RoutedAdapterBinder(
+        client=client,
+        config=LoopServicesConfig(),
+        clock=Clock(),
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
+        caller="w1",
+        probe_cwd=tmp_path,
+    )
+    answer = routed("claudeloop")
+
+    bound = binder.bind(answer, job=JOB)
+    await bound.start(run)
+
+    assert bound.descriptor == DESCRIPTOR
+    assert client.submitted[0].route_id == answer.route_id
+    assert isinstance(binder, RoutedAdapterBinderInterface)
+    with pytest.raises(ValueError, match="bogus has no configured descriptor"):
+        binder.bind(routed("bogus"), job=JOB)

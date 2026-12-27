@@ -5,21 +5,30 @@ is read from the shared worktrees volume, where a subprocess adapter would have 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+import json
+from collections.abc import AsyncIterator, Mapping
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.contracts.snapshot_ref import SnapshotRef
+from vibey.application.engine.contracts.stop_summary import StopSummary
+from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.engine_capacity import EngineCapacity
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
+from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_status import RunStatus
@@ -37,6 +46,7 @@ from vibey.infrastructure.engine.services.loop_process_adapter import LoopProces
 from vibey.infrastructure.engine.services.plain_files import PlainFiles
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
 from vibey.infrastructure.engine.services.run_dir_tailer import RunDirTailer
+from vibey.infrastructure.engine.services.stop_summary_reader import StopSummaryReader
 
 
 class ServiceEngineAdapter(ServiceEngineAdapterInterface):
@@ -57,7 +67,9 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         config: LoopConfigInterface,
         clock: ClockInterface,
         caller: str,
+        probe_cwd: Path,
         events_wait_seconds: float = 10.0,
+        stop_summary_wait_seconds: float = 30.0,
     ) -> None:
         self.descriptor = descriptor
         self._engine_id = engine_id
@@ -69,6 +81,11 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         self._clock = clock
         self._caller = caller
         self._events_wait_seconds = events_wait_seconds
+        self._probe_cwd = probe_cwd
+        self._stop_summary_wait_seconds = stop_summary_wait_seconds
+        # What reads a run directory or a vendor error needs no process: the subprocess
+        # adapter's own methods serve, so the two modes cannot disagree.
+        self._local = LoopProcessAdapter(descriptor=descriptor)
         self._runs: dict[UUID, asyncio.Task[RunResult]] = {}
 
     async def start(self, spec: RunSpec) -> RunHandle:
@@ -180,3 +197,91 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
 
     def release_diagnostics(self, handle: RunHandle) -> None:
         self._runs.pop(handle.run_id, None)
+
+    async def preflight(self) -> PreflightResult:
+        try:
+            version_run = await self._probe(("--version",))
+            doctor = await self._probe(("doctor", *self.descriptor.doctor_args))
+        except EngineQueueSaturated as exc:
+            return PreflightResult(installed=False, version=None, auth_ok=False, detail=str(exc))
+        if version_run.status is not RunStatus.EXITED:
+            return PreflightResult(
+                installed=False, version=None, auth_ok=False, detail=version_run.detail
+            )
+        words = ((version_run.stdout or version_run.stderr) or "").split()
+        auth_ok = doctor.exit_code == 0
+        said = (doctor.stderr or doctor.stdout or doctor.detail).strip()[:500]
+        return PreflightResult(
+            installed=True,
+            version=words[-1] if words else None,
+            auth_ok=auth_ok,
+            detail="" if auth_ok else said,
+        )
+
+    async def _probe(self, args: tuple[str, ...]) -> RunResult:
+        accept_wait = timedelta(seconds=self._config.probe_timeout_seconds)
+        now = self._clock.now()
+        request = RunRequest(
+            run_id=uuid4(),
+            loop_id=self._loop_id,
+            engine_id=self._engine_id.value,
+            route_id=None,
+            model_pin=self._model,
+            purpose=RunPurpose.PROBE,
+            args=args,
+            cwd=str(self._probe_cwd),
+            run_dir=None,
+            supersedes=None,
+            deadline_seconds=self._config.doctor_probe_timeout_seconds,
+            start_by=now + accept_wait,
+            capture_output=True,
+            requested_at=now,
+            caller=self._caller,
+        )
+        return await self._client.submit_and_wait(
+            request,
+            accept_wait=accept_wait,
+            run_wait=timedelta(seconds=self._config.doctor_probe_timeout_seconds),
+        )
+
+    async def send_prompt(self, handle: RunHandle, text: str, *, now: bool) -> None:
+        command = RunControlCommand.PROMPT_NOW if now else RunControlCommand.PROMPT_AT_BREAK
+        await self._control(handle, command, text)
+
+    async def stop(self, handle: RunHandle) -> StopSummary:
+        await self._control(handle, RunControlCommand.STOP, None)
+        files = PlainFiles()
+        summary, complete = await StopSummaryReader(
+            self.descriptor.done_marker,
+            files=files,
+            wait_seconds=self._stop_summary_wait_seconds,
+        ).read(handle.run_dir)
+        remaining: list[str] = []
+        snapshot = await self.snapshot(handle)
+        if snapshot is not None:
+            data = json.loads(files.read_text(snapshot.path) or "{}")
+            remaining = data.get("remaining_work", [])
+        self.release_diagnostics(handle)
+        return StopSummary(
+            run_id=handle.run_id,
+            complete=complete,
+            summary=summary or f"Stopped run {handle.run_id}",
+            remaining_work=tuple(remaining),
+        )
+
+    async def _control(
+        self, handle: RunHandle, command: RunControlCommand, text: str | None
+    ) -> None:
+        await self._client.publish_control(
+            self._loop_id,
+            RunControl(run_id=handle.run_id, command=command, text=text, supersedes=None),
+        )
+
+    async def snapshot(self, handle: RunHandle) -> SnapshotRef | None:
+        return await self._local.snapshot(handle)
+
+    def classify(self, raw: Mapping[str, object]) -> EngineCapacity.CapacityState:
+        return self._local.classify(raw)
+
+    def attribute(self, exit_code: int, tail: str) -> FailureClass:
+        return self._local.attribute(exit_code, tail)

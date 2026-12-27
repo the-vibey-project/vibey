@@ -12,6 +12,7 @@ import asyncio
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from datetime import timedelta
+from uuid import uuid4
 
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -19,7 +20,9 @@ from vibey.application.engine.services.interfaces.logger_interface import Logger
 from vibey.domain.engine.contracts.malformed_run_message import MalformedRunMessage
 from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
 from vibey.domain.engine.models.run_progress import RunProgress
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -135,6 +138,15 @@ class LoopClient(LoopClientInterface):
         message_id = str(request.run_id)
         await self._publish(request, message_id, None)
         return message_id
+
+    async def publish_control(self, loop_id: Loop, control: RunControl) -> None:
+        # A control gets no reply: its effect shows in the run's own result.
+        await self._amqp.publish(
+            self._names.control_exchange(),
+            self._names.control_keys(loop_id)[0],
+            self._codec.to_bytes(control),
+            AmqpProperties(message_id=str(uuid4()), type=type(control).__name__),
+        )
 
     async def _accepted(
         self,
