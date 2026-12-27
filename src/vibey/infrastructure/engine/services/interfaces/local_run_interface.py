@@ -34,6 +34,10 @@ class LocalRunInterface(Protocol):
         """Ask the run to stop, and kill its process group if it outlives the grace."""
         ...
 
+    async def release(self) -> None:
+        """Remove the container or VM the run was isolated in, if any."""
+        ...
+
     def control(self, command: RunControlCommand, text: str | None) -> bool:
         """Deliver a command to the run's inbox; False when it cannot be delivered."""
         ...

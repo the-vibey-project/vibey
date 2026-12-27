@@ -926,8 +926,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapters.setdefault(engine_id, local_adapter)
         # `[engines] invocation = "service"`: the same pool, reached through the two loops.
         if service is not None:
-            service.refuse_what_a_seat_host_would_drop(project.config)
-            adapters = dict(service.adapters(frozenset(adapters)))
+            adapters = dict(service.adapters(frozenset(adapters), project.config))
         # What each engine session may see of this worker's environment: an allow-list,
         # widened only by the project's `engine_environment` object and never onto vibey's
         # own DSN. Built here, from the project record, so a malformed or forbidden
@@ -965,6 +964,8 @@ limit, not a policy limit -- about 1.4 million years."""
             clock=resources.clock,
             caller=owner,
             probe_cwd=probe_cwd,
+            # The plan of a session holding a web grant names this `vibey`, as in-process.
+            vibey=str(VibeyCommand.vibey_command().resolve()),
         )
 
     @staticmethod
@@ -973,11 +974,16 @@ limit, not a policy limit -- about 1.4 million years."""
         adapters: dict[EngineId, EngineAdapterInterface],
         *,
         owner: str,
+        project_config: Mapping[str, object] | None = None,
     ) -> dict[EngineId, EngineAdapterInterface]:
         """The adapters this worker's engines are reached through: the given local processes,
         or in service mode one bus adapter per engine of the same pool."""
         service = BootstrapSupport.service_mode(resources, owner=owner)
-        return adapters if service is None else dict(service.adapters(frozenset(adapters)))
+        return (
+            adapters
+            if service is None
+            else dict(service.adapters(frozenset(adapters), project_config))
+        )
 
     @staticmethod
     def build_full_worker(
@@ -1069,6 +1075,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 adapters=adapters,
                 owner=owner,
                 allow_list=allow_list,
+                project_config=project.config,
                 local_engines=local.enabled_engines,
                 metrics=metrics,
                 dispatch=dispatch,

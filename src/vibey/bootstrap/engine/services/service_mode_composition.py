@@ -32,9 +32,12 @@ from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.run_profile_ref import RunProfileRef
 from vibey.domain.engine.services.interfaces.loop_services_config_interface import (
     LoopServicesConfigInterface,
 )
+from vibey.domain.engine.services.loop_profile_declaration import LoopProfileDeclaration
+from vibey.domain.engine.services.run_profile_digest import RunProfileDigest
 from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
@@ -42,6 +45,7 @@ from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
 )
 from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
     LoopClientInterface,
 )
@@ -61,14 +65,19 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
         clock: ClockInterface,
         caller: str,
         probe_cwd: Path,
+        vibey: str = "vibey",
     ) -> None:
         self._client = client
         self._config = config
         self._clock = clock
         self._caller = caller
         self._probe_cwd = probe_cwd
+        self._vibey = vibey
 
-    def adapters(self, pool: frozenset[EngineId]) -> Mapping[EngineId, EngineAdapterInterface]:
+    def adapters(
+        self, pool: frozenset[EngineId], project_config: Mapping[str, object] | None = None
+    ) -> Mapping[EngineId, EngineAdapterInterface]:
+        level, profile = self.declared(project_config or {})
         return ServiceAdapterFactory(
             client=self._client,
             config=self._config,
@@ -76,20 +85,38 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
             descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
             caller=self._caller,
             probe_cwd=self._probe_cwd,
+            isolation=level,
+            profile=profile,
+            vibey=self._vibey,
         ).build(pool)
 
-    def refuse_what_a_seat_host_would_drop(self, project_config: Mapping[str, object]) -> None:
-        # A run request carries no environment and no launcher: running on regardless would
-        # drop a declared protection without saying so (12.h).
+    def declared(
+        self, project_config: Mapping[str, object]
+    ) -> tuple[IsolationLevel, RunProfileRef | None]:
+        """The isolation the project's runs get and the loop profile that gives it (ADR-0139).
+
+        A run request sets no environment, so whatever the project declares must be declared
+        by a `[loop_services.profiles]` table too, named by the project's `[loop_profile]`.
+        Running on without one would drop a declared protection without saying so (12.h)."""
         level = ContainerIsolation.from_config(project_config).level
-        dropped = [f"isolation.level = {level.value}"] if level.value != "worktree" else []
-        if "engine_environment" in project_config:
-            dropped.append("engine_environment")
-        if dropped:
-            raise ValueError(
-                f"engines.invocation is service, which cannot honour {' and '.join(dropped)}: "
-                "remove the declaration, or set VIBEY_ENGINE_INVOCATION=subprocess"
-            )
+        environment = project_config.get("engine_environment")
+        name = LoopProfileDeclaration().name_from(project_config)
+        if name is None:
+            dropped = [f"isolation.level = {level.value}"] if level.value != "worktree" else []
+            if "engine_environment" in project_config:
+                dropped.append("engine_environment")
+            if dropped:
+                raise ValueError(
+                    f"engines.invocation is service, which cannot honour {' and '.join(dropped)} "
+                    "without a loop profile: declare the same under "
+                    "[loop_services.profiles.<name>] in the loop service's configuration and name it "
+                    'with [loop_profile] name = "<name>", or set VIBEY_ENGINE_INVOCATION=subprocess'
+                )
+            return level, None
+        # The same checks an in-process worker makes, so a bad declaration stops here too.
+        EngineEnvironmentPolicy.from_config(project_config)
+        digest = RunProfileDigest().digest(project_config.get("isolation"), environment)
+        return level, RunProfileRef(name, digest)
 
     def claude_process(
         self,
@@ -100,7 +127,7 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
         max_dollars: float,
         spend_recorder: ClaudeloopProcess.SpendRecorder | None,
     ) -> tuple[ClaudeLoopProcess, IsolationLevel]:
-        self.refuse_what_a_seat_host_would_drop(project_config)
+        level, profile = self.declared(project_config)
         # claudeloop is paidloop's default adapter (ADR-0107): the pinned command goes to the
         # loop that runs that binary, whatever `--provider` chose it.
         descriptor = ClaudeloopLocalDescriptors.CLAUDELOOP
@@ -113,6 +140,7 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
             clock=self._clock,
             caller=self._caller,
             cwd=str(cwd),
+            profile=profile,
         )
         process = ClaudeLoopProcess(
             executor=executor,
@@ -120,7 +148,9 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
             max_dollars=max_dollars,
             spend_recorder=spend_recorder,
         )
-        return process, IsolationLevel.WORKTREE
+        # A `vm` project's command sessions stay on the host, as `ClaudeLoopProcessFactory`.
+        given = level if level is IsolationLevel.CONTAINER else IsolationLevel.WORKTREE
+        return process, given
 
     def provider(
         self,
@@ -130,12 +160,14 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
         owner: str,
         allow_list: frozenset[EngineId] | None,
         local_engines: tuple[EngineId, ...],
+        project_config: Mapping[str, object] | None = None,
         metrics: TelemetryMetricsInterface | None = None,
         dispatch: EngineDispatchServiceInterface | None = None,
         failover: EngineFailoverGuardInterface | None = None,
         failover_prober: EngineFailoverProberInterface | None = None,
     ) -> SelectingLoopProvider:
         descriptors = ClaudeloopLocalDescriptors.by_engine_id()
+        level, profile = self.declared(project_config or {})
         ledger = PostgresReviewLedger(resources.ledger, phase=Phase.BUILD)
         return SelectingLoopProvider(
             selector=resources.engine_selector,
@@ -148,6 +180,9 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
                 descriptors=descriptors,
                 caller=owner,
                 probe_cwd=self._probe_cwd,
+                isolation=level,
+                profile=profile,
+                vibey=self._vibey,
             ),
             health=resources.engine_health_service,
             adapters=adapters,

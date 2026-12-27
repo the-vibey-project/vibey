@@ -8,6 +8,8 @@ from pathlib import Path
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.run_profile_ref import RunProfileRef
 from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.domain.engine.services.interfaces.loop_services_config_interface import (
@@ -34,6 +36,9 @@ class RoutedAdapterBinder(RoutedAdapterBinderInterface):
         descriptors: Mapping[EngineId, EngineDescriptor],
         caller: str,
         probe_cwd: Path,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
+        profile: RunProfileRef | None = None,
+        vibey: str = "vibey",
     ) -> None:
         self._client = client
         self._config = config
@@ -41,6 +46,9 @@ class RoutedAdapterBinder(RoutedAdapterBinderInterface):
         self._descriptors = descriptors
         self._caller = caller
         self._probe_cwd = probe_cwd
+        self._isolation = isolation
+        self._profile = profile
+        self._vibey = vibey
 
     def bind(self, routed: RunRouted, *, job: JobRecord) -> ServiceEngineAdapter:
         descriptor = next(
@@ -59,4 +67,7 @@ class RoutedAdapterBinder(RoutedAdapterBinderInterface):
             clock=self._clock,
             caller=self._caller,
             probe_cwd=self._probe_cwd,
+            isolation=self._isolation,
+            profile=self._profile,
+            vibey=self._vibey,
         )
