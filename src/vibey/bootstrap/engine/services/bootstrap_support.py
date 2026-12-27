@@ -304,6 +304,9 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
+    EternityLedgerRecorder,
+)
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
 )
@@ -1281,6 +1284,12 @@ limit, not a policy limit -- about 1.4 million years."""
             telemetry_enabled=telemetry_enabled,
             sabbath=sabbath,
             eternity=eternity,
+            eternity_recorder=EternityLedgerRecorder(
+                ledger=resources.ledger,
+                projects=resources.projects,
+                clock=resources.clock,
+                logger=StructlogAppLogger(owner=owner),
+            ),
             gate_notices=gate_notices,
             defects=defects,
         )

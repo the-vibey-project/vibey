@@ -8,6 +8,7 @@ import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
 from tests.application.test_worker_sabbath import _Handler, _Log
+from tests.fakes.eternity_recorder import InMemoryEternityRecorder
 from vibey.application.engine.services.worker_loop import WorkerLoop
 from vibey.domain.engine.models.eternity_hold import EternityHold
 from vibey.domain.engine.models.job_state import JobState
@@ -70,3 +71,22 @@ async def test_the_lane_is_given_back_when_the_claim_fails() -> None:
     with pytest.raises(RuntimeError):
         await _loop(_Broken([]), lane, _Log()).run_once(PROJECT_ID)
     assert lane.released == [False]
+
+
+async def test_each_back_off_is_recorded_and_a_rest_is_not() -> None:
+    lane, recorder = _Lane(), InMemoryEternityRecorder()
+    loop = WorkerLoop(
+        jobs=FakeJobRepository([]),
+        gates=FakeHumanGateRepository(),
+        handler=_Handler(),
+        owner="w1",
+        logger=_Log(),
+        eternity=lane,
+        eternity_recorder=recorder,
+    )
+
+    for cause, detail in (("host", "first"), ("rest", "resting"), ("host", "again")):
+        lane.hold = EternityHold(cause, detail)
+        await loop.run_once(PROJECT_ID)
+
+    assert recorder.recorded == [(PROJECT_ID, "first", "w1"), (PROJECT_ID, "again", "w1")]
