@@ -2,17 +2,25 @@
 """In-memory fakes for the loop service's seams (ADR-0046)."""
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
+from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
+from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.models.seat_cursor import SeatCursor
+from vibey.infrastructure.engine.models.fence_decision import FenceDecision
+from vibey.infrastructure.engine.models.fence_holder import FenceHolder
+from vibey.infrastructure.engine.models.fence_outcome import FenceOutcome
 
 
 class InMemoryRunResultStore:
@@ -202,3 +210,290 @@ class FakeLocalRunExecutor:
         )
         self.runs.append(run)
         return run
+
+
+class FakeSeatHost:
+    """SeatHostInterface in memory: records its calls; `refuse=True` makes consume raise
+    LoopInstanceRefused, as the broker does for a second instance of a model."""
+
+    def __init__(
+        self,
+        *,
+        loop_id: Loop = Loop.SOVEREIGNLOOP,
+        seat: str = "gpt-oss-20b",
+        model: str | None = "gpt-oss:20b",
+        refuse: bool = False,
+    ) -> None:
+        self._loop_id = loop_id
+        self._seat = seat
+        self._model = model
+        self.refuse = refuse
+        self._consuming = False
+        self.calls: list[str] = []
+        self._busy = False
+        self.active: list[UUID] = []
+        self.controls: list[tuple[UUID, RunControlCommand, str | None]] = []
+        self.lower_attempt_stops: list[tuple[str, int]] = []
+        self.stops: list[float] = []
+        self.on_run_finished: Callable[[str], Awaitable[None]] | None = None
+
+    @property
+    def loop_id(self) -> Loop:
+        return self._loop_id
+
+    @property
+    def seat(self) -> str:
+        return self._seat
+
+    @property
+    def model(self) -> str | None:
+        return self._model
+
+    @property
+    def consuming(self) -> bool:
+        return self._consuming
+
+    async def declare(self) -> None:
+        self.calls.append("declare")
+
+    async def consume(self) -> None:
+        self.calls.append("consume")
+        if self.refuse:
+            raise LoopInstanceRefused(f"vibey.runs.{self._loop_id.value}.{self._seat}")
+        self._consuming = True
+
+    async def cancel(self) -> None:
+        self.calls.append("cancel")
+        self._consuming = False
+
+    async def start(self) -> None:
+        await self.declare()
+        await self.consume()
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
+
+    @busy.setter
+    def busy(self, value: bool) -> None:
+        self._busy = value
+
+    def active_run_ids(self) -> tuple[UUID, ...]:
+        return tuple(self.active)
+
+    def control(self, run_id: UUID, command: RunControlCommand, text: str | None) -> bool:
+        self.controls.append((run_id, command, text))
+        return run_id in self.active
+
+    def stop_lower_attempts(self, key: str, attempt: int) -> tuple[UUID, ...]:
+        self.lower_attempt_stops.append((key, attempt))
+        return tuple(self.active)
+
+    def set_on_run_finished(self, callback: Callable[[str], Awaitable[None]] | None) -> None:
+        self.on_run_finished = callback
+
+    async def stop(self, grace_seconds: float) -> None:
+        self.stops.append(grace_seconds)
+        await self.cancel()
+
+    async def finish_run(self) -> None:
+        """Test helper: a run on this seat ended; call the callback as SeatHost does."""
+        self._busy = False
+        if self.on_run_finished is not None:
+            await self.on_run_finished(self._seat)
+
+
+class InMemoryWorktreeFence:
+    """WorktreeFenceInterface in memory, keyed by str(cwd). It never breaks a stale lock
+    (it has no clock); a superseding stop is recorded in `stops`, not written."""
+
+    def __init__(self) -> None:
+        self.holders: dict[str, FenceHolder] = {}
+        self.marks: dict[tuple[str, str], int] = {}
+        self.stops: list[UUID] = []
+
+    def acquire(self, cwd: Path, holder: FenceHolder) -> FenceDecision:
+        place = str(cwd)
+        if holder.key is not None:
+            high = self.marks.get((place, holder.key))
+            if high is not None and holder.attempt < high:
+                return FenceDecision(FenceOutcome.SUPERSEDED)
+            self.marks[(place, holder.key)] = holder.attempt
+        existing = self.holders.get(place)
+        if existing is None or existing.run_id == holder.run_id:
+            self.holders[place] = holder
+            return FenceDecision(FenceOutcome.ACQUIRED)
+        same_key = holder.key is not None and existing.key == holder.key
+        if same_key and existing.attempt < holder.attempt:
+            self.stops.append(existing.run_id)
+            return FenceDecision(FenceOutcome.BUSY_SUPERSEDING, holder_run_id=existing.run_id)
+        return FenceDecision(FenceOutcome.BUSY, holder_run_id=existing.run_id)
+
+    def release(self, cwd: Path, run_id: UUID) -> bool:
+        existing = self.holders.get(str(cwd))
+        if existing is None or existing.run_id != run_id:
+            return False
+        del self.holders[str(cwd)]
+        return True
+
+    def high_water(self, cwd: Path, key: str) -> int | None:
+        return self.marks.get((str(cwd), key))
+
+
+class FakeModelRuntime:
+    """ModelRuntimeInterface in memory: `loaded=None` is an unreachable runtime. A
+    successful unload removes the model from what is loaded."""
+
+    def __init__(
+        self,
+        loaded: tuple[str, ...] | None = (),
+        *,
+        base_url: str = "http://127.0.0.1:11434",
+        unload_result: bool = True,
+    ) -> None:
+        self.resident = loaded
+        self._base_url = base_url
+        self.unload_result = unload_result
+        self.unloads: list[str] = []
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    async def loaded(self) -> tuple[str, ...] | None:
+        return self.resident
+
+    async def unload(self, model: str) -> bool:
+        self.unloads.append(model)
+        if self.unload_result and self.resident is not None:
+            self.resident = tuple(name for name in self.resident if name != model)
+        return self.unload_result
+
+
+class FakeOllamaJsonTransport:
+    """OllamaJsonTransportInterface in memory: answers by URL. An Exception answer is
+    raised; a URL with no answer is unreachable (OSError)."""
+
+    def __init__(self, answers: Mapping[str, dict[str, object] | Exception] | None = None) -> None:
+        self.answers = dict(answers or {})
+        self.calls: list[tuple[str, str, dict[str, object] | None, int]] = []
+
+    async def post_json(
+        self, url: str, payload: Mapping[str, object], *, timeout: int
+    ) -> dict[str, object]:
+        self.calls.append(("POST", url, dict(payload), timeout))
+        return self._answer(url)
+
+    async def get_json(self, url: str, *, timeout: int) -> dict[str, object]:
+        self.calls.append(("GET", url, None, timeout))
+        return self._answer(url)
+
+    def _answer(self, url: str) -> dict[str, object]:
+        answer = self.answers.get(url, OSError(f"connection refused: {url}"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class FakeResidentScheduler:
+    """ResidentSeatSchedulerInterface in memory: `next_seat` scripts the next switch."""
+
+    def __init__(
+        self,
+        *,
+        resident_seat: str = "gpt-oss-20b",
+        resident_model: str = "gpt-oss:20b",
+        next_seat: str | None = None,
+    ) -> None:
+        self._resident_seat = resident_seat
+        self._resident_model = resident_model
+        self.next_seat = next_seat
+        self.started = False
+        self.finished: list[str] = []
+        self.ticks = 0
+        self._stopping = asyncio.Event()
+
+    @property
+    def resident_seat(self) -> str:
+        return self._resident_seat
+
+    @property
+    def resident_model(self) -> str:
+        return self._resident_model
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def on_run_finished(self, seat: str) -> None:
+        self.finished.append(seat)
+        await self.tick()
+
+    async def tick(self) -> str | None:
+        self.ticks += 1
+        target, self.next_seat = self.next_seat, None
+        if target is not None:
+            self._resident_seat = target
+        return target
+
+    async def run_forever(self) -> None:
+        await self._stopping.wait()
+
+    async def stop(self) -> None:
+        self._stopping.set()
+
+
+class FakeMeasuredResidencyBounds:
+    """MeasuredResidencyBoundsInterface in memory: `tuned` overrides the defaults."""
+
+    def __init__(self, *, tuned: ResidencyBounds | None = None) -> None:
+        self.tuned = tuned
+        self.asked: list[str] = []
+
+    async def bounds(self, model: str, defaults: ResidencyBounds) -> ResidencyBounds:
+        self.asked.append(model)
+        return self.tuned or defaults
+
+
+class FakeLoopRouter:
+    """LoopRouterInterface in memory: routes every request to the scripted engine and
+    seat, or answers UNROUTABLE when none is scripted."""
+
+    def __init__(
+        self,
+        *,
+        engine_id: str | None = None,
+        seat: str | None = None,
+        model: str | None = None,
+        reason: str = "",
+    ) -> None:
+        self.engine_id = engine_id
+        self.seat = seat
+        self.model = model
+        self.reason = reason
+        self.requests: list[RouteRequest] = []
+        self.started = False
+        self.stopped = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.stopped = True
+
+    async def route(self, request: RouteRequest) -> RunRouted:
+        self.requests.append(request)
+        routed = self.engine_id is not None and self.seat is not None
+        return RunRouted(
+            route_id=request.route_id,
+            loop_id=request.loop_id,
+            status=RouteStatus.ROUTED if routed else RouteStatus.UNROUTABLE,
+            engine_id=self.engine_id if routed else None,
+            seat=self.seat if routed else None,
+            model=self.model if routed else None,
+            switched=False,
+            reason=self.reason or ("" if routed else "FakeLoopRouter has no scripted route"),
+            routed_at=request.requested_at,
+            route_ms=0.0,
+            seat_depth=None,
+            seat_oldest_wait_seconds=None,
+        )

@@ -978,3 +978,10 @@ class = "vibey.infrastructure.engine.models.append_only_violation.AppendOnlyViol
 title = "Something tried to rewrite the ledger"
 cause = "A statement sent through the ORM seam would update or delete a row of an append-only table. Nothing was sent to the database."
 fix = "Record the correction as a new event. If vibey itself raised this, it is a defect: report it with the message."
+
+[[error]]
+code = "E0124"
+class = "vibey.domain.engine.models.loop_instance_refused.LoopInstanceRefused"
+title = "Another instance of this loop is already running"
+cause = "The broker refused this loop's exclusive consumer because another process already consumes the queue. One instance runs per model. The message names the queue."
+fix = "Use the instance that is already running, or stop it before you start this one."
