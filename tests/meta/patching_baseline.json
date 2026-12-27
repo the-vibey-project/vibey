@@ -539,11 +539,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/test_sovereign_surfaces.py": {
-    "setattr": 0,
-    "patch": 10,
-    "mock": 12
-  },
   "tests/infrastructure/test_supervisor_installer.py": {
     "setattr": 5,
     "patch": 0,
@@ -721,21 +716,6 @@
   },
   "tests/test_bootstrap.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/test_bootstrap_notification_surfaces.py": {
-    "setattr": 0,
-    "patch": 12,
-    "mock": 14
-  },
-  "tests/test_bootstrap_surface_timeouts.py": {
-    "setattr": 0,
-    "patch": 4,
-    "mock": 3
-  },
-  "tests/test_bootstrap_telemetry_caps.py": {
-    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
