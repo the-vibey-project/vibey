@@ -27,6 +27,25 @@ def _harness() -> dict[str, Any]:
     return found
 
 
+def test_loop_services_route_their_engines_when_enabled() -> None:
+    text = (GOLDEN / "test-harness-loop-services.yaml").read_text(encoding="utf-8")
+    containers = [
+        d["spec"]["template"]["spec"]["containers"][0] for d in yaml.safe_load_all(text) if d
+    ]
+    expected = {
+        "VIBEY_HARNESS_ROUTE": "queue",
+        "VIBEY_HARNESS_WAIT_SECONDS": "110",
+        "VIBEY_HARNESS_BACKEND": "rabbitmq",
+        "VIBEY_HARNESS_INSTANCE": "cluster",
+        "VIBEY_HARNESS_STATE_DIR": "/work/.vibey-test-harness",
+    }
+
+    assert len(containers) == 2  # the sovereign router and its one seat host
+    for container in containers:
+        env = _env(container)
+        assert {name: env[name]["value"] for name in expected} == expected
+
+
 def _env(container: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {entry["name"]: entry for entry in container["env"]}
 

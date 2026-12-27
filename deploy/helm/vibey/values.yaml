@@ -301,7 +301,8 @@ testHarness:
   instance: cluster
   # How long one run may take; the pod is given this plus 60s to drain.
   runBoundSeconds: 3600
-  # What the loop services give their engines (#747): the route, and how long one waits.
+  # What a loop service's containers give their engines while this is on: the route a pytest
+  # run takes, and how many seconds one waits for its answer.
   routeEngines: queue
   engineWaitSeconds: 110
   resources: {}
