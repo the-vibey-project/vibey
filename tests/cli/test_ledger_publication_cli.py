@@ -42,7 +42,7 @@ from vibey.domain.engine.services.ledger_chain import LedgerChain
 from vibey.domain.engine.services.trim_counts import TrimCounts
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
-# See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
+# See tests/cli/ops_support.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)

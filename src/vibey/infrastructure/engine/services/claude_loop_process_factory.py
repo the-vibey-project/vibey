@@ -7,7 +7,7 @@ allow-listed environment (the project's policy, no web grant), and, when the pro
 project's DESIGN and DECOMPOSE stay on the host).
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.infrastructure.engine.services.async_subprocess_executor import AsyncSubprocessExecutor
@@ -21,11 +21,17 @@ from vibey.infrastructure.engine.services.engine_environment_policy import Engin
 from vibey.infrastructure.engine.services.interfaces.claude_loop_process_factory_interface import (
     ClaudeLoopProcessFactoryInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
+    CommandExecutorInterface,
+)
 from vibey.infrastructure.engine.services.session_web_overlay import SessionWebOverlay
 
 
 class ClaudeLoopProcessFactory(ClaudeLoopProcessFactoryInterface):
     """Declared by `interfaces/claudeloop_process_factory_interface.py`."""
+
+    def __init__(self, executor: Callable[..., CommandExecutorInterface] | None = None) -> None:
+        self._executor = executor
 
     def build(
         self,
@@ -48,7 +54,9 @@ class ClaudeLoopProcessFactory(ClaudeLoopProcessFactoryInterface):
         # directory: they stay on the host at `vm`, and the docs say so.
         launcher = isolation.launcher if isolation.level is IsolationLevel.CONTAINER else None
         process = ClaudeLoopProcess(
-            executor=AsyncSubprocessExecutor(environment, detach_stdin=launcher is not None),
+            executor=(self._executor or AsyncSubprocessExecutor)(
+                environment, detach_stdin=launcher is not None
+            ),
             max_turns=max_turns,
             max_dollars=max_dollars,
             spend_recorder=spend_recorder,
