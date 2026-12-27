@@ -91,6 +91,27 @@ package but not the `vibey-gh` script on its `PATH`.
 for every accepted delivery ID in a mode-0700 directory, so rejection survives restarts
 and concurrent invocations. Put it on durable storage when the CLI receives webhooks.
 
+## `forge`
+
+`vibey-gh forge` runs one forge operation through the adapter `[platform]` names, so a workflow
+step does not have to call a forge client itself. `view --field NAME` prints a bare value,
+`find` prints nothing when no open change request matches, and `--once MARKER` skips a comment
+the thread already carries. It exits 1, with the reason on stderr, when the forge could not
+answer or refused. Every verb except `change-request changed-paths` takes `--repo owner/name`.
+
+| Command | Arguments and options |
+|---|---|
+| `forge change-request view NUMBER` | `[--field NAME]` |
+| `forge change-request find` | `--head BRANCH`, `[--base BRANCH]`, `[--limit N]` |
+| `forge change-request create` | `--base`, `--head`, `--title`, `--body` or `--body-file` |
+| `forge change-request changed-paths NUMBER` | |
+| `forge change-request comment NUMBER` | `--body` or `--body-file`, `[--once MARKER]` |
+| `forge change-request label NUMBER` | `[--add LABEL …]`, `[--remove LABEL …]` |
+| `forge issue view NUMBER` | `[--field NAME]` |
+| `forge issue comment NUMBER` | `--body` or `--body-file`, `[--once MARKER]` |
+| `forge issue label NUMBER` | `[--add LABEL …]`, `[--remove LABEL …]` |
+| `forge label create NAME` | `--colour HEX`, `[--description TEXT]`, `[--update]` |
+
 ## Library and server adapters
 
 SDK, API, MCP, and webhook implementations are dependency-free application callables, not
