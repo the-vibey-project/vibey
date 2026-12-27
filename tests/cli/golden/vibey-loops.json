@@ -317,10 +317,172 @@
             ]
           },
           "notes": []
+        },
+        {
+          "engine_id": "claudeloop-local",
+          "binary": "claudeloop",
+          "state_dir": ".claudeloop",
+          "enabled": false,
+          "switch": null,
+          "on_by_default": false,
+          "repealed": false,
+          "cost_per_mtok_in": 0.0,
+          "cost_per_mtok_out": 0.0,
+          "default_model": null,
+          "efforts": [
+            {
+              "effort": "TRIVIAL",
+              "argv": [
+                "--profile",
+                "local",
+                "--preset",
+                "low"
+              ],
+              "achieved": "TRIVIAL",
+              "model": null,
+              "notes": "claudeloop profile local, preset low"
+            },
+            {
+              "effort": "LOW",
+              "argv": [
+                "--profile",
+                "local",
+                "--preset",
+                "low"
+              ],
+              "achieved": "LOW",
+              "model": null,
+              "notes": "claudeloop profile local, preset low"
+            },
+            {
+              "effort": "STANDARD",
+              "argv": [
+                "--profile",
+                "local",
+                "--preset",
+                "medium"
+              ],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "claudeloop profile local, preset medium"
+            },
+            {
+              "effort": "HIGH",
+              "argv": [
+                "--profile",
+                "local",
+                "--preset",
+                "high"
+              ],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "a local model's honest ceiling is STANDARD; runs the top tier; claudeloop profile local, preset high"
+            },
+            {
+              "effort": "MAX",
+              "argv": [
+                "--profile",
+                "local",
+                "--preset",
+                "high"
+              ],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "a local model's honest ceiling is STANDARD; runs the top tier; claudeloop profile local, preset high"
+            },
+            {
+              "effort": "ULTRA",
+              "argv": [
+                "--profile",
+                "local",
+                "--preset",
+                "high"
+              ],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "a local model's honest ceiling is STANDARD; runs the top tier; claudeloop profile local, preset high"
+            }
+          ],
+          "capabilities": {
+            "images": null,
+            "files": true,
+            "paste_text": true,
+            "paste_images": null,
+            "plugins": "claude-plugins",
+            "mcp": true,
+            "skills": true,
+            "web_search": true,
+            "evidence": {
+              "files": "it runs in the worktree (`run --cwd`); a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending), whose folders become the session's `add_dirs`; and `--attach` copies reach the agent through the run's attachments folder, which `gateway_payload` adds to `add_dirs` and names in the prompt (claudeloop infrastructure/resources/adapter.py `attachments_dir`)",
+              "paste_text": "`prompt TEXT --now|--at-break` (claudeloop cli/commands/prompt.py); the plan itself is text",
+              "plugins": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py), and each of the snapshot's plugin folders becomes a local `plugins` entry, which Claude Code loads as `--plugin-dir`; `run --plugin` adds to them",
+              "mcp": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `McpConfigTranslator` types each of its MCP servers: a local one is `\"type\": \"stdio\"`, started through the scrubbed launcher, and a remote one `\"type\": \"http\"`, never `sse` (claudeloop domain/mcp_config.py); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py); `run --connector` adds to them",
+              "skills": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` enables exactly the catalog's skills by qualified name (`plugin:skill`) as the Claude Agent SDK's `skills` option (claudeloop infrastructure/agent/capability_overlay.py); `run --skill` adds to them",
+              "web_search": "when the worker finds a hub running, BUILD mints the run its own web-only grant and adds one MCP server to the run's snapshot, `vibey-web` (SP-LOOPS Phase 6, Task 6; vibey application/web_connector.py, application/loop_capabilities_service.py `grant_web`): local, so `\"type\": \"stdio\"`, started through the scrubbed launcher with only `VIBEY_HUB_URL` and `VIBEY_WEB_TOKEN_FILE` (claudeloop domain/mcp_config.py), running `vibey mcp --scope web --token-file <the run's token file>`, which serves exactly `vibey_search` and `vibey_fetch` through the hub with the run's own token (vibey cli/mcp.py). With no hub, or no grant, the snapshot carries no `vibey-web`, and the run's plan and `VIBEY_WEB_STATE` say search is off and why. Claude Code's own `WebSearch` and `WebFetch` stay disallowed, `CLAUDE_BUILTIN_WEB_TOOLS` (claudeloop domain/capabilities.py, infrastructure/capabilities/snapshot_applier.py) always, even when `[loops] builtin_web` is true, which is said in a notice: a local backend cannot serve Anthropic's server-side tools, and claudeloop refuses `--web-search` and `--deep-research` against one (SP-LOOPS Phase 4, R11; claudeloop domain/backend.py `check_tools`); unit-proven; real-run probe pending"
+            }
+          },
+          "done_marker": "CLAUDELOOP_TASK_FULLY_COMPLETE",
+          "plan_flag": null,
+          "supports_cwd_flag": true,
+          "base_weight": 1,
+          "run": [
+            "{binary}",
+            "run",
+            "{plan}",
+            "--run-id",
+            "{run_id}",
+            "{effort_argv...}",
+            "--cwd",
+            "{cwd}"
+          ],
+          "controls": {
+            "stop": [
+              "stop",
+              "--run-id",
+              "{run_id}",
+              "--cwd",
+              "{cwd}"
+            ],
+            "wind_down": [
+              "wind-down",
+              "--run-id",
+              "{run_id}",
+              "--cwd",
+              "{cwd}"
+            ],
+            "prompt": [
+              "prompt",
+              "{text}",
+              "--now",
+              "--run-id",
+              "{run_id}",
+              "--cwd",
+              "{cwd}"
+            ]
+          },
+          "events": {
+            "path": "{cwd}/{state_dir}/runs/{run_id}/events.jsonl",
+            "envelope": "event_type+payload"
+          },
+          "env": {
+            "auth": [],
+            "passthrough": [
+              "CLAUDELOOP_*",
+              "CLAUDE_CODE_*",
+              "CLAUDE_CONFIG_DIR",
+              "ANTHROPIC_*"
+            ]
+          },
+          "notes": []
         }
       ],
       "by_effort": {
         "TRIVIAL": [
+          {
+            "engine_id": "claudeloop-local",
+            "model": null,
+            "achieved": "TRIVIAL"
+          },
           {
             "engine_id": "claudeloop",
             "model": null,
@@ -334,6 +496,11 @@
         ],
         "LOW": [
           {
+            "engine_id": "claudeloop-local",
+            "model": null,
+            "achieved": "LOW"
+          },
+          {
             "engine_id": "claudeloop",
             "model": null,
             "achieved": "LOW"
@@ -345,6 +512,11 @@
           }
         ],
         "STANDARD": [
+          {
+            "engine_id": "claudeloop-local",
+            "model": null,
+            "achieved": "STANDARD"
+          },
           {
             "engine_id": "codexloop",
             "model": null,
@@ -363,6 +535,11 @@
             "achieved": "HIGH"
           },
           {
+            "engine_id": "claudeloop-local",
+            "model": null,
+            "achieved": "STANDARD"
+          },
+          {
             "engine_id": "codexloop",
             "model": null,
             "achieved": "STANDARD"
@@ -375,6 +552,11 @@
             "achieved": "MAX"
           },
           {
+            "engine_id": "claudeloop-local",
+            "model": null,
+            "achieved": "STANDARD"
+          },
+          {
             "engine_id": "codexloop",
             "model": null,
             "achieved": "STANDARD"
@@ -385,6 +567,11 @@
             "engine_id": "claudeloop",
             "model": null,
             "achieved": "ULTRA"
+          },
+          {
+            "engine_id": "claudeloop-local",
+            "model": null,
+            "achieved": "STANDARD"
           },
           {
             "engine_id": "codexloop",
@@ -675,172 +862,10 @@
           "notes": [
             "since ADR-0064 qwenloop runs a Qwen model (qwen3:14b unless QWENLOOP_MODEL names another); the gpt-oss engine it used to be is gptossloop"
           ]
-        },
-        {
-          "engine_id": "claudeloop-local",
-          "binary": "claudeloop",
-          "state_dir": ".claudeloop",
-          "enabled": false,
-          "switch": "VIBEY_FEATURE_CLAUDELOOP_LOCAL",
-          "on_by_default": false,
-          "repealed": false,
-          "cost_per_mtok_in": 0.0,
-          "cost_per_mtok_out": 0.0,
-          "default_model": null,
-          "efforts": [
-            {
-              "effort": "TRIVIAL",
-              "argv": [
-                "--profile",
-                "local",
-                "--preset",
-                "low"
-              ],
-              "achieved": "TRIVIAL",
-              "model": null,
-              "notes": "claudeloop profile local, preset low"
-            },
-            {
-              "effort": "LOW",
-              "argv": [
-                "--profile",
-                "local",
-                "--preset",
-                "low"
-              ],
-              "achieved": "LOW",
-              "model": null,
-              "notes": "claudeloop profile local, preset low"
-            },
-            {
-              "effort": "STANDARD",
-              "argv": [
-                "--profile",
-                "local",
-                "--preset",
-                "medium"
-              ],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "claudeloop profile local, preset medium"
-            },
-            {
-              "effort": "HIGH",
-              "argv": [
-                "--profile",
-                "local",
-                "--preset",
-                "high"
-              ],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "a local model's honest ceiling is STANDARD; runs the top tier; claudeloop profile local, preset high"
-            },
-            {
-              "effort": "MAX",
-              "argv": [
-                "--profile",
-                "local",
-                "--preset",
-                "high"
-              ],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "a local model's honest ceiling is STANDARD; runs the top tier; claudeloop profile local, preset high"
-            },
-            {
-              "effort": "ULTRA",
-              "argv": [
-                "--profile",
-                "local",
-                "--preset",
-                "high"
-              ],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "a local model's honest ceiling is STANDARD; runs the top tier; claudeloop profile local, preset high"
-            }
-          ],
-          "capabilities": {
-            "images": null,
-            "files": true,
-            "paste_text": true,
-            "paste_images": null,
-            "plugins": "claude-plugins",
-            "mcp": true,
-            "skills": true,
-            "web_search": true,
-            "evidence": {
-              "files": "it runs in the worktree (`run --cwd`); a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending), whose folders become the session's `add_dirs`; and `--attach` copies reach the agent through the run's attachments folder, which `gateway_payload` adds to `add_dirs` and names in the prompt (claudeloop infrastructure/resources/adapter.py `attachments_dir`)",
-              "paste_text": "`prompt TEXT --now|--at-break` (claudeloop cli/commands/prompt.py); the plan itself is text",
-              "plugins": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py), and each of the snapshot's plugin folders becomes a local `plugins` entry, which Claude Code loads as `--plugin-dir`; `run --plugin` adds to them",
-              "mcp": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `McpConfigTranslator` types each of its MCP servers: a local one is `\"type\": \"stdio\"`, started through the scrubbed launcher, and a remote one `\"type\": \"http\"`, never `sse` (claudeloop domain/mcp_config.py); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py); `run --connector` adds to them",
-              "skills": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` enables exactly the catalog's skills by qualified name (`plugin:skill`) as the Claude Agent SDK's `skills` option (claudeloop infrastructure/agent/capability_overlay.py); `run --skill` adds to them",
-              "web_search": "when the worker finds a hub running, BUILD mints the run its own web-only grant and adds one MCP server to the run's snapshot, `vibey-web` (SP-LOOPS Phase 6, Task 6; vibey application/web_connector.py, application/loop_capabilities_service.py `grant_web`): local, so `\"type\": \"stdio\"`, started through the scrubbed launcher with only `VIBEY_HUB_URL` and `VIBEY_WEB_TOKEN_FILE` (claudeloop domain/mcp_config.py), running `vibey mcp --scope web --token-file <the run's token file>`, which serves exactly `vibey_search` and `vibey_fetch` through the hub with the run's own token (vibey cli/mcp.py). With no hub, or no grant, the snapshot carries no `vibey-web`, and the run's plan and `VIBEY_WEB_STATE` say search is off and why. Claude Code's own `WebSearch` and `WebFetch` stay disallowed, `CLAUDE_BUILTIN_WEB_TOOLS` (claudeloop domain/capabilities.py, infrastructure/capabilities/snapshot_applier.py) always, even when `[loops] builtin_web` is true, which is said in a notice: a local backend cannot serve Anthropic's server-side tools, and claudeloop refuses `--web-search` and `--deep-research` against one (SP-LOOPS Phase 4, R11; claudeloop domain/backend.py `check_tools`); unit-proven; real-run probe pending"
-            }
-          },
-          "done_marker": "CLAUDELOOP_TASK_FULLY_COMPLETE",
-          "plan_flag": null,
-          "supports_cwd_flag": true,
-          "base_weight": 1,
-          "run": [
-            "{binary}",
-            "run",
-            "{plan}",
-            "--run-id",
-            "{run_id}",
-            "{effort_argv...}",
-            "--cwd",
-            "{cwd}"
-          ],
-          "controls": {
-            "stop": [
-              "stop",
-              "--run-id",
-              "{run_id}",
-              "--cwd",
-              "{cwd}"
-            ],
-            "wind_down": [
-              "wind-down",
-              "--run-id",
-              "{run_id}",
-              "--cwd",
-              "{cwd}"
-            ],
-            "prompt": [
-              "prompt",
-              "{text}",
-              "--now",
-              "--run-id",
-              "{run_id}",
-              "--cwd",
-              "{cwd}"
-            ]
-          },
-          "events": {
-            "path": "{cwd}/{state_dir}/runs/{run_id}/events.jsonl",
-            "envelope": "event_type+payload"
-          },
-          "env": {
-            "auth": [],
-            "passthrough": [
-              "CLAUDELOOP_*",
-              "CLAUDE_CODE_*",
-              "CLAUDE_CONFIG_DIR",
-              "ANTHROPIC_*"
-            ]
-          },
-          "notes": []
         }
       ],
       "by_effort": {
         "TRIVIAL": [
-          {
-            "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "TRIVIAL"
-          },
           {
             "engine_id": "gptossloop",
             "model": "hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE",
@@ -854,11 +879,6 @@
         ],
         "LOW": [
           {
-            "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "LOW"
-          },
-          {
             "engine_id": "gptossloop",
             "model": "hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE",
             "achieved": "LOW"
@@ -870,11 +890,6 @@
           }
         ],
         "STANDARD": [
-          {
-            "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "STANDARD"
-          },
           {
             "engine_id": "gptossloop",
             "model": "hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE",
@@ -896,11 +911,6 @@
             "engine_id": "qwenloop",
             "model": null,
             "achieved": "HIGH"
-          },
-          {
-            "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "STANDARD"
           }
         ],
         "MAX": [
@@ -913,11 +923,6 @@
             "engine_id": "qwenloop",
             "model": null,
             "achieved": "MAX"
-          },
-          {
-            "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "STANDARD"
           }
         ],
         "ULTRA": [
@@ -930,11 +935,6 @@
             "engine_id": "qwenloop",
             "model": null,
             "achieved": "ULTRA"
-          },
-          {
-            "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "STANDARD"
           }
         ]
       }

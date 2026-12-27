@@ -121,7 +121,7 @@ def test_claudeloop_local_is_the_claudeloop_binary_on_a_profile_at_no_cost() -> 
         ClaudeloopLocalDescriptors.claudeloop_local().cost_per_mtok_in,
         ClaudeloopLocalDescriptors.claudeloop_local().cost_per_mtok_out,
     ) == (0.0, 0.0)
-    assert ClaudeloopLocalDescriptors.claudeloop_local().tier is EngineTier.LOCAL
+    assert ClaudeloopLocalDescriptors.claudeloop_local().tier is EngineTier.PAID
     assert ClaudeloopLocalDescriptors.claudeloop_local().doctor_args == ("--profile", "local")
 
 

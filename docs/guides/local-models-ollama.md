@@ -150,12 +150,13 @@ There are three local engines
 ([ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)):
 `gptossloop`, the local runner on GPT-OSS 20B and the sovereign failover, `qwenloop`, the same
 runner on a Qwen model (`qwen3:14b`), and `claudeloop-local`, the claudeloop binary on a local
-backend profile. All three are opt-in: the default engine is the Claude Code CLI (`claudeloop`,
+backend profile. The first two are opt-in switches; `claudeloop-local` is paid-side and declared in
+`[engines].enabled` ([ADR-0137](../architecture/decisions/0137-claudeloop-local-is-a-declared-only-paidloop-adapter.md)): the default engine is the Claude Code CLI (`claudeloop`,
 [ADR-0107](../architecture/decisions/0107-claude-code-cli-is-the-default-engine.md)). With its
 local engines on, vibey:
 
 - **prefers local engines first for BUILD.** Selection runs smooth weighted round-robin within
-  the LOCAL tier (`gptossloop`, plus `qwenloop` and `claudeloop-local` when switched on) and falls
+  the LOCAL tier (`gptossloop`, plus `qwenloop` when switched on) and falls
   back to the paid engines only when no local engine is eligible
   ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md));
 - **runs DESIGN and DECOMPOSE on the local model** when `--provider gptossloop` is given; with no
@@ -313,7 +314,11 @@ otherwise `[features]` in the project's config decides; otherwise the engine's d
 |---|---|---|---|
 | `gptossloop` | off | `VIBEY_FEATURE_GPTOSSLOOP=1` | `[features] gptossloop = true` |
 | `qwenloop` | off | `VIBEY_FEATURE_QWENLOOP=1` | `[features] qwenloop = true` |
-| `claudeloop-local` | off | `VIBEY_FEATURE_CLAUDELOOP_LOCAL=1` | `[features] claudeloop_local = true` |
+| `claudeloop-local` | not declared | none | `[engines] enabled = ["claudeloop", "claudeloop-local"]` |
+
+`claudeloop-local` is paid-side (sub-doctrine 8.b, ADR-0137): it has no switch, it competes in the
+paid tier, and the old `VIBEY_FEATURE_CLAUDELOOP_LOCAL` and `[features] claudeloop_local` are
+ignored with a warning.
 
 Before ADR-0064 the qwenloop switch turned on the engine that ran GPT-OSS; that engine is now
 `gptossloop`, off by default. With the qwenloop switch on, `vibey worker` and `vibey doctor` print a
@@ -551,11 +556,11 @@ install) and fails with `sovereign fit FAIL` from a wheel install.
 
 ```bash
 vibey worker --provider gptossloop                   # sovereign DESIGN/DECOMPOSE, local-first BUILD
-vibey worker --provider gptossloop --engines gptossloop,claudeloop-local   # never fall back to a paid engine
+vibey worker --provider gptossloop --engines gptossloop,qwenloop           # never fall back to a paid engine
 ```
 
 - An explicit `--provider` always wins; with none, DESIGN and DECOMPOSE run on `claudeloop` (ADR-0107).
-- Verification still rotates: gptossloop's work is reviewed by claudeloop-local (or qwenloop) and
+- Verification still rotates: gptossloop's work is reviewed by qwenloop and
   the other way round. With one local engine in the pool, the review goes to a paid engine if one
   is configured, or the engine reviews its own diff and the ledger says so
   ([ADR-0035](../architecture/decisions/0035-independence-is-the-default-not-an-absolute.md)).

@@ -1,6 +1,6 @@
 # 0038 — Local engines are preferred first (8.a): claudeloop-local, tiered selection, and sovereign DESIGN/DECOMPOSE by default when enabled
 
-**Status:** accepted · **Date:** 2026-09-18 · **Amends:** ADR-0015 (standby becomes preferred), ADR-0027 ("Not yet" becomes yes) · **Cites:** sub-doctrine 8.a · **Issues:** #236, #115 (slice B5)
+**Status:** accepted · **Date:** 2026-09-18 · **Amends:** ADR-0015 (standby becomes preferred), ADR-0027 ("Not yet" becomes yes) · **Cites:** sub-doctrine 8.a · **Issues:** #236, #115 (slice B5) · **Amended by:** ADR-0137 (`claudeloop-local` leaves the local tier)
 
 **Owes:** nothing — mechanism (ADR-0020). The rule this applies is already law:
 sub-doctrine 8.a, *the sovereign path is the preference, not the fallback*. This

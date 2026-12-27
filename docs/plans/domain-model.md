@@ -1516,8 +1516,7 @@ DEFAULT_ENGINES = ("claudeloop",)   # the Claude Code CLI is the default engine 
 KNOWN_ENGINES = ("claudeloop", "codexloop", "gptossloop", "qwenloop", "claudeloop-local")
 # "cursorloop" and "agyloop" are refused with ConfigError naming ADR-0078
 # (RETIRED_ENGINES in engine.py)
-LOCAL_ENGINE_FEATURES = {"gptossloop": "gptossloop", "qwenloop": "qwenloop",
-                         "claudeloop-local": "claudeloop_local"}
+LOCAL_ENGINE_FEATURES = {"gptossloop": "gptossloop", "qwenloop": "qwenloop"}
 LOCAL_ENGINES_ON_BY_DEFAULT: frozenset[str] = frozenset()   # local engines are opt-in (ADR-0107)
 
 class ConfigError(VibeyError):

@@ -160,8 +160,8 @@ and they give vibey five engines (`EngineId` in `src/vibey/domain/engine.py`):
   engines, `gptossloop` (GPT-OSS 20B, the sovereign failover, opt-in via
   `[features] gptossloop = true` or `VIBEY_FEATURE_GPTOSSLOOP=1`) and `qwenloop`
   (the same runner on `qwen3:14b`, opt-in via `[features] qwenloop = true` or
-  `VIBEY_FEATURE_QWENLOOP=1`); and `claudeloop-local` is the claudeloop binary on a local
-  backend profile, opt-in via `VIBEY_FEATURE_CLAUDELOOP_LOCAL=1`.
+  `VIBEY_FEATURE_QWENLOOP=1`); and `claudeloop-local`, the claudeloop binary on a local
+  backend profile, is a paid-side adapter declared in `[engines].enabled` (ADR-0137).
 
 The default local model is the Heretic v2 build of GPT-OSS 20B,
 `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`; stock `gpt-oss:20b` is the
@@ -1077,9 +1077,9 @@ circuit not `open`, capability requirements met, and per-phase allow-list permit
 it.
 
 **Local tier, preferred first** ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md),
-amending [ADR-0015](../architecture/decisions/0015-qwenloop-standby.md)'s standby rule). `gptossloop`,
-`qwenloop` and `claudeloop-local` are local, zero-dollar engines, each behind its
-`[features]` key or `VIBEY_FEATURE_*` switch: all three are off unless switched on, and `gptossloop` is the failover target
+amending [ADR-0015](../architecture/decisions/0015-qwenloop-standby.md)'s standby rule). `gptossloop` and
+`qwenloop` are local, zero-dollar engines, each behind its
+`[features]` key or `VIBEY_FEATURE_*` switch (`claudeloop-local` is paid-side and declared-only, ADR-0137): both are off unless switched on, and `gptossloop` is the failover target
 ([ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)). When enabled they are
 preferred: `EngineSelector` runs SWRR within the LOCAL tier and a paid engine is
 selected only when no local engine is eligible. In code: each descriptor carries a
@@ -1584,7 +1584,7 @@ earlier claim on this page that it "is not yet a runtime input" is wrong:
    `human_gates`, `publish` and the dispatch keys of `[engines]` into the project's stored
    `config` record, after validating them. Workers read them from there.
 3. **By `vibey doctor` and `vibey loops`,** which read the `[features]` local-engine
-   switches (`gptossloop`, `qwenloop`, `claudeloop_local`); the worker reads the same keys
+   switches (`gptossloop`, `qwenloop`); the worker reads the same keys
    from the project's `config` record.
 
 Parsed and validated, but not read by anything at runtime as of 2026-11-24:

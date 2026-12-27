@@ -66,19 +66,8 @@ def test_environment_switches_every_local_engine_the_same_way(
     config = ConfigLoader.load_config_from_path(config_path)
 
     assert config.features.qwenloop is False
-    assert config.features.claudeloop_local is True
-    assert config.engines.enabled[-1] == "claudeloop-local"
-
-
-def test_a_non_boolean_claudeloop_local_switch_names_itself(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    config_path = tmp_path / "vibey.toml"
-    config_path.write_text('[project]\nname = "from-disk"\n')
-    monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
-    monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "sometimes")
-    with pytest.raises(ValueError, match="VIBEY_FEATURE_CLAUDELOOP_LOCAL must be a boolean"):
-        ConfigLoader.load_config_from_path(config_path)
+    assert config.features.claudeloop_local is False
+    assert "claudeloop-local" not in config.engines.enabled
 
 
 def test_runtime_tables_are_loaded_for_project_creation(tmp_path: Path) -> None:

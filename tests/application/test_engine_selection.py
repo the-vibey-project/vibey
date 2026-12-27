@@ -601,18 +601,19 @@ async def test_a_local_engine_outside_the_pool_is_neither_preflighted_nor_select
     assert narrowed.preflights == 0
 
 
-async def test_verify_rotates_from_one_local_engine_to_the_other() -> None:
-    """Independence holds inside the local tier: qwenloop implemented, so the review
-    goes to claudeloop-local, not back to qwenloop and not out to a paid engine."""
+async def test_verify_of_a_sovereign_engines_work_goes_paid_side_when_it_is_the_only_one() -> None:
+    """claudeloop-local is paid-side (ADR-0137): it ties with claudeloop in the paid tier,
+    and neither shares qwenloop's local tier."""
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
     await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
     health = EngineHealthService(repo)
     claude_local = _LocalAdapter(EngineId.CLAUDELOOP_LOCAL)
+    paid = _Adapter(EngineId.CLAUDELOOP)
     provider = _local_provider(
         health,
         {
-            EngineId.CLAUDELOOP: _Adapter(EngineId.CLAUDELOOP),
+            EngineId.CLAUDELOOP: paid,
             EngineId.QWENLOOP: _LocalAdapter(EngineId.QWENLOOP),
             EngineId.CLAUDELOOP_LOCAL: claude_local,
         },
@@ -625,7 +626,7 @@ async def test_verify_rotates_from_one_local_engine_to_the_other() -> None:
         requirement={"implementer_engine_id": "qwenloop"},
     )
 
-    assert await provider.select_for(job) is claude_local
+    assert await provider.select_for(job) is paid
 
 
 async def test_verify_falls_back_to_paid_when_the_implementer_is_the_only_local_engine() -> None:

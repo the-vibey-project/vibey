@@ -13,6 +13,7 @@ from vibey.application.engine.services.loop_catalog import LoopCatalog
 from vibey.cli.engine.services.interfaces.loops_command_interface import LoopsCommandInterface
 from vibey.cli.engine.services.interfaces.loops_presenter_interface import LoopsPresenterInterface
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -95,13 +96,16 @@ class LoopsCommand(LoopsCommandInterface):
         contexts: list[EngineContext] = []
         for declared in self._descriptors:
             switch = settings.switch_for(declared.engine_id)
-            descriptor = declared if switch is None else settings.descriptor(declared.engine_id)
+            # claudeloop-local has no switch, yet it is profile-built and declared-only
+            # (ADR-0137), so it is resolved here as a switched engine is.
+            optional = switch is not None or declared.engine_id is EngineId.CLAUDELOOP_LOCAL
+            descriptor = settings.descriptor(declared.engine_id) if optional else declared
             contexts.append(
                 EngineContext(
                     descriptor=descriptor,
-                    # An engine with no switch is listed as on: the selector may pick it
+                    # Any other engine is listed as on: the selector may pick it
                     # whenever it is eligible. Listing it does not select it.
-                    enabled=switch is None or settings.enabled(declared.engine_id),
+                    enabled=not optional or settings.enabled(declared.engine_id),
                     run=self._templates.template(descriptor),
                     switch=switch,
                     model=endpoint.model_for(declared.engine_id),

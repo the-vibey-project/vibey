@@ -62,10 +62,11 @@ class Config(ConfigInterface):
 
     DEFAULT_ENGINES = ("claudeloop",)
 
+    # The sovereign engines' [features] switch keys (ADR-0015). claudeloop-local has none: it
+    # is a paidloop adapter, declared in [engines].enabled (ADR-0137, sub-doctrine 8.b).
     LOCAL_ENGINE_FEATURES = {
         "gptossloop": "gptossloop",
         "qwenloop": "qwenloop",
-        "claudeloop-local": "claudeloop_local",
     }
 
     LOCAL_ENGINES_ON_BY_DEFAULT: frozenset[str] = frozenset()
