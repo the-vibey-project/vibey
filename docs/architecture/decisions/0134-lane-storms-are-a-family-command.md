@@ -1,12 +1,12 @@
-# 0134 — Lane storms become a family command that submits every attempt to sovereignloop
+# 0134 — Lane storms become a family command that submits every attempt through a loop's queue
 
 **Status:** proposed, awaiting the operator's merge · **Date:** 2026-12-26 ·
-**Cites:** sub-doctrines 7.c, 8.a, 8.b, 8.c, 8.g, 9.b, 9.c, 10.e, 10.f, 10.h, 12.c, 12.d, 12.j;
+**Cites:** sub-doctrines 7.c, 8.a, 8.b, 8.c, 8.g, 8.j, 9.b, 9.c, 10.e, 10.f, 10.h, 12.c, 12.d, 12.j;
 SD-01 · **Related:** ADR-0002, ADR-0046, ADR-0054, ADR-0057, ADR-0064, ADR-0107, ADR-0115 ·
 **Issue:** [#716](https://github.com/the-vibey-project/vibey/issues/716) · **Evidence:** `develop` at
 `5eff86ef2`, read 2026-12-26. Every `file:line` is at that commit unless it names an open pull request.
 
-**Owes:** the operator's answers under *Questions left to the ratifier*, and the child lanes under
+**Owes:** the operator's answer under *Question left to the ratifier*, and the child lanes under
 *Lanes*. Nothing here is built by this record.
 
 ## Context
@@ -69,8 +69,11 @@ wall clock and the verdict. The loop owns the model, the seat, the run's deadlin
 - The run id is derived from `(storm, slug, attempt)`, so a replayed job re-attaches to its own run
   and never starts a second one.
 - Saturation (exit 75 in PR #2623) defers the job and spends no attempt. Unroutable (69) parks it.
-- A capacity rejection outranks a completion claim. A storm never moves a lane to a paid engine by
-  itself: it runs on `[storm] loop = "sovereign"`, and a paid pin is a declaration.
+- Storms run on the **paid loop** by default (`[storm] loop = "paid"`, engine `claudeloop`), the
+  same default the engine surface has (ADR-0107): the operator's ruling of 2026-12-26. The
+  sovereign loop is a declaration.
+- A capacity rejection outranks a completion claim. When the paid engine cannot carry an attempt,
+  the lane moves only to the declared failover (`[failover] target_engine`); with none, it parks.
 
 ### 4. Declared state
 
@@ -135,9 +138,9 @@ measurement log (PR #2597) keeps the run-level figures. No second metrics store.
 |---|---|
 | `repository` | the clone's declared forge repository |
 | `labels` | `["vibey-storm"]` |
-| `loop` | `"sovereign"` |
-| `engine` | `"gptossloop"` |
-| `model` | unset: the sovereign default (ADR-0099) |
+| `loop` | `"paid"` |
+| `engine` | `"claudeloop"` |
+| `model` | unset: the engine's own default |
 | `attempts` | `3` |
 | `lane_timeout_seconds` | `5400` (today's watchdog, `lane_watchdog.py:66-70`) |
 | `attempt_timeout_seconds` | `2400` |
@@ -181,11 +184,11 @@ merged, means a rejected parent invalidates its stacked children.
 - **Keeping the scripts:** 10.e calls delivery tooling a project ships and does not run untested.
 - **A private integration branch:** a second merge path beside the merge train, with weaker checks.
 
-## Questions left to the ratifier
+## Question left to the ratifier
 
-1. Storms default to the sovereign loop although ADR-0107 makes the paid engine the project default.
-   Is that right for storms?
-2. Should `depends_on_settled` default to `published` (faster) or `merged` (no wasted stacked work)?
+**Open:** should a dependency count as settled when its pull request is **published** (faster; a
+rejected parent invalidates its stacked children) or **merged** (no wasted stacked work)? The draft
+proposes `published` and keeps it a key; the operator has not ruled on it.
 
 ## Verification owed at implementation
 
