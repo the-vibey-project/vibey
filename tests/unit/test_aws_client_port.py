@@ -52,4 +52,4 @@ async def test_inmemory_aws_adapter_contract() -> None:
     assert status.provisioning_state == "Succeeded"
     await adapter.delete_resource(scope, "demo", consent)
     status2 = await adapter.get_resource_status(scope, "demo")
-    assert status2.provisioning_state == "Succeeded"  # remains same, declared only
+    assert status2.provisioning_state == "Succeeded"  # an unknown resource reads as succeeded
