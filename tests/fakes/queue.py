@@ -476,6 +476,7 @@ class FakeJobRepository:
                 job
                 for job in self._jobs.values()
                 if job.state is JobState.LEASED
+                and isinstance(job.phase, Phase)  # a newer vibey's phase is left for it
                 and job.lease_expires_at is not None
                 and job.lease_expires_at < now
             ),
@@ -485,7 +486,7 @@ class FakeJobRepository:
         for job in lapsed:
             now = max(self.store.clock.now(), now + tick)
             if job.attempts >= job.max_attempts:
-                self._write(
+                reaped = self._updated(
                     job,
                     state=JobState.AWAITING_HUMAN,
                     lease_owner=None,
@@ -493,13 +494,19 @@ class FakeJobRepository:
                     attempts=max(job.attempts - 1, 0),
                 )
             else:
-                self._write(
+                reaped = self._updated(
                     job,
                     state=JobState.READY,
                     lease_owner=None,
                     lease_expires_at=None,
                     run_after=max(job.run_after, now),
                 )
+            await self.store.ledger.append(
+                self.store.drafts.lease_expired(
+                    reaped, expired_owner=job.lease_owner, expired_at=job.lease_expires_at
+                )
+            )
+            self._jobs[job.id] = reaped
         return len(lapsed)
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
@@ -662,12 +669,13 @@ class FakeHumanGateRepository:
             answered_by=answered_by,
             answer_request_id=request_id,
         )
+        # The job moves first: a release that cannot be ledgered leaves the gate open.
+        await self._release_job(answered)
         self.accounts[gate_id] = account
         self.store.gates[gate_id] = answered
-        self._release_job(answered)
         return GateAnswerOutcome(record=answered)
 
-    def _release_job(self, gate: HumanGateRecord) -> None:
+    async def _release_job(self, gate: HumanGateRecord) -> None:
         """Answering moves the parked job in the same transaction: cancelled when a defect
         is abandoned, otherwise ready and announced. A job not parked is left as it is."""
         if gate.job_id is None:
@@ -676,12 +684,22 @@ class FakeHumanGateRepository:
         job = self.store.jobs.get(gate.job_id)
         if job is not None and job.state is JobState.AWAITING_HUMAN:
             now = self.store.clock.now()
-            self.store.jobs[job.id] = _with(
+            moved = _with(
                 job,
                 state=JobState.CANCELLED if abandoned else JobState.READY,
                 run_after=job.run_after if abandoned else max(job.run_after, now),
                 updated_at=now,
             )
+            if not abandoned:
+                await self.store.ledger.append(
+                    self.store.drafts.released(
+                        moved,
+                        gate_id=gate.gate_id,
+                        gate_kind=gate.kind,
+                        answered_by=gate.answered_by,
+                    )
+                )
+            self.store.jobs[job.id] = moved
         if not abandoned:
             self.store.announce(gate.project_id)
 

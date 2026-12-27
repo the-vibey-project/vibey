@@ -58,7 +58,7 @@ ORDER BY lease_expires_at, id
 """
 
     _EXPIRED_ONE: Final = """
-SELECT id, project_id, cycle, phase, kind, attempts, max_attempts, lease_expires_at
+SELECT id, project_id, cycle, phase, kind, attempts, max_attempts, lease_expires_at, lease_owner
 FROM job
 WHERE id = $1 AND state = 'leased' AND lease_expires_at < now()
 FOR UPDATE SKIP LOCKED
@@ -68,12 +68,14 @@ FOR UPDATE SKIP LOCKED
 UPDATE job SET state = 'ready', lease_owner = NULL, lease_expires_at = NULL,
                run_after = greatest(run_after, now()), updated_at = now()
 WHERE id = $1
+RETURNING *
 """
 
     _PARK_LEASED: Final = """
 UPDATE job SET state = 'awaiting_human', lease_owner = NULL, lease_expires_at = NULL,
                attempts = greatest(attempts - 1, 0), updated_at = now()
 WHERE id = $1
+RETURNING *
 """
 
     _RAISE_GATE: Final = """
