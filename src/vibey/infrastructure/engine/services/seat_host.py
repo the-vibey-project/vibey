@@ -9,7 +9,11 @@ The model and the environment come only from the loop's configuration, never fro
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
+from datetime import timedelta
+from pathlib import Path
+from typing import ClassVar
 from uuid import UUID
 
 import structlog
@@ -46,12 +50,19 @@ from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface 
     AmqpDeliveryInterface,
 )
 from vibey.infrastructure.engine.models.active_run import ActiveRun
+from vibey.infrastructure.engine.models.fence_decision import FenceDecision
+from vibey.infrastructure.engine.models.fence_holder import FenceHolder
+from vibey.infrastructure.engine.models.fence_outcome import FenceOutcome
 from vibey.infrastructure.engine.repositories.interfaces.loop_measurement_log_interface import (
     LoopMeasurementLogInterface,
 )
 from vibey.infrastructure.engine.repositories.interfaces.run_result_store_interface import (
     RunResultStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.worktree_fence_interface import (
+    WorktreeFenceInterface,
+)
+from vibey.infrastructure.engine.repositories.worktree_fence import WorktreeFence
 from vibey.infrastructure.engine.services.interfaces.local_run_executor_interface import (
     LocalRunExecutorInterface,
 )
@@ -64,6 +75,8 @@ from vibey.infrastructure.engine.services.local_engines import LocalEngines
 
 class SeatHost(SeatHostInterface):
     """Consumes one seat queue exclusively and runs what arrives on it."""
+
+    TERMINAL_META_STATUSES: ClassVar[frozenset[str]] = frozenset({"finished", "failed", "stopped"})
 
     def __init__(
         self,
@@ -82,6 +95,7 @@ class SeatHost(SeatHostInterface):
         instance: str,
         measurements: LoopMeasurementLogInterface,
         prefetch: int,
+        fence: WorktreeFenceInterface | None = None,
         logger: LoggerInterface | None = None,
     ) -> None:
         if loop_id is Loop.SOVEREIGNLOOP and model is None:
@@ -104,6 +118,15 @@ class SeatHost(SeatHostInterface):
         self._prefetch = prefetch
         self._log: LoggerInterface = (
             logger if logger is not None else structlog.get_logger(__name__)
+        )
+        self._fence: WorktreeFenceInterface = (
+            fence
+            if fence is not None
+            else WorktreeFence(
+                stale_after=timedelta(seconds=config.stale_lock_seconds),
+                clock=clock,
+                logger=logger,
+            )
         )
         # Validates the slug: an invalid or reserved seat name fails here, at construction.
         self._queue = names.seat_queue(loop_id, seat)
@@ -184,6 +207,13 @@ class SeatHost(SeatHostInterface):
             await self._dead_letter(delivery, f"not a {self._loop_id.value} run request")
             return
         request = message
+        active = self._active.get(request.run_id)
+        if active is not None:
+            # The broker redelivered a run this host is running (a channel blip). Start
+            # nothing; the running run settles this delivery when it ends.
+            active.delivery = delivery
+            self._log.info("seat_run_rebound", seat=self._seat, run_id=str(request.run_id))
+            return
         # Safety first: the persisted result is read from a path the message chose, so
         # `cwd` is checked against the loop's root before the filesystem is touched.
         reason = self._executor.reason_to_reject(request)
@@ -196,6 +226,14 @@ class SeatHost(SeatHostInterface):
             await delivery.complete()
             self._log.info("seat_result_republished", seat=self._seat, run_id=str(request.run_id))
             return
+        if self._left_non_terminal(request):
+            await self._answer_without_running(
+                delivery,
+                request,
+                RunStatus.ABANDONED,
+                "run directory left non-terminal by a previous service instance",
+            )
+            return
         if self._clock.now() > request.start_by:
             await self._reject(delivery, request, "not started before start_by")
             return
@@ -206,6 +244,10 @@ class SeatHost(SeatHostInterface):
             overlay = self._environment_for(request.engine_id)
         except ConfigError as exc:
             await self._reject(delivery, request, f"loop environment is misconfigured: {exc}")
+            return
+        decision = self._fence.acquire(Path(request.cwd), self._holder(request))
+        if decision.outcome is not FenceOutcome.ACQUIRED:
+            await self._refuse(delivery, request, decision)
             return
         started_at = self._clock.now()
         entry = ActiveRun(request=request, delivery=delivery, started_at=started_at)
@@ -280,6 +322,7 @@ class SeatHost(SeatHostInterface):
             )
         finally:
             self._active.pop(request.run_id, None)
+            self._fence.release(Path(request.cwd), request.run_id)
 
     async def _reject(
         self, delivery: AmqpDeliveryInterface, request: RunRequest, detail: str
@@ -375,3 +418,93 @@ class SeatHost(SeatHostInterface):
             # The seat's model always wins over an inherited runner model variable.
             overlay[variables.model] = self._model
         return overlay
+
+    def _holder(self, request: RunRequest) -> FenceHolder:
+        now = self._clock.now()
+        supersedes = request.supersedes
+        run_dir = None if request.run_dir is None else str(Path(request.cwd) / request.run_dir)
+        return FenceHolder(
+            run_id=request.run_id,
+            key=None if supersedes is None else supersedes.key,
+            attempt=0 if supersedes is None else supersedes.attempt,
+            loop_id=self._loop_id.value,
+            engine_id=request.engine_id,
+            instance=self._instance,
+            run_dir=run_dir,
+            started_at=now,
+            deadline_at=now + timedelta(seconds=request.deadline_seconds),
+        )
+
+    async def _refuse(
+        self, delivery: AmqpDeliveryInterface, request: RunRequest, decision: FenceDecision
+    ) -> None:
+        if decision.outcome is FenceOutcome.SUPERSEDED:
+            # A higher attempt of this job already reached the worktree. Persisted, so a
+            # redelivery of this attempt is answered the same way.
+            attempt = 0 if request.supersedes is None else request.supersedes.attempt
+            await self._answer_without_running(
+                delivery,
+                request,
+                RunStatus.SUPERSEDED,
+                f"superseded: attempt {attempt} is below the worktree's high-water mark",
+            )
+        elif decision.outcome is FenceOutcome.BUSY_SUPERSEDING:
+            # Never persisted: the caller retries the same run id once the holder releases.
+            await self._reject(
+                delivery, request, f"worktree busy: superseding {decision.holder_run_id}"
+            )
+        else:
+            await self._reject(delivery, request, "worktree busy")
+
+    def _left_non_terminal(self, request: RunRequest) -> bool:
+        """A run directory a previous instance started and never finished."""
+        if request.run_dir is None:
+            return False
+        run_dir = Path(request.cwd) / request.run_dir
+        if not run_dir.is_dir():
+            return False
+        try:
+            raw = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = None
+        status = raw.get("status") if isinstance(raw, dict) else None
+        return status not in self.TERMINAL_META_STATUSES
+
+    async def _answer_without_running(
+        self,
+        delivery: AmqpDeliveryInterface,
+        request: RunRequest,
+        status: RunStatus,
+        detail: str,
+    ) -> None:
+        finished_at = self._clock.now()
+        result = RunResult(
+            run_id=request.run_id,
+            status=status,
+            exit_code=None,
+            meta_status=None,
+            started_at=None,
+            finished_at=finished_at,
+            detail=detail,
+            stdout=None,
+            stderr=None,
+            cached_at=None,
+        )
+        await self._finish(delivery, request, result)
+        self._measurements.record(
+            LoopMeasurement(
+                loop_id=self._loop_id,
+                subject=MeasurementSubject.REJECT,
+                at=finished_at,
+                seat=self._seat,
+                engine_id=request.engine_id,
+                model=self._model,
+                outcome=detail,
+            )
+        )
+        self._log.info(
+            "seat_run_answered_without_running",
+            seat=self._seat,
+            run_id=str(request.run_id),
+            status=status.value,
+        )
