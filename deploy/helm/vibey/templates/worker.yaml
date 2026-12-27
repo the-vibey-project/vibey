@@ -144,7 +144,7 @@ spec:
               value: {{ $ollamaURL | quote }}
             - name: VIBEY_OLLAMA_MODEL
               value: {{ .Values.ollama.model | quote }}
-            # gptossloop, the sovereign default engine and on without a switch
+            # gptossloop, the sovereign failover, off until VIBEY_FEATURE_GPTOSSLOOP=1
             # (ADR-0064): its openai-compat backend wants the OpenAI base URL, /v1
             # included; a base URL alone is what makes `auto` select it.
             - name: GPTOSSLOOP_BASE_URL

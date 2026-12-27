@@ -1,1 +1,0 @@
-Clear the one bandit finding that turned the `claudeloop` tool job red on Python 3.12: the empty `ANTHROPIC_AUTH_TOKEN` override that the subscription-first path uses to blank an inherited key was read as a hard-coded password (B105). It is an empty override, not a secret, and the line now says so.

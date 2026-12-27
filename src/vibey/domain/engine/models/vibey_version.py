@@ -7,4 +7,4 @@ from typing import Final
 class VibeyVersion:
     """The released version, read by `vibey --version` and by the packaging."""
 
-    CURRENT: Final = "0.4.0"
+    CURRENT: Final = "1.0.1"

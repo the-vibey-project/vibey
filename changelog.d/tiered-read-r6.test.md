@@ -1,1 +1,0 @@
-A PostgreSQL test reads a ledger from sealed segments plus its raw tail and holds it equal to the untiered ledger, including the no-loss gate's R6 range digest; a lost segment raises an R6 violation (vibey#1518).

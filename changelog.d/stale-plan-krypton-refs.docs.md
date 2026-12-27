@@ -1,1 +1,0 @@
-Remove the last live-looking references to the retired krypton clients and the krypton-app package from the domain model and implementation plan, and the comment that pointed at a deleted openvsx.yml workflow.

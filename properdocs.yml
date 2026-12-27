@@ -66,7 +66,7 @@ nav:
       - Say it in one sentence: guides/say-it-in-one-sentence.md
       - Drive vibey from your editor or chat (ACP and MCP): guides/acp.md
       - Drive a project from anywhere: guides/drive-a-project.md
-      - Let another LLM drive vibey: guides/drive-from-an-llm.md
+      - Use vibey from another tool: guides/drive-from-an-llm.md
       - Kubernetes: guides/kubernetes.md
       - Greeter live demo: guides/greeter-live-demo.md
       - Local models on Ollama: guides/local-models-ollama.md
