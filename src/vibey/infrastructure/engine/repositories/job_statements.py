@@ -200,8 +200,12 @@ class JobStatements(JobStatementsInterface):
         )
         return select(best.c["project_id"]).order_by(*self._claim_order(best))
 
-    def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> Update:
-        return self._leased_by(job_id, owner).values(lease_expires_at=self._from_now(lease))
+    def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> ReturningUpdate[Any]:
+        return (
+            self._leased_by(job_id, owner)
+            .values(lease_expires_at=self._from_now(lease))
+            .returning(*self._jobs.c)
+        )
 
     def ack(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
         return (
@@ -242,7 +246,7 @@ class JobStatements(JobStatementsInterface):
                 last_error=dict(error),
                 updated_at=func.now(),
             )
-            .returning(jobs.c["project_id"])
+            .returning(*jobs.c)
         )
 
     def park(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
@@ -255,14 +259,17 @@ class JobStatements(JobStatementsInterface):
                 attempts=self._attempt_refunded(),
                 updated_at=func.now(),
             )
-            .returning(self._jobs.c["project_id"])
+            .returning(*self._jobs.c)
         )
 
-    def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> Update:
+    def grant_attempts(
+        self, job_id: UUID, *, owner: str, max_attempts: int
+    ) -> ReturningUpdate[Any]:
         return (
             self._owned_by(job_id, owner)
             .where(self._jobs.c["max_attempts"] < max_attempts)
             .values(max_attempts=max_attempts, updated_at=func.now())
+            .returning(*self._jobs.c)
         )
 
     def defer(
@@ -284,7 +291,7 @@ class JobStatements(JobStatementsInterface):
                 last_error=dict(error),
                 updated_at=func.now(),
             )
-            .returning(self._jobs.c["project_id"])
+            .returning(*self._jobs.c)
         )
 
     def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> Update:
