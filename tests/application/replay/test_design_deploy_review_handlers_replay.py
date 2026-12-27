@@ -10,12 +10,9 @@ What is compared, per case: the job rows (fan-out), the ledger entries, the gate
 handler that parks must not raise a second gate on its redelivery), and whatever the
 handler persists (specs, consents, inventories, review artifacts, the project's phase).
 
-Two known allowances, both stated where they are made:
+The ledger is append-only and records a job's claim once (#1887, #2712), so a redelivery adds
+no entry at all (``EntryBatches``). One known allowance, stated where it is made:
 
-- The ledger is append-only and does not dedupe on identity (#1887), so a redelivery may
-  restate an entry the first delivery wrote (``EntryBatches``; remove the allowance when the
-  ledger dedupes on identity); anything new or different
-  still fails.
 - A stored value is overwritten by a redelivery (a spec file, a consent file), so the fakes
   keep the last write, exactly as the real stores do.
 
@@ -146,8 +143,7 @@ class PhaseEntries(EntryBatches):
                 "job_id": job_id,
                 "kind": kind,
                 "payload": dict(payload),
-            },
-            identified=self.restatements.identified(kind, payload),
+            }
         )
         self._events.append(
             self.event(self._phase, kind, payload, project_id, cycle, seq=len(self._events) + 1)
@@ -209,8 +205,7 @@ class DesignEntries(EntryBatches):
                 "job_id": job_id,
                 "engine_id": engine_id,
                 "event": dataclasses.asdict(event),
-            },
-            identified=self.restatements.identified(event.kind, event.payload),
+            }
         )
         self._events.append(event)
 

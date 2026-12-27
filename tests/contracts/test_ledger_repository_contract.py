@@ -568,3 +568,26 @@ async def test_only_an_unchanged_claim_by_the_same_job_is_left_out(ledger: Ledge
         await ledger.repo.append(one)
 
     assert await ledger.repo.latest_seq(project_id) == len(drafts)
+
+
+async def test_a_claim_without_an_id_is_recorded_once_per_job(ledger: Ledger) -> None:
+    # vibey#2712: named by its subject field, or by its kind alone. A changed word on the
+    # same subject is appended, and so is going back to what was said before it.
+    project_id = await ledger.new_project()
+    job = UUID(int=1)
+
+    def decision(payload: dict[str, object], kind: EventKind) -> LedgerEventDraft:
+        return draft(project_id, payload, kind=kind, job_id=job)
+
+    declined = decision({"choice": "local_only"}, EventKind.DEPLOYMENT_DECLINED)
+    opted = decision({"choice": "deploy"}, EventKind.DEPLOYMENT_OPTED_IN)
+    approve = decision({"decision": "approve"}, EventKind.DECISION_RECORDED)
+    abort = decision({"decision": "abort"}, EventKind.DECISION_RECORDED)
+
+    for one in (declined, approve, abort, declined, approve, abort):
+        await ledger.repo.append(one)
+    assert await ledger.repo.latest_seq(project_id) == 3
+
+    for one in (opted, declined):
+        await ledger.repo.append(one)
+    assert await ledger.repo.latest_seq(project_id) == 5
