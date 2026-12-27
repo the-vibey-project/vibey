@@ -97,7 +97,7 @@ under *Start here*).
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
 - **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
-- **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
+- **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `eternity`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
 
 Bare `vibey`, and each bare command group, prints help, with two exceptions:

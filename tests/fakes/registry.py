@@ -1471,6 +1471,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.EngineFailoverServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.EngineHealthServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.EngineSelectionInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.EternityGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.EngineSelectorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.FailoverHandoffGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.GateAnswerServiceInterface": ExemptReason.CLASS_CONTRACT,
