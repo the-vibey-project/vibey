@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `eternity`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -2206,6 +2206,56 @@ worktree the run edits (default: the current directory) and `--model` pins a mod
 | `2` | unknown engine, or no AMQP URL |
 | `1` | any other ending, or the bus failed |
 
+## `vibey loop ask`
+
+```bash
+vibey loop ask --model NAME --system-file F --user-file F --schema-file F --num-ctx N \
+    [--num-predict N] [--think low|medium|high] [--timeout 600]
+vibey loop ask --model NAME --check
+```
+
+Asks sovereignloop one schema-constrained question: a seat carrying `NAME` runs
+`gptossloop ask` against its model server, refusing to truncate the prompt, and the server's
+reply is printed as one JSON object (`response`, `loop_id`, `engine_id`, `seat`, `model`,
+`run_id`). It needs `VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no database, and shares a
+filesystem with the loop service: the question is held in a temporary folder under
+`[loop_services] root` while it is asked. `--check` sends nothing: it exits `0` when `NAME`
+is a declared seat and a router and a seat are consuming.
+
+| Exit | Meaning |
+|---|---|
+| `0` | answered, or with `--check`: it would be |
+| `65` | the model server refused the request |
+| `69` | nothing on the loop can answer |
+| `75` | saturated: no seat accepted the run in time, so try again |
+| `2` | bad usage, a missing file, or no AMQP URL |
+| `1` | the model server gave no answer, or the bus failed |
+
+## `vibey loop-service`
+
+```bash
+vibey loop-service --loop sovereignloop|paidloop [--role all|router|seat] [--seat NAME] [--capacity N]
+```
+
+Serves one loop over the message bus until SIGTERM or SIGINT, then drains it: the consumers
+stop, and a running session gets `supersede_grace_seconds` before it is superseded. It needs
+`VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no database, and reads `vibey.toml` from the
+current directory when there is one (`[loop_services]`).
+
+| Option | What it does |
+|---|---|
+| `--loop` | The loop to serve. Required. |
+| `--role` | `all` (default): the router, every declared seat and the resident-seat scheduler. `router`: the router and its control, dead-letter and probe consumers. `seat`: one seat host only. |
+| `--seat` | The one declared seat to host, with `--role seat`. |
+| `--capacity` | Runs a hosted seat takes at once (default: the seat's `prefetch`). |
+
+| Exit | Meaning |
+|---|---|
+| `0` | drained cleanly |
+| `2` | an unknown loop or role, a wrong `--seat`, or no AMQP URL |
+| `78` | another instance already consumes the queue (sub-doctrine 8.c: a single instance per model) |
+| `1` | the bus failed |
+
 ## `vibey models`
 
 List the local model families vibey knows by name -- Qwen Coder, DeepSeek Coder, Codestral,
@@ -2837,6 +2887,16 @@ engine's allow-listed environment, never doctor's own: the defaults, or with
 `--record` the target project's `engine_environment`, so a credential that project
 declares reaches the auth check and the conformance run as it reaches a session. A
 forbidden declaration in that project exits 2.
+
+When the job queue is `rabbitmq` or engines are invoked as a `service`, doctor also
+prints `loop-bus` lines: the broker, each loop's router (asked for its version on the
+probe queue) and each model's seat, with what is waiting and how many consume it. A
+broker that is down, a silent router, a seat with two consumers, a paid seat with no
+host or a sovereignloop with no consuming seat is a `FAIL`; so is a bus in use with no
+`VIBEY_BUS_AMQP_URL`. It only reads: no run is submitted and no seat queue is declared.
+paidloop is checked when a paid engine is in `[engines] enabled`; sovereignloop when a
+local engine is switched on, or when no paid engine is enabled. With the defaults
+(`postgres`, `subprocess`) nothing is printed and nothing connects.
 
 On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of the
 local stack, one `stack:<name>` line per default dependency the catalogue has a

@@ -79,6 +79,9 @@ class QwenloopCompositionInterface(Protocol):
     @property
     def clock(self) -> Callable[[], Any]: ...
 
+    @property
+    def schema_chat(self) -> Callable[[], Any]: ...
+
     @classmethod
     def bind(cls, ctx: Any) -> None:
         """Make the composition on `ctx.obj`, if any, the current one until the command ends."""

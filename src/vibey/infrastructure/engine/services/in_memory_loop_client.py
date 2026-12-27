@@ -34,11 +34,14 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
         routes: Mapping[Loop, RunRouted | None] | None = None,
         results: Mapping[UUID, RunResult] | None = None,
         accepted: Mapping[UUID, RunAccepted] | None = None,
+        probe_answers: Mapping[Loop, RunResult | BaseException] | None = None,
     ) -> None:
         self._clock = clock
         self._routes = dict(routes or {})
         self._results = dict(results or {})
         self._accepted = dict(accepted or {})
+        self._probe_answers = dict(probe_answers or {})
+        self.probes: list[tuple[Loop, tuple[str, ...], str, timedelta, str | None]] = []
         self.started = False
         self.requests: list[RouteRequest] = []
         self.submitted: list[RunRequest] = []
@@ -74,6 +77,23 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
                 self._clock.now() + accept_wait, f"no scripted result for run {request.run_id}"
             )
         return result
+
+    async def probe(
+        self,
+        loop_id: Loop,
+        args: tuple[str, ...],
+        *,
+        cwd: str,
+        timeout: timedelta,
+        engine_id: str | None = None,
+    ) -> RunResult | None:
+        """The scripted answer for the loop, raised when it is an exception; no script is a
+        silent router."""
+        self.probes.append((loop_id, args, cwd, timeout, engine_id))
+        answer = self._probe_answers.get(loop_id)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
 
     async def submit(self, request: RunRequest) -> str:
         self.submitted.append(request)

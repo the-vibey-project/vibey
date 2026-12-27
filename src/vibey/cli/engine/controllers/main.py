@@ -103,6 +103,7 @@ from vibey.cli.engine.services.llm import Llm
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
 from vibey.cli.engine.services.local_install_command import LocalInstallCommand
 from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
+from vibey.cli.engine.services.loop_bus_doctor import LoopBusDoctor
 from vibey.cli.engine.services.loop_support import LoopSupport
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
@@ -290,6 +291,8 @@ class Main(MainInterface):
     app.add_typer(SurfaceSupport.surface_app, name="surface")
 
     app.add_typer(LoopSupport.loop_app, name="loop")
+
+    app.command("loop-service")(LoopSupport.loop_service)
 
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
@@ -2625,6 +2628,8 @@ kept under this name for the same reason as `_database_security_section`."""
             #   named by variable, never shown). A worker whose store resolves elsewhere (N7) shows.
             # - web search, before LLM tooling: whether the local SearXNG answers (a WARN when it
             #   does not) and whether a Brave backup is configured, by variable, never the key.
+            # - the loop bus (#892), first: only when the queue or the engines use it, the
+            #   broker, each loop's router and each model's seat; a fault there fails doctor.
             # Each is built from the name it stands under here when doctor runs.
             composed = CliComposition.current()
             database = composed.database_doctor
@@ -2653,6 +2658,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     ).doctor_lines,
                     isolation=IsolationDoctor.isolation_doctor().doctor_lines,
                     run_inputs=RunInputsDoctor.run_inputs_doctor().doctor_lines,
+                    loop_bus=(composed.loop_bus or LoopBusDoctor.loop_bus_doctor()).doctor_lines,
                     eternity=EternityCommand().doctor_section(),
                 )
             )
