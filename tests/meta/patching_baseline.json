@@ -329,11 +329,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/db/test_build_ledger.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 2
-  },
   "tests/infrastructure/db/test_reachability.py": {
     "setattr": 5,
     "patch": 0,
