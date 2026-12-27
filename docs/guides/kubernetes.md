@@ -531,6 +531,18 @@ CI's `chart` job lints and renders the chart under each profile in
 `existing-secret`. `cluster-smoke` installs only the defaults (plus `keda.enabled` for the
 autoscaling contracts). Anything else is untested.
 
+### Surface lanes
+
+`surfaceLanes.transport` is `direct` by default: the worker reaches each surface itself. Set it
+to `queue` and the chart renders one lane per enabled surface under `surfaceLanes.lanes`, each
+a one-replica Deployment named `<release>-surface-<name>` running `vibey surface serve <name>`.
+A lane listens on no port, so it has no Service. It waits for PostgreSQL and RabbitMQ before it
+starts. `surfaceLanes.resources` sets each lane pod's requests and limits.
+
+```bash
+helm upgrade vibey deploy/helm/vibey -n vibey --reuse-values --set surfaceLanes.transport=queue
+```
+
 ### Values worth knowing
 
 | Value | Default | Why |

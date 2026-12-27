@@ -30,6 +30,10 @@ class PostgresLocalService(PostgresLocalServiceInterface):
 
     ARCH_POSTGRES_DATA: Final = "/var/lib/postgres/data"
 
+    #: Accounts `_create_login_role` leaves alone. The server owns `postgres`, and `vibey` and
+    #: `vibey_app` are the roles `vibey install --database` makes and keeps the passwords of.
+    NO_LOGIN_ROLE_FOR: Final = ("root", "postgres", "vibey", "vibey_app")
+
     def __init__(
         self,
         *,
@@ -253,20 +257,21 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         return self._create_login_role(commands)
 
     def _create_login_role(self, commands: list[tuple[str, ...]]) -> tuple[bool, str]:
-        """A fresh Arch cluster has only the `postgres` role; give the person one and a database."""
+        """A fresh Arch cluster has only the `postgres` role; give the person one of their own.
+
+        No database is made: `vibey install --database` makes it, and refuses one it did not.
+        """
         user = self._login_user()
         installed = "pacman installed/started PostgreSQL"
-        if user in ("root", "postgres"):
+        if user in self.NO_LOGIN_ROLE_FOR:
             return True, f"{installed}; no login role was created for {user}"
-        failed = f"PostgreSQL is running but the role or database for {user} could not be created"
-        for argv in (
-            ("createuser", "--createdb", user),
-            ("createdb", "--owner", user, "vibey"),
-        ):
-            result = self._run_step_result(self._as_postgres(argv), commands)
-            if result.returncode != 0 and "already exists" not in result.stderr:
-                return False, f"{failed}: {result.stderr.strip()}"
-        return True, f"{installed}; role {user} and database vibey are ready"
+        result = self._run_step_result(
+            self._as_postgres(("createuser", "--createdb", user)), commands
+        )
+        if result.returncode != 0 and "already exists" not in result.stderr:
+            failed = f"PostgreSQL is running but the role for {user} could not be created"
+            return False, f"{failed}: {result.stderr.strip()}"
+        return True, f"{installed}; role {user} is ready"
 
     def _as_postgres(self, argv: tuple[str, ...]) -> tuple[str, ...]:
         """`argv` run as the `postgres` account. Only reached after a privileged install

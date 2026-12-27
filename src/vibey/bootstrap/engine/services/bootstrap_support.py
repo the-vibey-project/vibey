@@ -50,6 +50,9 @@ from vibey.application.engine.services.deploy_review_routing_handler import (
 )
 from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.deployment_plan_evaluator import (
+    DeploymentPlanEvaluator,
+)
 from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
 from vibey.application.engine.services.design_research_handler import DesignResearchHandler
 from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
@@ -58,6 +61,7 @@ from vibey.application.engine.services.doctor_checks import DoctorChecks
 from vibey.application.engine.services.engine_dispatch_service import EngineDispatchService
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.evidence_weights_deriver import EvidenceWeightsDeriver
 from vibey.application.engine.services.gate_answer_service import GateAnswerService
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
@@ -100,6 +104,9 @@ from vibey.application.engine.services.interfaces.doctor_probe_interface import 
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
+)
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.host_connector_interface import (
@@ -220,6 +227,7 @@ from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.otlp_config import OtlpConfig
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.queue_defect_config import (
@@ -301,6 +309,9 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
+    EternityLedgerRecorder,
+)
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
 )
@@ -330,6 +341,9 @@ from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface imp
 )
 from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
     SpanFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.startup_config_resolver_interface import (
+    StartupConfigResolverInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
@@ -847,6 +861,7 @@ limit, not a policy limit -- about 1.4 million years."""
         azure_client: CloudClientPortInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
         deploy: DeployConfig | None = None,
+        eternity: EternityGateInterface | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.
 
@@ -1213,6 +1228,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=clock,
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
+                evaluator=DeploymentPlanEvaluator(),
             ),
             "deploy.plan": DeployPlanHandler(
                 # A plan may run in any deployment phase, so it records in the job's own.
@@ -1276,6 +1292,13 @@ limit, not a policy limit -- about 1.4 million years."""
             metrics=metrics,
             telemetry_enabled=telemetry_enabled,
             sabbath=sabbath,
+            eternity=eternity,
+            eternity_recorder=EternityLedgerRecorder(
+                ledger=resources.ledger,
+                projects=resources.projects,
+                clock=resources.clock,
+                logger=StructlogAppLogger(owner=owner),
+            ),
             gate_notices=gate_notices,
             defects=defects,
         )
@@ -1322,6 +1345,7 @@ limit, not a policy limit -- about 1.4 million years."""
         url: str | None = None,
         config: VibeyConfig | None = None,
         resources_factory: ResourcesFactoryInterface | None = None,
+        config_resolver: StartupConfigResolverInterface | None = None,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
             database_url=BootstrapSupport.database_url
@@ -1343,7 +1367,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 # file). A file that cannot be used is logged by the resolver; its [queue] table is
                 # still read on its own below, so a skipped file cannot start the reaper on defaults
                 # (#1108 review).
-                resolver = StartupConfigResolver()
+                resolver = config_resolver or StartupConfigResolver()
                 resolved_config = resolver.resolve(Path.cwd())
                 skipped_toml = resolver.skipped_file
 
@@ -1510,6 +1534,17 @@ limit, not a policy limit -- about 1.4 million years."""
                     health_service=engine_health_service,
                     cursor_repository=rotation_cursors,
                     descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
+                    evidence=EvidenceWeightsDeriver(
+                        ledger=store.ledger,
+                        recorder=store.build_ledger,
+                        config=(
+                            resolved_config.engines.evidence
+                            if resolved_config
+                            else EvidenceConfig()
+                        ),
+                        clock=SystemClock(),
+                        logger=StructlogAppLogger(owner="evidence-weights"),
+                    ),
                 )
                 rotation_handoff = RotationHandoffService(engine_selector)
 

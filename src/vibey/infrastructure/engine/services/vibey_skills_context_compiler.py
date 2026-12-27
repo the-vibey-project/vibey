@@ -23,9 +23,15 @@ from typing import Any
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.contained_command_executor import (
+    ContainedCommandExecutor,
+)
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
 from vibey.infrastructure.engine.services.interfaces.child_environment_interface import (
     ChildEnvironmentInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
+    CommandExecutorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.vibey_skills_context_compiler_interface import (
     VibeySkillsContextCompilerInterface,
@@ -54,6 +60,7 @@ class VibeySkillsContextCompiler(VibeySkillsContextCompilerInterface):
         timeout_seconds: float = 120.0,
         kill_grace_seconds: float = ProcessReaper.DEFAULT_KILL_GRACE_SECONDS,
         environment: ChildEnvironmentInterface | None = None,
+        executor: CommandExecutorInterface | None = None,
     ) -> None:
         if mode not in VibeySkillsContextCompiler._MODES - {"off"}:
             raise ValueError("skills context mode must be 'shadow' or 'inject'")
@@ -75,17 +82,24 @@ class VibeySkillsContextCompiler(VibeySkillsContextCompilerInterface):
         self._command = tuple(
             command or (sys.executable, "-I", "-m", "vibey.cli.skills.services.cli_support")
         )
+        if not self._command or any(not part for part in self._command):
+            raise ValueError("skills context command must not be empty")
         self._environment = (
             ChildEnvironment(ChildEnvironment.system_environment())
             if environment is None
             else environment
         )
-        if not self._command or any(not part for part in self._command):
-            raise ValueError("skills context command must not be empty")
-        self._timeout_seconds = timeout_seconds
         # Raises ValueError for a grace that is not a positive, finite number.
         self._reaper = ProcessReaper(
             grace_seconds=kill_grace_seconds, event="skills_context_process_not_reaped"
+        )
+        # The default contains the CLI (#283), from a directory vibey controls (the index's
+        # parent); `environment`, the timeout and the grace configure it, and only it.
+        self._executor = executor or ContainedCommandExecutor(
+            workdir=index_path.parent,
+            environment=self._environment,
+            timeout_seconds=timeout_seconds,
+            reaper=self._reaper,
         )
         self._index_lock = asyncio.Lock()
 
@@ -116,19 +130,21 @@ class VibeySkillsContextCompiler(VibeySkillsContextCompilerInterface):
                 + "\n",
             )
             await self._ensure_index()
-            returncode, _stdout, stderr = await self._run(
-                *self._command,
-                "packet",
-                "--request",
-                str(request_path),
-                "--index",
-                str(self._index_path),
-                "--budget",
-                str(self._budget),
-                "--output",
-                str(packet_path),
-                "--manifest",
-                str(manifest_path),
+            packet = await self._executor.execute(
+                (
+                    *self._command,
+                    "packet",
+                    "--request",
+                    str(request_path),
+                    "--index",
+                    str(self._index_path),
+                    "--budget",
+                    str(self._budget),
+                    "--output",
+                    str(packet_path),
+                    "--manifest",
+                    str(manifest_path),
+                )
             )
             manifest = VibeySkillsContextCompiler._load_json_object(files.read_text(manifest_path))
             status = str(manifest.get("status", "error"))
@@ -137,10 +153,10 @@ class VibeySkillsContextCompiler(VibeySkillsContextCompilerInterface):
                 mode=self._mode,
                 status=status,
                 manifest=manifest,
-                returncode=returncode,
-                detail=stderr,
+                returncode=packet.returncode,
+                detail=packet.stderr,
             )
-            if returncode not in {0, 2}:
+            if packet.returncode not in {0, 2}:
                 return SkillsContextResult(self._mode, "error", "", provenance)
             return SkillsContextResult(self._mode, status, markdown, provenance)
         except (TimeoutError, OSError, ValueError) as exc:
@@ -161,50 +177,17 @@ class VibeySkillsContextCompiler(VibeySkillsContextCompilerInterface):
             manifest = self._index_path / "manifest.json"
             database = self._index_path / "index.sqlite3"
             if manifest.is_file() and database.is_file():
-                returncode, _stdout, _stderr = await self._run(
-                    *self._command,
-                    "index",
-                    "inspect",
-                    str(self._index_path),
-                    "--json",
+                inspected = await self._executor.execute(
+                    (*self._command, "index", "inspect", str(self._index_path), "--json")
                 )
-                if returncode == 0:
+                if inspected.returncode == 0:
                     return
-            returncode, _stdout, stderr = await self._run(
-                *self._command, "index", "build", "--output", str(self._index_path)
+            built = await self._executor.execute(
+                (*self._command, "index", "build", "--output", str(self._index_path))
             )
-            if returncode != 0:
-                raise OSError(
-                    f"vibey-skills index build failed: {VibeySkillsContextCompiler._bounded(stderr)}"
-                )
-
-    async def _run(self, *argv: str) -> tuple[int, str, str]:
-        # The CLI leads a process group of its own, so the kill below reaches anything
-        # it started. The reap is bounded too. Killing the CLI alone and then waiting
-        # with no bound meant waiting as long as any descendant held the pipes (#283).
-        # A directory vibey controls, never the worker's working directory.
-        workdir = self._index_path.parent
-        workdir.mkdir(parents=True, exist_ok=True)
-        process = await asyncio.create_subprocess_exec(
-            *argv,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=workdir,
-            env=self._environment.build(),
-            start_new_session=True,
-        )
-        try:
-            stdout, stderr = await asyncio.wait_for(
-                process.communicate(), timeout=self._timeout_seconds
-            )
-        except BaseException:
-            await self._reaper.kill_and_reap(process)
-            raise
-        return (
-            process.returncode or 0,
-            stdout.decode(errors="replace"),
-            stderr.decode(errors="replace"),
-        )
+            if built.returncode != 0:
+                detail = VibeySkillsContextCompiler._bounded(built.stderr)
+                raise OSError(f"vibey-skills index build failed: {detail}")
 
     @staticmethod
     def compiler_from_config(

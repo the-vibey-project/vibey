@@ -4,7 +4,6 @@ reason and the resume time and exits 75 -- paused, not failed."""
 
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock
 
 import pytest
 import typer
@@ -117,9 +116,11 @@ def test_the_flag_is_a_choice_for_one_command_and_never_sticks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(Sabbath.sabbath(), "_factory", lambda: _Gate(REST))
-    monkeypatch.setattr(
-        "vibey.cli.engine.controllers.main.Main._work_once", AsyncMock(return_value=False)
-    )
+
+    async def idle(*_: object, **__: object) -> bool:
+        return False
+
+    monkeypatch.setattr("vibey.cli.engine.controllers.main.Main._work_once", idle)
     argv = ["work", "00000000-0000-0000-0000-000000000001"]
     assert CliRunner().invoke(Main.app, argv).exit_code == 75
     ignored = CliRunner().invoke(Main.app, [*argv, "--ignore-sabbath"])

@@ -19,7 +19,12 @@ from vibey.domain.engine.services.paid_defaults import PaidDefaults
             "paidloop's default model, through claudeloop",
         ),
         (PaidSurface.IDE, "VS Code", "vscode-paid", "the default IDE for paid loops"),
-        (PaidSurface.CLOUD, "AWS", "aws", "the default paid cloud"),
+        (
+            PaidSurface.CLOUD,
+            "Azure",
+            "azure",
+            "the default paid cloud until the AWS adapter exists",
+        ),
         (PaidSurface.FORGE, "GitHub", "github", "the default paid forge"),
     ],
 )
@@ -37,7 +42,7 @@ def test_the_four_paid_defaults_are_8b_s(
 
 def test_an_unnamed_paid_declaration_resolves_to_the_fixed_default() -> None:
     assert PaidDefaults.PAID_DECLARATION == "paid"
-    assert PaidDefaults.paid_defaults().resolve(PaidSurface.CLOUD, "paid") == "aws"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.CLOUD, "paid") == "azure"
     assert PaidDefaults.paid_defaults().resolve(PaidSurface.FORGE, "paid") == "github"
     assert PaidDefaults.paid_defaults().resolve(PaidSurface.ENGINE, "paid") == "claudeloop"
     assert PaidDefaults.paid_defaults().resolve(PaidSurface.IDE, "paid") == "vscode-paid"
@@ -55,7 +60,8 @@ def test_the_sovereign_defaults_pass_through_untouched() -> None:
 
 def test_explain_names_the_declaration_and_the_rule() -> None:
     assert PaidDefaults.paid_defaults().default_for(PaidSurface.CLOUD).explain("paid") == (
-        "aws (declared 'paid': AWS is the default paid cloud, sub-doctrine 8.b)"
+        "azure (declared 'paid': Azure is the default paid cloud until the AWS adapter exists, "
+        "sub-doctrine 8.b)"
     )
 
 
@@ -74,7 +80,7 @@ def test_a_catalogue_must_name_every_surface_once() -> None:
 def test_the_declaration_word_is_configurable() -> None:
     catalogue = PaidDefaults(declaration="declared-paid")
     assert catalogue.declaration == "declared-paid"
-    assert catalogue.resolve(PaidSurface.CLOUD, "declared-paid") == "aws"
+    assert catalogue.resolve(PaidSurface.CLOUD, "declared-paid") == "azure"
     assert catalogue.is_declaration("paid") is False
     assert PaidDefaults.paid_defaults().is_declaration("paid") is True
 

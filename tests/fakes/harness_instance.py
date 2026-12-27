@@ -25,6 +25,7 @@ class ScriptedHarnessInstance:
         self._backend = backend
         self._block_until_abandoned = block_until_abandoned
         self._abandon = asyncio.Event()
+        self._release = asyncio.Event()
         self.handled: list[tuple[TestRunRequest, int]] = []
         self.abandoned = 0
         self.started = asyncio.Event()
@@ -37,7 +38,10 @@ class ScriptedHarnessInstance:
             failure, self.fail_next = self.fail_next, None
             raise failure
         if self._block_until_abandoned:
-            await self._abandon.wait()
+            waits = [asyncio.create_task(e.wait()) for e in (self._abandon, self._release)]
+            await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+            for task in waits:
+                task.cancel()
         if self._abandon.is_set():
             self._abandon.clear()
             return dataclasses.replace(
@@ -49,6 +53,11 @@ class ScriptedHarnessInstance:
         if self._results:
             return dataclasses.replace(self._results.pop(0), request_id=request.request_id)
         return self._passed(request)
+
+    def release(self) -> None:
+        """Let a blocked run finish with its ordinary answer."""
+        self._block_until_abandoned = False
+        self._release.set()
 
     async def abandon_current(self) -> None:
         self.abandoned += 1

@@ -261,7 +261,6 @@ def test_a_secret_in_secret_key_env_never_reaches_any_output(
     """Review B2, across every surface that reads [inputs]: doctor, `vibey inputs`, and the
     worker's composition. A 40-character secret appears in no line, error or log record."""
     import logging
-    from unittest.mock import Mock
 
     from typer.testing import CliRunner
 
@@ -288,7 +287,7 @@ def test_a_secret_in_secret_key_env_never_reaches_any_output(
             project_config=lambda: tmp_path / "none" / "vibey.toml",
         )
         mp = pytest.MonkeyPatch()
-        mp.setattr(InputsCommands, "inputs", Mock(return_value=commands))
+        mp.setattr(InputsCommands, "inputs", lambda *_, **__: commands)
         mp.setattr(BootstrapSupport, "acp_user_config", lambda: config)
         try:
             runner = CliRunner()

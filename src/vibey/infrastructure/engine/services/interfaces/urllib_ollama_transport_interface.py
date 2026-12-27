@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
-    OllamaTransportInterface,
+from vibey.infrastructure.engine.services.interfaces.ollama_json_transport_interface import (
+    OllamaJsonTransportInterface,
 )
 
 
 @runtime_checkable
-class UrllibOllamaTransportInterface(OllamaTransportInterface, Protocol):
+class UrllibOllamaTransportInterface(OllamaJsonTransportInterface, Protocol):
     """The stdlib HTTP transport used by the local chat client."""

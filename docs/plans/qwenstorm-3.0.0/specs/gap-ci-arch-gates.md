@@ -1,6 +1,13 @@
 ## Title
 ci: the seven-gate sweep runs on Arch Linux on every change
 
+**Decided 2026-12-26 (operator, in chat).** The sweep may have a PostgreSQL (a service
+container), in place of the "no service" rule below. The suite now runs in shards and `gates`
+only combines coverage, so "copied byte for byte from `gates`" reads: `tests-arch` runs the suite
+in the shards `tests` uses, and `gates-arch` runs every `Gate` step of `lint` and `gates` with the
+same `run` text, held by the meta-test. See ADR-0130's amendment of the same date. The text below
+is the plan as first written.
+
 ## Why
 Sub-doctrine 8.h (`docs/governance/doctrines.md:326-333`) makes Arch Linux the default
 sovereign operating system: "every feature works on Arch Linux … every change is proven on
