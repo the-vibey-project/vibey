@@ -6,7 +6,7 @@ The behaviour they share with PostgreSQL is held by `tests/contracts/`.
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -20,6 +20,7 @@ from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
@@ -439,3 +440,56 @@ async def test_reap_leaves_a_job_in_an_unknown_phase_for_a_newer_worker() -> Non
 
     assert await jobs.get(job.id) == job
     assert _of(q, EventKind.JOB_LEASE_EXPIRED) == []
+
+
+async def _parked_gate(q: _Queue) -> tuple[JobRecord, UUID]:
+    job = await _leased(q)
+    assert await q.jobs.park(job.id, owner="w1")
+    gate = await q.gates.raise_gate(q.project, job.id, _ask("approval"))
+    return job, gate.gate_id
+
+
+async def test_answering_a_parked_jobs_gate_ledgers_job_released() -> None:
+    q = _Queue()
+    job, gate_id = await _parked_gate(q)
+
+    await q.gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    (event,) = _of(q, EventKind.JOB_RELEASED)
+    assert event.job_id == job.id
+    assert event.payload["gate_id"] == str(gate_id)
+    assert (event.payload["gate_kind"], event.payload["answered_by"]) == ("approval", "op")
+
+
+async def test_a_second_answer_ledgers_nothing_more() -> None:
+    q = _Queue()
+    _, gate_id = await _parked_gate(q)
+    await q.gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    with pytest.raises(GateAlreadyAnswered):
+        await q.gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    assert len(_of(q, EventKind.JOB_RELEASED)) == 1
+
+
+async def test_a_gate_without_a_parked_job_ledgers_nothing() -> None:
+    q = _Queue()
+    gate = await q.gates.raise_gate(q.project, None, _ask("approval"))
+
+    await q.gates.answer(gate.gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    assert _of(q, EventKind.JOB_RELEASED) == []
+
+
+async def test_a_failed_append_leaves_the_gate_unanswered_and_the_job_parked() -> None:
+    q = _Queue()
+    job, gate_id = await _parked_gate(q)
+    q.store.ledger.fail_next_append(RuntimeError("ledger down"))
+
+    with pytest.raises(RuntimeError):
+        await q.gates.answer(gate_id, answer={"choice": "accept"}, answered_by="op")
+
+    gate = await q.gates.get(gate_id)
+    parked = await q.jobs.get(job.id)
+    assert gate is not None and gate.answered_at is None
+    assert parked is not None and parked.state is JobState.AWAITING_HUMAN
