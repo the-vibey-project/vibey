@@ -78,6 +78,8 @@ from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
+    FakeControlConsumer,
+    FakeDeadLetterReplier,
     FakeLocalRun,
     FakeLocalRunExecutor,
     FakeLoopRouter,
@@ -529,6 +531,9 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.control_consumer_interface import (
+    ControlConsumerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
     CoverageDataKeeperInterface,
 )
@@ -537,6 +542,9 @@ from vibey.infrastructure.engine.services.interfaces.coverage_gates_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.database_version_reader_interface import (
     DatabaseVersionReaderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.dead_letter_replier_interface import (
+    DeadLetterReplierInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
     DirectSurfaceFactoryInterface,
@@ -825,6 +833,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LoopRouterInterface, build=FakeLoopRouter),
+    FakeRegistration(port=DeadLetterReplierInterface, build=FakeDeadLetterReplier),
+    FakeRegistration(port=ControlConsumerInterface, build=FakeControlConsumer),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
     FakeRegistration(port=LocalRunExecutorInterface, build=FakeLocalRunExecutor),
     FakeRegistration(port=RouteStoreInterface, build=InMemoryRouteStore),
@@ -1435,6 +1445,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    DeadLetterReplierInterface,
+    ControlConsumerInterface,
     LoopRouterInterface,
     MeasuredResidencyBoundsInterface,
     SeatBacklogInterface,

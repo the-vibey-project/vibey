@@ -497,3 +497,29 @@ class FakeLoopRouter:
             seat_depth=None,
             seat_oldest_wait_seconds=None,
         )
+
+
+class FakeDeadLetterReplier:
+    """DeadLetterReplierInterface in memory: records whether it is running."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
+
+
+class FakeControlConsumer:
+    """ControlConsumerInterface in memory: records whether it is running."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
