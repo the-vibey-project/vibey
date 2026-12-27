@@ -2686,7 +2686,7 @@ workflow runs it itself, and only for a private repository (ADR-0086).
 ## `vibey ledger`
 
 Bare `vibey ledger` prints help. Subcommands, in `vibey ledger --help` order:
-`search`, `export`, `site`, `show`. What `export` and `site` produce can be browsed in the
+`search`, `export`, `site`, `tiers`, `archive`, `verify`, `restore`, `show`. What `export` and `site` produce can be browsed in the
 [ledger explorer](../explorer/index.md).
 
 ```bash
@@ -2712,6 +2712,13 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--per-page N` | `100` | Page size asked of the forge (1 to 100). |
 | | `--clock-skew SECONDS` | `300` | Re-read this far before a resume point. |
 | | `--json` | off | Print the capture's manifest. Exit 0 when every selected class was captured, 1 when one could not be looked at or the capture could not run, 2 for a class that does not exist. |
+| `ledger tiers [PROJECT_ID]` | `--json` | off | Where the ledger stands: the rotation policy, the newest `seq`, the sealed segments with their plain and stored bytes, the records not sealed yet, and how far the archive's head reaches. |
+| `ledger archive [PROJECT_ID]` | `--json` | off | Copy the sealed segments to the archive on the blob surface, then read the archive back and walk it. A second run writes nothing. |
+| `ledger verify [PROJECT_ID]` | `--deep` | off | Hash walk over the database's segments and raw tail, and over the archive when there is one. `--deep` also decompresses every segment and compares its records with its manifest and, in the database, with the rows. |
+| | `--json` | off | Print the report as JSON. |
+| `ledger restore PROJECT_ID` | `--out FILE` / `-o` | required | Rebuild the archived records into a new file, one ledger line per record, verified first. An existing file is never overwritten. |
+| | `--bucket NAME` | the project's | The archive bucket; `vibey-ledger` when the database has no such project. |
+| | `--json` | off | Print the result as JSON. |
 | `ledger show [PROJECT_ID]` | `--limit N` / `-n` | `50` | Show the most recent N events (min 1). |
 | | `--phase PHASE` | unset | Filter to one phase, by name or value, case-insensitive (`BUILD`, `deploy_design`). |
 | | `--kind KIND` | unset | Filter to one event kind, by name or value, case-insensitive. |
@@ -2728,6 +2735,18 @@ error (exit 2), checked before any connection is opened; an unknown `PROJECT_ID`
 prints `unknown project <id>` and exits 1. It prints one line per event, oldest
 first, then a line saying how many matched and whether older matches were cut.
 [What gets published](../guides/ledger-publication.md) covers `export` and `site`.
+
+`tiers`, `archive`, `verify` and `restore` never remove, rewrite or retire a ledger row or a
+segment. What they archive is what the rotation job has sealed
+([`[ledger]`](configuration.md#ledger)): records newer than the last sealed segment are not in
+the archive. `archive` and `restore` need a configured blob surface
+([`[blob]`](configuration.md#blob-sovereign-default-garage)) and exit 1 without one, because an
+in-memory archive would be lost when the command exits; `tiers` and `verify` then say the
+archive was not looked at. `verify` exits 1 on any finding. `archive` exits 1 when a walk
+fails and writes nothing if the database's own segments fail it, and exits 3 with
+`LedgerArchiveError` when a stored object holds other bytes: it is never replaced. `restore`
+writes a file only when the whole archive verifies. The file is the full, unredacted ledger,
+readable by its owner only; it is not loaded back into a database.
 
 `ledger show` prints one line per event, oldest first:
 `#<seq> <YYYY-MM-DD HH:MM:SS> [<PHASE>] <kind> [<engine>]`. Filters apply

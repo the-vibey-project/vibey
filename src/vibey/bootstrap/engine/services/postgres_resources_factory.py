@@ -62,6 +62,9 @@ from vibey.infrastructure.engine.repositories.postgres_ledger_repository import 
 from vibey.infrastructure.engine.repositories.postgres_ledger_search_repository import (
     PostgresLedgerSearchRepository,
 )
+from vibey.infrastructure.engine.repositories.postgres_ledger_segment_store import (
+    PostgresLedgerSegmentStore,
+)
 from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
 from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 from vibey.infrastructure.engine.repositories.postgres_pairing_ledger import PostgresPairingLedger
@@ -186,6 +189,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                 acp_session_repository=PostgresAcpSessionRepository(orm),
                 web_audit=PostgresWebAudit(orm),
                 ledger_guard=guard,
+                ledger_segments=PostgresLedgerSegmentStore(orm),
                 orm=orm,
                 surface_operations=PostgresSurfaceOperationRepository(orm),
                 surface_dead_letters=PostgresSurfaceDeadLetterRepository(orm),

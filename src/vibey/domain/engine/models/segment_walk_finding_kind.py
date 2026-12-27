@@ -13,3 +13,5 @@ class SegmentWalkFindingKind(StrEnum):
     LINK_MISMATCH = "link_mismatch"
     MANIFEST_RANGE = "manifest_range"
     RAW_TAIL = "raw_tail"
+    RECORDS = "records"
+    ARCHIVE_ENTRY = "archive_entry"

@@ -31,6 +31,7 @@ CALLED: dict[str, tuple[str, ...]] = {
         "vibey.application.engine.services.information_probe",
         "vibey.infrastructure.engine.services.aws_credential_source",
     ),
+    "blob": ("vibey.infrastructure.engine.repositories.blob_ledger_archive",),
 }
 
 PENDING: dict[str, str] = {
@@ -39,7 +40,6 @@ PENDING: dict[str, str] = {
     "files": "surfaces-consumer-files-deliveries",
     "configuration": "surfaces-consumer-config-store",
     "cache": "surfaces-consumer-cache",
-    "blob": "surfaces-consumer-blob-artifacts",
     "siem": "surfaces-consumer-siem-findings",
 }
 

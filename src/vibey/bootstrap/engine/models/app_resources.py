@@ -76,6 +76,9 @@ from vibey.application.engine.services.interfaces.ledger_rotation_sweep_interfac
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
+)
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
 )
@@ -289,6 +292,10 @@ class AppResources:
     # The OTLP exporter (`[telemetry.otlp]`): None unless the table and `[telemetry] enabled`
     # are both on and its package is installed. `build_app` flushes it on exit.
     telemetry_exporter: TelemetryExporterInterface | None = None
+    # The sealed ledger segments `vibey ledger tiers|archive|verify` reads (vibey#114).
+    ledger_segments: LedgerSegmentStoreInterface = field(kw_only=True)
+    # Whether `blob` reaches a real backend: an in-memory one must never pass for an archive.
+    blob_durable: bool = False
     # The surface lanes (ADR-0047): the one client of this process, None while the surfaces
     # are reached directly, and who its calls are made for.
     surface_client: SurfaceLaneClientInterface | None = None
