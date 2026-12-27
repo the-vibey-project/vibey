@@ -141,6 +141,7 @@ from vibey.domain.engine.models.intake_source import IntakeSource
 from vibey.domain.engine.models.intake_source_kind import IntakeSourceKind
 from vibey.domain.engine.models.invalid_answer import InvalidAnswer
 from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.non_functional_requirement import NonFunctionalRequirement
 from vibey.domain.engine.models.phase import Phase
@@ -181,6 +182,9 @@ from vibey.infrastructure.engine.services.engine_environment_policy import Engin
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
 from vibey.infrastructure.engine.services.gptossloop_visual_provider import GptossloopVisualProvider
+from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interface import (
+    BoundedClaudeLoopInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.claude_loop_process_factory_interface import (
     ClaudeLoopProcessFactoryInterface,
 )
@@ -382,6 +386,34 @@ class Main(MainInterface):
     @staticmethod
     def _claude_processes() -> ClaudeLoopProcessFactoryInterface:
         return CliComposition.current().claude_processes or ClaudeLoopProcessFactory()
+
+    @staticmethod
+    def _claude_session(
+        resources: AppResources,
+        project: ProjectRecord,
+        *,
+        owner: str,
+        max_turns: int,
+        max_dollars: float,
+        spend_recorder: ClaudeloopProcess.SpendRecorder,
+    ) -> tuple[BoundedClaudeLoopInterface, IsolationLevel]:
+        """DESIGN's and DECOMPOSE's claudeloop session: a local process, or, under
+        `[engines] invocation = "service"`, the same command sent through its loop."""
+        service = BootstrapSupport.service_mode(resources, owner=owner)
+        if service is None:
+            return Main._claude_processes().build(
+                project.config,
+                max_turns=max_turns,
+                max_dollars=max_dollars,
+                spend_recorder=spend_recorder,
+            )
+        return service.claude_process(
+            project.config,
+            cwd=project.repo_path,
+            max_turns=max_turns,
+            max_dollars=max_dollars,
+            spend_recorder=spend_recorder,
+        )
 
     @staticmethod
     def _sabbath() -> SabbathCommandInterface:
@@ -1166,8 +1198,10 @@ kept under this name for the same reason as `_database_security_section`."""
             elif provider == "claudeloop":
                 # Given no web grant, the session is told so (`none:not-given`), as the worker's own
                 # DESIGN session is: its `vibey search` then refuses rather than search as a person's.
-                claude_process, session_isolation = Main._claude_processes().build(
-                    project.config,
+                claude_process, session_isolation = Main._claude_session(
+                    resources,
+                    project,
+                    owner=owner,
                     max_turns=max_turns,
                     max_dollars=max_dollars,
                     spend_recorder=Main._build_spend_recorder(
@@ -3358,8 +3392,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # reuses it; under any other provider VISUAL_DESIGN builds its own.
                     chat: OllamaChatClientInterface | None = None
                     if provider == "claudeloop":
-                        claude_process, session_isolation = Main._claude_processes().build(
-                            project.config,
+                        claude_process, session_isolation = Main._claude_session(
+                            resources,
+                            project,
+                            owner=f"worker-{os.getpid()}",
                             max_turns=max_turns,
                             max_dollars=max_dollars,
                             spend_recorder=Main._build_spend_recorder(
@@ -3457,6 +3493,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             )
                             raise typer.Exit(Errors.EXIT_USAGE)
                         adapters = allowed
+
+                    # In service mode the sweep probes through the bus, as the jobs will run.
+                    adapters = BootstrapSupport.worker_engine_adapters(
+                        resources, adapters, owner=f"worker-{os.getpid()}"
+                    )
 
                     preflight_report = await resources.conductor_preflight.run(
                         project_id=project.project_id,
