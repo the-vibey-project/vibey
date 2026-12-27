@@ -61,7 +61,7 @@ def test_the_payload_is_plain_json() -> None:
     assert json.loads(json.dumps(payload)) == payload
     scope = payload["target_scope"]
     assert isinstance(scope, dict) and scope["provider"] == "openstack"
-    assert payload["secret_references"] == ["vault:app/db"]
+    assert payload["reference_names"] == ["vault:app/db"]
 
 
 def test_the_digest_is_the_ledgers_hash_of_the_payload() -> None:
@@ -78,7 +78,7 @@ def test_the_digest_tells_same_id_specs_apart() -> None:
 
 def test_optional_sequences_default_empty() -> None:
     payload = _payload()
-    del payload["secret_references"]
+    del payload["reference_names"]
     for table, key in (
         ("target_scope", "tags"),
         ("identity", "approved_roles"),
@@ -152,7 +152,7 @@ _VIOLATIONS: list[tuple[dict[str, object], str]] = [
         _set("verification.smoke_tests", "curl"),
         "verification.smoke_tests must be a list of strings",
     ),
-    (_set("secret_references", {"a": "b"}), "secret_references must be a list of strings"),
+    (_set("reference_names", {"a": "b"}), "reference_names must be a list of strings"),
     (_set("target_scope.tags", {"a": 1}), "target_scope.tags must map strings to strings"),
     (_set("target_scope.tags", {1: "a"}), "target_scope.tags must map strings to strings"),
     (_set("target_scope.tags", ["a"]), "target_scope.tags must map strings to strings"),
