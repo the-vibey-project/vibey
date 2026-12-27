@@ -1,0 +1,128 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""The queue backend is chosen by the environment, then the file, then the default (#364)."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from tests.fakes.app import InMemoryResourcesFactory
+from vibey.bootstrap.engine.models.queue_backend_not_configured import QueueBackendNotConfigured
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.engine.services.rabbit_mq_job_wakeup_opener import RabbitMqJobWakeupOpener
+from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
+from vibey.domain.engine.models.bus_config import BusConfig
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.queue_config import QueueConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
+from vibey.infrastructure.engine.models.queue_backend_settings import QueueBackendSettings
+from vibey.infrastructure.engine.repositories.rabbit_mq_job_repository import (
+    RabbitMqJobRepository,
+)
+from vibey.infrastructure.engine.services.postgres_queue_consumer_control import (
+    PostgresQueueConsumerControl,
+)
+from vibey.infrastructure.engine.services.rabbit_mq_queue_consumer_control import (
+    RabbitMqQueueConsumerControl,
+)
+
+
+class _Clock:
+    def now(self) -> datetime:
+        return datetime(2027, 1, 1, tzinfo=UTC)
+
+
+def test_the_environment_wins_then_the_file_then_the_default() -> None:
+    config = VibeyConfig(
+        project=ProjectConfig(name="demo"),
+        queue=QueueConfig(backend="rabbitmq"),
+        bus=BusConfig(amqp_url="amqp://file/", prefix="p", vhost="v"),
+    )
+
+    assert QueueBackendSettings.from_sources(None, {}) == QueueBackendSettings()
+    declared = QueueBackendSettings.from_sources(config, {"VIBEY_QUEUE_BACKEND": ""})
+    assert (declared.backend, declared.amqp_url, declared.prefix) == (
+        "rabbitmq",
+        "amqp://file/",
+        "p",
+    )
+    overridden = QueueBackendSettings.from_sources(
+        config,
+        {
+            "VIBEY_QUEUE_BACKEND": "postgres",
+            "VIBEY_BUS_AMQP_URL": "amqp://env/",
+            "VIBEY_BUS_VHOST": "w",
+            "VIBEY_BUS_PREFIX": "q",
+        },
+    )
+    assert (overridden.backend, overridden.amqp_url, overridden.vhost, overridden.prefix) == (
+        "postgres",
+        "amqp://env/",
+        "w",
+        "q",
+    )
+    with pytest.raises(ConfigError):
+        QueueBackendSettings.from_sources(None, {"VIBEY_QUEUE_BACKEND": "sqlite"})
+
+
+def test_the_declared_vhost_fills_a_url_that_names_none() -> None:
+    named = QueueBackendSettings(amqp_url="amqp://h/own", vhost="v")
+    bare = QueueBackendSettings(amqp_url="amqp://h:5672/", vhost="v")
+
+    assert named.connection_url() == "amqp://h/own"
+    assert bare.connection_url() == "amqp://h:5672/v"
+
+
+def test_no_url_is_refused_with_both_remedies() -> None:
+    with pytest.raises(QueueBackendNotConfigured) as refused:
+        RabbitMqQueueComposition(QueueBackendSettings(backend="rabbitmq"), clock=_Clock())
+
+    assert "export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/" in str(refused.value)
+    assert "export VIBEY_QUEUE_BACKEND=postgres" in str(refused.value)
+
+
+async def test_the_composed_queue_serves_the_broker_and_connects_lazily() -> None:
+    broker = InMemoryAmqpClient()
+    composition = RabbitMqQueueComposition(
+        QueueBackendSettings(backend="rabbitmq", amqp_url="amqp://h/"),
+        clock=_Clock(),
+        client_factory=lambda settings: broker,
+    )
+    store = InMemoryResourcesFactory.wired()
+
+    queue = composition.compose(store, None)  # type: ignore[arg-type]
+    queue.consumer.set_prefetch(3)
+
+    assert isinstance(queue.jobs, RabbitMqJobRepository)
+    assert isinstance(queue.wakeup, RabbitMqJobWakeupOpener)
+    notifier = await queue.wakeup.open()
+    await queue.wakeup.close(notifier)
+    assert await queue.consumer.drain() == 0
+    assert broker.published == []
+
+
+async def test_the_database_queue_has_nothing_to_drain() -> None:
+    control = PostgresQueueConsumerControl()
+    control.set_prefetch(2)
+
+    assert await control.drain() == 0
+
+
+async def test_build_app_composes_the_backend_the_config_names() -> None:
+    project = ProjectConfig(name="demo")
+    rabbit = VibeyConfig(
+        project=project,
+        queue=QueueConfig(backend="rabbitmq"),
+        bus=BusConfig(amqp_url="amqp://h/"),
+    )
+
+    async with BootstrapSupport.build_app(
+        config=VibeyConfig(project=project), resources_factory=InMemoryResourcesFactory()
+    ) as plain:
+        assert isinstance(plain.queue_consumer, PostgresQueueConsumerControl)
+    async with BootstrapSupport.build_app(
+        config=rabbit, resources_factory=InMemoryResourcesFactory()
+    ) as composed:
+        assert isinstance(composed.jobs, RabbitMqJobRepository)
+        assert isinstance(composed.queue_consumer, RabbitMqQueueConsumerControl)

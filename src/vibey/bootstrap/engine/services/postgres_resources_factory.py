@@ -158,7 +158,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     ledger=ledger,
                     jobs=PostgresJobRepository(
                         orm,
-                        reaper=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
+                        reaper=PostgresQueueReapStore(orm, thresholds=reap_thresholds),
                         telemetry=telemetry,
                     ),
                     gates=PostgresHumanGateRepository(orm, telemetry=telemetry),
@@ -178,7 +178,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     budgets=PostgresProjectBudgetStore(orm),
                     abandonments=PostgresProjectAbandonmentStore(orm, projects=projects),
                     ultra_controls=PostgresUltraControlStore(orm),
-                    queue_reap_store=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
+                    queue_reap_store=PostgresQueueReapStore(orm, thresholds=reap_thresholds),
                     engine_dispatch_store=PostgresEngineDispatchStore(orm),
                     failover_store=PostgresFailoverStore(orm),
                     pairing_ledger=PostgresPairingLedger(orm),
