@@ -12,6 +12,7 @@ class BranchAccess:
     `rules_apply`: whether protection rules (GitHub rulesets, Forgejo branch protection)
     govern `branch`. `can_bypass`: whether it may bypass every rule that applies. Each is
     `None` when the forge does not say, which is never read as either answer (10.f).
+    `can_push`: whether it may push to the repository, which building on a new branch needs.
     `basis` is one sentence naming what the forge's answer rested on.
     """
 
@@ -20,3 +21,4 @@ class BranchAccess:
     rules_apply: bool | None
     can_bypass: bool | None
     basis: str
+    can_push: bool | None = None

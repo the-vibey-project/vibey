@@ -31,6 +31,8 @@ class EstimateConfig:
       hardware -- so it is first by default.
     - `merge_stages` ({develop = "integration", main = "release"}) and
       `required_token_scopes` (empty): what the agency probe asks the forge.
+    - `push_stages` (["feature-branch"]) and `write_stages` (["install"]): stages whose agency
+      is the right to push a branch, and to write this checkout.
     - `hardware_window` (32) and `hardware_minimum` (3): the samples the hardware series
       judges, and the fewest it will judge.
     - `endpoints` (empty): per stage, the endpoints the network probe samples; empty leaves
@@ -74,6 +76,9 @@ class EstimateConfig:
     merge_stages: tuple[tuple[str, str], ...] = (("develop", "integration"), ("main", "release"))
     # Scopes the calling token must hold; empty requires none.
     required_token_scopes: tuple[str, ...] = ()
+    # Stages that push a branch, and stages that write this checkout.
+    push_stages: tuple[str, ...] = ("feature-branch",)
+    write_stages: tuple[str, ...] = ("install",)
     # The hardware series: how many journal samples it keeps, and how many it needs to judge.
     hardware_window: int = 32
     hardware_minimum: int = 3
@@ -155,6 +160,8 @@ class EstimateConfig:
         InfrastructureGhConfig._unique_nonempty(
             "estimate.required_token_scopes", self.required_token_scopes
         )
+        InfrastructureGhConfig._unique_nonempty("estimate.push_stages", self.push_stages)
+        InfrastructureGhConfig._unique_nonempty("estimate.write_stages", self.write_stages)
         for name in ("hardware_window", "hardware_minimum"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -258,6 +265,8 @@ class EstimateConfig:
             ),
             merge_stages=tuple((str(stage), role) for stage, role in merge_stages.items()),
             required_token_scopes=tuple(section.get("required_token_scopes", ())),
+            push_stages=tuple(section.get("push_stages", cls.push_stages)),
+            write_stages=tuple(section.get("write_stages", cls.write_stages)),
             hardware_window=section.get("hardware_window", 32),
             hardware_minimum=section.get("hardware_minimum", 3),
             endpoints=tuple((str(stage), tuple(declared)) for stage, declared in endpoints.items()),

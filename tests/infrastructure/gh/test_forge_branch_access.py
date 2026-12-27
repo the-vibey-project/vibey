@@ -44,7 +44,7 @@ def test_github_reads_permissions_rules_and_each_rulesets_bypass(fake_gh, tmp_pa
         " current_user_can_bypass: never"
     )
     found = github(tmp_path, monkeypatch).branch_access("develop")
-    assert found == (BranchAccess("develop", True, True, False, basis), "")
+    assert found == (BranchAccess("develop", True, True, False, basis, can_push=True), "")
     assert fake_gh.calls() == [REPO, RULES, f"{REPO}/rulesets/7"]
 
 
@@ -138,6 +138,12 @@ def test_forgejo_reads_the_branch_object(tmp_path):
 )
 def test_forgejo_absent_branch_and_failures(answer, problem, tmp_path):
     assert forgejo(tmp_path, answer).branch_access("main") == (None, problem)
+
+
+@pytest.mark.parametrize(("stated", "expected"), [(True, True), (False, None), (None, None)])
+def test_forgejo_reads_only_a_yes_about_pushing(tmp_path, stated, expected):
+    access, _ = forgejo(tmp_path, ({"user_can_push": stated}, "")).branch_access("main")
+    assert access.can_push is expected
 
 
 def test_forgejo_unstated_fields_stay_unknown(tmp_path):
