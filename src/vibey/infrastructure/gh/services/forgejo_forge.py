@@ -362,7 +362,10 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         """Whether `problem` is the transport's 404 sentence: the forge says it is not there."""
         return problem.startswith("Forgejo API error 404:")
 
-    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+    def change_request_facts(
+        self, number: int, *, fields: Sequence[str] = ()
+    ) -> tuple[dict[str, Any] | None, str]:
+        del fields  # Every fact is read from the same requests, whichever is wanted.
         pull, statuses, reviews, problem = self._pull_reads(number)
         if problem:
             return None, problem

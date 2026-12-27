@@ -74,7 +74,14 @@ jobs:
           set -euo pipefail
           git config user.name 'vibey[bot]'
           git config user.email 'adam@matthewsteinberger.com'
-          gh auth setup-git
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge auth setup-git --help >/dev/null 2>&1; then
+            vibey-gh forge auth setup-git --repo "$GITHUB_REPOSITORY"
+          else
+            # bootstrap-fallback: begin
+            gh auth setup-git
+            # bootstrap-fallback: end
+          fi
           if [ "${{ inputs.dry_run }}" = true ]; then
             vibey-gh reconcile-branches --dry-run | tee -a "$GITHUB_STEP_SUMMARY"
           else

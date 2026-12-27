@@ -251,7 +251,9 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
             "",
         )
 
-    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+    def change_request_facts(
+        self, number: int, *, fields: Sequence[str] = ()
+    ) -> tuple[dict[str, Any] | None, str]:
         return None, self._unsupported("change request facts", BitbucketForge._NO_FACTS)
 
     def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:

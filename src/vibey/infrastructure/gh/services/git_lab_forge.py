@@ -341,7 +341,10 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
         """Whether `problem` is the transport's 404 sentence: the forge says it is not there."""
         return problem.startswith("GitLab API error 404:")
 
-    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+    def change_request_facts(
+        self, number: int, *, fields: Sequence[str] = ()
+    ) -> tuple[dict[str, Any] | None, str]:
+        del fields  # Every fact is read from the same requests, whichever is wanted.
         mr, statuses, approvals, problem = self._merge_request_reads(number)
         if problem:
             return None, problem

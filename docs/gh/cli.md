@@ -98,7 +98,8 @@ and concurrent invocations. Put it on durable storage when the CLI receives webh
 step does not have to call a forge client itself. `view --field NAME` prints a bare value,
 `find` prints nothing when no open change request matches, and `--once MARKER` skips a comment
 the thread already carries. It exits 1, with the reason on stderr, when the forge could not
-answer or refused. Every verb except `change-request changed-paths` takes `--repo owner/name`.
+answer or refused. On GitHub, `change-request view --field NAME` asks for that one field, so it
+needs no more permission than the field does. Every verb except `change-request changed-paths` takes `--repo owner/name`.
 
 | Command | Arguments and options |
 |---|---|

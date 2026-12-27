@@ -149,16 +149,29 @@ jobs:
           set -euo pipefail
           number="${INPUT_PR:-${TARGET_PR:-${EVENT_PR:-}}}"
           sha="${INPUT_SHA:-${TARGET_SHA:-${EVENT_SHA:-}}}"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge commit change-request --help >/dev/null 2>&1; then
+            request_of() { vibey-gh forge commit change-request "$1" --repo "$REPO" --open; }
+            head_of() { vibey-gh forge change-request view "$1" --repo "$REPO" --field headRefOid; }
+          else
+            # bootstrap-fallback: begin
+            request_of() {
+              gh api "repos/${REPO}/commits/$1/pulls" \
+                --jq '[.[] | select(.state == "open")][0].number // empty'
+            }
+            head_of() { gh pr view "$1" --repo "$REPO" --json headRefOid --jq .headRefOid; }
+            # bootstrap-fallback: end
+          fi
           if [ -z "$number" ]; then
-            number=$(gh api "repos/${REPO}/commits/${sha}/pulls" \
-              --jq '[.[] | select(.state == "open")][0].number // empty')
+            [ -n "$sha" ] || { echo "::error::neither a pull request nor a head was named"; exit 1; }
+            number=$(request_of "$sha")
           fi
           if [ -z "$number" ]; then
             echo "::notice::completed workflow is not associated with an open PR"
             exit 0
           fi
           if [ -z "$sha" ]; then
-            sha=$(gh pr view "$number" --repo "$REPO" --json headRefOid --jq .headRefOid)
+            sha=$(head_of "$number")
           fi
           echo "pr=$number" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sha" >> "$GITHUB_OUTPUT"
@@ -198,12 +211,27 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          meta=$(gh pr view "$PR" --repo "$REPO" --json headRefName,baseRefName,headRepository,isCrossRepository)
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request view --help >/dev/null 2>&1; then
+            fact() { vibey-gh forge change-request view "$PR" --repo "$REPO" --field "$1"; }
+            head_ref=$(fact headRefName)
+            base_ref=$(fact baseRefName)
+            head_repo=$(fact headRepository)
+            fork=$(fact isCrossRepository)
+          else
+            # bootstrap-fallback: begin
+            meta=$(gh pr view "$PR" --repo "$REPO" --json headRefName,baseRefName,headRepository,isCrossRepository)
+            head_ref=$(jq -r .headRefName <<<"$meta")
+            base_ref=$(jq -r .baseRefName <<<"$meta")
+            head_repo=$(jq -r .headRepository.nameWithOwner <<<"$meta")
+            fork=$(jq -r .isCrossRepository <<<"$meta")
+            # bootstrap-fallback: end
+          fi
           {
-            echo "head_ref=$(jq -r .headRefName <<<"$meta")"
-            echo "base_ref=$(jq -r .baseRefName <<<"$meta")"
-            echo "head_repo=$(jq -r .headRepository.nameWithOwner <<<"$meta")"
-            echo "fork=$(jq -r .isCrossRepository <<<"$meta")"
+            echo "head_ref=${head_ref}"
+            echo "base_ref=${base_ref}"
+            echo "head_repo=${head_repo}"
+            echo "fork=${fork}"
           } >> "$GITHUB_OUTPUT"
 
       # Doctrine 8.a, applied to review (#133): the sovereign lane goes FIRST. Two answers,
@@ -505,11 +533,21 @@ jobs:
           HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
         run: |
           set -euo pipefail
-          if gh pr diff "$PR" --repo "$REPO" > "${RUNNER_TEMP}/pr.diff" 2>"${RUNNER_TEMP}/diff-err"; then
-            # `gh pr diff` answers for whatever the head is NOW. A verdict -- every part of a
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request diff --help >/dev/null 2>&1; then
+            request_diff() { vibey-gh forge change-request diff "$PR" --repo "$REPO"; }
+            fact() { vibey-gh forge change-request view "$PR" --repo "$REPO" --field "$1"; }
+          else
+            # bootstrap-fallback: begin
+            request_diff() { gh pr diff "$PR" --repo "$REPO"; }
+            fact() { gh pr view "$PR" --repo "$REPO" --json "$1" -q ".$1"; }
+            # bootstrap-fallback: end
+          fi
+          if request_diff > "${RUNNER_TEMP}/pr.diff" 2>"${RUNNER_TEMP}/diff-err"; then
+            # The forge's diff answers for whatever the head is NOW. A verdict -- every part of a
             # chunked one -- must be about the head that was evaluated, so a head that moved
             # while the diff was fetched gives no verdict; the new head is evaluated anew.
-            now=$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+            now=$(fact headRefOid)
             if [ "$now" != "$HEAD_SHA" ]; then
               echo "code=head_moved" >> "$GITHUB_OUTPUT"
               echo "::error::the head moved from ${HEAD_SHA} to ${now} while its diff was fetched"
@@ -523,8 +561,8 @@ jobs:
           # same merge-base diff locally instead: fetching refs and diffing is read-only
           # and executes no repository code, so the no-execution rule is untouched, and
           # --max-chars still caps what actually reaches the model.
-          echo "gh pr diff failed ($(head -c 120 "${RUNNER_TEMP}/diff-err")); reconstructing locally"
-          base_sha=$(gh pr view "$PR" --repo "$REPO" --json baseRefOid -q .baseRefOid)
+          echo "the forge's diff request failed ($(head -c 120 "${RUNNER_TEMP}/diff-err")); reconstructing locally"
+          base_sha=$(fact baseRefOid)
           # The evaluated head, never whatever the head is now: the diff is of that head.
           head_sha="$HEAD_SHA"
           # The checkout keeps no token on disk; only these fetches are handed the job's.
@@ -555,14 +593,31 @@ jobs:
           set -euo pipefail
           set -f
           mkdir -p "${RUNNER_TEMP}/context"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge file show --help >/dev/null 2>&1; then
+            fetch() {
+              vibey-gh forge file show "$1" --repo "$REPO" --ref "$HEAD_SHA" --output "$2"
+            }
+          else
+            # bootstrap-fallback: begin
+            fetch() {
+              local err="${RUNNER_TEMP}/fetch.err"
+              gh api -H "Accept: application/vnd.github.raw+json" \
+                "repos/${REPO}/contents/$1?ref=${HEAD_SHA}" > "$2" 2> "$err" && return 0
+              cat "$err" >&2
+              ! grep -q "HTTP 404" "$err" || return 3
+              return 1
+            }
+            # bootstrap-fallback: end
+          fi
           for path in $PATHS; do
             dest="${RUNNER_TEMP}/context/${path}"
             mkdir -p "$(dirname "$dest")"
-            if gh api -H "Accept: application/vnd.github.raw+json" \
-                "repos/${REPO}/contents/${path}?ref=${HEAD_SHA}" \
-                > "$dest" 2> "${RUNNER_TEMP}/context.err"; then
+            status=0
+            fetch "$path" "$dest" 2> "${RUNNER_TEMP}/context.err" || status=$?
+            if [ "$status" = 0 ]; then
               echo "fetched ${path} at ${HEAD_SHA}"
-            elif grep -q "HTTP 404" "${RUNNER_TEMP}/context.err"; then
+            elif [ "$status" = 3 ]; then
               rm -f "$dest"
               echo "${path} does not exist at ${HEAD_SHA}; the review judges without it"
             else
@@ -595,13 +650,35 @@ jobs:
           set -euo pipefail
           set -f
           mkdir -p "${RUNNER_TEMP}/sources"
-          if ! gh api --paginate "repos/${REPO}/pulls/${PR}/files?per_page=100" \
-              --jq '.[] | select(.status != "removed") | .filename
-                    | select(test("^[A-Za-z0-9._@+/-]+$")) | select(test("(^|/)\\.\\.(/|$)") | not)' \
-              > "${RUNNER_TEMP}/changed-files"; then
-            echo "::warning::the changed files could not be listed; the review reads the diff without sources"
-            : > "${RUNNER_TEMP}/changed-files"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request present-paths --help >/dev/null 2>&1; then
+            present() { vibey-gh forge change-request present-paths "$PR" --repo "$REPO"; }
+            fetch() {
+              vibey-gh forge file show "$1" --repo "$REPO" --ref "$HEAD_SHA" --output "$2"
+            }
+          else
+            # bootstrap-fallback: begin
+            present() {
+              gh api --paginate "repos/${REPO}/pulls/${PR}/files?per_page=100" \
+                --jq '.[] | select(.status != "removed") | .filename'
+            }
+            fetch() {
+              local err="${RUNNER_TEMP}/fetch.err"
+              gh api -H "Accept: application/vnd.github.raw+json" \
+                "repos/${REPO}/contents/$1?ref=${HEAD_SHA}" > "$2" 2> "$err" && return 0
+              cat "$err" >&2
+              ! grep -q "HTTP 404" "$err" || return 3
+              return 1
+            }
+            # bootstrap-fallback: end
           fi
+          if ! present > "${RUNNER_TEMP}/present-files"; then
+            echo "::warning::the changed files could not be listed; the review reads the diff without sources"
+            : > "${RUNNER_TEMP}/present-files"
+          fi
+          # Only names a shell or a URL reads as a path, and none that climbs out of its tree.
+          { LC_ALL=C grep -E '^[A-Za-z0-9._@+/-]+$' "${RUNNER_TEMP}/present-files" || true; } |
+            { LC_ALL=C grep -Ev '(^|/)\.\.(/|$)' || true; } > "${RUNNER_TEMP}/changed-files"
           kept=0
           while IFS= read -r path; do
             if [ "$kept" -ge "$MAX_FILES" ]; then
@@ -619,9 +696,7 @@ jobs:
             fi
             dest="${RUNNER_TEMP}/sources/${path}"
             mkdir -p "$(dirname "$dest")"
-            if ! gh api -H "Accept: application/vnd.github.raw+json" \
-                "repos/${REPO}/contents/${path}?ref=${HEAD_SHA}" \
-                > "$dest" 2> "${RUNNER_TEMP}/sources.err"; then
+            if ! fetch "$path" "$dest" 2> "${RUNNER_TEMP}/sources.err"; then
               rm -f "$dest"
               echo "${path} could not be fetched at ${HEAD_SHA} ($(head -c 120 "${RUNNER_TEMP}/sources.err")); the review reads without it"
               continue
@@ -1425,7 +1500,14 @@ jobs:
             python -m pip install --quiet "vibey-engine==0.4.0"
           fi
           (cd automation && vibey-gh pr-automation ensure-labels)
-          gh pr edit "$PR" --add-label vibey-gh:repairing
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request label --help >/dev/null 2>&1; then
+            vibey-gh forge change-request label "$PR" --repo "$GH_REPO" --add vibey-gh:repairing
+          else
+            # bootstrap-fallback: begin
+            gh pr edit "$PR" --add-label vibey-gh:repairing
+            # bootstrap-fallback: end
+          fi
       - name: Collect exact-head failed-check evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1436,9 +1518,20 @@ jobs:
           mkdir -p diagnostics
           evidence=diagnostics/failed-checks.txt
           : > "$evidence"
-          gh api --paginate "repos/${REPO}/commits/${HEAD_SHA}/check-runs" \
-            --jq '.check_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure" or .conclusion == "action_required") | [.name,.conclusion,.details_url] | @tsv' \
-            > diagnostics/failed-checks.tsv
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge check-run list --help >/dev/null 2>&1; then
+            check_runs() { vibey-gh forge check-run list --repo "$REPO" --sha "$HEAD_SHA" | jq -r '.[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure" or .conclusion == "action_required") | [.name,.conclusion,.details_url] | @tsv'; }
+            failed_log() { vibey-gh forge run log-failed "$1" --repo "$REPO"; }
+          else
+            # bootstrap-fallback: begin
+            check_runs() {
+              gh api --paginate "repos/${REPO}/commits/${HEAD_SHA}/check-runs" \
+                --jq '.check_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure" or .conclusion == "action_required") | [.name,.conclusion,.details_url] | @tsv'
+            }
+            failed_log() { gh run view "$1" --repo "$REPO" --log-failed; }
+            # bootstrap-fallback: end
+          fi
+          check_runs > diagnostics/failed-checks.tsv
           while IFS=$'\t' read -r name conclusion url; do
             {
               echo "===== ${name} (${conclusion}) ====="
@@ -1446,7 +1539,7 @@ jobs:
             } >> "$evidence"
             run_id=$(sed -nE 's#.*github.com/[^/]+/[^/]+/actions/runs/([0-9]+).*#\1#p' <<<"$url")
             if [ -n "$run_id" ]; then
-              gh run view "$run_id" --repo "$REPO" --log-failed >> "$evidence" 2>&1 || \
+              failed_log "$run_id" >> "$evidence" 2>&1 || \
                 echo "failed log unavailable for run ${run_id}" >> "$evidence"
             else
               echo "no workflow run is associated with this check" >> "$evidence"
@@ -1963,8 +2056,18 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh pr edit "$PR" --repo "$REPO" --add-label vibey-gh:repair-exhausted
-          gh pr comment "$PR" --repo "$REPO" --body "The open-weights repair budget for this branch is spent and its review still fails. A person takes it from here (run ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID})."
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request comment --help >/dev/null 2>&1; then
+            add_label() { vibey-gh forge change-request label "$PR" --repo "$REPO" --add "$1"; }
+            say() { vibey-gh forge change-request comment "$PR" --repo "$REPO" --body "$1"; }
+          else
+            # bootstrap-fallback: begin
+            add_label() { gh pr edit "$PR" --repo "$REPO" --add-label "$1"; }
+            say() { gh pr comment "$PR" --repo "$REPO" --body "$1"; }
+            # bootstrap-fallback: end
+          fi
+          add_label vibey-gh:repair-exhausted
+          say "The open-weights repair budget for this branch is spent and its review still fails. A person takes it from here (run ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID})."
       - name: Take the patch
         id: take
         if: needs.repair-sovereign.outputs.remaining != '0'
@@ -2028,10 +2131,20 @@ jobs:
           git -C target commit -m "fix(review): address the review's findings on #${PR} (attempt ${ATTEMPT})" \
             -m "Written by gptossloop from the exact-head review of ${EXPECTED_SHA}; findings it judged wrong are left unchanged and named in the run's summary." \
             -m "Made-With: Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/))."
-          gh auth setup-git
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge auth setup-git --help >/dev/null 2>&1; then
+            setup_git() { vibey-gh forge auth setup-git --repo "$REPO"; }
+            current_head() { vibey-gh forge change-request view "$PR" --repo "$REPO" --field headRefOid; }
+          else
+            # bootstrap-fallback: begin
+            setup_git() { gh auth setup-git; }
+            current_head() { gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid; }
+            # bootstrap-fallback: end
+          fi
+          setup_git
           git -C target remote set-url origin "https://github.com/${REPO}.git"
           if ! git -C target push origin "HEAD:refs/heads/${HEAD_REF}"; then
-            current=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+            current=$(current_head)
             if [ "$current" != "$EXPECTED_SHA" ]; then
               echo "outcome=stale" >> "$GITHUB_OUTPUT"
               echo "::notice::Discarding stale repair after concurrent update to $current"
@@ -2060,8 +2173,18 @@ jobs:
             exit 0
           fi
           [ "$OUTCOME" != stale ] || exit 0
-          gh pr edit "$PR" --repo "$REPO" --add-label vibey-gh:automation-blocked
-          gh pr comment "$PR" --repo "$REPO" --body "The open-weights repair could not correct this branch (${OUTCOME:-the repair job did not hand over a patch}). Its review still fails; a person takes it from here (run ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID})."
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request comment --help >/dev/null 2>&1; then
+            add_label() { vibey-gh forge change-request label "$PR" --repo "$REPO" --add "$1"; }
+            say() { vibey-gh forge change-request comment "$PR" --repo "$REPO" --body "$1"; }
+          else
+            # bootstrap-fallback: begin
+            add_label() { gh pr edit "$PR" --repo "$REPO" --add-label "$1"; }
+            say() { gh pr comment "$PR" --repo "$REPO" --body "$1"; }
+            # bootstrap-fallback: end
+          fi
+          add_label vibey-gh:automation-blocked
+          say "The open-weights repair could not correct this branch (${OUTCOME:-the repair job did not hand over a patch}). Its review still fails; a person takes it from here (run ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID})."
 
   resolve-conflict:
     name: Resolve merge conflicts
@@ -2474,11 +2597,21 @@ jobs:
           HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
         run: |
           set -euo pipefail
-          if gh pr diff "$PR" --repo "$REPO" > "${RUNNER_TEMP}/pr.diff" 2>"${RUNNER_TEMP}/diff-err"; then
-            # `gh pr diff` answers for whatever the head is NOW. A verdict -- every part of a
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request diff --help >/dev/null 2>&1; then
+            request_diff() { vibey-gh forge change-request diff "$PR" --repo "$REPO"; }
+            fact() { vibey-gh forge change-request view "$PR" --repo "$REPO" --field "$1"; }
+          else
+            # bootstrap-fallback: begin
+            request_diff() { gh pr diff "$PR" --repo "$REPO"; }
+            fact() { gh pr view "$PR" --repo "$REPO" --json "$1" -q ".$1"; }
+            # bootstrap-fallback: end
+          fi
+          if request_diff > "${RUNNER_TEMP}/pr.diff" 2>"${RUNNER_TEMP}/diff-err"; then
+            # The forge's diff answers for whatever the head is NOW. A verdict -- every part of a
             # chunked one -- must be about the head that was evaluated, so a head that moved
             # while the diff was fetched gives no verdict; the new head is evaluated anew.
-            now=$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+            now=$(fact headRefOid)
             if [ "$now" != "$HEAD_SHA" ]; then
               echo "code=head_moved" >> "$GITHUB_OUTPUT"
               echo "::error::the head moved from ${HEAD_SHA} to ${now} while its diff was fetched"
@@ -2492,8 +2625,8 @@ jobs:
           # same merge-base diff locally instead: fetching refs and diffing is read-only
           # and executes no repository code, so the no-execution rule is untouched, and
           # --max-chars still caps what actually reaches the model.
-          echo "gh pr diff failed ($(head -c 120 "${RUNNER_TEMP}/diff-err")); reconstructing locally"
-          base_sha=$(gh pr view "$PR" --repo "$REPO" --json baseRefOid -q .baseRefOid)
+          echo "the forge's diff request failed ($(head -c 120 "${RUNNER_TEMP}/diff-err")); reconstructing locally"
+          base_sha=$(fact baseRefOid)
           # The evaluated head, never whatever the head is now: the diff is of that head.
           head_sha="$HEAD_SHA"
           # The checkout keeps no token on disk; only these fetches are handed the job's.
@@ -2524,14 +2657,31 @@ jobs:
           set -euo pipefail
           set -f
           mkdir -p "${RUNNER_TEMP}/context"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge file show --help >/dev/null 2>&1; then
+            fetch() {
+              vibey-gh forge file show "$1" --repo "$REPO" --ref "$HEAD_SHA" --output "$2"
+            }
+          else
+            # bootstrap-fallback: begin
+            fetch() {
+              local err="${RUNNER_TEMP}/fetch.err"
+              gh api -H "Accept: application/vnd.github.raw+json" \
+                "repos/${REPO}/contents/$1?ref=${HEAD_SHA}" > "$2" 2> "$err" && return 0
+              cat "$err" >&2
+              ! grep -q "HTTP 404" "$err" || return 3
+              return 1
+            }
+            # bootstrap-fallback: end
+          fi
           for path in $PATHS; do
             dest="${RUNNER_TEMP}/context/${path}"
             mkdir -p "$(dirname "$dest")"
-            if gh api -H "Accept: application/vnd.github.raw+json" \
-                "repos/${REPO}/contents/${path}?ref=${HEAD_SHA}" \
-                > "$dest" 2> "${RUNNER_TEMP}/context.err"; then
+            status=0
+            fetch "$path" "$dest" 2> "${RUNNER_TEMP}/context.err" || status=$?
+            if [ "$status" = 0 ]; then
               echo "fetched ${path} at ${HEAD_SHA}"
-            elif grep -q "HTTP 404" "${RUNNER_TEMP}/context.err"; then
+            elif [ "$status" = 3 ]; then
               rm -f "$dest"
               echo "${path} does not exist at ${HEAD_SHA}; the review judges without it"
             else
@@ -2564,13 +2714,35 @@ jobs:
           set -euo pipefail
           set -f
           mkdir -p "${RUNNER_TEMP}/sources"
-          if ! gh api --paginate "repos/${REPO}/pulls/${PR}/files?per_page=100" \
-              --jq '.[] | select(.status != "removed") | .filename
-                    | select(test("^[A-Za-z0-9._@+/-]+$")) | select(test("(^|/)\\.\\.(/|$)") | not)' \
-              > "${RUNNER_TEMP}/changed-files"; then
-            echo "::warning::the changed files could not be listed; the review reads the diff without sources"
-            : > "${RUNNER_TEMP}/changed-files"
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge change-request present-paths --help >/dev/null 2>&1; then
+            present() { vibey-gh forge change-request present-paths "$PR" --repo "$REPO"; }
+            fetch() {
+              vibey-gh forge file show "$1" --repo "$REPO" --ref "$HEAD_SHA" --output "$2"
+            }
+          else
+            # bootstrap-fallback: begin
+            present() {
+              gh api --paginate "repos/${REPO}/pulls/${PR}/files?per_page=100" \
+                --jq '.[] | select(.status != "removed") | .filename'
+            }
+            fetch() {
+              local err="${RUNNER_TEMP}/fetch.err"
+              gh api -H "Accept: application/vnd.github.raw+json" \
+                "repos/${REPO}/contents/$1?ref=${HEAD_SHA}" > "$2" 2> "$err" && return 0
+              cat "$err" >&2
+              ! grep -q "HTTP 404" "$err" || return 3
+              return 1
+            }
+            # bootstrap-fallback: end
           fi
+          if ! present > "${RUNNER_TEMP}/present-files"; then
+            echo "::warning::the changed files could not be listed; the review reads the diff without sources"
+            : > "${RUNNER_TEMP}/present-files"
+          fi
+          # Only names a shell or a URL reads as a path, and none that climbs out of its tree.
+          { LC_ALL=C grep -E '^[A-Za-z0-9._@+/-]+$' "${RUNNER_TEMP}/present-files" || true; } |
+            { LC_ALL=C grep -Ev '(^|/)\.\.(/|$)' || true; } > "${RUNNER_TEMP}/changed-files"
           kept=0
           while IFS= read -r path; do
             if [ "$kept" -ge "$MAX_FILES" ]; then
@@ -2588,9 +2760,7 @@ jobs:
             fi
             dest="${RUNNER_TEMP}/sources/${path}"
             mkdir -p "$(dirname "$dest")"
-            if ! gh api -H "Accept: application/vnd.github.raw+json" \
-                "repos/${REPO}/contents/${path}?ref=${HEAD_SHA}" \
-                > "$dest" 2> "${RUNNER_TEMP}/sources.err"; then
+            if ! fetch "$path" "$dest" 2> "${RUNNER_TEMP}/sources.err"; then
               rm -f "$dest"
               echo "${path} could not be fetched at ${HEAD_SHA} ($(head -c 120 "${RUNNER_TEMP}/sources.err")); the review reads without it"
               continue
