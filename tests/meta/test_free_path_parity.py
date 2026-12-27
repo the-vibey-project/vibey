@@ -23,7 +23,6 @@ import typer
 from typer.testing import CliRunner
 
 from vibey.cli.engine.controllers.main import Main
-from vibey.domain.engine.models.capability import Capability
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.services.config import Config
@@ -43,9 +42,6 @@ FREE_TOML: dict[str, object] = {
     "features": {"gptossloop": True},
     "engines": {"enabled": [EngineId.GPTOSSLOOP.value]},
 }
-
-# What the paid default engine claims and the sovereign one does not yet. It may only shrink.
-KNOWN_CAPABILITY_GAP = frozenset({Capability.ATTACHMENTS, Capability.WEB_SEARCH})
 
 BY_ID = ClaudeloopLocalDescriptors.by_engine_id()
 PAID_ENV = sorted(
@@ -106,12 +102,12 @@ def test_an_unnamed_provider_is_the_declared_exception_and_no_other() -> None:
     assert (EngineId(Main._resolve_provider(None)),) == DECLARED_EXCEPTION
 
 
-def test_the_sovereign_engine_lacks_no_capability_beyond_the_known_gap() -> None:
+def test_the_sovereign_engine_claims_every_capability_of_the_paid_default() -> None:
     paid_default = BY_ID[DECLARED_EXCEPTION[0]].capabilities
 
     missing = paid_default - BY_ID[EngineId.GPTOSSLOOP].capabilities
 
-    assert missing <= KNOWN_CAPABILITY_GAP
+    assert missing == frozenset()
 
 
 def test_the_default_cloud_is_the_sovereign_one() -> None:
