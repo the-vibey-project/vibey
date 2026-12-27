@@ -11,3 +11,4 @@ class SubjectKind(StrEnum):
     SURFACE = "surface"
     TEST_RUN = "test_run"
     MODEL = "model"
+    CORPUS = "corpus"
