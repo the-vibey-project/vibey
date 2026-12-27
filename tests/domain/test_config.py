@@ -11,6 +11,7 @@ from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.measurement_scope import MeasurementScope
 from vibey.domain.engine.services import test_harness_config
 from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.env_name_patterns import EnvNamePatterns
 from vibey.domain.engine.services.interfaces import test_harness_config_interface
 from vibey.domain.engine.services.measure_config import MeasureConfig
 
@@ -1369,3 +1370,11 @@ def test_engines_evidence_refuses_a_value_outside_its_limits(key: str, value: ob
         Config.parse_config({"project": {"name": "x"}, "engines": {"evidence": {key: value}}})
 
     assert refused.value.path == f"engines.evidence.{key}"
+
+
+def test_test_harness_passes_what_a_ci_run_depends_on() -> None:
+    """A run through the harness gets only the names declared (#736). Without `VIBEY_SHARD` every
+    CI shard runs the whole suite; without `CI` a test that must fail in CI skips instead."""
+    passed = EnvNamePatterns(test_harness_config.TestHarnessConfig().pass_env)
+
+    assert passed.matches("CI") and passed.matches("VIBEY_SHARD")

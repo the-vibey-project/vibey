@@ -14,9 +14,15 @@ from tests.fakes.harness_fakes import (
 )
 from tests.fakes.harness_instance import ScriptedHarnessInstance
 from tests.fakes.harness_requests import FixedRequestBuilder, ScriptedFastPath
+from tests.fakes.observability import RecordingLogger
 from tests.fakes.system import FakeClock
+from vibey.domain.engine.services.test_harness_codec import TestHarnessCodec
 from vibey.domain.engine.services.test_reuse_policy import TestReusePolicy
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
+from vibey.infrastructure.engine.services.test_harness_names import TestHarnessNames
+from vibey.infrastructure.engine.services.test_harness_service import TestHarnessService
 from vibey.infrastructure.engine.services.test_harness_settings import TestHarnessSettings
+from vibey.infrastructure.engine.services.test_harness_topology import TestHarnessTopology
 
 
 class InMemoryHarnessComposition:
@@ -52,6 +58,8 @@ class InMemoryHarnessComposition:
         self._builder = FixedRequestBuilder(command=self._settings.command)
         self._fast_path = ScriptedFastPath()
         self.client_calls = 0
+        self.amqp = InMemoryAmqpClient()
+        self.closed = False
         self._config_path: Path | None = None
 
     @property
@@ -97,6 +105,28 @@ class InMemoryHarnessComposition:
 
     def instance(self, backend: str = "local") -> ScriptedHarnessInstance:
         return self._instance
+
+    def names(self) -> TestHarnessNames:
+        return TestHarnessNames(prefix="vibey", instance=self._settings.instance)
+
+    def topology(self) -> TestHarnessTopology:
+        return TestHarnessTopology(client=self.amqp, names=self.names(), settings=self._settings)
+
+    def service(self) -> TestHarnessService:
+        return TestHarnessService(
+            client=self.amqp,
+            names=self.names(),
+            topology=self.topology(),
+            instance=self.instance("rabbitmq"),
+            codec=TestHarnessCodec(),
+            store=self.store(),
+            clock=self._clock,
+            settings=self._settings,
+            logger=RecordingLogger(),
+        )
+
+    async def aclose(self) -> None:
+        self.closed = True
 
     async def client(self) -> ScriptedHarnessClient:
         self.client_calls += 1

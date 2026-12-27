@@ -107,16 +107,19 @@ class HarnessRunCommand(HarnessRunCommandInterface):
         cwd: Path,
         environ: Mapping[str, str],
     ) -> TestRunResult:
-        client = await composition.client()
-        answered: TestRunResult = await client.request(
-            cwd=cwd.resolve(),
-            argv=tuple(args),
-            gates=gates,
-            fresh=fresh,
-            grant=False,
-            environ=environ,
-        )
-        return answered
+        try:
+            client = await composition.client()
+            answered: TestRunResult = await client.request(
+                cwd=cwd.resolve(),
+                argv=tuple(args),
+                gates=gates,
+                fresh=fresh,
+                grant=False,
+                environ=environ,
+            )
+            return answered
+        finally:
+            await composition.aclose()
 
     def _log(self, result: TestRunResult) -> str | None:
         if result.log_path is None or not Path(result.log_path).is_file():
