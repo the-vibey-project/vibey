@@ -61,6 +61,7 @@ from vibey.application.engine.services.doctor_checks import DoctorChecks
 from vibey.application.engine.services.engine_dispatch_service import EngineDispatchService
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.evidence_weights_deriver import EvidenceWeightsDeriver
 from vibey.application.engine.services.gate_answer_service import GateAnswerService
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
@@ -223,6 +224,7 @@ from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.otlp_config import OtlpConfig
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.queue_defect_config import (
@@ -1514,6 +1516,17 @@ limit, not a policy limit -- about 1.4 million years."""
                     health_service=engine_health_service,
                     cursor_repository=rotation_cursors,
                     descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
+                    evidence=EvidenceWeightsDeriver(
+                        ledger=store.ledger,
+                        recorder=store.build_ledger,
+                        config=(
+                            resolved_config.engines.evidence
+                            if resolved_config
+                            else EvidenceConfig()
+                        ),
+                        clock=SystemClock(),
+                        logger=StructlogAppLogger(owner="evidence-weights"),
+                    ),
                 )
                 rotation_handoff = RotationHandoffService(engine_selector)
 
