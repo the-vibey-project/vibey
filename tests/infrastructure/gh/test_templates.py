@@ -3201,8 +3201,9 @@ def test_a_solution_attempt_that_produced_nothing_still_says_so_on_the_issue():
     assert "too large to complete in one attempt" in text
     assert "exhausted API credit balance" in text
     # Commented exactly once, and the issue is labelled so it is visible in a listing.
-    assert 'grep -Fq "$marker"' in text
-    assert "--add-label vibey-gh:solve-blocked" in text
+    assert 'comment_once "$marker" "$marker' in text
+    assert '--once "$1"' in text
+    assert "label add vibey-gh:solve-blocked" in text
     # The turn budget is configuration, not a constant nobody can reach.
     assert "--max-turns __VIBEY_GH_ISSUE_MAX_TURNS__" in text
 
