@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
+    from vibey.application.engine.contracts.job_record import JobRecord
+    from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
     from vibey.domain.engine.services.job_dispatch import JobDispatch
 
 
@@ -15,3 +18,11 @@ class DispatchingJobRecordsInterface(Protocol):
     async def ack_and_release(
         self, job_id: UUID, *, owner: str
     ) -> tuple[bool, tuple[JobDispatch, ...]]: ...
+
+    async def claim_dispatched(
+        self, dispatch: JobDispatch, *, owner: str, lease: timedelta
+    ) -> JobRecord | None: ...
+
+    async def snapshot(self, job_id: UUID) -> DispatchSnapshot | None: ...
+
+    async def mark_dispatched(self, job_id: UUID, dispatch_seq: int) -> bool: ...

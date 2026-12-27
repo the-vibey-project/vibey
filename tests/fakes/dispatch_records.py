@@ -2,12 +2,13 @@
 """In-memory twins of the RabbitMQ backend's job rows and outbox writer (ADR-0044 §4)."""
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from tests.fakes.queue import FakeJobRepository, InMemoryQueueStore
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.services.job_dispatch import JobDispatch
 
@@ -89,3 +90,40 @@ class FakeDispatchingJobRecords(FakeJobRepository):
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
         return (await self.ack_and_release(job_id, owner=owner))[0]
+
+    async def claim_dispatched(
+        self, dispatch: JobDispatch, *, owner: str, lease: timedelta
+    ) -> JobRecord | None:
+        job = self._jobs.get(dispatch.job_id)
+        now = self.store.clock.now()
+        if (
+            job is None
+            or job.project_id != dispatch.project_id
+            or self.dispatch_seq.get(job.id, 0) != dispatch.dispatch_seq
+            or not (
+                job.state is JobState.READY
+                or (job.state is JobState.LEASED and (job.lease_expires_at or now) < now)
+            )
+            or job.run_after > now
+            or not self._deps_met(job.id)
+        ):
+            return None
+        return self.lease(job.id, owner=owner, lease=lease)
+
+    async def snapshot(self, job_id: UUID) -> DispatchSnapshot | None:
+        job = self._jobs.get(job_id)
+        if job is None:
+            return None
+        return DispatchSnapshot(
+            state=job.state.value,
+            dispatch_seq=self.dispatch_seq.get(job_id, 0),
+            run_after=job.run_after,
+            lease_expires_at=job.lease_expires_at,
+            deps_met=self._deps_met(job_id),
+        )
+
+    async def mark_dispatched(self, job_id: UUID, dispatch_seq: int) -> bool:
+        if self.dispatch_seq.get(job_id) != dispatch_seq:
+            return False
+        self.dispatched_at[job_id] = self.store.clock.now()
+        return True

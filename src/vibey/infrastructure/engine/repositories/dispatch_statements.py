@@ -4,13 +4,15 @@
 Nothing here executes anything, and every value is a bound parameter.
 """
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import exists, update
+from sqlalchemy import Interval, Select, Update, and_, exists, func, literal, or_, select, update
 from sqlalchemy.sql.dml import ReturningUpdate
 
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.infrastructure.engine.repositories.interfaces.dispatch_statements_interface import (
     DispatchStatementsInterface,
 )
@@ -22,7 +24,7 @@ from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 
 
 class DispatchStatements(DispatchStatementsInterface):
-    """A job's first dispatch: when it is enqueued claimable, or its last dependency acks."""
+    """A job's dispatches: released when it becomes claimable, claimed by generation."""
 
     def __init__(self, *, jobs: JobStatementsInterface | None = None) -> None:
         tables = OrmTables()
@@ -40,6 +42,58 @@ class DispatchStatements(DispatchStatementsInterface):
                 dependencies.c["job_id"] == self._job.c["id"],
                 dependencies.c["depends_on_job_id"] == acked_job_id,
             )
+        )
+
+    def claim_dispatched(
+        self, dispatch: JobDispatch, *, owner: str, lease: timedelta
+    ) -> ReturningUpdate[Any]:
+        """Lease the one row a delivery names, at its generation, or nothing. An expired
+        lease is taken over."""
+        job = self._job
+        return (
+            update(job)
+            .where(
+                job.c["id"] == dispatch.job_id,
+                job.c["project_id"] == dispatch.project_id,
+                job.c["dispatch_seq"] == dispatch.dispatch_seq,
+                or_(
+                    job.c["state"] == JobState.READY.value,
+                    and_(
+                        job.c["state"] == JobState.LEASED.value,
+                        job.c["lease_expires_at"] < func.now(),
+                    ),
+                ),
+                job.c["run_after"] <= func.now(),
+                ~self._statements.deps_unmet(job),
+            )
+            .values(
+                state=JobState.LEASED.value,
+                lease_owner=owner,
+                lease_expires_at=func.now() + literal(lease, Interval()),
+                attempts=job.c["attempts"] + 1,
+                updated_at=func.now(),
+            )
+            .returning(*job.c)
+        )
+
+    def snapshot(self, job_id: UUID) -> Select[Any]:
+        """What a missed claim looked at, for `DispatchMissPolicy`."""
+        job = self._job
+        return select(
+            job.c["state"],
+            job.c["dispatch_seq"],
+            job.c["run_after"],
+            job.c["lease_expires_at"],
+            (~self._statements.deps_unmet(job)).label("deps_met"),
+        ).where(job.c["id"] == job_id)
+
+    def mark_dispatched(self, job_id: UUID, dispatch_seq: int) -> Update:
+        """Stamp the published generation only, so a stale relay never marks a newer one."""
+        job = self._job
+        return (
+            update(job)
+            .where(job.c["id"] == job_id, job.c["dispatch_seq"] == dispatch_seq)
+            .values(dispatched_at=func.now())
         )
 
     def _release(self, which: Any) -> ReturningUpdate[Any]:

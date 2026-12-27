@@ -1,17 +1,22 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The in-memory dispatch records behave as the PostgreSQL ones do."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
 
 from tests.fakes.dispatch_records import FakeDispatchingJobRecords, FakeDispatchOutboxWriter
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.domain.engine.models.dispatch_verdict import DispatchVerdict
+from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.dispatch_miss_policy import DispatchMissPolicy
+from vibey.domain.engine.services.job_dispatch import JobDispatch
 
 LEASE = timedelta(seconds=30)
 
@@ -126,3 +131,84 @@ async def test_records_satisfy_the_job_repository_protocol() -> None:
     records, _ = _records()
 
     assert isinstance(records, JobRepositoryInterface)
+
+
+def _named(job: JobRecord, seq: int) -> JobDispatch:
+    return JobDispatch(job.id, job.project_id, seq, job.kind, job.run_after)
+
+
+async def test_claim_dispatched_hits_and_leases() -> None:
+    records, written = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    claimed = await records.claim_dispatched(_named(job, 1), owner="w1", lease=LEASE)
+
+    assert claimed is not None
+    assert (claimed.state, claimed.lease_owner, claimed.attempts) == (JobState.LEASED, "w1", 1)
+
+
+async def test_claim_dispatched_takes_over_an_expired_lease() -> None:
+    records, _ = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+    await records.claim_dispatched(_named(job, 1), owner="w1", lease=-LEASE)
+
+    taken = await records.claim_dispatched(_named(job, 1), owner="w2", lease=LEASE)
+
+    assert taken is not None and taken.lease_owner == "w2"
+    assert await records.ack(job.id, owner="w1") is False
+
+
+@pytest.mark.parametrize("cause", ["generation", "project", "lease", "not_due", "deps"])
+async def test_claim_dispatched_misses_each_way(cause: str) -> None:
+    records, _ = _records()
+    if cause == "deps":
+        first = await records.enqueue(_request(PROJECT, "first"))
+        job = await records.enqueue(_request(PROJECT, "a", depends_on=(first.id,)))
+    else:
+        later = datetime.now(UTC) + timedelta(hours=1)
+        job = await records.enqueue(
+            _request(PROJECT, "a", run_after=later if cause == "not_due" else None)
+        )
+    if cause == "lease":
+        await records.claim_dispatched(_named(job, 1), owner="w1", lease=LEASE)
+    seq = 2 if cause == "generation" else (0 if cause == "deps" else 1)
+    named = _named(job, seq or 1)
+    if cause == "project":
+        named = JobDispatch(job.id, uuid4(), 1, job.kind, job.run_after)
+
+    assert await records.claim_dispatched(named, owner="w2", lease=LEASE) is None
+
+
+async def test_snapshot_reports_deps_and_lease() -> None:
+    records, _ = _records()
+    first = await records.enqueue(_request(PROJECT, "first"))
+    blocked = await records.enqueue(_request(PROJECT, "a", depends_on=(first.id,)))
+    await records.claim_dispatched(_named(first, 1), owner="w1", lease=LEASE)
+
+    held = await records.snapshot(first.id)
+    waiting = await records.snapshot(blocked.id)
+
+    assert held is not None and waiting is not None
+    assert (held.state, held.dispatch_seq, held.deps_met) == ("leased", 1, True)
+    assert held.lease_expires_at is not None
+    assert (waiting.dispatch_seq, waiting.deps_met) == (0, False)
+    assert await records.snapshot(uuid4()) is None
+
+
+async def test_snapshot_feeds_the_miss_policy() -> None:
+    records, _ = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+    await records.claim_dispatched(_named(job, 1), owner="w1", lease=LEASE)
+
+    decision = DispatchMissPolicy().decide(await records.snapshot(job.id), 1, datetime.now(UTC))
+
+    assert decision.verdict is DispatchVerdict.REDELAY
+    assert DispatchMissPolicy().decide(None, 1, datetime.now(UTC)).verdict is DispatchVerdict.DROP
+
+
+async def test_mark_dispatched_ignores_a_stale_generation() -> None:
+    records, _ = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.mark_dispatched(job.id, 2) is False
+    assert await records.mark_dispatched(job.id, 1) is True

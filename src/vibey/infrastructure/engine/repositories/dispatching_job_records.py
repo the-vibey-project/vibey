@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
     RepositoryTelemetryInterface,
 )
+from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
 from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.infrastructure.engine.repositories.dispatch_statements import DispatchStatements
 from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
@@ -80,6 +82,34 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
         return (await self.ack_and_release(job_id, owner=owner))[0]
+
+    async def claim_dispatched(
+        self, dispatch: JobDispatch, *, owner: str, lease: timedelta
+    ) -> JobRecord | None:
+        """The row a delivery points at, leased to `owner`, or None."""
+        statement = self._dispatches.claim_dispatched(dispatch, owner=owner, lease=lease)
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(statement)).mappings().first()
+        if row is None:
+            return None
+        self._transition(dispatch.project_id, "claimed")
+        return self._record(row)
+
+    async def snapshot(self, job_id: UUID) -> DispatchSnapshot | None:
+        async with self._orm.connect() as conn:
+            row = (await conn.execute(self._dispatches.snapshot(job_id))).mappings().first()
+        if row is None:
+            return None
+        return DispatchSnapshot(
+            state=str(row["state"]),
+            dispatch_seq=int(row["dispatch_seq"]),
+            run_after=row["run_after"],
+            lease_expires_at=row["lease_expires_at"],
+            deps_met=bool(row["deps_met"]),
+        )
+
+    async def mark_dispatched(self, job_id: UUID, dispatch_seq: int) -> bool:
+        return await self._matched(self._dispatches.mark_dispatched(job_id, dispatch_seq))
 
     @staticmethod
     def _dispatch_from(row: Any) -> JobDispatch:
