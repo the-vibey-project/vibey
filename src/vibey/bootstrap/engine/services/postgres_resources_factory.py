@@ -174,7 +174,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     wakeup=JobWakeupOpener(endpoints.app_url),
                     gate_notice_store=PostgresGateNoticeStore(orm),
                     job_failures=PostgresJobFailureHistory(orm),
-                    job_priorities=PostgresJobPriorityStore(pool),
+                    job_priorities=PostgresJobPriorityStore(orm),
                     budgets=PostgresProjectBudgetStore(orm),
                     abandonments=PostgresProjectAbandonmentStore(orm, projects=projects),
                     ultra_controls=PostgresUltraControlStore(orm),
