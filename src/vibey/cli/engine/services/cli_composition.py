@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import typer
 
@@ -143,7 +143,9 @@ class CliComposition(CliCompositionInterface):
         web_search: WebSearchDoctorInterface | None = None,
         cluster_preflight: Callable[..., ClusterPreflightInterface] | None = None,
         cpu_count: Callable[[], int | None] = os.cpu_count,
+        wire_follow: Callable[..., Iterator[Any]] | None = None,
     ) -> None:
+        self._wire_follow = wire_follow
         self._llm_tooling = llm_tooling
         self._web_search = web_search
         self._cluster_preflight = cluster_preflight
@@ -244,6 +246,10 @@ class CliComposition(CliCompositionInterface):
     @property
     def cpu_count(self) -> Callable[[], int | None]:
         return self._cpu_count
+
+    @property
+    def wire_follow(self) -> Callable[..., Iterator[Any]] | None:
+        return self._wire_follow
 
     @property
     def engine_adapter(self) -> Callable[[EngineAdapterInterface], EngineAdapterInterface] | None:
