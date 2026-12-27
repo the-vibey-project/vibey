@@ -200,7 +200,11 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return tuple(row["project_id"] for row in rows)
 
     async def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> bool:
-        return await self._matched(self._statements.heartbeat(job_id, owner=owner, lease=lease))
+        record = await self._ledgered(
+            self._statements.heartbeat(job_id, owner=owner, lease=lease),
+            lambda held: self._drafts.lease_renewed(held, lease=lease),
+        )
+        return record is not None
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
         # The lease guard is also the replay guard: a replayed or stale ack matches no
@@ -212,16 +216,25 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return self._moved(None if record is None else record.project_id, "acked")
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
-        statement = self._statements.nack(job_id, owner=owner, error=error)
-        return await self._settle(statement, "nacked")
+        record = await self._ledgered(
+            self._statements.nack(job_id, owner=owner, error=error),
+            lambda done: self._drafts.attempt_failed(done, owner=owner, error=error),
+        )
+        return self._moved(None if record is None else record.project_id, "nacked")
 
     async def park(self, job_id: UUID, *, owner: str) -> bool:
-        return await self._settle(self._statements.park(job_id, owner=owner), "parked")
+        record = await self._ledgered(
+            self._statements.park(job_id, owner=owner),
+            lambda done: self._drafts.parked(done, owner=owner),
+        )
+        return self._moved(None if record is None else record.project_id, "parked")
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:
-        return await self._matched(
-            self._statements.grant_attempts(job_id, owner=owner, max_attempts=max_attempts)
+        record = await self._ledgered(
+            self._statements.grant_attempts(job_id, owner=owner, max_attempts=max_attempts),
+            lambda held: self._drafts.attempts_granted(held, owner=owner),
         )
+        return record is not None
 
     async def defer(
         self,
@@ -231,8 +244,11 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         retry_at: datetime,
         error: Mapping[str, object],
     ) -> bool:
-        statement = self._statements.defer(job_id, owner=owner, retry_at=retry_at, error=error)
-        return await self._settle(statement, "deferred")
+        record = await self._ledgered(
+            self._statements.defer(job_id, owner=owner, retry_at=retry_at, error=error),
+            lambda done: self._drafts.deferred(done, owner=owner, error=error),
+        )
+        return self._moved(None if record is None else record.project_id, "deferred")
 
     async def reap(self) -> int:
         """Every expired lease: requeued while attempts remain, parked with a
@@ -275,11 +291,6 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         """One lease-guarded write in its own transaction: did it find the row?"""
         async with self._orm.transaction() as conn:
             return bool((await conn.execute(statement)).rowcount == 1)
-
-    async def _settle(self, statement: ReturningUpdate[Any], transition: str) -> bool:
-        async with self._orm.transaction() as conn:
-            project: UUID | None = await conn.scalar(statement)
-        return self._moved(project, transition)
 
     async def count_unsettled(
         self, project_id: UUID, *, cycle: int, phase: Phase, exclude: UUID | None = None

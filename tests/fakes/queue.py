@@ -371,7 +371,9 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner or job.state is not JobState.LEASED:
             return False
-        self._write(job, lease_expires_at=self.store.clock.now() + lease)
+        renewed = self._updated(job, lease_expires_at=self.store.clock.now() + lease)
+        await self.store.ledger.append(self.store.drafts.lease_renewed(renewed, lease=lease))
+        self._jobs[job_id] = renewed
         return True
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
@@ -392,7 +394,7 @@ class FakeJobRepository:
         state = JobState.FAILED if job.attempts >= job.max_attempts else JobState.READY
         # Postgres: run_after = now() + least(2^attempts * 2s, 15min) * random().
         ceiling = min(timedelta(seconds=2 * 2**job.attempts), timedelta(minutes=15))
-        self._write(
+        failed = self._updated(
             job,
             state=state,
             lease_owner=None,
@@ -400,6 +402,10 @@ class FakeJobRepository:
             run_after=self.store.clock.now() + ceiling * self.store.jitter(),
             last_error=dict(error),
         )
+        await self.store.ledger.append(
+            self.store.drafts.attempt_failed(failed, owner=owner, error=error)
+        )
+        self._jobs[job_id] = failed
         return True
 
     async def park(self, job_id: UUID, *, owner: str) -> bool:
@@ -407,13 +413,15 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner:
             return False
-        self._write(
+        parked = self._updated(
             job,
             state=JobState.AWAITING_HUMAN,
             lease_owner=None,
             lease_expires_at=None,
             attempts=max(job.attempts - 1, 0),
         )
+        await self.store.ledger.append(self.store.drafts.parked(parked, owner=owner))
+        self._jobs[job_id] = parked
         return True
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:
@@ -421,7 +429,9 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner or job.max_attempts >= max_attempts:
             return False
-        self._write(job, max_attempts=max_attempts)
+        granted = self._updated(job, max_attempts=max_attempts)
+        await self.store.ledger.append(self.store.drafts.attempts_granted(granted, owner=owner))
+        self._jobs[job_id] = granted
         return True
 
     async def defer(
@@ -436,7 +446,7 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner or job.state is not JobState.LEASED:
             return False
-        self._write(
+        deferred = self._updated(
             job,
             state=JobState.READY,
             lease_owner=None,
@@ -445,6 +455,10 @@ class FakeJobRepository:
             run_after=retry_at,
             last_error=dict(error),
         )
+        await self.store.ledger.append(
+            self.store.drafts.deferred(deferred, owner=owner, error=error)
+        )
+        self._jobs[job_id] = deferred
         return True
 
     async def reap(self) -> int:

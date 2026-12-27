@@ -18,6 +18,7 @@ from tests.fakes.queue import (
 )
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
@@ -277,3 +278,102 @@ async def test_a_failed_append_rolls_the_claim_back() -> None:
         await q.claim()
 
     assert q.store.jobs[job.id] == job
+
+
+async def _leased(q: _Queue) -> JobRecord:
+    await q.jobs.enqueue(q.request())
+    job = await q.jobs.claim(q.project, owner="w1", lease=_LEASE)
+    assert job is not None
+    return job
+
+
+ERROR: dict[str, object] = {"class": "Boom", "detail": "it broke"}
+
+
+async def test_a_heartbeat_ledgers_one_renewal_dated_at_the_renewal() -> None:
+    q = _Queue()
+    job = await _leased(q)
+
+    assert await q.jobs.heartbeat(job.id, owner="w1", lease=_LEASE)
+
+    (event,) = _of(q, EventKind.JOB_LEASE_RENEWED)
+    after = await q.jobs.get(job.id)
+    assert after is not None and after.lease_expires_at is not None
+    assert event.produced_at == after.lease_expires_at - _LEASE
+
+
+async def test_a_refused_heartbeat_ledgers_nothing() -> None:
+    q = _Queue()
+    job = await _leased(q)
+
+    assert not await q.jobs.heartbeat(job.id, owner="other", lease=_LEASE)
+
+    assert _of(q, EventKind.JOB_LEASE_RENEWED) == []
+
+
+async def test_a_nack_below_the_bound_ledgers_a_retryable_failure() -> None:
+    q = _Queue()
+    job = await _leased(q)
+
+    assert await q.jobs.nack(job.id, owner="w1", error=ERROR)
+
+    (event,) = _of(q, EventKind.JOB_ATTEMPT_FAILED)
+    assert (event.payload["final"], event.payload["state"]) == (False, "ready")
+    assert event.payload["error"] == ERROR
+
+
+async def test_a_nack_at_the_bound_ledgers_a_final_failure() -> None:
+    q = _Queue()
+    await q.jobs.enqueue(replace(q.request(), max_attempts=1))
+    job = await q.jobs.claim(q.project, owner="w1", lease=_LEASE)
+    assert job is not None
+
+    assert await q.jobs.nack(job.id, owner="w1", error=ERROR)
+
+    (event,) = _of(q, EventKind.JOB_ATTEMPT_FAILED)
+    assert (event.payload["final"], event.payload["state"]) == (True, "failed")
+
+
+async def test_a_replayed_nack_ledgers_nothing() -> None:
+    q = _Queue()
+    job = await _leased(q)
+
+    assert await q.jobs.nack(job.id, owner="w1", error=ERROR)
+    assert not await q.jobs.nack(job.id, owner="w1", error=ERROR)
+
+    assert len(_of(q, EventKind.JOB_ATTEMPT_FAILED)) == 1
+
+
+async def test_a_defer_ledgers_its_retry_time_and_error() -> None:
+    q = _Queue()
+    job = await _leased(q)
+    retry_at = job.run_after + timedelta(hours=1)
+
+    assert await q.jobs.defer(job.id, owner="w1", retry_at=retry_at, error=ERROR)
+    assert not await q.jobs.defer(job.id, owner="w1", retry_at=retry_at, error=ERROR)
+
+    (event,) = _of(q, EventKind.JOB_DEFERRED)
+    assert event.payload["retry_at"] == retry_at.isoformat()
+    assert event.payload["error"] == ERROR
+
+
+async def test_a_park_ledgers_job_parked() -> None:
+    q = _Queue()
+    job = await _leased(q)
+
+    assert await q.jobs.park(job.id, owner="w1")
+    assert not await q.jobs.park(job.id, owner="w1")
+
+    (event,) = _of(q, EventKind.JOB_PARKED)
+    assert event.payload["state"] == "awaiting_human"
+
+
+async def test_a_widening_grant_ledgers_and_a_narrowing_one_does_not() -> None:
+    q = _Queue()
+    job = await _leased(q)
+
+    assert await q.jobs.grant_attempts(job.id, owner="w1", max_attempts=job.max_attempts + 1)
+    assert not await q.jobs.grant_attempts(job.id, owner="w1", max_attempts=1)
+
+    (event,) = _of(q, EventKind.JOB_ATTEMPTS_GRANTED)
+    assert event.payload["max_attempts"] == job.max_attempts + 1
