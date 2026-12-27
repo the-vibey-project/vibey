@@ -48,7 +48,7 @@ def _names(job: dict[str, Any]) -> list[str]:
     return [step.get("name", step.get("uses", "")) for step in job["steps"]]
 
 
-OS_SWEEPS = {"arch": "Arch Linux"}
+OS_SWEEPS = {"arch": "Arch Linux", "macos": "macOS"}
 
 
 @pytest.mark.parametrize("os_id", OS_SWEEPS)
@@ -112,6 +112,33 @@ def test_the_arch_gates_run_in_the_arch_container_as_an_ordinary_user() -> None:
     assert postgres["image"].startswith("postgres:17@sha256:")
     assert postgres["env"]["POSTGRES_HOST_AUTH_METHOD"] == "scram-sha-256"
     assert "@postgres:5432/" in jobs["tests-arch"]["env"]["VIBEY_TEST_DATABASE_URL"]
+
+
+def test_the_macos_gates_run_on_macos_with_their_own_postgres() -> None:
+    jobs = _jobs()
+
+    for name in ("tests-macos", "gates-macos"):
+        job = jobs[name]
+        assert job["runs-on"] == "macos-latest", name
+        assert "services" not in job, name
+        assert "container" not in job, name
+    server = "\n".join(step.get("run", "") for step in jobs["tests-macos"]["steps"])
+    assert "brew install postgresql@17" in server
+    assert "--auth=scram-sha-256" in server
+    assert "@localhost:5432/" in jobs["tests-macos"]["env"]["VIBEY_TEST_DATABASE_URL"]
+
+
+@pytest.mark.parametrize("os_id", OS_SWEEPS)
+def test_the_os_gates_set_up_what_the_typescript_gate_needs(os_id: str) -> None:
+    for name in (f"tests-{os_id}", f"gates-{os_id}"):
+        job = _jobs()[name]
+        names = _names(job)
+        checkout = next(
+            s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")
+        )
+        assert checkout["with"]["fetch-depth"] == 0, name
+        assert any(n.startswith("actions/setup-node@") for n in names), name
+        assert "Install the TypeScript compiler" in names, name
 
 
 def test_the_installer_is_smoked_on_both_default_oses() -> None:

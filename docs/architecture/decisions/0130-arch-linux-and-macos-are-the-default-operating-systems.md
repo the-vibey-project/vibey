@@ -51,5 +51,12 @@ container's kernel is the Ubuntu host's, so this proves the Arch userland, and t
 unprivileged user. There is no RabbitMQ: the ruling names PostgreSQL only.
 
 This amends the "owed" in decision 2 for Arch Linux. macOS
-([#502](https://github.com/the-vibey-project/vibey/issues/502)) and the required checks
-([#503](https://github.com/the-vibey-project/vibey/issues/503)) follow in their own changes.
+([#502](https://github.com/the-vibey-project/vibey/issues/502)) is below; the required checks
+([#503](https://github.com/the-vibey-project/vibey/issues/503)) follow in their own change.
+
+**Mechanism, for macOS** ([#502](https://github.com/the-vibey-project/vibey/issues/502), the same
+day, under the same ruling). `tests-macos` and `gates-macos`, published as `gates (macOS)`, hold
+what the Arch pair holds, on `macos-latest`. A hosted macOS runner has no service containers, so
+the suite's server is Homebrew's `postgresql@17`, started in the job with scram-sha-256 sign-in.
+Hosted macOS runners run at most five jobs at once on the current plan, so these queue behind each
+other and behind the other macOS jobs.

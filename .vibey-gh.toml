@@ -89,7 +89,7 @@ feature = [
 integration = [
   "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
   "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
-  "arch-gates",
+  "arch-gates", "macos-gates",
 ]
 release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
 
@@ -216,6 +216,10 @@ ci = ["ci.yml:cluster-smoke:helm install"]
 # Sub-doctrine 8.h: the same gates on Arch Linux, the whole suite whatever the diff (#500).
 [gates.check.arch-gates]
 ci = ["ci.yml:tests-arch:Run test suite with coverage", "ci.yml:gates-arch:Gate 4a - pytest domain layer (100% coverage)"]
+
+# Sub-doctrine 8.h: the same gates on macOS (#502).
+[gates.check.macos-gates]
+ci = ["ci.yml:tests-macos:Run test suite with coverage", "ci.yml:gates-macos:Gate 4a - pytest domain layer (100% coverage)"]
 
 # The whole suite runs inside it, so it stands for the lower levels' selected tests. Locally it
 # records coverage for the floors and the diff gate that follow.

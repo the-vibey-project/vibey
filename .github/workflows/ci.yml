@@ -959,6 +959,212 @@ jobs:
         # resolvable third-party environment without querying PyPI for them.
         run: uv run pip-audit --skip-editable
 
+  # Sub-doctrine 8.h: every change is proven on macOS, the default paid OS (#502), with the same
+  # gates as Arch Linux above and Homebrew's PostgreSQL in place of a service container.
+  tests-macos:
+    # The suite of `gates (macOS)`, split over runners as `tests` is.
+    name: Test shard ${{ matrix.shard }} (macOS)
+    needs: [plan, uv-lock, lint]
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
+    runs-on: macos-latest
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+    steps:
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: PostgreSQL 17 from Homebrew
+        run: |
+          set -euo pipefail
+          brew install postgresql@17
+          bin="$(brew --prefix postgresql@17)/bin"
+          printf 'vibey' > "$RUNNER_TEMP/pgpass"
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -U vibey --pwfile="$RUNNER_TEMP/pgpass" \
+            --auth=scram-sha-256 --encoding=UTF8 --locale=en_US.UTF-8
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w \
+            -o "-p 5432 -c unix_socket_directories=$RUNNER_TEMP" start
+          PGPASSWORD=vibey "$bin/createdb" -h localhost -p 5432 -U vibey vibey_test
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Run test suite with coverage
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
+          # The affected-tests map is the Ubuntu run's to record.
+          COVERAGE_CONTEXT: ""
+        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+
+      - name: Hand the shard's coverage to `gates (macOS)`
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-macos-${{ strategy.job-index }}
+          path: .coverage.shard-${{ strategy.job-index }}
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: true
+
+  gates-macos:
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (macOS, feature)' || 'gates (macOS)' }}
+    needs: [plan, uv-lock, lint, tests-macos]
+    # `!cancelled()` so a failed shard cannot skip this: a skipped check passes. The first
+    # step turns a lost shard into a failure.
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 30
+    runs-on: macos-latest
+    steps:
+      - name: Require the test shards
+        shell: bash
+        env:
+          TESTS_RESULT: ${{ needs.tests-macos.result }}
+        run: |
+          if [ "$TESTS_RESULT" = "success" ]; then exit 0; fi
+          echo "::error::the macOS test shards ended '$TESTS_RESULT'"
+          exit 1
+
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Gate 0a - committed JavaScript is generated from TypeScript
+        run: python3 scripts/typescript_artifacts.py --check
+
+      - name: Gate 0 - governance corpus index
+        run: uv run vibey-gh corpus-index --check
+
+      - name: Gate 0 - secret scan
+        run: uv run python scripts/secret_scan.py
+
+      - name: Gate 0 - marketplace manifests match their members
+        run: uv run vibey-gh marketplace --check
+
+      - name: Gate 1 - ruff check
+        run: uv run ruff check .
+
+      - name: Gate 2 - ruff format --check
+        run: uv run ruff format --check .
+
+      - name: Gate 3 - mypy --strict
+        run: uv run mypy --strict src/vibey
+
+      - name: Gate 3b - mypy --strict on the other declared trees
+        run: uv run python scripts/static_gates.py
+
+      - name: Gate 5 - lint-imports (onion contract)
+        run: uv run lint-imports
+
+      - name: Fetch every shard's coverage
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-macos-*
+          merge-multiple: true
+
+      - name: Combine the shards' coverage
+        env:
+          SHARDS: ${{ needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          want = len(json.loads(os.environ["SHARDS"]))
+          found = sorted(glob.glob(".coverage.shard-*"))
+          print(f"coverage data: {found}")
+          if len(found) != want:
+              sys.exit(f"{len(found)} coverage files for {want} shards")
+          PY
+          uv run coverage combine
+
+      - name: Gate 4a - pytest domain layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
+
+      - name: Gate 4b - pytest application layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/application/*' --fail-under=100
+
+      - name: Gate 4c - pytest infrastructure layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
+
+      - name: Gate 4d - pytest CLI layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+
+      - name: Gate 4e - pytest capabilities layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+
+      - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+
+      - name: Gate 4g - pytest MCP layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+
+      - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
+      - name: Gate 6 - bandit
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
+
+      - name: Gate 7 - pip-audit
+        # The workspace contains editable unpublished packages; audit the
+        # resolvable third-party environment without querying PyPI for them.
+        run: uv run pip-audit --skip-editable
+
   # The definition of done says "No-loss property suite green over 10,000 adversarial
   # examples" (docs/plans/implementation-plan.md); `gates` runs the same tests at
   # Hypothesis' default 100. This job runs only the `noloss`-marked suite, at the `noloss`
@@ -2012,6 +2218,8 @@ jobs:
       - gates
       - tests-arch
       - gates-arch
+      - tests-macos
+      - gates-macos
       - noloss
       - postgres-compatibility
       - python-compatibility
