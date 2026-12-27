@@ -12,3 +12,7 @@ from vibey.infrastructure.gh.services.interfaces.review_transport_interface impo
 @runtime_checkable
 class LoopReviewTransportInterface(ReviewTransportInterface, Protocol):
     """A review asked through sovereignloop's queue rather than of Ollama directly."""
+
+    def unavailable_reason(self, model: str) -> str | None:
+        """Why nothing on the loop can answer for `model`, or None when something can."""
+        ...

@@ -2190,6 +2190,31 @@ worktree the run edits (default: the current directory) and `--model` pins a mod
 | `2` | unknown engine, or no AMQP URL |
 | `1` | any other ending, or the bus failed |
 
+## `vibey loop ask`
+
+```bash
+vibey loop ask --model NAME --system-file F --user-file F --schema-file F --num-ctx N \
+    [--num-predict N] [--think low|medium|high] [--timeout 600]
+vibey loop ask --model NAME --check
+```
+
+Asks sovereignloop one schema-constrained question: a seat carrying `NAME` runs
+`gptossloop ask` against its model server, refusing to truncate the prompt, and the server's
+reply is printed as one JSON object (`response`, `loop_id`, `engine_id`, `seat`, `model`,
+`run_id`). It needs `VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no database, and shares a
+filesystem with the loop service: the question is held in a temporary folder under
+`[loop_services] root` while it is asked. `--check` sends nothing: it exits `0` when `NAME`
+is a declared seat and a router and a seat are consuming.
+
+| Exit | Meaning |
+|---|---|
+| `0` | answered, or with `--check`: it would be |
+| `65` | the model server refused the request |
+| `69` | nothing on the loop can answer |
+| `75` | saturated: no seat accepted the run in time, so try again |
+| `2` | bad usage, a missing file, or no AMQP URL |
+| `1` | the model server gave no answer, or the bus failed |
+
 ## `vibey loop-service`
 
 ```bash

@@ -829,6 +829,10 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
                 job_timeout_minutes=fallback.get("job_timeout_minutes", 325),
                 heartbeat_ref=fallback.get("heartbeat_ref", "refs/vibey-gh/sovereign-heartbeat"),
                 heartbeat_max_age_minutes=fallback.get("heartbeat_max_age_minutes", 15),
+                route=fallback.get("route", "auto"),
+                loop_command=tuple(
+                    fallback.get("loop_command", PrAutomationFallbackConfig.loop_command)
+                ),
                 context_paths=tuple(fallback.get("context_paths", ("README.md", "docs/index.md"))),
                 context_window=fallback.get("context_window", 65536),
                 reasoning_reserve_tokens=fallback.get(
