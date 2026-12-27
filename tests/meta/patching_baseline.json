@@ -1,9 +1,4 @@
 {
-  "tests/application/test_bounded_preflight.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 6
-  },
   "tests/application/test_build_implement_inputs.py": {
     "setattr": 1,
     "patch": 0,
@@ -51,13 +46,13 @@
   },
   "tests/cli/test_doctor_database.py": {
     "setattr": 3,
-    "patch": 4,
-    "mock": 3
+    "patch": 0,
+    "mock": 0
   },
   "tests/cli/test_doctor_json.py": {
     "setattr": 0,
-    "patch": 10,
-    "mock": 4
+    "patch": 1,
+    "mock": 0
   },
   "tests/cli/test_doctor_probes.py": {
     "setattr": 3,
@@ -98,16 +93,6 @@
     "setattr": 1,
     "patch": 0,
     "mock": 0
-  },
-  "tests/cli/test_llm.py": {
-    "setattr": 7,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/test_llm_tooling_section.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 2
   },
   "tests/cli/test_local_install_cli.py": {
     "setattr": 1,
@@ -174,11 +159,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/test_web_search_doctor.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 2
-  },
   "tests/cli/test_web_session_client.py": {
     "setattr": 2,
     "patch": 0,
@@ -186,16 +166,11 @@
   },
   "tests/cli/test_worker_all_projects.py": {
     "setattr": 0,
-    "patch": 17,
-    "mock": 23
-  },
-  "tests/cli/test_worker_session_sweep.py": {
-    "setattr": 3,
-    "patch": 0,
+    "patch": 2,
     "mock": 0
   },
-  "tests/cli/test_worker_snapshot_sweep.py": {
-    "setattr": 5,
+  "tests/cli/test_worker_session_sweep.py": {
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -249,11 +224,6 @@
     "patch": 3,
     "mock": 0
   },
-  "tests/infrastructure/bus/test_rabbitmq_inspector.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 7
-  },
   "tests/infrastructure/codexloop/api/test_gateway.py": {
     "setattr": 9,
     "patch": 0,
@@ -273,11 +243,6 @@
     "setattr": 1,
     "patch": 0,
     "mock": 0
-  },
-  "tests/infrastructure/codexloop/test_gateway.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 1
   },
   "tests/infrastructure/codexloop/test_git_savepoints_units.py": {
     "setattr": 2,
@@ -309,11 +274,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/db/test_reachability.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/driver/test_probe_directory.py": {
     "setattr": 1,
     "patch": 0,
@@ -323,11 +283,6 @@
     "setattr": 3,
     "patch": 0,
     "mock": 0
-  },
-  "tests/infrastructure/engines/test_loop_process_adapter_contained.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 2
   },
   "tests/infrastructure/engines/test_session_token_sweep.py": {
     "setattr": 2,
@@ -534,11 +489,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/test_sovereign_surfaces.py": {
-    "setattr": 0,
-    "patch": 10,
-    "mock": 12
-  },
   "tests/infrastructure/test_supervisor_installer.py": {
     "setattr": 5,
     "patch": 0,
@@ -597,7 +547,7 @@
   "tests/meta/test_db_reaper.py": {
     "setattr": 0,
     "patch": 1,
-    "mock": 1
+    "mock": 0
   },
   "tests/meta/test_session_environment.py": {
     "setattr": 9,
@@ -716,21 +666,6 @@
   },
   "tests/test_bootstrap.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/test_bootstrap_notification_surfaces.py": {
-    "setattr": 0,
-    "patch": 12,
-    "mock": 14
-  },
-  "tests/test_bootstrap_surface_timeouts.py": {
-    "setattr": 0,
-    "patch": 4,
-    "mock": 3
-  },
-  "tests/test_bootstrap_telemetry_caps.py": {
-    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
