@@ -14,7 +14,7 @@
       "rows": [
         [
           {
-            "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+            "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
           }
         ]
       ],
@@ -25,7 +25,7 @@
       "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
       "params": {
         "id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         }
       },
       "keys": [
@@ -50,7 +50,7 @@
       "rows": [
         [
           {
-            "$datetime": "2026-12-27T14:14:35.370297+00:00"
+            "$datetime": "2026-12-27T17:37:41.481461+00:00"
           }
         ]
       ],
@@ -75,10 +75,37 @@
       "sqlstate": null
     },
     {
+      "sql": "SELECT ledger_segment.project_id, ledger_segment.first_seq, ledger_segment.last_seq, ledger_segment.codec, ledger_segment.digest, ledger_segment.data, ledger_segment.sealed_at, ledger_segment.plaintext_digest, ledger_segment.plaintext_bytes, ledger_segment.prev_link, ledger_segment.end_link, ledger_segment.chain_scheme, ledger_segment.event_digests FROM ledger_segment WHERE (SELECT count(*) AS count_1 FROM event WHERE event.project_id = ledger_segment.project_id AND event.seq BETWEEN ledger_segment.first_seq AND ledger_segment.last_seq) < (ledger_segment.last_seq - ledger_segment.first_seq) + %(param_1)s AND ledger_segment.project_id = %(project_id_1)s::UUID ORDER BY ledger_segment.project_id, ledger_segment.first_seq",
+      "params": {
+        "param_1": 1,
+        "project_id_1": {
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
+        }
+      },
+      "keys": [
+        "project_id",
+        "first_seq",
+        "last_seq",
+        "codec",
+        "digest",
+        "data",
+        "sealed_at",
+        "plaintext_digest",
+        "plaintext_bytes",
+        "prev_link",
+        "end_link",
+        "chain_scheme",
+        "event_digests"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
       "sql": "SELECT event.seq FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind IN (__[POSTCOMPILE_kind_1]) AND (event.payload ->> %(payload_1)s) = %(param_1)s AND (event.payload ->> %(payload_2)s) = %(param_2)s LIMIT %(param_3)s",
       "params": {
         "project_id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "kind_1": [
           "GateNotified",
@@ -101,7 +128,7 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "param_2": 1,
         "param_3": "intake",
@@ -110,11 +137,11 @@
         "param_6": null,
         "param_7": null,
         "param_8": {
-          "$uuid": "164d70de-8aa3-5057-b7ec-6e90223a65f2"
+          "$uuid": "1a4894c7-04c0-54ba-9493-db9541ce6e4a"
         },
         "param_9": "trusted",
         "param_10": {
-          "$datetime": "2026-12-27T14:14:35.370297+00:00"
+          "$datetime": "2026-12-27T17:37:41.481461+00:00"
         },
         "param_11": {
           "gate_id": "00000000-0000-4000-8000-000000000001",
@@ -140,7 +167,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "seq_1": 1
       },
@@ -163,10 +190,10 @@
       "rows": [
         [
           {
-            "$uuid": "c5c3d059-5b44-465f-bc58-0aece7c040ac"
+            "$uuid": "b1e46ccc-8b1d-471f-a13a-600b4ef317db"
           },
           {
-            "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+            "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
           },
           1,
           1,
@@ -176,11 +203,11 @@
           null,
           null,
           {
-            "$uuid": "164d70de-8aa3-5057-b7ec-6e90223a65f2"
+            "$uuid": "1a4894c7-04c0-54ba-9493-db9541ce6e4a"
           },
           "trusted",
           {
-            "$datetime": "2026-12-27T14:14:35.370297+00:00"
+            "$datetime": "2026-12-27T17:37:41.481461+00:00"
           },
           {
             "job_id": null,
@@ -199,7 +226,7 @@
       "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
       "params": {
         "id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         }
       },
       "keys": [
@@ -224,7 +251,7 @@
       "rows": [
         [
           {
-            "$datetime": "2026-12-27T14:14:35.381781+00:00"
+            "$datetime": "2026-12-27T17:37:41.571928+00:00"
           }
         ]
       ],
@@ -249,10 +276,37 @@
       "sqlstate": null
     },
     {
+      "sql": "SELECT ledger_segment.project_id, ledger_segment.first_seq, ledger_segment.last_seq, ledger_segment.codec, ledger_segment.digest, ledger_segment.data, ledger_segment.sealed_at, ledger_segment.plaintext_digest, ledger_segment.plaintext_bytes, ledger_segment.prev_link, ledger_segment.end_link, ledger_segment.chain_scheme, ledger_segment.event_digests FROM ledger_segment WHERE (SELECT count(*) AS count_1 FROM event WHERE event.project_id = ledger_segment.project_id AND event.seq BETWEEN ledger_segment.first_seq AND ledger_segment.last_seq) < (ledger_segment.last_seq - ledger_segment.first_seq) + %(param_1)s AND ledger_segment.project_id = %(project_id_1)s::UUID ORDER BY ledger_segment.project_id, ledger_segment.first_seq",
+      "params": {
+        "param_1": 1,
+        "project_id_1": {
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
+        }
+      },
+      "keys": [
+        "project_id",
+        "first_seq",
+        "last_seq",
+        "codec",
+        "digest",
+        "data",
+        "sealed_at",
+        "plaintext_digest",
+        "plaintext_bytes",
+        "prev_link",
+        "end_link",
+        "chain_scheme",
+        "event_digests"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
       "sql": "SELECT event.seq FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind IN (__[POSTCOMPILE_kind_1]) AND (event.payload ->> %(payload_1)s) = %(param_1)s AND (event.payload ->> %(payload_2)s) = %(param_2)s LIMIT %(param_3)s",
       "params": {
         "project_id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "kind_1": [
           "GateNotified",
@@ -276,12 +330,39 @@
       "sqlstate": null
     },
     {
+      "sql": "SELECT ledger_segment.project_id, ledger_segment.first_seq, ledger_segment.last_seq, ledger_segment.codec, ledger_segment.digest, ledger_segment.data, ledger_segment.sealed_at, ledger_segment.plaintext_digest, ledger_segment.plaintext_bytes, ledger_segment.prev_link, ledger_segment.end_link, ledger_segment.chain_scheme, ledger_segment.event_digests FROM ledger_segment WHERE (SELECT count(*) AS count_1 FROM event WHERE event.project_id = ledger_segment.project_id AND event.seq BETWEEN ledger_segment.first_seq AND ledger_segment.last_seq) < (ledger_segment.last_seq - ledger_segment.first_seq) + %(param_1)s AND ledger_segment.project_id = %(project_id_1)s::UUID ORDER BY ledger_segment.project_id, ledger_segment.first_seq",
+      "params": {
+        "param_1": 1,
+        "project_id_1": {
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
+        }
+      },
+      "keys": [
+        "project_id",
+        "first_seq",
+        "last_seq",
+        "codec",
+        "digest",
+        "data",
+        "sealed_at",
+        "plaintext_digest",
+        "plaintext_bytes",
+        "prev_link",
+        "end_link",
+        "chain_scheme",
+        "event_digests"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
       "sql": "SELECT event.payload ->> %(payload_1)s AS gate_id, event.payload ->> %(payload_2)s AS notice FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind IN (__[POSTCOMPILE_kind_1])",
       "params": {
         "payload_1": "gate_id",
         "payload_2": "notice",
         "project_id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "kind_1": [
           "GateNotified",
@@ -305,7 +386,7 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "param_2": 1,
         "param_3": "build",
@@ -314,7 +395,7 @@
         "param_6": null,
         "param_7": null,
         "param_8": {
-          "$uuid": "164d70de-8aa3-5057-b7ec-6e90223a65f2"
+          "$uuid": "1a4894c7-04c0-54ba-9493-db9541ce6e4a"
         },
         "param_9": "trusted",
         "param_10": {
@@ -341,7 +422,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "seq_1": 2
       },
@@ -364,10 +445,10 @@
       "rows": [
         [
           {
-            "$uuid": "55d8f4c7-d5dc-46f1-819d-fb7d61d99edd"
+            "$uuid": "dfd93568-b2c6-4805-8925-92453458667d"
           },
           {
-            "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+            "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
           },
           2,
           1,
@@ -377,7 +458,7 @@
           null,
           null,
           {
-            "$uuid": "164d70de-8aa3-5057-b7ec-6e90223a65f2"
+            "$uuid": "1a4894c7-04c0-54ba-9493-db9541ce6e4a"
           },
           "trusted",
           {
@@ -394,10 +475,37 @@
       "sqlstate": null
     },
     {
+      "sql": "SELECT ledger_segment.project_id, ledger_segment.first_seq, ledger_segment.last_seq, ledger_segment.codec, ledger_segment.digest, ledger_segment.data, ledger_segment.sealed_at, ledger_segment.plaintext_digest, ledger_segment.plaintext_bytes, ledger_segment.prev_link, ledger_segment.end_link, ledger_segment.chain_scheme, ledger_segment.event_digests FROM ledger_segment WHERE (SELECT count(*) AS count_1 FROM event WHERE event.project_id = ledger_segment.project_id AND event.seq BETWEEN ledger_segment.first_seq AND ledger_segment.last_seq) < (ledger_segment.last_seq - ledger_segment.first_seq) + %(param_1)s AND ledger_segment.project_id = %(project_id_1)s::UUID ORDER BY ledger_segment.project_id, ledger_segment.first_seq",
+      "params": {
+        "param_1": 1,
+        "project_id_1": {
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
+        }
+      },
+      "keys": [
+        "project_id",
+        "first_seq",
+        "last_seq",
+        "codec",
+        "digest",
+        "data",
+        "sealed_at",
+        "plaintext_digest",
+        "plaintext_bytes",
+        "prev_link",
+        "end_link",
+        "chain_scheme",
+        "event_digests"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND (event.payload ->> %(payload_1)s) IN (__[POSTCOMPILE_param_1]) ORDER BY event.seq",
       "params": {
         "project_id_1": {
-          "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+          "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
         },
         "kind_1": "ArtifactProduced",
         "payload_1": "artifact_type",
@@ -425,10 +533,10 @@
       "rows": [
         [
           {
-            "$uuid": "55d8f4c7-d5dc-46f1-819d-fb7d61d99edd"
+            "$uuid": "dfd93568-b2c6-4805-8925-92453458667d"
           },
           {
-            "$uuid": "f20b626b-9d5a-4f06-98fa-fae78d70f528"
+            "$uuid": "a606596a-dfd9-418d-bf2c-1c86b27bb3a1"
           },
           2,
           1,
@@ -438,7 +546,7 @@
           null,
           null,
           {
-            "$uuid": "164d70de-8aa3-5057-b7ec-6e90223a65f2"
+            "$uuid": "1a4894c7-04c0-54ba-9493-db9541ce6e4a"
           },
           "trusted",
           {

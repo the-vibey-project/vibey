@@ -177,7 +177,7 @@ def test_forecast_dilates_measured_shortfalls_and_scales_all_billing_dimensions(
     assert isinstance(forecast.track_record, DeliveryTrackRecordInterface)
     assert forecast.time_days_low is not None and forecast.time_days_high is not None
     assert forecast.phi_product > 1.0
-    assert forecast.first_repair[0] == "agency.reliability"
+    assert forecast.first_repair == ()  # no graded runs: phi is configured, not fitted
     assert forecast.billing.planned_low.dollars == 12.0 / 18.0 * 4.0
     assert forecast.billing.planned_low.budget_turns == 1
     assert forecast.billing.planned_low.elapsed_seconds is not None

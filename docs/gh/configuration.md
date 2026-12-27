@@ -59,8 +59,8 @@ questions ([ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md),
 A declared `kind = "forgejo"` also moves the managed workflows
 ([ADR 0006](../architecture/decisions/gh/0006-rendering-the-managed-workflow-set-per-forge.md)):
 `install` and `check` use `.forgejo/workflows`, render only the templates ported to Forgejo
-(`provenance.yml` and `skip-markers.yml` so far), name every other declared one with the reason it is
-not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
+(`provenance.yml`, `skip-markers.yml` and, once `token_env` names the variable the forge token is read
+from, `changelog.yml`), name every other declared one with the reason it is not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
 rendering has been run on a live runner. Every other repository keeps `.github/workflows`.
 
 Apart from that refusal, which every command makes, only the reads that have moved onto the
@@ -793,6 +793,16 @@ series appends one `hardware_sample` line to it on each run, and `--no-journal` 
 | `network_samples` | integer / `3` | Attempts per endpoint. |
 | `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
 | `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. Empty leaves `software.stability` unknown. |
+
+`[estimate.phi]` says when a fitted duration dilation is trusted (ADR gh/0005). Below it the
+repair ranking and the forecast's first repair read "no gradient yet", with the graded runs
+there are and the number required.
+
+| Key | Type / default | Meaning |
+|---|---|---|
+| `min_graded_runs` | integer / `30` | Graded runs required before φ is fitted. A run is graded when it was kept with `estimate --record-run RUN --base-seconds S` and closed with `grade-run --completed --seconds S`. |
+| `min_varied` | integer / `8` | Graded runs a material must differ from its commonest value in to earn an exponent. |
+| `ridge` | number / `1.0` | How strongly each material's exponent is pulled toward the pooled one. |
 
 ```toml
 [estimate]

@@ -739,6 +739,11 @@ class Action(ActionInterface):
         wanted = wanted.replace(
             "__VIBEY_GH_SERVER_URL__", WorkflowDialects().select(cfg).server_url
         )
+        # The environment variable the forge client reads its token from. The name is
+        # validated by `PlatformConfig`, so it cannot close the YAML key it renders as.
+        wanted = wanted.replace(
+            "__VIBEY_GH_FORGE_TOKEN_ENV__", WorkflowDialects().select(cfg).token_env
+        )
         wanted = Action._promotion_schedules(wanted, cfg.promotion_schedules)
         # The workflow templates spell the DEFAULT distribution literally rather than
         # carrying a placeholder, so the shipped YAML stays readable and greppable and the

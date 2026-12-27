@@ -12,7 +12,11 @@ from vibey.domain.engine.services.correlation import Correlation
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
 )
+from vibey.domain.engine.services.interfaces.shadow_evidence_interface import (
+    ShadowEvidenceInterface,
+)
 from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.shadow_evidence import ShadowEvidence
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.repositories.interfaces.postgres_design_ledger_interface import (
     PostgresDesignLedgerInterface,
@@ -28,7 +32,9 @@ class PostgresDesignLedger(PostgresDesignLedgerInterface):
         ledger: PostgresLedgerRepositoryInterface,
         *,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
+        shadow: ShadowEvidenceInterface = ShadowEvidence(),
     ) -> None:
+        self._shadow = shadow
         self._ledger = ledger
         self._correlation = correlation
 
@@ -69,6 +75,9 @@ class PostgresDesignLedger(PostgresDesignLedgerInterface):
         own. A phase it does not know is not DESIGN, so the phase test already
         leaves that out. The row itself stays in the ledger and in every full
         ledger handed on.
+
+        Shadow-mode evidence is left out too (ADR-0141): a DESIGN prompt built from it
+        would not be shadow mode.
         """
         events = await self._ledger.all_for_project(project_id)
         return tuple(
@@ -82,4 +91,5 @@ class PostgresDesignLedger(PostgresDesignLedgerInterface):
             if event.phase is Phase.DESIGN
             and isinstance(event.kind, EventKind)
             and isinstance(event.provenance, Provenance)
+            and not self._shadow.is_shadow(event.kind, event.payload)
         )

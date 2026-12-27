@@ -1,0 +1,5 @@
+  version: packaged content changed
+  bumped to 0.2.0 and pushed to develop
+  opened #2
+  #2 will be merged by the event-driven PR automation gate
+vibey-gh: 2 file(s) differ; version 0.2.0

@@ -70,6 +70,7 @@ def _estimator(
     offline: bool = True,
     journal: Path | None = None,
     pipeline: Pipeline | None = None,
+    phi_fit: object = None,
     models: Models | None = None,
     billing_ledger: Path | None = None,
     billing_cycle: int | None = None,
@@ -85,6 +86,7 @@ def _estimator(
         clock=lambda: 1_800_000_000.0,
         billing_ledger=billing_ledger,
         billing_cycle=billing_cycle,
+        phi_fit=phi_fit,  # type: ignore[arg-type]
     )
 
 
@@ -279,7 +281,7 @@ def test_the_report_leads_with_the_verdict_and_states_every_unknown():
     assert unknown[0].endswith(
         "unknown — agency.availability, needed at install, feature-branch, develop"
     )
-    assert f"repair ranking: {OperationEstimate.REPAIR_REASON}" in text
+    assert "repair ranking: no gradient yet: 0 of 30 graded runs" in text
     assert any(line.startswith("  hardware     availability  1  d=0") for line in lines)
     assert "at 2027-01-15T08:00:00Z" in text
     assert any(line.startswith("  install              UNKNOWN") for line in lines)
@@ -313,7 +315,7 @@ def test_the_json_carries_every_basis_and_every_unknown_as_null():
         "reason": OperationEstimate.COST_REASON,
         "measured": MeasuredCost().as_dict(),
     }
-    assert data["repair"] == {"ranking": None, "reason": OperationEstimate.REPAIR_REASON}
+    assert data["repair"]["ranking"] is None and data["repair"]["required_n"] == 30
     assert data["duration"]["stages_s"] is None and data["duration"]["local_service_s"] is None
     assert data["duration"]["journal"] is None
     assert data["measured"] == {"required": 4, "required_measured": 0, "coordinates": 2, "of": 18}

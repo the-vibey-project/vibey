@@ -302,14 +302,16 @@ async def test_engine_health_writes_only_what_it_knows() -> None:
 
 async def test_a_notice_payload_no_vibey_wrote_is_passed_over() -> None:
     orm = FakeOrm(
-        FakeResult([{"gate_id": None, "notice": "0"}, {"gate_id": str(PID), "notice": "x"}])
+        FakeResult(),  # no sealed segment is short of raw rows
+        FakeResult([{"gate_id": None, "notice": "0"}, {"gate_id": str(PID), "notice": "x"}]),
     )
 
     assert await PostgresGateNoticeStore(orm).recorded(PID) == {}  # type: ignore[arg-type]
 
 
 async def test_a_failure_is_not_recorded_under_an_unknown_phase_and_bad_payloads_skip() -> None:
-    orm = FakeOrm(FakeResult([{}]))  # type: ignore[list-item]
+    # No sealed segment is short of raw rows, then one row with a payload no vibey wrote.
+    orm = FakeOrm(FakeResult(), FakeResult([{}]))  # type: ignore[list-item]
     history = PostgresJobFailureHistory(orm)  # type: ignore[arg-type]
     job = SimpleNamespace(id=JOB, project_id=PID, phase=NEWER)
 
@@ -443,7 +445,7 @@ async def test_a_lease_still_running_is_left() -> None:
 
 
 async def test_a_sighting_no_vibey_wrote_is_nothing_to_close() -> None:
-    orm = FakeOrm(FakeResult([{"project_id": PID, "payload": {}}]))
+    orm = FakeOrm(FakeResult(), FakeResult([{"project_id": PID, "payload": {}}]))
 
     assert await PostgresQueueReapStore(orm).open_sightings() == ()  # type: ignore[arg-type]
 

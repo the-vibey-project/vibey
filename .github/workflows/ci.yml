@@ -1864,6 +1864,8 @@ jobs:
       # Renaming the forge must never cost an adopter the repositories on the old
       # Gitea volume: with that volume present and not marked keep, rendering against
       # the cluster fails and names it; once a human marks it keep, rendering proceeds.
+      # `guard` is a second release in the cluster installed above, and a server-side
+      # dry run checks live ownership: the CRD belongs to `vibey`, so `guard` leaves it out.
       - name: Contract - an upgrade never silently deletes the old Gitea volume
         run: |
           kubectl create namespace vibey-gitea-guard
@@ -1878,7 +1880,7 @@ jobs:
             '    requests:' \
             '      storage: 1Mi' | kubectl apply -n vibey-gitea-guard -f -
           if helm template guard deploy/helm/vibey -n vibey-gitea-guard \
-              --dry-run=server > guard.out 2>&1; then
+              --set operator.installCRD=false --dry-run=server > guard.out 2>&1; then
             cat guard.out
             echo "rendered although an unkept Gitea volume exists"
             exit 1
@@ -1887,7 +1889,7 @@ jobs:
           kubectl annotate pvc guard-vibey-gitea-data -n vibey-gitea-guard \
             helm.sh/resource-policy=keep
           helm template guard deploy/helm/vibey -n vibey-gitea-guard \
-            --dry-run=server > /dev/null
+            --set operator.installCRD=false --dry-run=server > /dev/null
           kubectl delete namespace vibey-gitea-guard --wait=false
 
       # The operator is on by default (ADR-0043): a VibeySurface whose status

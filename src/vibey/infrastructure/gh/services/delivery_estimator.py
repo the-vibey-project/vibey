@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from vibey.infrastructure.gh.models.grade import Grade
 from vibey.infrastructure.gh.models.phi_config import PhiConfig
+from vibey.infrastructure.gh.models.phi_fit import PhiFit
 from vibey.infrastructure.gh.models.prediction import Prediction
 from vibey.infrastructure.gh.services.graded_estimator import GradedEstimator
 from vibey.infrastructure.gh.services.interfaces.billing_usage_interface import (
@@ -17,6 +18,8 @@ from vibey.infrastructure.gh.services.interfaces.delivery_estimator_interface im
     DeliveryEstimatorInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.work_history_interface import WorkHistoryInterface
+from vibey.infrastructure.gh.services.phi_fitter import PhiFitter
+from vibey.infrastructure.gh.services.repair_ranker import RepairRanker
 from vibey.infrastructure.gh.services.state_vector import StateVector
 
 if TYPE_CHECKING:
@@ -51,8 +54,10 @@ class DeliveryEstimator(DeliveryEstimatorInterface):
         prior_records: Sequence[Mapping[str, object]] = (),
         assumptions: Sequence[str] = (),
         problems: Sequence[str] = (),
+        phi_fit: PhiFit | None = None,
     ) -> DeliveryForecast:
         low_rate, high_rate = self._rates(history)
+        fit = PhiFitter().fit(()) if phi_fit is None else phi_fit
         phi_entries = tuple(self._coordinate_phi(coordinate) for coordinate in state.coordinates)
         phi_product = math.prod(entry[2] for entry in phi_entries)
         base_low, base_high = self._base_days(history.remaining_units, low_rate, high_rate)
@@ -112,7 +117,8 @@ class DeliveryEstimator(DeliveryEstimatorInterface):
             phi_product=round(phi_product, 8),
             time_days_low=DeliveryEstimate._rounded(time_low),
             time_days_high=DeliveryEstimate._rounded(time_high),
-            first_repair=self._first_repairs(phi_entries),
+            first_repair=tuple(c.coordinate for c in RepairRanker().rank(state.coordinates, fit)),
+            phi_fit=fit,
             track_record=track,
             assumptions=all_assumptions,
             problems=tuple(problems),
@@ -123,9 +129,9 @@ class DeliveryEstimator(DeliveryEstimatorInterface):
         value = coordinate.value
         if value is None:
             return coordinate.name, None, self._phi.unknown_factor
-        denominator = max(value - self._phi.floor, self._phi.epsilon)
-        numerator = max(1.0 - self._phi.floor, self._phi.epsilon)
-        dilation = max(1.0, (numerator / denominator) ** self._phi.exponent)
+        dilation = PhiFitter.dilation(
+            value, floor=self._phi.floor, epsilon=self._phi.epsilon, exponent=self._phi.exponent
+        )
         return coordinate.name, value, round(dilation, 8)
 
     @staticmethod
@@ -206,11 +212,6 @@ class DeliveryEstimator(DeliveryEstimatorInterface):
             for field in DeliveryEstimate.BILLING_USAGE_FIELDS
             if getattr(usage, field) is None
         ]
-
-    @staticmethod
-    def _first_repairs(phi: Sequence[tuple[str, float | None, float]]) -> tuple[str, ...]:
-        measured = [entry for entry in phi if entry[1] is not None and entry[2] > 1.0]
-        return tuple(entry[0] for entry in sorted(measured, key=lambda item: (-item[2], item[0])))
 
     def _track_record(
         self,
