@@ -14,6 +14,7 @@ from vibey.domain.engine.services.run_queue_names import RunQueueNames
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
 from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
 from vibey.infrastructure.engine.services.loop_client import LoopClient
+from vibey.infrastructure.engine.services.loop_readiness import LoopReadiness
 
 if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -25,6 +26,9 @@ if TYPE_CHECKING:
     )
     from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
         LoopClientInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.loop_readiness_interface import (
+        LoopReadinessInterface,
     )
 
 
@@ -60,6 +64,11 @@ class LoopClientComposition(LoopClientCompositionInterface):
             await client.start()
             self._client = client
         return self._client
+
+    async def readiness(self) -> LoopReadinessInterface:
+        await self.open()
+        assert self._amqp is not None  # nosec B101 - open() built it
+        return LoopReadiness(amqp=self._amqp, names=RunQueueNames(prefix=self._settings.prefix))
 
     @staticmethod
     def broker_url(settings: EngineInvocationSettings) -> str:

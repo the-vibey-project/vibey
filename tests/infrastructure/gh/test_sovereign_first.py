@@ -1658,7 +1658,9 @@ def test_undeclared_a_trusted_head_gets_the_whole_review_from_the_sovereign_lane
     (verdict,) = run.recorded
     assert verdict["pass"] is True
     assert set(verdict["carried"].values()) == {ReviewComposer.SOVEREIGN_LANE}
-    assert verdict["summary"].startswith("[SOVEREIGN LANE — gpt-oss:20b — whole review]")
+    assert verdict["summary"].startswith(
+        "[SOVEREIGN LANE — gpt-oss:20b — whole review — direct Ollama: no broker configured]"
+    )
     assert run.jobs["record-sovereign"]["result"] == "success"
     assert run.gate["conclusion"] == "success"
     assert run.gate["merge_train"] is True

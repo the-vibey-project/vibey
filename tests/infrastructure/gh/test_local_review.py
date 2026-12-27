@@ -811,7 +811,10 @@ def test_a_whole_verdict_is_the_models_answer_and_says_what_it_saw(capsys, tmp_p
         ReviewContract.REQUIRES_WIDER_CONTEXT,
     ]
     summary = out["summary"]
-    assert summary.startswith("[SOVEREIGN LANE — gpt-oss:20b — whole review] Adds a flag.")
+    assert summary.startswith(
+        "[SOVEREIGN LANE — gpt-oss:20b — whole review — direct Ollama: no broker configured]"
+        " Adds a flag."
+    )
     assert "No paid review is declared (8.b)" in summary
     assert "README.md, docs/index.md, docs/z.md" in summary
     assert "not a repository-wide audit" in summary
@@ -2109,7 +2112,10 @@ def test_a_whole_review_in_parts_shows_every_document_whole_to_every_part(
         ReviewContract.DIFF_GROUNDABLE,
         ReviewContract.REQUIRES_WIDER_CONTEXT,
     ]
-    assert out["summary"].startswith("[SOVEREIGN LANE — gpt-oss:20b — whole review] (part 1 of")
+    assert out["summary"].startswith(
+        "[SOVEREIGN LANE — gpt-oss:20b — whole review — direct Ollama: no broker configured]"
+        " (part 1 of"
+    )
     composed = ReviewComposer.review_composer().compose(
         None, half=ReviewComposer.NO_PAID, sovereign=out, head_sha="abc123"
     )

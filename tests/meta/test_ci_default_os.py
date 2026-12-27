@@ -1,5 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The installer is smoked on both default operating systems (sub-doctrine 8.h, #501).
+"""Every change is proven on both default operating systems (sub-doctrine 8.h).
+
+The installer is smoked on both (#501), and the gates run on both (#500, #502): the static
+gates of `lint`, the suite of `tests` and the floors, bandit and pip-audit of `gates`. The
+suite runs in shards and each OS's `gates` job only combines its coverage, so "the same steps
+as `gates`" is held as the same `run` text of every `Gate` step and of the suite. Each suite
+has a PostgreSQL (the operator's decision of 2026-12-26).
 
 The smoke reports and never installs: `scripts/installer_smoke.sh` runs `vibey install
 --check` and `vibey doctor`, and accepts exit 0 (ready) or 1 (not ready) from each. A bare
@@ -26,6 +32,86 @@ def _jobs() -> dict[str, Any]:
 
 def _runs(job: dict[str, Any]) -> str:
     return "\n".join(step.get("run", "") for step in job["steps"])
+
+
+def _gate_runs(job: dict[str, Any]) -> list[str]:
+    """The `run` of every `Gate` step, and of the suite, in order."""
+    return [
+        step["run"]
+        for step in job["steps"]
+        if step.get("name", "").startswith("Gate ")
+        or step.get("name") == "Run test suite with coverage"
+    ]
+
+
+def _names(job: dict[str, Any]) -> list[str]:
+    return [step.get("name", step.get("uses", "")) for step in job["steps"]]
+
+
+OS_SWEEPS = {"arch": "Arch Linux"}
+
+
+@pytest.mark.parametrize("os_id", OS_SWEEPS)
+def test_the_os_gates_mirror_the_ubuntu_gates(os_id: str) -> None:
+    jobs = _jobs()
+    ubuntu = _gate_runs(jobs["lint"]) + _gate_runs(jobs["gates"])
+
+    assert ubuntu
+    assert _gate_runs(jobs[f"gates-{os_id}"]) == ubuntu
+    assert _gate_runs(jobs[f"tests-{os_id}"]) == _gate_runs(jobs["tests"])
+
+
+@pytest.mark.parametrize("os_id", OS_SWEEPS)
+def test_the_os_gates_never_narrow_and_never_skip_a_step(os_id: str) -> None:
+    jobs = _jobs()
+
+    for job in (jobs[f"tests-{os_id}"], jobs[f"gates-{os_id}"]):
+        assert "narrow" not in job["if"]
+        assert not [step for step in job["steps"] if "if" in step]
+
+
+@pytest.mark.parametrize("os_id", OS_SWEEPS)
+def test_a_failed_shard_turns_the_os_check_red(os_id: str) -> None:
+    job = _jobs()[f"gates-{os_id}"]
+    first = job["steps"][0]
+
+    assert f"tests-{os_id}" in job["needs"]
+    assert job["if"].startswith("${{ !cancelled()")
+    assert first["env"]["TESTS_RESULT"] == f"${{{{ needs.tests-{os_id}.result }}}}"
+    assert "exit 1" in first["run"]
+
+
+@pytest.mark.parametrize(("os_id", "label"), OS_SWEEPS.items())
+def test_each_os_check_has_its_own_name_and_coverage(os_id: str, label: str) -> None:
+    jobs = _jobs()
+
+    # A feature-level run publishes under another name, so it can satisfy no ruleset.
+    assert jobs[f"gates-{os_id}"]["name"] == (
+        f"${{{{ needs.plan.outputs.level == 'feature' && 'gates ({label}, feature)'"
+        f" || 'gates ({label})' }}}}"
+    )
+    upload = jobs[f"tests-{os_id}"]["steps"][-1]["with"]["name"]
+    assert upload.startswith(f"coverage-{os_id}-")
+    fetched = [
+        step["with"]["pattern"]
+        for step in jobs[f"gates-{os_id}"]["steps"]
+        if "pattern" in step.get("with", {})
+    ]
+    assert fetched == [f"coverage-{os_id}-*"]
+
+
+def test_the_arch_gates_run_in_the_arch_container_as_an_ordinary_user() -> None:
+    jobs = _jobs()
+
+    for name in ("tests-arch", "gates-arch"):
+        job = jobs[name]
+        assert job["container"].startswith("archlinux:"), name
+        assert job["defaults"]["run"]["shell"].startswith("runuser -u ci "), name
+        assert "An unprivileged user for the suite" in _names(job), name
+    postgres = jobs["tests-arch"]["services"]["postgres"]
+    assert postgres["image"].startswith("postgres:17@sha256:")
+    assert postgres["env"]["POSTGRES_HOST_AUTH_METHOD"] == "scram-sha-256"
+    assert "@postgres:5432/" in jobs["tests-arch"]["env"]["VIBEY_TEST_DATABASE_URL"]
 
 
 def test_the_installer_is_smoked_on_both_default_oses() -> None:

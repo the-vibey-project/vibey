@@ -7,6 +7,7 @@ import os
 import signal
 import subprocess  # nosec B404
 import time
+import urllib.error
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, replace
@@ -248,6 +249,47 @@ class QwenloopApp(QwenloopAppInterface):
             config,
             capabilities=capabilities,
         )
+
+    @staticmethod
+    @app.command()
+    def ask(
+        system_file: Path = typer.Option(..., "--system-file"),
+        user_file: Path = typer.Option(..., "--user-file"),
+        schema_file: Path = typer.Option(..., "--schema-file"),
+        num_ctx: int = typer.Option(..., "--num-ctx", min=1),
+        num_predict: int | None = typer.Option(None, "--num-predict", min=1),
+        think: str = typer.Option("", "--think"),
+        timeout: int = typer.Option(600, "--timeout", min=1),
+        base_url: QwenloopApp.BaseUrlOption = None,
+        model: QwenloopApp.ModelOption = None,
+    ) -> None:
+        """Answer one schema-constrained question and print the server's reply (`vibey loop
+        ask` runs this on a sovereignloop seat). Exit 65 when the server refuses it."""
+        config = QwenloopApp._load_config(base_url=base_url, model=model)
+        try:
+            reply = (
+                QwenloopComposition.current()
+                .schema_chat()
+                .ask(
+                    endpoint=config.endpoint_url,
+                    model=config.model,
+                    system=system_file.read_text(encoding="utf-8"),
+                    user=user_file.read_text(encoding="utf-8"),
+                    schema=json.loads(schema_file.read_text(encoding="utf-8")),
+                    num_ctx=num_ctx,
+                    num_predict=num_predict,
+                    think=think,
+                    timeout=timeout,
+                )
+            )
+        except urllib.error.HTTPError as error:
+            said = error.read().decode("utf-8", errors="replace")[:500]
+            typer.echo(f"HTTP {error.code}: {said}", err=True)
+            raise typer.Exit(65) from error
+        except (OSError, ValueError) as error:
+            typer.echo(f"the model server gave no answer: {error}", err=True)
+            raise typer.Exit(1) from error
+        typer.echo(json.dumps(reply))
 
     @staticmethod
     def _load_config(**overrides: object) -> QwenConfig:

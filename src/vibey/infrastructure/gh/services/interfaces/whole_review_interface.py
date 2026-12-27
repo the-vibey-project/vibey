@@ -85,6 +85,7 @@ class WholeReviewInterface(Protocol):
         sources: Sequence[str] = ...,
         sources_cut: Sequence[str] = ...,
         sources_dropped: Sequence[str] = ...,
+        route: str = ...,
     ) -> dict[str, Any]:
         """The verdict labelled as the whole review, naming the documents it judged against,
         which of them were cut and which were left out to fit the window -- and the

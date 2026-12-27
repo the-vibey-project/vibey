@@ -54,6 +54,12 @@ class PrAutomationFallbackConfig:
     job_timeout_minutes: int = 325
     heartbeat_ref: str = "refs/vibey-gh/sovereign-heartbeat"
     heartbeat_max_age_minutes: int = 15
+    # How the review and triage reach the model (8.c): `auto` goes through sovereignloop
+    # when `VIBEY_BUS_AMQP_URL` is set and the loop can answer, else direct to Ollama;
+    # `loop` demands the loop and refuses without it; `direct` never uses it. The verdict
+    # names the route taken.
+    route: str = "auto"
+    loop_command: tuple[str, ...] = ("vibey", "loop", "ask")
     # The documents the sovereign lane judges the documentation contract against when it
     # answers the WHOLE review because no paid review is declared (8.b). Fetched read-only
     # from the exact head through the contents API -- never a checkout -- and handed to the
@@ -245,6 +251,12 @@ class PrAutomationFallbackConfig:
                 " tags, a release is cut from them, and the pre-push gate judges every tag in"
                 " full, so a heartbeat there could never be published through it"
             )
+        if self.route not in ("auto", "loop", "direct"):
+            raise ValueError("pr_automation.fallback.route must be auto, loop or direct")
+        if not self.loop_command or any(
+            not isinstance(item, str) or not item.strip() for item in self.loop_command
+        ):
+            raise ValueError("pr_automation.fallback.loop_command must name a program")
         if not 1 <= self.heartbeat_max_age_minutes <= 1440:
             raise ValueError(
                 "pr_automation.fallback.heartbeat_max_age_minutes must be between 1 and 1440"
