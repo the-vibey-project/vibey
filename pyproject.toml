@@ -367,8 +367,10 @@ asyncio_mode = "auto"
 # tests/conftest.py (`pytest_xdist_auto_num_workers`, `XdistWorkerBudget`). It was a flat
 # `--maxprocesses=8`, which left cores idle on a larger machine.
 addopts = "-m 'not paid' -n auto --dist=loadgroup"
-# One root test run at a time on this machine (sub-doctrine 8.e, #460).
-vibey_harness_route = "locked"
+# A root pytest run is a test-harness request: answered from the record while it is valid,
+# otherwise executed once per machine (sub-doctrine 8.e, ADR-0045 section 15, #748). Bypasses:
+# VIBEY_HARNESS_ROUTE=off runs directly; VIBEY_HARNESS_ROUTE=locked serializes only.
+vibey_harness_route = "queue"
 # No single test may hang the suite (tests/meta/test_a_hung_test_names_itself.py). A test
 # still running at `faulthandler_timeout` has every thread's stack dumped, and at `timeout`
 # it FAILS, named, and the suite carries on. Generous on purpose: the slowest honest test is

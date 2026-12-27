@@ -63,7 +63,7 @@ class TestHarnessConfig(TestHarnessConfigInterface):
     retention_days: int = 14
     delivery_limit: int = 3
     reconcile_interval_seconds: int = 30
-    route_engines: str = "off"
+    route_engines: str = "queue"
     engine_wait_seconds: int = 110
 
     def __post_init__(self) -> None:

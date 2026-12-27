@@ -1511,13 +1511,27 @@ async def test_engines_carry_the_route_when_configured(
         assert [environment[name] for name in ROUTE_VARIABLES] == ["queue", "90"]
 
 
-async def test_the_default_route_changes_no_engine_environment(
+async def test_engines_carry_the_queue_route_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ROUTE_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+    environments = await _engine_environments(tmp_path, monkeypatch, '[project]\nname = "plain"\n')
+
+    for environment in environments.values():
+        assert [environment[name] for name in ROUTE_VARIABLES] == ["queue", "110"]
+
+
+async def test_the_off_route_changes_no_engine_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VIBEY_HARNESS_ROUTE", "queue")
     monkeypatch.setenv("VIBEY_HARNESS_WAIT_SECONDS", "110")
 
-    environments = await _engine_environments(tmp_path, monkeypatch, '[project]\nname = "plain"\n')
+    environments = await _engine_environments(
+        tmp_path, monkeypatch, '[project]\nname = "plain"\n[test_harness]\nroute_engines = "off"\n'
+    )
 
     for environment in environments.values():
         assert not set(ROUTE_VARIABLES) & set(environment)
