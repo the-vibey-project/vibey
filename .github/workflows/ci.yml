@@ -249,7 +249,7 @@ jobs:
       # selection is FULL and this job runs everything.
       - name: Restore the affected-tests map
         if: github.event_name == 'pull_request' && (steps.cli.outputs.level == 'feature' || steps.cli.outputs.level == 'integration')
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .vibey/test-impact.json
           key: test-impact-never-an-exact-match
