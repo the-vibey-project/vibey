@@ -50,6 +50,7 @@ from vibey.application.engine.services.deploy_review_routing_handler import (
     DeployReviewRoutingHandler,
 )
 from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
+from vibey.application.engine.services.deploy_rollback_handler import DeployRollbackHandler
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
 from vibey.application.engine.services.deployment_plan_evaluator import (
     DeploymentPlanEvaluator,
@@ -1232,6 +1233,14 @@ limit, not a policy limit -- about 1.4 million years."""
                 cloud_client=azure,
                 clock=clock,
                 spec_provider=deploy_state.load_spec,
+                consent_provider=deploy_state.load_consent,
+            ),
+            "deploy.rollback": DeployRollbackHandler(
+                ledger=resources.deploy_review_ledger,
+                jobs=resources.jobs,
+                gates=resources.gates,
+                cloud_client=azure,
+                spec_store=deploy_state,
                 consent_provider=deploy_state.load_consent,
             ),
             "deploy.plan": DeployPlanHandler(
