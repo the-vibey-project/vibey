@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from vibey.bootstrap.engine.models.app_resources import AppResources
     from vibey.domain.engine.models.engine_id import EngineId
     from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.domain.engine.models.run_profile_ref import RunProfileRef
     from vibey.infrastructure.engine.services.interfaces.claude_loop_process_interface import (
         ClaudeLoopProcessInterface,
     )
@@ -37,12 +38,16 @@ if TYPE_CHECKING:
 class ServiceModeCompositionInterface(Protocol):
     """What `engines.invocation = "service"` composes in place of local processes."""
 
-    def adapters(self, pool: frozenset[EngineId]) -> Mapping[EngineId, EngineAdapterInterface]:
+    def adapters(
+        self, pool: frozenset[EngineId], project_config: Mapping[str, object] | None = None
+    ) -> Mapping[EngineId, EngineAdapterInterface]:
         """One service adapter per pool engine, over the one loop client."""
         ...
 
-    def refuse_what_a_seat_host_would_drop(self, project_config: Mapping[str, object]) -> None:
-        """Raise for a declared protection that a run sent over the bus cannot carry."""
+    def declared(
+        self, project_config: Mapping[str, object]
+    ) -> tuple[IsolationLevel, RunProfileRef | None]:
+        """The project's isolation and loop profile; raise for a protection no profile gives."""
         ...
 
     def claude_process(
@@ -65,6 +70,7 @@ class ServiceModeCompositionInterface(Protocol):
         owner: str,
         allow_list: frozenset[EngineId] | None,
         local_engines: tuple[EngineId, ...],
+        project_config: Mapping[str, object] | None = None,
         metrics: TelemetryMetricsInterface | None = None,
         dispatch: EngineDispatchServiceInterface | None = None,
         failover: EngineFailoverGuardInterface | None = None,

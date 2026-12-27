@@ -358,6 +358,7 @@ class SeatHost(SeatHostInterface):
                     status = RunStatus.EXITED
                     detail = ""
             finally:
+                await run.release()
                 stop_progress.set()
                 if progress is not None:
                     await progress

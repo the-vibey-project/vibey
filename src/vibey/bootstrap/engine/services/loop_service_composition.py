@@ -14,6 +14,7 @@ from platformdirs import user_state_path
 
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.interfaces.loop_service_composition_interface import (
     LoopServiceCompositionInterface,
 )
@@ -38,6 +39,7 @@ from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
     AmqpClientInterface,
 )
+from vibey.infrastructure.engine.controllers.running_hub import RunningHub
 from vibey.infrastructure.engine.models.engine_invocation_settings import EngineInvocationSettings
 from vibey.infrastructure.engine.models.loop_service_not_configured import (
     LoopServiceNotConfigured,
@@ -63,12 +65,17 @@ from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_int
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.loop_run_web_interface import (
+    LoopRunWebInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.model_runtime_interface import (
     ModelRuntimeInterface,
 )
 from vibey.infrastructure.engine.services.local_run_executor import LocalRunExecutor
 from vibey.infrastructure.engine.services.loop_client import LoopClient
 from vibey.infrastructure.engine.services.loop_router import LoopRouter
+from vibey.infrastructure.engine.services.loop_run_profiles import LoopRunProfiles
+from vibey.infrastructure.engine.services.loop_run_web import LoopRunWeb
 from vibey.infrastructure.engine.services.loop_service_process import LoopServiceProcess
 from vibey.infrastructure.engine.services.model_runtime import ModelRuntime
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
@@ -100,6 +107,7 @@ class LoopServiceComposition(LoopServiceCompositionInterface):
         spawner: AsyncioProcessSpawnerInterface | None = None,
         locator: ExecutableLocatorInterface | None = None,
         logger: LoggerInterface | None = None,
+        web: LoopRunWebInterface | None = None,
     ) -> None:
         self._config = config
         self._environ = environ
@@ -110,6 +118,7 @@ class LoopServiceComposition(LoopServiceCompositionInterface):
         self._spawner = spawner or AsyncioProcessSpawner()
         self._locator = locator or ExecutableLocator()
         self._logger = logger
+        self._web = web
         self._amqp: AmqpClientInterface | None = None
         self._client: LoopClient | None = None
 
@@ -119,6 +128,16 @@ class LoopServiceComposition(LoopServiceCompositionInterface):
         if configured:
             return Path(configured)
         return user_state_path("vibey") / "loop_services" / loop_id.value
+
+    @staticmethod
+    def run_web() -> LoopRunWebInterface:
+        """This computer's running hub and run snapshots, the two a web grant is checked
+        against: the person's own configuration, as the worker reads it."""
+        person = BootstrapSupport.acp_user_config()
+        return LoopRunWeb(
+            hub=RunningHub(BootstrapSupport.acp_state_dir(person)),
+            snapshots=BootstrapSupport.loops_marketplace_store(person).snapshots,
+        )
 
     def grace_seconds(self, loop_id: Loop) -> float:
         loop_services = EngineInvocationSettings.from_sources(
@@ -355,6 +374,14 @@ class LoopServiceComposition(LoopServiceCompositionInterface):
             locator=self._locator,
             reaper=ProcessReaper(),
             base_environ={**self._environ, **routing},
+            # ADR-0139: what a request may name, and where its web grant may be. Read now, so
+            # a malformed profile stops the service at start.
+            profiles=LoopRunProfiles(
+                EngineInvocationSettings.from_sources(
+                    self._config, self._environ
+                ).loop_services.profiles
+            ),
+            web=self._web or self.run_web(),
         )
         return {
             seat: SeatHost(

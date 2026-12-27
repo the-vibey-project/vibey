@@ -125,6 +125,7 @@ class FakeLocalRun:
         self._meta_status = meta_status
         self.stop_exit_code = stop_exit_code
         self.stops: list[float] = []
+        self.releases = 0
         self.controls: list[tuple[RunControlCommand, str | None]] = []
         self._finished = asyncio.Event()
         if not hang:
@@ -155,6 +156,9 @@ class FakeLocalRun:
     async def stop(self, grace_seconds: float) -> None:
         self.stops.append(grace_seconds)
         self.finish(self.stop_exit_code)
+
+    async def release(self) -> None:
+        self.releases += 1
 
     def control(self, command: RunControlCommand, text: str | None) -> bool:
         self.controls.append((command, text))

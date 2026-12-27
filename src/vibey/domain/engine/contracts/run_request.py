@@ -26,6 +26,14 @@ class RunRequest:
     capture_output: bool
     requested_at: datetime
     caller: str
+    #: ADR-0139: a profile the service declares, and the digest of what the caller expects of
+    #: it. Both or neither.
+    profile: str | None = None
+    profile_digest: str | None = None
+    #: The run's web access (ADR-0139): where its own token file is, or why it has none. A
+    #: path and a fixed reason name; never a token, an address or a variable.
+    web_token_file: str | None = None
+    web_reason: str | None = None
 
     def __post_init__(self) -> None:
         from vibey.domain.engine.services.run_protocol import RunProtocol
@@ -36,6 +44,13 @@ class RunRequest:
             raise ValueError(
                 f"RunRequest.deadline_seconds must be at least 1, got {self.deadline_seconds}"
             )
+        if (self.profile is None) != (self.profile_digest is None):
+            raise ValueError("RunRequest.profile and profile_digest go together")
+        if self.web_token_file is not None:
+            if self.web_reason is not None:
+                raise ValueError("RunRequest has a web token file or a reason, not both")
+            if not self.web_token_file.startswith("/"):
+                raise ValueError("RunRequest.web_token_file must be absolute")
         RunProtocol._require_aware(
             "RunRequest", start_by=self.start_by, requested_at=self.requested_at
         )

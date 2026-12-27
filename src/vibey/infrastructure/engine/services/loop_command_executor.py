@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.run_profile_ref import RunProfileRef
 from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_status import RunStatus
@@ -43,6 +44,7 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
         clock: ClockInterface,
         caller: str,
         cwd: str,
+        profile: RunProfileRef | None = None,
         run_ids: Callable[[], UUID] = uuid4,
     ) -> None:
         self._loop_id = loop_id
@@ -53,6 +55,7 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
         self._clock = clock
         self._caller = caller
         self._cwd = cwd
+        self._profile = profile
         self._run_ids = run_ids
 
     async def execute(self, argv: tuple[str, ...]) -> CommandResult:
@@ -81,6 +84,8 @@ class LoopCommandExecutor(LoopCommandExecutorInterface):
             capture_output=True,
             requested_at=now,
             caller=self._caller,
+            profile=None if self._profile is None else self._profile.name,
+            profile_digest=None if self._profile is None else self._profile.digest,
         )
         result = await self._client.submit_and_wait(
             request,

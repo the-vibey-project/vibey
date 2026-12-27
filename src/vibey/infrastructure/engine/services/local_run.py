@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from pathlib import Path
 from typing import TextIO
 
@@ -41,6 +43,7 @@ class LocalRun(LocalRunInterface):
         reaper: ProcessReaperInterface,
         worktree_files: WorktreeFilesInterface,
         output_files: tuple[TextIO, TextIO] | None,
+        on_release: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._process = process
         self._engine_id = engine_id
@@ -48,6 +51,7 @@ class LocalRun(LocalRunInterface):
         self._reaper = reaper
         self._worktree_files = worktree_files
         self._files = output_files
+        self._on_release = on_release
         self._capture = output_files is None
         self._exited: asyncio.Task[tuple[bytes, bytes]] = asyncio.create_task(self._settle())
 
@@ -74,6 +78,14 @@ class LocalRun(LocalRunInterface):
             await self._reaper.kill_and_reap(self._process)
             await self.wait(self._reaper.grace_seconds)
         self._close_files()
+
+    async def release(self) -> None:
+        """Remove what the run was isolated in, if anything. Safe to call twice."""
+        release, self._on_release = self._on_release, None
+        if release is not None:
+            # A container already gone is what was wanted.
+            with suppress(Exception):
+                await release()
 
     def control(self, command: RunControlCommand, text: str | None) -> bool:
         if self._run_dir is None:

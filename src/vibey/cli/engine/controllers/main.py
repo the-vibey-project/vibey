@@ -3546,7 +3546,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
                     # In service mode the sweep probes through the bus, as the jobs will run.
                     adapters = BootstrapSupport.worker_engine_adapters(
-                        resources, adapters, owner=f"worker-{os.getpid()}"
+                        resources,
+                        adapters,
+                        owner=f"worker-{os.getpid()}",
+                        project_config=project.config,
                     )
 
                     preflight_report = await resources.conductor_preflight.run(
