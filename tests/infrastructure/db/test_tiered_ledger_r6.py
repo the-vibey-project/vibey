@@ -146,8 +146,10 @@ async def test_a_read_across_segments_and_raw_rows_is_the_untiered_read(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     untiered, tiered_id = await _twins(migrated_pool, project_id)
-    raw_only = PostgresLedgerRepository(migrated_pool)
-    assert [e.seq for e in await raw_only.all_for_project(tiered_id)] == [9, 10, 11, 12]
+    raw = await migrated_pool.fetch(
+        "SELECT seq FROM event WHERE project_id = $1 ORDER BY seq", tiered_id
+    )
+    assert [row["seq"] for row in raw] == [9, 10, 11, 12]
     repository = PostgresLedgerRepository(
         migrated_pool, segments=PostgresLedgerSegmentStore(migrated_pool)
     )

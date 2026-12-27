@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The PostgreSQL home of sealed ledger segments (vibey#114): one row per segment in
-`ledger_segment` (migration 0026), append-only by trigger. Not wired into the composition
-root: rotation decides what is sealed, and tier-aware reads what reads it back."""
+`ledger_segment` (migration 0026), append-only by trigger. Rotation decides what is sealed; the
+ledger readers read it back."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -43,7 +43,7 @@ class PostgresLedgerSegmentStore(PostgresLedgerSegmentStoreInterface, LedgerSegm
         async with self._orm.transaction() as conn:
             overlapping = self._overlapping(segment.project_id, segment.first_seq, segment.last_seq)
             for row in (await conn.execute(overlapping)).mappings().all():
-                if self._segment(row).same_seal(segment):
+                if self.segment_of(row).same_seal(segment):
                     return
                 raise self._conflict(segment)
             await conn.execute(
@@ -75,7 +75,7 @@ class PostgresLedgerSegmentStore(PostgresLedgerSegmentStoreInterface, LedgerSegm
                 .mappings()
                 .one()
             )
-            if not self._segment(stored).same_seal(segment):
+            if not self.segment_of(stored).same_seal(segment):
                 raise self._conflict(segment)
 
     async def segments(
@@ -94,7 +94,7 @@ class PostgresLedgerSegmentStore(PostgresLedgerSegmentStoreInterface, LedgerSegm
     ) -> tuple[LedgerSegmentInterface, ...]:
         async with self._orm.connect() as conn:
             rows = (await conn.execute(statement)).mappings().all()
-        return tuple(self._segment(row) for row in rows)
+        return tuple(self.segment_of(row) for row in rows)
 
     def _overlapping(
         self, project_id: UUID, from_seq: int, to_seq: int
@@ -115,7 +115,8 @@ class PostgresLedgerSegmentStore(PostgresLedgerSegmentStoreInterface, LedgerSegm
         return LedgerSegmentConflict(segment.project_id, segment.first_seq, segment.last_seq)
 
     @staticmethod
-    def _segment(row: Mapping[str, Any]) -> LedgerSegment:
+    def segment_of(row: Mapping[str, Any]) -> LedgerSegment:
+        """One `ledger_segment` row as the segment it stores."""
         return LedgerSegment(
             project_id=row["project_id"],
             first_seq=row["first_seq"],

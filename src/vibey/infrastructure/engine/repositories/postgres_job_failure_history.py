@@ -12,11 +12,14 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_job_failure_hi
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.tiered_event_table_interface import (
+    TieredEventTableInterface,
+)
 from vibey.infrastructure.engine.repositories.job_failure_history_support import (
     JobFailureHistorySupport,
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
-from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.repositories.tiered_event_table import TieredEventTable
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
 )
@@ -34,13 +37,14 @@ class PostgresJobFailureHistory(PostgresJobFailureHistoryInterface):
         *,
         drafts: JobFailedDraftBuilderInterface | None = None,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
+        tiered: TieredEventTableInterface | None = None,
     ) -> None:
         if drafts is None:
             drafts = JobFailureHistorySupport.job_failed_drafts()
         self._orm = orm
-        self._events = OrmTables().table("event")
         self._drafts = drafts
         self._appender = appender
+        self._tiered = tiered or TieredEventTable()
 
     async def record(self, job: JobRecord, signature: FailureSignature, *, detail: str) -> None:
         if not isinstance(job.phase, Phase):
@@ -54,18 +58,18 @@ class PostgresJobFailureHistory(PostgresJobFailureHistoryInterface):
             )
 
     async def recent(self, job: JobRecord, *, limit: int) -> tuple[FailureSignature, ...]:
-        events = self._events
-        statement = (
-            select(events.c["payload"])
-            .where(
-                events.c["project_id"] == job.project_id,
-                events.c["kind"] == EventKind.JOB_FAILED.value,
-                events.c["job_id"] == job.id,
-            )
-            .order_by(events.c["seq"].desc())
-            .limit(limit)
-        )
         async with self._orm.connect() as conn:
+            events = await self._tiered.events(conn, job.project_id)
+            statement = (
+                select(events.c["payload"])
+                .where(
+                    events.c["project_id"] == job.project_id,
+                    events.c["kind"] == EventKind.JOB_FAILED.value,
+                    events.c["job_id"] == job.id,
+                )
+                .order_by(events.c["seq"].desc())
+                .limit(limit)
+            )
             payloads = (await conn.scalars(statement)).all()
         found: list[FailureSignature] = []
         for payload in payloads:
