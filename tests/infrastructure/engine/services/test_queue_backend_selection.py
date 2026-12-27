@@ -7,6 +7,7 @@ import pytest
 
 from tests.fakes.app import InMemoryResourcesFactory
 from vibey.bootstrap.engine.models.queue_backend_not_configured import QueueBackendNotConfigured
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.rabbit_mq_job_wakeup_opener import RabbitMqJobWakeupOpener
 from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
 from vibey.domain.engine.models.bus_config import BusConfig
@@ -21,6 +22,9 @@ from vibey.infrastructure.engine.repositories.rabbit_mq_job_repository import (
 )
 from vibey.infrastructure.engine.services.postgres_queue_consumer_control import (
     PostgresQueueConsumerControl,
+)
+from vibey.infrastructure.engine.services.rabbit_mq_queue_consumer_control import (
+    RabbitMqQueueConsumerControl,
 )
 
 
@@ -103,3 +107,22 @@ async def test_the_database_queue_has_nothing_to_drain() -> None:
     control.set_prefetch(2)
 
     assert await control.drain() == 0
+
+
+async def test_build_app_composes_the_backend_the_config_names() -> None:
+    project = ProjectConfig(name="demo")
+    rabbit = VibeyConfig(
+        project=project,
+        queue=QueueConfig(backend="rabbitmq"),
+        bus=BusConfig(amqp_url="amqp://h/"),
+    )
+
+    async with BootstrapSupport.build_app(
+        config=VibeyConfig(project=project), resources_factory=InMemoryResourcesFactory()
+    ) as plain:
+        assert isinstance(plain.queue_consumer, PostgresQueueConsumerControl)
+    async with BootstrapSupport.build_app(
+        config=rabbit, resources_factory=InMemoryResourcesFactory()
+    ) as composed:
+        assert isinstance(composed.jobs, RabbitMqJobRepository)
+        assert isinstance(composed.queue_consumer, RabbitMqQueueConsumerControl)
