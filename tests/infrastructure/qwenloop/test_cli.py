@@ -1892,3 +1892,11 @@ def test_an_attached_endpoint_records_the_chosen_model() -> None:
     config = replace(QwenConfig(), model="m:1", model_reason="r")
     profile = OpenAICompatServer("http://h:1/v1", "m:1").profile
     assert QwenloopApp._model_selection(config, profile) == {"model": "m:1", "reason": "r"}
+
+
+def test_doctor_names_the_endpoint_model_and_why() -> None:
+    result = invoke(
+        ["doctor", "--base-url", "http://127.0.0.1:11434/v1", "--model", "m:1"],
+        compat_server=endpoint(FakeHttp()),
+    )
+    assert "selected: m:1 (explicitly configured" in result.stdout
