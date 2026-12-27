@@ -748,3 +748,17 @@ async def test_factors_are_read_once_per_selection() -> None:
 
     assert [asked for asked, _ in evidence.asked] == [project_id, project_id]
     assert set(evidence.asked[0][1]) == {EngineId.CLAUDELOOP, EngineId.CODEXLOOP}
+
+
+async def test_only_eligible_engines_are_asked_about_and_none_when_nothing_fits() -> None:
+    selector, project_id, evidence = await _weighted_setup({})
+    excluded = frozenset({EngineId.CODEXLOOP})
+
+    await selector.select_engine(project_id, JobRequirement(effort=Effort.HIGH, excluded=excluded))
+    with pytest.raises(NoEligibleEngine):
+        await selector.select_engine(
+            project_id,
+            JobRequirement(effort=Effort.HIGH, excluded=excluded | {EngineId.CLAUDELOOP}),
+        )
+
+    assert evidence.asked == [(project_id, (EngineId.CLAUDELOOP,))]
