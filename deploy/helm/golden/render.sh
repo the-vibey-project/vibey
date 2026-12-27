@@ -100,6 +100,9 @@ profile surfaces-off -- --set surfaces.enabled=false
 profile surface-lanes -- --set surfaceLanes.transport=queue
 # The cluster's one test harness, sharing the worktrees volume with the worker (8.e).
 profile test-harness --show-only templates/test-harness.yaml -- --set testHarness.enabled=true
+# The loops' engines send their pytest runs to that one harness while it is on (#747).
+profile test-harness-loop-services --show-only templates/loop-services.yaml -- \
+  --set testHarness.enabled=true --set loopServices.sovereignloop.enabled=true
 # The two loops: the sovereign one alone, both, and both on a volume many nodes can mount.
 profile loop-services --show-only templates/loop-services.yaml -- \
   --set loopServices.sovereignloop.enabled=true

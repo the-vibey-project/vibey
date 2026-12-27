@@ -123,6 +123,20 @@ spec:
               value: {{ .root.Values.broker.prefix | quote }}
             - name: VIBEY_LOOP_SERVICES_ROOT
               value: /work
+            {{- if .root.Values.testHarness.enabled }}
+            # A model's pytest is queued to the cluster's one harness (8.e); a loop's runners
+            # inherit this environment.
+            - name: VIBEY_HARNESS_ROUTE
+              value: {{ .root.Values.testHarness.routeEngines | quote }}
+            - name: VIBEY_HARNESS_WAIT_SECONDS
+              value: {{ .root.Values.testHarness.engineWaitSeconds | quote }}
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: {{ .root.Values.testHarness.instance | quote }}
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
+            {{- end }}
             {{- if and (eq .name "sovereignloop") .root.Values.ollama.enabled }}
             {{- $ollamaURL := include "vibey.ollamaURL" .root }}
             - name: VIBEY_OLLAMA_URL
