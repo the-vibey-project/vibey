@@ -136,7 +136,7 @@
   },
   "tests/cli/test_operational_commands.py": {
     "setattr": 7,
-    "patch": 43,
+    "patch": 41,
     "mock": 43
   },
   "tests/cli/test_retry.py": {

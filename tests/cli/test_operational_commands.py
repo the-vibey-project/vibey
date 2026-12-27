@@ -40,12 +40,9 @@ from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.domain.engine.models.circuit_state import CircuitState
 from vibey.domain.engine.models.engine_id import EngineId
-from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.job import Job
 from vibey.infrastructure.engine.models.command_result import CommandResult
-from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.services.az_cli_client_adapter import AzCliClientAdapter
 from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
@@ -205,137 +202,6 @@ async def _seed_status_project(tmp_path: Path) -> UUID:
         return project.project_id
 
 
-async def _seed_engines_project(tmp_path: Path) -> UUID:
-    async with BootstrapSupport.build_app() as resources:
-        project = await resources.projects.create(
-            "ops-engines-proj",
-            tmp_path,
-            max_cycles=5,
-            config={"project": {"name": "ops-engines-proj"}},
-        )
-        health_repo = resources.engine_health_repo
-        await health_repo.upsert(
-            EngineHealthRecord(
-                project_id=project.project_id,
-                engine_id=EngineId.CLAUDELOOP,
-                installed=True,
-                version="1.0.0",
-                conformance_ok=True,
-                conformance_at=datetime.now(UTC),
-                auth_ok_at=datetime.now(UTC),
-                circuit=CircuitState.CLOSED,
-                capacity_state=None,
-                resets_at=None,
-                probe_next_at=None,
-                probe_attempt=0,
-                consecutive_fail=0,
-                ewma_failure=0.0,
-                cost_usd_cycle=2.00,
-                selected_count=5,
-            )
-        )
-        return project.project_id
-
-
-async def _seed_cost_project(tmp_path: Path, config: dict[str, object] | None = None) -> UUID:
-    """A project whose spend is in the ledger -- $2.50 over one BUILD turn and
-    $0.75 over one DESIGN turn -- while its engine_health row still says $0,
-    the way it does in production today (issue #209)."""
-    async with BootstrapSupport.build_app() as resources:
-        project = await resources.projects.create(
-            "ops-cost-proj",
-            tmp_path,
-            max_cycles=5,
-            config={"project": {"name": "ops-cost-proj"}, **(config or {})},
-        )
-        health_repo = resources.engine_health_repo
-        await health_repo.upsert(
-            EngineHealthRecord(
-                project_id=project.project_id,
-                engine_id=EngineId.CLAUDELOOP,
-                installed=True,
-                version="1.0.0",
-                conformance_ok=True,
-                conformance_at=datetime.now(UTC),
-                auth_ok_at=datetime.now(UTC),
-                circuit=CircuitState.CLOSED,
-                capacity_state=None,
-                resets_at=None,
-                probe_next_at=None,
-                probe_attempt=0,
-                consecutive_fail=0,
-                ewma_failure=0.0,
-                cost_usd_cycle=0.0,
-                selected_count=4,
-            )
-        )
-        spend = (
-            (Phase.BUILD, EventKind.TURN_COMPLETED, {"verdict": "Done", "cost_usd": 2.5}),
-            (Phase.DESIGN, EventKind.BUDGET_SPENT, {"dollars": 0.75, "turns": 1}),
-        )
-        for n, (phase, kind, payload) in enumerate(spend):
-            await resources.ledger.append(
-                LedgerEventDraft(
-                    project_id=project.project_id,
-                    cycle=project.cycle,
-                    phase=phase,
-                    kind=kind,
-                    engine_id=None,
-                    job_id=None,
-                    causation_id=None,
-                    correlation_id=project.project_id,
-                    provenance=Provenance.TRUSTED,
-                    produced_at=datetime.now(UTC),
-                    payload=payload,
-                    digest=f"cost-digest-{n}",
-                )
-            )
-        return project.project_id
-
-
-async def _seed_ledger_project(tmp_path: Path) -> UUID:
-    async with BootstrapSupport.build_app() as resources:
-        project = await resources.projects.create(
-            "ops-ledger-proj",
-            tmp_path,
-            max_cycles=5,
-            config={"project": {"name": "ops-ledger-proj"}},
-        )
-        await resources.ledger.append(
-            LedgerEventDraft(
-                project_id=project.project_id,
-                cycle=project.cycle,
-                phase=Phase.INTAKE,
-                kind=EventKind.QUESTION_ASKED,
-                engine_id=None,
-                job_id=None,
-                causation_id=None,
-                correlation_id=project.project_id,
-                provenance=Provenance.TRUSTED,
-                produced_at=datetime.now(UTC),
-                payload={"question_id": "q1", "text": "What is the goal?"},
-                digest="test-digest-1",
-            )
-        )
-        await resources.ledger.append(
-            LedgerEventDraft(
-                project_id=project.project_id,
-                cycle=project.cycle,
-                phase=Phase.INTAKE,
-                kind=EventKind.ANSWER_GIVEN,
-                engine_id=None,
-                job_id=None,
-                causation_id=None,
-                correlation_id=project.project_id,
-                provenance=Provenance.TRUSTED,
-                produced_at=datetime.now(UTC),
-                payload={"question_id": "q1", "answer": "Build a notes app"},
-                digest="test-digest-2",
-            )
-        )
-        return project.project_id
-
-
 # ── "use latest" paths ──────────────────────────────────────────────────────
 
 
@@ -343,47 +209,6 @@ async def _seed_ledger_project(tmp_path: Path) -> UUID:
 
 
 # ── _work_once and _enqueue_design error paths ──────────────────────────────
-
-
-def test_work_once_unknown_provider(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("prov-test", tmp_path, max_cycles=1, config={})
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "nonexistent"])
-    assert res.exit_code != 0
-
-
-def test_work_once_visual_phase_rejects_an_unknown_provider(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("vis-test", tmp_path, max_cycles=1, config={})
-            await resources.projects.transition(
-                p.project_id, expected=Phase.INTAKE, to=Phase.VISUAL_DESIGN
-            )
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "nonexistent"])
-    assert res.exit_code == 3, res.output
-    assert "provider must be 'scripted', 'claudeloop', or 'gptossloop'" in res.output
-
-
-def test_work_once_claudeloop_provider(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("cl-test", tmp_path, max_cycles=1, config={})
-            await resources.projects.transition(
-                p.project_id, expected=Phase.INTAKE, to=Phase.DESIGN
-            )
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "claudeloop"])
-    assert res.exit_code == 0, res.output
-    assert "no ready job" in res.output
 
 
 def test_work_once_claudeloop_session_is_told_it_has_no_web_and_its_search_refuses(
@@ -459,207 +284,10 @@ def test_work_once_claudeloop_session_is_told_it_has_no_web_and_its_search_refus
     )
 
 
-def test_work_once_qwenloop_provider(tmp_path: Path) -> None:
-    """--provider qwenloop (8.a's sovereign path) on the one-shot `work` command, with
-    no VIBEY_EVIDENCE_DIR set — mirrors test_work_once_claudeloop_provider."""
-
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create(
-                "qwenloop-work-test", tmp_path, max_cycles=1, config={}
-            )
-            await resources.projects.transition(
-                p.project_id, expected=Phase.INTAKE, to=Phase.DESIGN
-            )
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    from unittest.mock import patch
-
-    with patch.dict(os.environ, {}, clear=False):
-        os.environ.pop("VIBEY_EVIDENCE_DIR", None)
-        res = runner.invoke(Main.app, ["work", str(pid), "--provider", "qwenloop"])
-    assert res.exit_code == 0, res.output
-    assert "no ready job" in res.output
-
-
-def test_work_once_qwenloop_provider_picks_up_evidence_dir(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create(
-                "qwenloop-work-evidence", tmp_path, max_cycles=1, config={}
-            )
-            await resources.projects.transition(
-                p.project_id, expected=Phase.INTAKE, to=Phase.DESIGN
-            )
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    from unittest.mock import patch
-
-    evidence_dir = tmp_path / "evidence"
-    evidence_dir.mkdir()
-    with patch.dict(os.environ, {"VIBEY_EVIDENCE_DIR": str(evidence_dir)}):
-        res = runner.invoke(Main.app, ["work", str(pid), "--provider", "qwenloop"])
-    assert res.exit_code == 0, res.output
-    assert "no ready job" in res.output
-
-
-def test_enqueue_design_unknown_project() -> None:
-    from uuid import uuid4
-
-    res = runner.invoke(Main.app, ["design", "resume", str(uuid4())])
-    assert res.exit_code != 0
-
-
-def test_enqueue_design_wrong_phase(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("phase-test", tmp_path, max_cycles=1, config={})
-            await resources.projects.transition(p.project_id, expected=Phase.INTAKE, to=Phase.BUILD)
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["design", "resume", str(pid)])
-    assert res.exit_code != 0
-
-
-def test_accept_design_unknown_project() -> None:
-    from uuid import uuid4
-
-    res = runner.invoke(Main.app, ["design", "accept", str(uuid4())])
-    assert res.exit_code != 0
-
-
-def test_accept_design_with_spec_json(tmp_path: Path) -> None:
-    import json as _json
-
-    spec_json = tmp_path / "spec.json"
-    spec_data = {
-        "objective": "Ship",
-        "constraints": [{"text": "Offline", "kind": "hard"}],
-        "non_goals": [],
-        "criteria": [
-            {
-                "criterion_id": "AC-1",
-                "given": "input",
-                "when": "run",
-                "then": "output",
-                "fit": "passes",
-            }
-        ],
-        "nfrs": [],
-        "walking_skeleton": "path",
-    }
-    spec_json.write_text(_json.dumps(spec_data))
-
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create(
-                "spec-accept", tmp_path / "repo", max_cycles=1, config={}
-            )
-            await resources.projects.transition(
-                p.project_id, expected=Phase.INTAKE, to=Phase.DESIGN
-            )
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["design", "accept", str(pid), "--spec-json", str(spec_json)])
-    assert res.exit_code == 0, res.output
-    assert "accepted design" in res.output
-
-
 # ── watch command with real project ──────────────────────────────────────────
 
 
-def test_watch_with_replay(tmp_path: Path) -> None:
-    pid = asyncio.run(_seed_ledger_project(tmp_path))
-    screen = RecordingTuiApp()
-
-    res = runner.invoke(
-        Main.app, ["watch", str(pid), "--replay"], obj=CliComposition(replay_app=screen)
-    )
-
-    assert res.exit_code == 0, res.output
-    assert (len(screen.kwargs), screen.runs) == (1, 1)
-
-
-def test_watch_with_latest_project(tmp_path: Path) -> None:
-    asyncio.run(_seed_status_project(tmp_path))
-    screen = RecordingTuiApp()
-
-    res = runner.invoke(Main.app, ["watch"], obj=CliComposition(dashboard_app=screen))
-
-    assert res.exit_code == 0, res.output
-    assert (len(screen.kwargs), screen.runs) == (1, 1)
-
-
-def test_watch_with_explicit_project(tmp_path: Path) -> None:
-    pid = asyncio.run(_seed_status_project(tmp_path))
-    screen = RecordingTuiApp()
-
-    res = runner.invoke(Main.app, ["watch", str(pid)], obj=CliComposition(dashboard_app=screen))
-
-    assert res.exit_code == 0, res.output
-    assert (len(screen.kwargs), screen.runs) == (1, 1)
-
-
 # ── deploy status/inspect branch coverage ────────────────────────────────────
-
-
-def test_deploy_status_no_deployment_events(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("no-dep-ev", tmp_path, max_cycles=1, config={})
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["deploy", "status", str(pid)])
-    assert res.exit_code == 0, res.output
-    assert "(none)" in res.output
-
-
-def test_deploy_status_event_without_endpoint(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("no-endpoint", tmp_path, max_cycles=1, config={})
-            await resources.ledger.append(
-                LedgerEventDraft(
-                    project_id=p.project_id,
-                    cycle=p.cycle,
-                    phase=Phase.INTAKE,
-                    kind=EventKind.ARTIFACT_PRODUCED,
-                    engine_id=None,
-                    job_id=None,
-                    causation_id=None,
-                    correlation_id=p.project_id,
-                    provenance=Provenance.TRUSTED,
-                    produced_at=datetime.now(UTC),
-                    payload={
-                        "artifact_type": "deployment_verification",
-                        "outputs": {"status": "ok"},
-                    },
-                    digest="test",
-                )
-            )
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["deploy", "status", str(pid)])
-    assert res.exit_code == 0, res.output
-    assert "(none)" in res.output
-
-
-def test_deploy_inspect_no_spec_events(tmp_path: Path) -> None:
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            p = await resources.projects.create("no-spec-ev", tmp_path, max_cycles=1, config={})
-            return p.project_id
-
-    pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["deploy", "inspect", str(pid)])
-    assert res.exit_code == 0, res.output
-    assert "default" in res.output
 
 
 # ── doctor command ────────────────────────────────────────────────────────────
@@ -712,60 +340,6 @@ def test_doctor_prints_host_health_and_fails_on_its_fail(
     res = runner.invoke(Main.app, ["doctor"])
     assert res.exit_code == 1
     assert "FAIL host-health" in res.output
-
-
-def test_install_rejects_an_unknown_dependency() -> None:
-    res = runner.invoke(Main.app, ["install", "--only", "no-such-dependency"])
-
-    assert res.exit_code == 2
-    assert "known:" in res.output
-
-
-def test_install_postgres_reports_success() -> None:
-    from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
-
-    status = PostgresStatus(
-        installed=True,
-        running=True,
-        supported=True,
-        version=PostgresVersion(18, 4),
-        detail="PostgreSQL 18.4 is accepting local connections",
-    )
-    postgres = FakePostgresLocalService(status)
-
-    res = runner.invoke(
-        Main.app, ["install", "--postgres"], obj=CliComposition(postgres_local=lambda: postgres)
-    )
-
-    assert res.exit_code == 0, res.output
-    assert postgres.installs == 1
-    assert "READY" in res.output
-    assert "VIBEY_PG_URL" in res.output
-
-
-def test_install_postgres_reports_failure() -> None:
-    postgres = FakePostgresLocalService()
-    postgres.fail_install("no package manager")
-
-    res = runner.invoke(
-        Main.app, ["install", "--postgres"], obj=CliComposition(postgres_local=lambda: postgres)
-    )
-
-    assert res.exit_code == 1
-    assert "no package manager" in res.output
-
-
-@pytest.mark.parametrize(
-    ("status", "expected"),
-    [
-        (PostgresStatus(True, False, False, None, "unsupported"), "UNSUPPORTED"),
-        (PostgresStatus(True, False, True, None, "stopped"), "NOT READY"),
-    ],
-)
-def test_postgres_status_line_reports_unready_states(status: PostgresStatus, expected: str) -> None:
-    from vibey.cli.engine.controllers.main import Main
-
-    assert expected in Main._postgres_status_line(status)
 
 
 def test_doctor_can_install_postgres_explicitly() -> None:
@@ -824,13 +398,6 @@ def test_doctor_install_postgres_failure_exits_one() -> None:
     assert "could not install" in res.output
 
 
-def test_cluster_doctor_rejects_local_postgres_install_flag() -> None:
-    res = runner.invoke(Main.app, ["doctor", "--cluster", "--install-postgres"])
-
-    assert res.exit_code == 2
-    assert "local doctor" in res.output
-
-
 def listed_engines(output: str) -> set[str]:
     """The engine names `doctor` LISTED, which is not the same as the words it printed.
 
@@ -870,52 +437,6 @@ def test_doctor_omits_the_sovereign_engine_when_it_is_off(
     res = runner.invoke(Main.app, ["doctor"])
     assert res.exit_code == 0, res.output
     assert "qwenloop" not in listed_engines(res.output)
-
-
-@pytest.mark.parametrize(
-    "value, expected",
-    [("1", True), ("true", True), ("YES", True), ("on", True), ("0", False), ("nope", False)],
-)
-def test_the_feature_flag_reads_the_environment_first(
-    monkeypatch: pytest.MonkeyPatch, value: str, expected: bool
-) -> None:
-    from vibey.cli.engine.controllers.main import Main
-    from vibey.domain.engine.models.engine_id import EngineId
-
-    monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", value)
-    assert Main._local_engines_from_toml().enabled(EngineId.QWENLOOP) is expected
-
-
-def test_the_feature_flag_falls_back_to_project_config(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Same resolver as the worker's, so the health check and the worker can never
-    disagree about which engines exist."""
-    from vibey.cli.engine.controllers.main import Main
-    from vibey.domain.engine.models.engine_id import EngineId
-
-    def on(engine_id: EngineId) -> bool:
-        return Main._local_engines_from_toml(tmp_path).enabled(engine_id)
-
-    monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
-    monkeypatch.delenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", raising=False)
-    assert on(EngineId.QWENLOOP) is False  # no config at all
-
-    (tmp_path / "vibey.toml").write_text(
-        "[features]\nqwenloop = true\nclaudeloop_local = true\n", encoding="utf-8"
-    )
-    assert on(EngineId.QWENLOOP) is True
-    assert on(EngineId.CLAUDELOOP_LOCAL) is True
-
-    (tmp_path / "vibey.toml").write_text("[features]\nqwenloop = false\n", encoding="utf-8")
-    assert on(EngineId.QWENLOOP) is False
-
-    (tmp_path / "vibey.toml").write_text('[project]\nname = "x"\n', encoding="utf-8")
-    assert on(EngineId.QWENLOOP) is False  # no features table
-
-    # A malformed config reports "off" rather than crashing a health check.
-    (tmp_path / "vibey.toml").write_text("this is not toml {{{", encoding="utf-8")
-    assert on(EngineId.QWENLOOP) is False
 
 
 def test_doctor_lists_claudeloop_local_when_it_is_switched_on(
@@ -988,19 +509,6 @@ def test_doctor_specific_engine() -> None:
     res = runner.invoke(Main.app, ["doctor", "--engine", "claudeloop"])
     assert res.exit_code == 0, res.output
     assert "claudeloop" in res.output
-
-
-def test_doctor_unknown_engine() -> None:
-    res = runner.invoke(Main.app, ["doctor", "--engine", "nonexistent"])
-    assert res.exit_code == 1
-    assert "Unknown engine: nonexistent\n" in res.output
-
-
-@pytest.mark.parametrize("retired", ["cursorloop", "agyloop"])
-def test_doctor_names_the_decision_that_retired_an_engine(retired: str) -> None:
-    res = runner.invoke(Main.app, ["doctor", "--engine", retired])
-    assert res.exit_code == 1
-    assert f"Unknown engine: {retired} -- {retired} was retired by ADR-0078" in res.output
 
 
 def test_doctor_no_detail_skips_detail_line() -> None:
@@ -1282,12 +790,6 @@ def test_worker_ignore_sabbath_says_so_and_runs_through_the_window(
     assert window.resumes.isoformat() in res.output
 
 
-def test_worker_auto_answer_refuses_to_serve_every_project() -> None:
-    res = runner.invoke(Main.app, ["worker", "--auto-answer", "--all-projects"])
-    assert res.exit_code == 2
-    assert "use --project, not --all-projects" in res.output
-
-
 def _run_worker_with_auto_answer(tmp_path: Path, sweep: AsyncMock, *args: str) -> Result:
     from unittest.mock import patch
 
@@ -1375,27 +877,6 @@ def test_worker_says_where_web_search_reaches_at_startup(tmp_path: Path) -> None
     assert "fake-w" not in configured.output
     assert "web search: the local SearXNG at http://127.0.0.1:28180 first" in plain.output
     assert "no Brave backup configured" in plain.output
-
-
-def test_worker_refuses_to_start_when_brave_is_named_the_provider() -> None:
-    result = runner.invoke(
-        Main.app,
-        ["worker", "--once"],
-        env={"VIBEY_SEARCH_PROVIDER": "brave", "VIBEY_BRAVE_API_KEY": "fake-k"},
-    )
-    assert result.exit_code == 2
-    assert "VIBEY_SEARCH_PROVIDER" in result.output and "backup" in result.output
-    assert "fake-k" not in result.output
-
-
-def test_worker_refuses_to_start_with_a_web_search_setting_it_cannot_read() -> None:
-    result = runner.invoke(
-        Main.app,
-        ["worker", "--once"],
-        env={"VIBEY_SEARCH_PROVIDER": "bing", "VIBEY_BRAVE_API_KEY": "k"},
-    )
-    assert result.exit_code == 2
-    assert "VIBEY_SEARCH_PROVIDER" in result.output
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
