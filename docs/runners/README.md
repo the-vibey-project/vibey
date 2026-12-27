@@ -118,7 +118,7 @@ coverage each, over one full run of the suite.
 
 - [ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md): the loop
   capability bundle this package implements.
-- [The local runner's README](../qwenloop/README.md): how a run uses the skill shelf and the MCP
+- [The local runner's README](https://github.com/the-vibey-project/vibey/blob/develop/docs/qwenloop/README.md): how a run uses the skill shelf and the MCP
   client.
 - [ADR-0017](../architecture/decisions/0017-dogfood-the-family-first.md): why the
   family uses this code rather than writing its own.
