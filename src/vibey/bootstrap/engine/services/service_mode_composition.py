@@ -17,18 +17,23 @@ from vibey.bootstrap.engine.services.interfaces.service_mode_composition_interfa
     ServiceModeCompositionInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.interfaces.loop_services_config_interface import (
     LoopServicesConfigInterface,
 )
 from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
+from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
+from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
     LoopClientInterface,
 )
+from vibey.infrastructure.engine.services.loop_command_executor import LoopCommandExecutor
 from vibey.infrastructure.engine.services.routed_adapter_binder import RoutedAdapterBinder
 from vibey.infrastructure.engine.services.service_adapter_factory import ServiceAdapterFactory
 
@@ -73,6 +78,37 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
                 f"engines.invocation is service, which cannot honour {' and '.join(dropped)}: "
                 "remove the declaration, or set VIBEY_ENGINE_INVOCATION=subprocess"
             )
+
+    def claude_process(
+        self,
+        project_config: Mapping[str, object],
+        *,
+        cwd: Path,
+        max_turns: int,
+        max_dollars: float,
+        spend_recorder: ClaudeloopProcess.SpendRecorder | None,
+    ) -> tuple[ClaudeLoopProcess, IsolationLevel]:
+        self.refuse_what_a_seat_host_would_drop(project_config)
+        # claudeloop is paidloop's default adapter (ADR-0107): the pinned command goes to the
+        # loop that runs that binary, whatever `--provider` chose it.
+        descriptor = ClaudeloopLocalDescriptors.CLAUDELOOP
+        executor = LoopCommandExecutor(
+            loop_id=Loop.PAIDLOOP,
+            engine_id=descriptor.engine_id.value,
+            binary=descriptor.binary,
+            client=self._client,
+            config=self._config.paidloop,
+            clock=self._clock,
+            caller=self._caller,
+            cwd=str(cwd),
+        )
+        process = ClaudeLoopProcess(
+            executor=executor,
+            max_turns=max_turns,
+            max_dollars=max_dollars,
+            spend_recorder=spend_recorder,
+        )
+        return process, IsolationLevel.WORKTREE
 
     def provider(
         self,
