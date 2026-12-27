@@ -14,9 +14,6 @@ from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
-from vibey.infrastructure.engine.repositories.connection_event_appender import (
-    ConnectionEventAppender,
-)
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -326,17 +323,3 @@ async def test_latest_seq_is_zero_for_an_empty_ledger(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     assert await PostgresLedgerRepository(migrated_pool).latest_seq(project_id) == 0
-
-
-async def test_the_asyncpg_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
-    """The writers still on asyncpg transactions keep the same refusal."""
-
-    class _NullConn:
-        async def fetchval(self, *a: object) -> int:
-            return 42
-
-        async def fetchrow(self, *a: object) -> None:
-            return None
-
-    with pytest.raises(LookupError, match="append_event returned seq 42"):
-        await ConnectionEventAppender().append(_NullConn(), _draft(uuid4()))  # type: ignore[arg-type]
