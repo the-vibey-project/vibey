@@ -11,6 +11,10 @@ from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.services.job_dispatch import JobDispatch
+from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
+from vibey.infrastructure.engine.services.interfaces.dispatch_publisher_interface import (
+    DispatchPublisherInterface,
+)
 
 
 class FakeDispatchOutboxWriter:
@@ -127,3 +131,40 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             return False
         self.dispatched_at[job_id] = self.store.clock.now()
         return True
+
+
+class FakeDispatchRelay:
+    """`DispatchRelayInterface` over the fake writer's rows, with a real publisher."""
+
+    def __init__(
+        self,
+        publisher: DispatchPublisherInterface,
+        writer: FakeDispatchOutboxWriter,
+        records: FakeDispatchingJobRecords,
+    ) -> None:
+        self._publisher = publisher
+        self._writer = writer
+        self._records = records
+        self._sent = 0
+        self.fail_next = 0
+
+    async def publish(self, dispatch: JobDispatch) -> None:
+        if self.fail_next > 0:
+            self.fail_next -= 1
+            raise AmqpPublishError("the fake broker refused the publish")
+        await self._publisher.publish(dispatch)
+
+    async def drain(self, limit: int | None = None) -> int:
+        sent = 0
+        for dispatch in self._writer.written[self._sent :][:limit]:
+            try:
+                await self.publish(dispatch)
+            except AmqpPublishError:
+                break
+            await self._records.mark_dispatched(dispatch.job_id, dispatch.dispatch_seq)
+            self._sent += 1
+            sent += 1
+        return sent
+
+    async def flush_soon(self) -> None:
+        await self.drain()
