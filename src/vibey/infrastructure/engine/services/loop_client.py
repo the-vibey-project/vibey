@@ -9,6 +9,7 @@ decode, is acknowledged and dropped: the queue is this process's own mailbox.
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from datetime import timedelta
@@ -24,9 +25,11 @@ from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.run_accepted import RunAccepted
 from vibey.domain.engine.models.run_control import RunControl
 from vibey.domain.engine.models.run_progress import RunProgress
+from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.models.run_status import RunStatus
+from vibey.domain.engine.services.engine_loop import EngineLoop
 from vibey.domain.engine.services.interfaces.run_protocol_codec_interface import (
     RunProtocolCodecInterface,
 )
@@ -50,6 +53,8 @@ class LoopClient(LoopClientInterface):
     """The one correlation mechanism every caller of a loop shares (sub-doctrine 10.e)."""
 
     REPLY_PREFETCH = 256
+
+    PROBE_CALLER = "loop-probe"
 
     def __init__(
         self,
@@ -139,6 +144,51 @@ class LoopClient(LoopClientInterface):
         await self._publish(request, message_id, None)
         return message_id
 
+    async def probe(
+        self,
+        loop_id: Loop,
+        args: tuple[str, ...],
+        *,
+        cwd: str,
+        timeout: timedelta,
+        engine_id: str | None = None,
+    ) -> RunResult | None:
+        now = self._clock.now()
+        request = RunRequest(
+            run_id=uuid4(),
+            loop_id=loop_id,
+            engine_id=engine_id or EngineLoop.DEFAULT_ADAPTER[loop_id].value,
+            route_id=None,
+            model_pin=None,
+            purpose=RunPurpose.PROBE,
+            args=args,
+            cwd=cwd,
+            run_dir=None,
+            supersedes=None,
+            deadline_seconds=max(1, math.ceil(timeout.total_seconds())),
+            # Half the wait: a loop too busy to start the probe then still answers, with its
+            # refusal, before this caller gives up and calls the router silent.
+            start_by=now + timeout / 2,
+            capture_output=True,
+            requested_at=now,
+            caller=self.PROBE_CALLER,
+        )
+        correlation_id = str(request.run_id)
+        with self._mailbox(correlation_id) as mailbox:
+            await self._publish(
+                request,
+                correlation_id,
+                self._require_reply_queue(),
+                key=self._names.probe_key(loop_id),
+            )
+            with suppress(TimeoutError):
+                async with asyncio.timeout(timeout.total_seconds()):
+                    while True:
+                        reply = await mailbox.get()
+                        if reply is None or isinstance(reply, RunResult):
+                            return reply
+        return None
+
     async def publish_control(self, loop_id: Loop, control: RunControl) -> None:
         # A control gets no reply: its effect shows in the run's own result.
         await self._amqp.publish(
@@ -199,11 +249,16 @@ class LoopClient(LoopClientInterface):
         return self._reply_queue
 
     async def _publish(
-        self, message: RouteRequest | RunRequest, message_id: str, reply_to: str | None
+        self,
+        message: RouteRequest | RunRequest,
+        message_id: str,
+        reply_to: str | None,
+        *,
+        key: str | None = None,
     ) -> None:
         await self._amqp.publish(
             self._names.runs_exchange(),
-            self._names.intake_key(message.loop_id),
+            key or self._names.intake_key(message.loop_id),
             self._codec.to_bytes(message),
             AmqpProperties(
                 message_id=message_id,
