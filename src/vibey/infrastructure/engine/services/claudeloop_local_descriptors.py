@@ -517,7 +517,7 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
             cost_per_mtok_out=0.0,
             context_window=settings.context_window,
             base_weight=1,
-            tier=EngineTier.LOCAL,
+            tier=EngineTier.PAID,
             doctor_args=profile,
             # The same binary takes the same snapshot document (SP-LOOPS Phase 4, R11).
             capabilities_flag=ClaudeloopLocalDescriptors.CLAUDELOOP.capabilities_flag,
@@ -552,11 +552,11 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
 
     @classmethod
     @functools.cache
-    def local_descriptors(cls) -> tuple[EngineDescriptor, EngineDescriptor, Any]:
+    def local_descriptors(cls) -> tuple[EngineDescriptor, EngineDescriptor]:
+        """The sovereign engines, tier LOCAL: sovereignloop's adapters."""
         return (
             ClaudeloopLocalDescriptors.GPTOSSLOOP,
             ClaudeloopLocalDescriptors.QWENLOOP,
-            ClaudeloopLocalDescriptors.claudeloop_local(),
         )
 
     @classmethod
@@ -565,6 +565,9 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
         return (
             *ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS,
             *ClaudeloopLocalDescriptors.local_descriptors(),
+            # Paid-side and declared-only (ADR-0137). A project's own descriptor is built
+            # from its profile; this default one keys `by_engine_id`.
+            ClaudeloopLocalDescriptors.claudeloop_local(),
         )
 
     @classmethod

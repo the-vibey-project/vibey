@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
+import logging
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -30,12 +31,17 @@ from vibey.infrastructure.engine.services.loop_process_adapter import LoopProces
 
 
 class LocalEngineSettings(LocalEngineSettingsInterface):
-    """Which local engines are switched on for one project, and how each is configured.
+    """Which local engines run for one project, and how each is configured.
 
     Declared by `interfaces/local_engines_interface.py`. `config` is the project's
     configuration as a plain mapping: the stored project record for the worker and
     `vibey work`, the parsed `./vibey.toml` for `vibey doctor`.
+
+    A sovereign engine is switched on by its feature. claudeloop-local is paid-side and has no
+    switch: it runs only when the project declares it (ADR-0137, sub-doctrine 8.b).
     """
+
+    _LOG = logging.getLogger(__name__)
 
     def __init__(
         self,
@@ -50,6 +56,7 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
         self._routing_overlay = dict(routing_overlay or {})
         self._descriptors = descriptors if descriptors is not None else ClaudeloopLocalDescriptors()
         self._switches = {switch.engine_id: switch for switch in LocalEngines.LOCAL_ENGINE_SWITCHES}
+        self._ignored_switch_reported = False
 
     @classmethod
     def from_toml(cls, path: Path, *, environ: Mapping[str, str]) -> "LocalEngineSettings":
@@ -73,6 +80,9 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
         return switch is not None and switch.on_by_default
 
     def enabled(self, engine_id: EngineId) -> bool:
+        if engine_id is EngineId.CLAUDELOOP_LOCAL:
+            self._report_ignored_switch()
+            return self._declared(engine_id)
         switch = self._switches.get(engine_id)
         if switch is None:
             return False
@@ -92,9 +102,34 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
 
     @property
     def enabled_engines(self) -> tuple[EngineId, ...]:
-        return tuple(
+        switched = tuple(
             s.engine_id for s in LocalEngines.LOCAL_ENGINE_SWITCHES if self.enabled(s.engine_id)
         )
+        # claudeloop-local has no switch: it runs when the project declares it (ADR-0137).
+        if self.enabled(EngineId.CLAUDELOOP_LOCAL):
+            return (*switched, EngineId.CLAUDELOOP_LOCAL)
+        return switched
+
+    def _declared(self, engine_id: EngineId) -> bool:
+        """Whether the project's config names `engine_id`: `[engines].enabled` from
+        vibey.toml, or the VibeyProject CR's `engines` list. Any other shape, a bare string
+        included, declares nothing."""
+        engines = self._config.get("engines")
+        listed = engines.get("enabled") if isinstance(engines, Mapping) else engines
+        return isinstance(listed, list | tuple) and engine_id.value in listed
+
+    def _report_ignored_switch(self) -> None:
+        """Once per instance: what used to switch claudeloop-local on is ignored, and an
+        operator who still sets it is told rather than left to wonder (12.e)."""
+        if self._ignored_switch_reported:
+            return
+        features = self._config.get("features")
+        if LocalEngines.CLAUDELOOP_LOCAL_SWITCH_ENV not in self._environ and not (
+            isinstance(features, Mapping) and LocalEngines.CLAUDELOOP_LOCAL_SWITCH_KEY in features
+        ):
+            return
+        self._ignored_switch_reported = True
+        self._LOG.warning(LocalEngines.CLAUDELOOP_LOCAL_SWITCH_IGNORED)
 
     @property
     def any_enabled(self) -> bool:

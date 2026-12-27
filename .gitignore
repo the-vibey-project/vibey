@@ -16,6 +16,8 @@ htmlcov/
 .vibey/plans/
 # vibey-gh appends what each delivery command took (`[measure] log`).
 .vibey/measurements.jsonl
+# The operator's billing totals: read by `vibey-gh forecast`, never committed (#1560).
+.vibey/billing-ledger.jsonl
 # The affected-tests map is a cache (vibey-gh test-impact build) and the two scratch directories
 # the commands work in; all three are rebuilt on demand.
 .vibey/test-impact.json

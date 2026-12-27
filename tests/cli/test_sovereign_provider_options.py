@@ -300,7 +300,7 @@ def test_work_defaults_to_claudeloop_once_a_local_engine_is_on(
 ) -> None:
     """With a local engine switched on and no --provider, DESIGN still runs on the Claude
     Code CLI: the default is claudeloop, and a local engine never changes the default."""
-    monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "1")
+    monkeypatch.setenv("VIBEY_FEATURE_GPTOSSLOOP", "1")
 
     assert Main._resolve_provider(None) == "claudeloop"
 

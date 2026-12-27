@@ -11,3 +11,4 @@ impact, migration, and consequences. Use sequential names such as `0001-decision
 | [0004](0004-the-wiki-is-a-mirror-inside-the-snapshot.md) | The wiki is captured as a mirror of its own git repository inside the snapshot, and verified with it | proposed — needs operator ratification |
 | [0005](0005-fitting-the-duration-dilation-phi-and-emitting-the-repair-gradient.md) | Fitting the duration dilation φ and emitting the repair gradient | proposed — needs operator ratification |
 | [0006](0006-rendering-the-managed-workflow-set-per-forge.md) | Rendering the managed workflow set per forge | proposed — needs operator ratification |
+| [0007](0007-the-delivery-forecast-is-published-from-the-operators-machine.md) | The delivery forecast is published from the operator's machine | accepted on merge |

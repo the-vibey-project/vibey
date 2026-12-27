@@ -52,7 +52,7 @@
   {
    "anchor": "7 — The never-lost reader",
    "document": "doctrines.md",
-   "sha256": "2c9d56fe29575c201c8ffef646d69974eddb2128f8316cbd749efafae93bf181",
+   "sha256": "7f9155e65c5dd89ae3725872fa418b3c44e48e4ad9a48674ef77cb0554bac27d",
    "start_line": 67,
    "text_lines": 82
   },
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "68a6cc84498576651bad5a49fd14b47e4b160c22ad461fe31a90be855da3d50d",
+ "corpus_sha256": "07f529c3c830a0e30e72e023fd817ad32a293cee5bbe27b6764d1d86120330f3",
  "documents": [
   "doctrines.md",
   "constitution.md",

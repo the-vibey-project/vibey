@@ -134,7 +134,7 @@ nobody did (7.d); work nobody can join ends with the people who began it.
 **7.f — no silent partial handoff** *(ratified by the merge that carried this entry; ADR-0004)*: when work passes from one engine to another, nothing the first one knew is lost on the way. A handoff is accepted only when a deterministic check, with no model in it, finds nothing missing between what the ledger holds and the brief that carries it. A brief that fails the check is never passed on as it stands: it is retried with the violations named, replaced by the full transcript, or put to a human, and work never proceeds on a failed check. A partial handoff that looks complete is the loss this forbids, because the engine that receives it cannot know what it was not told.
 
 **7.g — the retired row** *(ratified by the merge that carried this entry;
-ADR-0137)*: the ledger's raw row may be removed only once the record it holds has
+ADR-0138)*: the ledger's raw row may be removed only once the record it holds has
 been proven to live on. Before any row goes, the hash walk over the project's sealed
 segments reports nothing wrong; the segment is read back from where it is stored,
 decompressed and verified; its records equal the rows field for field, with nothing

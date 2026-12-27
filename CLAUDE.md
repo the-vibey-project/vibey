@@ -257,9 +257,9 @@ explicit opt-in; declining deployment records a successful local completion.
   engine on GPT-OSS 20B, is the **failover** target (`[failover] target_engine`) and runs when its
   switch is on (`VIBEY_FEATURE_GPTOSSLOOP=1` or `[features] gptossloop = true`); `qwenloop`, the
   same runner on a Qwen model (`qwen3:14b`), is off by default (`VIBEY_FEATURE_QWENLOOP=1` or
-  `[features] qwenloop = true`); and `claudeloop-local`, the claudeloop binary on a local backend
-  profile, is off by default (`VIBEY_FEATURE_CLAUDELOOP_LOCAL` or `[features] claudeloop_local`).
-  ADR-0064. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: BUILD
+  `[features] qwenloop = true`). `claudeloop-local`, the claudeloop binary on a local backend
+  profile, is paid-side and declared-only: it has no switch and runs only when `[engines].enabled`
+  names it (sub-doctrine 8.b, ADR-0137). ADR-0064. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: BUILD
   selection runs SWRR within the LOCAL tier and falls back to PAID only when no local engine is
   eligible (ADR-0038, amending ADR-0015's standby). With no `--provider`, DESIGN and DECOMPOSE run
   on `claudeloop` (ADR-0107); `--provider gptossloop` selects the sovereign providers
@@ -416,7 +416,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (137 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (138 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

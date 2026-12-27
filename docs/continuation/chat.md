@@ -54,7 +54,7 @@ answer, or with the reason it could not.
 
 - **How it runs:** whenever a trusted person writes `/vibey` in an issue or pull request, or runs the Chat workflow — it answers; asked to act, it may open a draft pull request; it never merges, approves, releases or deletes.
 - **What it is for:** Answer a trusted person who writes /vibey in an issue, a pull request or the Actions tab.
-- **Decision records:** 136, the newest 0136 — Every persistence access goes through the ORM seam.
+- **Decision records:** 138, the newest 0138 — A raw ledger row is removed only behind a proven copy, and every removal is recorded.
 - **Lanes it keeps usable:** [Chat](https://github.com/the-vibey-project/vibey/actions/workflows/chat.yml), [vibey (remote command)](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-remote.yml), [vibey state (write back)](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-state-write.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-chat-driver/SKILL.md`.
 <!-- END GENERATED continuation:state -->

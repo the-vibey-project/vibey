@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -129,7 +130,7 @@ def test_other_agency_stages_leave_it_unknown_even_when_every_right_is_held(
     found = read(GhConfig(root=tmp_path), f, "develop", "develop-deployment")
 
     assert found.value is None
-    assert "develop-deployment also need agency vibey-gh does not read" in found.source
+    assert "develop-deployment need agency vibey-gh does not read" in found.source
 
 
 def test_a_path_with_no_merge_stage_says_so_and_asks_nothing(tmp_path: Path) -> None:
@@ -137,12 +138,80 @@ def test_a_path_with_no_merge_stage_says_so_and_asks_nothing(tmp_path: Path) -> 
 
     found = read(GhConfig(root=tmp_path), f, "install", "install")
 
-    assert found.value is None
-    assert found.source == (
-        "no merge stage on this path; install need agency vibey-gh does not read"
-        " (push, deployment credentials, local write)"
-    )
+    assert found.value == 1.0
+    assert found.source == f"the checkout at {tmp_path} is writable; {PAID}"
     assert f.calls == []
+
+
+def test_an_unwritable_checkout_reads_zero_even_offline(tmp_path: Path) -> None:
+    probe = AgencyProbe(GhConfig(root=tmp_path), forge=forge(), writable=lambda _: False)
+
+    (alone,) = probe.measure(Pipeline().path("install", "install"), offline=True, at=1.0)
+    (whole,) = probe.measure(Pipeline().path("develop", "install"), offline=True, at=1.0)
+
+    assert (alone.value, whole.value) == (0.0, 0.0)
+    assert f"the checkout at {tmp_path} is not writable" in whole.source
+    assert "the estimate is offline" in whole.source
+
+
+def test_a_stage_nothing_reads_stays_unknown_and_is_named(tmp_path: Path) -> None:
+    f = forge()
+
+    deploy = read(GhConfig(root=tmp_path), f, "develop-deployment", "develop-deployment")
+    both = AgencyProbe(GhConfig(root=tmp_path), forge=f).measure(
+        Pipeline().path("interview", "install")
+        + Pipeline().path("develop-deployment", "develop-deployment"),
+        offline=False,
+        at=1.0,
+    )[0]
+
+    assert deploy.value is None
+    assert deploy.source == (
+        "develop-deployment need agency vibey-gh does not read (deployment credentials)"
+    )
+    assert both.value is None
+    assert "is writable; develop-deployment need agency" in both.source
+    assert f.calls == []
+
+
+@pytest.mark.parametrize(
+    ("can_push", "value", "said"),
+    [(True, 1.0, "held"), (False, 0.0, "absent"), (None, None, "not stated")],
+)
+def test_a_path_up_to_develop_reads_merge_push_and_write(
+    tmp_path: Path, can_push: bool | None, value: float | None, said: str
+) -> None:
+    f = forge(develop=replace(access("develop"), can_push=can_push))
+
+    found = read(GhConfig(root=tmp_path), f, "install", "develop")
+
+    assert found.value == value
+    assert f"push rights {said}" in found.source
+    assert f"the checkout at {tmp_path} is writable" in found.source
+
+
+def test_a_pushing_stage_asks_the_integration_branch_for_nothing_else(tmp_path: Path) -> None:
+    f = forge(develop=replace(access("develop", merge=False), can_push=True))
+
+    found = read(GhConfig(root=tmp_path), f, "feature-branch", "feature-branch")
+
+    assert found.value == 1.0
+    assert "merge rights" not in found.source
+    assert "push rights held" in found.source
+
+
+def test_the_push_and_write_stages_are_configuration(tmp_path: Path) -> None:
+    (tmp_path / ".vibey-gh.toml").write_text(
+        '[estimate]\npush_stages = ["build"]\nwrite_stages = []\n', encoding="utf-8"
+    )
+
+    loaded = InfrastructureGhConfig.load_config(tmp_path).estimate
+
+    assert (loaded.push_stages, loaded.write_stages) == (("build",), ())
+    assert EstimateConfig().push_stages == ("feature-branch",)
+    assert EstimateConfig().write_stages == ("install",)
+    with pytest.raises(ValueError, match="entries must be unique"):
+        EstimateConfig(push_stages=("a", "a"))
 
 
 def test_one_branch_is_asked_once_however_many_stages_merge_into_it(tmp_path: Path) -> None:

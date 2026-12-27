@@ -1073,7 +1073,9 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         basis = f"GitHub: repository permissions {stated}; {len(ids)} ruleset(s) govern {branch}"
         if answers:
             basis += f"; current_user_can_bypass: {', '.join(answers)}"
-        return BranchAccess(branch, can_merge, bool(rules), can_bypass, basis), ""
+        # The same repository roles that may merge may push.
+        access = BranchAccess(branch, can_merge, bool(rules), can_bypass, basis, can_push=can_merge)
+        return access, ""
 
     def _bypass(self, name: str, ids: Sequence[int]) -> tuple[bool | None, list[str], str]:
         """Whether every ruleset in `ids` lets this identity past, what each said, a problem."""

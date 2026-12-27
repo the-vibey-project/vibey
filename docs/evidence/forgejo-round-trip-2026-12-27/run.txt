@@ -1,0 +1,57 @@
+exit_code: 0
+image: codeberg.org/forgejo/forgejo:17.0.5-rootless@sha256:721c0b67b67233cb5055ecd9203867aeb96a55d6a40b9011636649ee709ca9c9
+instance: https://127.0.0.1:3000 (loopback, throwaway)
+source: github the-vibey-project/vibey
+target: forgejo vibey-throwaway/roundtrip
+tool_commit: 9d5783ae87b37e2a21beefbc54b117aa2a6c3aab
+cutoff_utc: 2026-12-27T16:32:20Z
+source_snapshot: reused existing snapshot, no GitHub call in this run
+source_captured_at: 2026-12-27T15:26:09Z
+source_complete: false
+replayed_classes: label, issue, comment (no other class is written to the target)
+not_captured_read_failed:
+  branch-protection: could-not-look: GitHub API rate limit exceeded (HTTP 403)
+  commit-status: could-not-look: GitHub API rate limit exceeded (HTTP 403)
+  timeline-event: could-not-look: GitHub API rate limit exceeded (HTTP 403)
+  workflow-run: could-not-look: GitHub API rate limit exceeded (HTTP 403)
+not_captured_by_design:
+  review-thread: Whether a review thread is resolved exists only in the GraphQL API.
+  reaction: Who reacted is one call per item.
+  edit-history: Earlier versions of an edited body are not read.
+  single-item-detail: Some fields exist only when one item is fetched by number.
+  deletion: A deleted artifact is never returned again.
+  release-asset-content: Asset bytes themselves are not downloaded.
+  discussion: Discussions exist only in the GraphQL API.
+  project: Projects belong to a user or an organisation.
+  collaborator: Collaborators and their permissions are not read.
+  git-object: Commits, trees, blobs are the git repository itself.
+  wiki: The wiki is a git repository of its own.
+  deployment: Deployments and environments are not read.
+  webhook: Repository webhooks need administration permission.
+  secret: Secrets are write-only by design.
+  variable: Actions variables are not read.
+  security-alert: Security alerts are permission-gated.
+  package: Packages belong to the owning account.
+  stargazer-watcher-fork: Stars, watchers and forks are other accounts' relationships.
+  pages: The GitHub Pages site configuration is not read.
+  sub-issue: Sub-issue links and issue types are not read.
+  pinned-issue: Which issues are pinned exists only in the GraphQL API.
+  autolink: Autolink references need administration permission.
+  deploy-key: Deploy keys need administration permission.
+  custom-property: Repository custom properties are set by the organisation.
+  app-installation: Which apps are installed on a repository is an account setting.
+  attestation: Build attestations are signed by the workflow that made them.
+  codespace: Codespaces and coding agents are per-user working environments.
+  dependency-graph: The dependency graph is derived from the files in the repository.
+  dispatch: A repository dispatch is a write-only trigger.
+  import: A source import is a migration job, not repository history.
+  interaction-limit: Interaction limits are a temporary moderation setting.
+  mirror: Mirror configuration holds credentials for another host.
+  notification: Notifications belong to the account reading them.
+  repository-event: The activity feed repeats events the artifact classes already hold.
+  signing-key: Signing keys are account material.
+  time-tracking: Tracked time is read one issue at a time.
+  attachment: Files attached to issues and comments are not downloaded.
+  git-hook: Server-side Git hooks need administration permission.
+  issue-dependency: Which issues block or depend on which is not read.
+  runner: Registered runners are machines, not repository history.

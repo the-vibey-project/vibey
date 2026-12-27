@@ -229,9 +229,8 @@ for the profile's keys.
 ## How vibey drives claudeloop
 
 - **Two engines, one binary.** vibey's `claudeloop` engine is the default paid engine (tier
-  PAID). The `claudeloop-local` engine (tier LOCAL) is the same binary run with
-  `--profile local`, off by default: switch it on with `VIBEY_FEATURE_CLAUDELOOP_LOCAL=1` or
-  `[features] claudeloop_local = true`, and name another profile with
+  PAID). The `claudeloop-local` engine (tier PAID, declared-only) is the same binary run with
+  `--profile local`, not declared by default: name it in `[engines].enabled` (ADR-0137), and name another profile with
   `[engines.claudeloop_local] profile` or `VIBEY_CLAUDELOOP_LOCAL_PROFILE` (ADR-0064;
   `src/vibey/infrastructure/engines/descriptors.py`).
 - **Effort.** vibey maps its effort ladder onto `--preset` and `--effort`; at `max` and `ultra`

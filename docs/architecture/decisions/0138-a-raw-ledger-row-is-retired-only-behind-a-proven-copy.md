@@ -1,4 +1,4 @@
-# 0137 — A raw ledger row is removed only behind a proven copy, and every removal is recorded
+# 0138 — A raw ledger row is removed only behind a proven copy, and every removal is recorded
 
 **Status:** proposed — needs operator ratification; merging this record ratifies it · **Date:** 2026-12-27 ·
 **Cites:** proposed sub-doctrine 7.g, sub-doctrines 7.a, 7.c, 8.g, 10.f, 12.c; ADR-0003, ADR-0055, ADR-0122 (proposed), ADR-0123 (proposed); the append-only non-negotiable ·
@@ -75,7 +75,7 @@ record through its coordinator; the operator's merge of this record is what rati
 - A delete frees space for reuse after vacuum; it does not by itself shrink the files.
 - On ratification, the CLAUDE.md non-negotiable "The ledger is append-only" needs this
   exception written beside it, for example: "A raw row may be removed only as sub-doctrine
-  7.g and ADR-0137 allow." That edit is the operator's and is not made here.
+  7.g and ADR-0138 allow." That edit is the operator's and is not made here.
 
 ## Verification owed
 

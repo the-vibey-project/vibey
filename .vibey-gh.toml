@@ -334,6 +334,13 @@ pin_version = true
 # ruleset stood beside the declared one unremarked. See [skip_markers] and [branch_health].
 # changelog.yml: `vibey-gh changelog check` on every pull request into develop. See
 # [changelog].
+#
+# conversation.yml (the `@vibey` mention answerer) is left out on purpose (#1590), for the
+# reasons docs/architecture/decisions/0081-vibey-chat-on-github.md records or implies: the
+# handle `@vibey` belongs to an unrelated GitHub user; this repository already answers
+# `/vibey` through chat.yml on an open-weights model; and the template calls a paid model
+# that nothing here declares for it (8.b; `paid_review` declares the reviewer alone). Add it
+# once a `vibey` identity of this project's own exists and that paid use is declared.
 workflows = ["merge-train.yml", "promote-to-main.yml", "provenance.yml", "release-surfaces.yml", "repository-profile.yml", "pr-evaluate.yml", "pr-review.yml", "automation-bootstrap.yml", "github-release.yml", "conventional-commits.yml", "skip-markers.yml", "branch-health.yml", "ruleset-drift.yml", "changelog.yml"]
 # No path merges with the `union` driver. The changelog it existed for is written as
 # fragments now ([changelog]), and the driver never helped where it mattered: GitHub's
@@ -657,14 +664,17 @@ concurrent_runs = "measured"
 model = "gpt-oss:20b"
 context_window = 65536
 
-# The delivery forecast is a repository-owned, append-only projection.  The workflow
-# refreshes it on integration changes, issue/PR changes and a schedule; these paths and
+# The delivery forecast is a repository-owned, append-only projection, published from the
+# operator's machine (#1560); the hourly workflow only reads. These paths and
 # the four phi constants are still keys so another adopter can keep the same calculator
 # while choosing a different archive or empirical dilation.
 [estimate.forecast]
 ledger = ".vibey/delivery-estimates.jsonl"
 report = "docs/estimate.md"
 billing_ledger = ".vibey/billing-ledger.jsonl"
+# The operator's ruling (#1560): the forecast runs where the billing ledger is, and no dollar
+# or turn total is published.
+publish_billing = false
 phi_floor = 0.1
 phi_epsilon = 0.01
 phi_exponent = 1.0

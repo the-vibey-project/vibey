@@ -27,7 +27,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [The biological philosophy](https://the-vibey-project.github.io/vibey/main/guides/biological-philosophy/): The biological lens vibey's development loop is built on, reading software as atoms, molecules, organisms and ecologies, and what it does and does not claim.
 - [What gets published](https://the-vibey-project.github.io/vibey/main/guides/ledger-publication/): What `vibey ledger export` publishes from a project's ledger, what it always withholds, and how to check the counts before you commit the shard.
 - [Publishing a finished project](https://the-vibey-project.github.io/vibey/main/guides/publishing/): Turn on publishing so a finished vibey project pushes its branch and opens a draft pull request, or creates a private GitHub repository, only when you say so.
-- [Continuous delivery estimate](https://the-vibey-project.github.io/vibey/main/guides/delivery-estimate/): How `vibey-gh forecast` estimates the remaining delivery time and cost from real repository history, how to run it, and why the published estimate is currently stale and billing-free.
+- [Continuous delivery estimate](https://the-vibey-project.github.io/vibey/main/guides/delivery-estimate/): How `vibey-gh forecast` estimates the remaining delivery time and cost from real repository history, how to run it, and how to publish it from the machine that holds the billing ledger.
 - [Self-hosted sovereign surfaces](https://the-vibey-project.github.io/vibey/main/guides/self-hosted-surfaces/): What the vibey Helm chart deploys for its 18 self-hosted operational surfaces, which ones need a token pasted after install, and what the chart does not set up for you.
 - [The fully local reference deployment](https://the-vibey-project.github.io/vibey/main/guides/local-reference-deployment/): The fully local reference deployment of vibey, with Forgejo, Ollama and the self-hosted surfaces on Arch Linux, and what of it has not yet been proven.
 - [The Sabbath](https://the-vibey-project.github.io/vibey/main/guides/sabbath/): See when vibey rests from sundown Friday to sundown Saturday, where it thinks your machine is, and how to run one command through the rest when you must.
@@ -223,6 +223,8 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0134 — Lane storms become a family command](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0134-lane-storms-are-a-family-command/)
 - [0135 — The archival node: what it stores, serves and costs](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0135-the-archival-node-claims-only-what-it-holds/)
 - [0136 — Every persistence access goes through the ORM seam](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam/)
+- [0137 — claudeloop-local is a declared-only paidloop adapter](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0137-claudeloop-local-is-a-declared-only-paidloop-adapter/)
+- [0138 — A raw ledger row is removed only behind a proven copy](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0138-a-raw-ledger-row-is-retired-only-behind-a-proven-copy/)
 
 ## Governance
 

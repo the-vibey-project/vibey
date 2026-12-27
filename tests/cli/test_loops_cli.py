@@ -163,11 +163,11 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
     assert [e["engine_id"] for e in sovereign["engines"]] == [
         "gptossloop",
         "qwenloop",
-        "claudeloop-local",
     ]
     assert [e["engine_id"] for e in paid["engines"]] == [
         "claudeloop",
         "codexloop",
+        "claudeloop-local",
     ]
     for loop in document["loops"]:
         assert list(loop["by_effort"]) == EFFORTS
@@ -365,23 +365,21 @@ def test_a_repealed_engine_is_reported_with_its_note_and_never_offered_by_effort
 
 
 def test_by_effort_lists_exact_matches_first() -> None:
-    sovereign = _document()["loops"][1]
+    paid, sovereign = _document()["loops"]
 
     assert sovereign["by_effort"]["STANDARD"] == [
-        {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"},
         {"engine_id": "gptossloop", "model": None, "achieved": "STANDARD"},
         {"engine_id": "qwenloop", "model": None, "achieved": "STANDARD"},
     ]
-    assert sovereign["by_effort"]["MAX"] == [
-        {"engine_id": "gptossloop", "model": None, "achieved": "MAX"},
-        {"engine_id": "qwenloop", "model": None, "achieved": "MAX"},
-        {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"},
-    ]
+    assert paid["by_effort"]["MAX"][0]["engine_id"] == "claudeloop"
+    assert {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"} in paid[
+        "by_effort"
+    ]["MAX"][1:]
 
 
 def test_a_local_engine_is_on_as_the_environment_or_vibey_toml_says(tmp_path: Path) -> None:
     assert _engine(_document(VIBEY_FEATURE_QWENLOOP="1"), "qwenloop")["enabled"] is True
-    (tmp_path / "vibey.toml").write_text("[features]\nclaudeloop_local = true\n")
+    (tmp_path / "vibey.toml").write_text('[engines]\nenabled = ["claudeloop-local"]\n')
     assert _engine(_document(), "claudeloop-local")["enabled"] is True
 
 
@@ -390,7 +388,8 @@ def test_claudeloop_local_is_listed_on_the_profile_it_would_run() -> None:
 
     assert local["efforts"][0]["argv"] == ["--profile", "gpu", "--preset", "low"]
     assert local["efforts"][0]["notes"] == "claudeloop profile gpu, preset low"
-    assert local["switch"] == "VIBEY_FEATURE_CLAUDELOOP_LOCAL"
+    assert local["switch"] is None
+    assert local["enabled"] is False
 
 
 def _models(

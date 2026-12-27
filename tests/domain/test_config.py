@@ -410,39 +410,20 @@ def test_claudeloop_local_defaults_to_the_local_profile_and_claims_no_verdict() 
     assert "claudeloop-local" not in config.engines.enabled
 
 
-def test_claudeloop_local_feature_joins_the_default_pool_with_its_profile() -> None:
+def test_the_legacy_claudeloop_local_feature_no_longer_joins_the_pool() -> None:
     config = Config.load_config_from_string(
         '[project]\nname = "x"\n\n[features]\nclaudeloop_local = true\n\n'
         '[engines.claudeloop_local]\nprofile = " ollama "\ncontext_window = 65536\n'
         "structured_verdict = true\n"
     )
 
-    assert config.engines.enabled[-1] == "claudeloop-local"
+    assert "claudeloop-local" not in config.engines.enabled
     assert config.engines.claudeloop_local.profile == "ollama"
     assert config.engines.claudeloop_local.context_window == 65_536
     assert config.engines.claudeloop_local.structured_verdict is True
     assert config.features.enables("claudeloop-local")
     assert config.features.enables("claudeloop")  # a paid engine needs no switch
     assert not config.features.enables("qwenloop")
-
-
-def test_both_local_features_join_the_pool_in_order() -> None:
-    config = Config.load_config_from_string(
-        '[project]\nname = "x"\n\n[features]\nqwenloop = true\nclaudeloop_local = true\n'
-    )
-
-    assert config.engines.enabled == ("claudeloop", "qwenloop", "claudeloop-local")
-
-
-def test_claudeloop_local_request_requires_its_feature() -> None:
-    with pytest.raises(ConfigError, match="features.claudeloop_local"):
-        Config.load_config_from_string(
-            '[project]\nname = "x"\n\n[engines]\nenabled = ["claudeloop-local"]\n'
-        )
-    with pytest.raises(ConfigError, match="features.claudeloop_local"):
-        Config.load_config_from_string(
-            '[project]\nname = "x"\n\n[phases.build]\nengines = ["claudeloop-local"]\n'
-        )
 
 
 def test_an_explicit_pool_is_kept_as_written() -> None:
@@ -1119,7 +1100,7 @@ def test_test_harness_defaults() -> None:
     assert harness.command == ("uv", "run", "--no-sync", "pytest")
     assert harness.coverage_command == ("uv", "run", "--no-sync", "coverage")
     assert harness.pass_ttl_seconds == 86400 and harness.output_tail_bytes == 65536
-    assert harness.route_engines == "off" and harness.engine_wait_seconds == 110
+    assert harness.route_engines == "queue" and harness.engine_wait_seconds == 110
 
 
 _EVERY_HARNESS_KEY: dict[str, object] = {

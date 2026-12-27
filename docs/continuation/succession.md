@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 136, the newest 0136 — Every persistence access goes through the ORM seam.
+- **Decision records:** 138, the newest 0138 — A raw ledger row is removed only behind a proven copy, and every removal is recorded.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
