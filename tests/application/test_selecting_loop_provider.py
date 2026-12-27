@@ -3,21 +3,25 @@
 """The service-mode BUILD provider (vibey#596, ADR-0046 §2-§3): the outer decision, the route
 over the bus, and what it writes to the ledger -- over in-memory seams only."""
 
+from collections.abc import Mapping
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from tests.application.test_engine_selection import NOW, FixedClock
+from tests.application.test_engine_selection import NOW, FixedClock, _WallClock
 from tests.application.test_engine_selector import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
     _healthy_record,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.contracts.engine_probe_outcome import EngineProbeOutcome
+from vibey.application.engine.contracts.failover_restriction import FailoverRestriction
+from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
 from vibey.application.engine.services.engine_health_service import EngineHealthService
@@ -28,6 +32,9 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
 from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.selecting_loop_provider import SelectingLoopProvider
 from vibey.domain.engine.contracts.route_request import RouteRequest
+from vibey.domain.engine.models.dispatch_load import DispatchLoad
+from vibey.domain.engine.models.dispatch_mode import DispatchMode
+from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
@@ -36,6 +43,8 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.route_candidate import RouteCandidate
 from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_routed import RunRouted
+from vibey.domain.engine.models.slot_hold import SlotHold
+from vibey.domain.engine.services.engine_dispatch_policy import EngineDispatchPolicy
 from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -96,6 +105,8 @@ class Worker:
         attempts: int = 1,
         assigned: str | None = None,
         stored: dict[str, object] | None = None,
+        clock: FixedClock | _WallClock | None = None,
+        **features: object,
     ) -> None:
         self.project_id = uuid4()
         # `stored` is a claudeloop row read as stored, for values no writer would accept.
@@ -135,12 +146,13 @@ class Worker:
             adapters=self.adapters,
             jobs=self.jobs,
             decisions=PostgresReviewLedger(self.ledger, phase=Phase.BUILD),
-            clock=FixedClock(),
+            clock=clock or FixedClock(),
             owner="w1",
             allow_list=allow_list,
             local_engines=local_engines,
             metrics=metrics,
             route_ids=lambda: ROUTE_ID,
+            **features,  # type: ignore[arg-type]
         )
 
     async def row(self, engine: EngineId, **overrides: object) -> None:
@@ -152,7 +164,11 @@ class Worker:
         return stored.assigned_engine
 
     def kinds(self) -> list[EventKind]:
-        return [event.kind for event in self.ledger.events]
+        """The routing events, apart from the `EngineSelected` each decision also writes."""
+        return [e.kind for e in self.ledger.events if e.kind is not EventKind.ENGINE_SELECTED]
+
+    def payloads(self, kind: EventKind) -> list[Mapping[str, object]]:
+        return [e.payload for e in self.ledger.events if e.kind is kind]
 
 
 async def healthy(tmp_path: Path, replies: dict[Loop, RunRouted | None]) -> Worker:
@@ -187,7 +203,9 @@ async def test_a_healthy_sovereign_pool_routes_to_sovereignloop_and_records_the_
     assert await worker.assigned_engine() == "gptossloop"
     record = await worker.health.get_or_create(worker.project_id, SOVEREIGN)
     assert record.selected_count == 1
-    (event,) = worker.ledger.events
+    selected, event = worker.ledger.events
+    assert selected.kind is EventKind.ENGINE_SELECTED
+    assert (selected.payload["outcome"], selected.payload["winner"]) == ("selected", "gptossloop")
     assert event.kind is EventKind.LOOP_ROUTED
     assert event.phase is Phase.BUILD
     assert event.job_id == worker.job.id
@@ -229,7 +247,7 @@ async def test_an_unroutable_sovereign_loop_falls_to_a_declared_paid_adapter(
     ]
     assert worker.routing.requests[1].candidates == (RouteCandidate("claudeloop", 3),)
     assert worker.kinds() == [EventKind.LOOP_ROUTED, EventKind.PAID_FALLBACK_DECLARED]
-    assert worker.ledger.events[1].payload == {
+    assert worker.payloads(EventKind.PAID_FALLBACK_DECLARED)[0] == {
         "loop_id": "paidloop",
         "engine_id": "claudeloop",
         "invocation": "service",
@@ -253,7 +271,7 @@ async def test_an_unhealthy_sovereign_pool_goes_straight_to_paidloop(tmp_path: P
     await worker.provider.select_for(worker.job)
 
     assert [request.loop_id for request in worker.routing.requests] == [Loop.PAIDLOOP]
-    declared = worker.ledger.events[1].payload["sovereign_adapters"]
+    declared = worker.payloads(EventKind.PAID_FALLBACK_DECLARED)[0]["sovereign_adapters"]
     assert declared[0]["reason"] == "circuit_open"  # type: ignore[index]
     assert declared[0]["capacity_state"] == "WindowExhausted"  # type: ignore[index]
 
@@ -352,7 +370,7 @@ async def test_a_routed_engine_outside_the_pool_defers(tmp_path: Path) -> None:
         await worker.provider.select_for(worker.job)
 
     assert str(raised.value).endswith("routed engine codexloop has no configured adapter")
-    assert worker.ledger.events == ()
+    assert [p["outcome"] for p in worker.payloads(EventKind.ENGINE_SELECTED)] == ["no_adapter"]
 
 
 async def test_local_engines_are_preflighted_before_selection(tmp_path: Path) -> None:
@@ -395,3 +413,214 @@ def test_the_pool_is_the_adapters_narrowed_by_the_allow_list(tmp_path: Path) -> 
 
     assert worker.provider.pool == {SOVEREIGN}
     assert isinstance(worker.provider, EngineProviderInterface)
+
+
+class Failover:
+    """A failover that requires `target`, or none; counts the prober's looks."""
+
+    def __init__(self, target: EngineId | None) -> None:
+        self.target = target
+        self.ticked: list[UUID] = []
+
+    async def restriction(self, project_id: UUID) -> FailoverRestriction | None:
+        return None if self.target is None else FailoverRestriction(self.target, Effort.LOW)
+
+    async def tick(self, project_id: UUID) -> EngineProbeOutcome:
+        self.ticked.append(project_id)
+        return EngineProbeOutcome("idle")
+
+
+class Dispatch:
+    """The hybrid dispatch service over a fixed policy and load."""
+
+    def __init__(
+        self,
+        *,
+        mode: DispatchMode = DispatchMode.HYBRID,
+        in_flight: Mapping[EngineId, int] | None = None,
+        waited: float = 10_000.0,
+        reserves: bool = True,
+    ) -> None:
+        self.declared = EngineDispatchPolicy(
+            mode=mode,
+            overflow_after_seconds=60,
+            paid_daily_cap=1,
+            slot_poll_seconds=15,
+        )
+        self.measured = DispatchLoad(
+            in_flight=dict(in_flight or {}), waited_seconds=waited, paid_overflow_today=0
+        )
+        self.reserves = reserves
+        self.held: list[SlotHold] = []
+        self.reserved: list[EngineId] = []
+
+    async def policy(self, project_id: UUID) -> EngineDispatchPolicy:
+        return self.declared
+
+    async def load(self, job: JobRecord) -> DispatchLoad:
+        return self.measured
+
+    async def hold(self, job: JobRecord, hold: SlotHold, policy: object) -> datetime:
+        self.held.append(hold)
+        return NOW + timedelta(seconds=hold.retry_after_seconds)
+
+    async def reserve_overflow(
+        self, job: JobRecord, engine_id: EngineId, grounds: object, policy: object
+    ) -> bool:
+        self.reserved.append(engine_id)
+        return self.reserves
+
+
+FULL_LOCAL = {SOVEREIGN: 99}
+
+
+async def featured(
+    tmp_path: Path, replies: dict[Loop, RunRouted | None], **features: object
+) -> Worker:
+    worker = Worker(tmp_path, replies, **features)  # type: ignore[arg-type]
+    await worker.row(SOVEREIGN)
+    await worker.row(EngineId.CLAUDELOOP)
+    return worker
+
+
+async def test_an_active_failover_routes_only_its_target_and_ticks_the_prober(
+    tmp_path: Path,
+) -> None:
+    failover = Failover(EngineId.CLAUDELOOP)
+    worker = await featured(
+        tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, failover=failover, failover_prober=failover
+    )
+
+    adapter = await worker.provider.select_for(worker.job)
+
+    assert adapter is worker.adapters[EngineId.CLAUDELOOP]
+    assert failover.ticked == [worker.project_id]
+    assert [r.loop_id for r in worker.routing.requests] == [Loop.PAIDLOOP]
+    assert worker.routing.requests[0].candidates == (RouteCandidate("claudeloop", 3),)
+    # The sovereign engine was healthy: confinement is the reason, not a fallback to declare.
+    assert worker.kinds() == [EventKind.LOOP_ROUTED]
+
+
+async def test_a_confined_paid_choice_declares_what_the_whole_pool_passed_over(
+    tmp_path: Path,
+) -> None:
+    worker = Worker(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, failover=Failover(EngineId.CLAUDELOOP))
+    await worker.row(SOVEREIGN, circuit="open", capacity_state="WindowExhausted")
+    await worker.row(EngineId.CLAUDELOOP)
+
+    await worker.provider.select_for(worker.job)
+
+    declared = worker.payloads(EventKind.PAID_FALLBACK_DECLARED)[0]["sovereign_adapters"]
+    assert declared[0]["reason"] == "circuit_open"  # type: ignore[index]
+
+
+async def test_a_failover_target_that_cannot_take_the_job_falls_back_to_rotation(
+    tmp_path: Path,
+) -> None:
+    worker = await featured(
+        tmp_path,
+        {
+            Loop.PAIDLOOP: reply(Loop.PAIDLOOP, RouteStatus.UNROUTABLE, reason="no seat"),
+            Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED,
+        },
+        failover=Failover(EngineId.CLAUDELOOP),
+    )
+
+    adapter = await worker.provider.select_for(worker.job)
+
+    assert adapter is worker.adapters[SOVEREIGN]
+    assert [r.loop_id for r in worker.routing.requests] == [Loop.PAIDLOOP, Loop.SOVEREIGNLOOP]
+
+
+@pytest.mark.parametrize("target", [None, EngineId.CODEXLOOP])
+async def test_no_restriction_on_this_pool_is_normal_rotation(
+    tmp_path: Path, target: EngineId | None
+) -> None:
+    worker = await featured(
+        tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED}, failover=Failover(target)
+    )
+
+    assert await worker.provider.select_for(worker.job) is worker.adapters[SOVEREIGN]
+
+
+async def test_hybrid_dispatch_sends_a_waited_job_to_paid_overflow(tmp_path: Path) -> None:
+    dispatch = Dispatch(in_flight=FULL_LOCAL)
+    worker = await featured(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, dispatch=dispatch)
+
+    adapter = await worker.provider.select_for(worker.job)
+
+    assert adapter is worker.adapters[EngineId.CLAUDELOOP]
+    assert worker.routing.requests[0].candidates == (RouteCandidate("claudeloop", 3),)
+    assert dispatch.reserved == [EngineId.CLAUDELOOP]
+
+
+async def test_overflow_lost_to_another_worker_starts_nothing(tmp_path: Path) -> None:
+    dispatch = Dispatch(in_flight=FULL_LOCAL, reserves=False)
+    worker = await featured(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, dispatch=dispatch)
+
+    with pytest.raises(CapacityDeferred, match="paid overflow cap of 1 was reached"):
+        await worker.provider.select_for(worker.job)
+
+    assert await worker.assigned_engine() is None
+    assert worker.ledger.events == ()
+
+
+async def test_hybrid_dispatch_holds_a_job_for_a_local_slot(tmp_path: Path) -> None:
+    dispatch = Dispatch(in_flight=FULL_LOCAL, waited=0.0)
+    worker = await featured(tmp_path, {}, dispatch=dispatch)
+
+    with pytest.raises(CapacityDeferred) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert raised.value.retry_at == NOW + timedelta(seconds=15)
+    assert len(dispatch.held) == 1
+    assert worker.routing.requests == []
+    assert worker.ledger.events == ()
+
+
+async def test_hybrid_dispatch_never_plans_an_unroutable_loop_again(tmp_path: Path) -> None:
+    worker = await featured(
+        tmp_path,
+        {
+            Loop.SOVEREIGNLOOP: reply(Loop.SOVEREIGNLOOP, RouteStatus.UNROUTABLE, reason="a"),
+            Loop.PAIDLOOP: PAID_ROUTED,
+        },
+        dispatch=Dispatch(),
+    )
+
+    assert await worker.provider.select_for(worker.job) is worker.adapters[EngineId.CLAUDELOOP]
+    assert [r.loop_id for r in worker.routing.requests] == [Loop.SOVEREIGNLOOP, Loop.PAIDLOOP]
+
+
+async def test_singleton_dispatch_is_the_undispatched_selection(tmp_path: Path) -> None:
+    dispatch = Dispatch(mode=DispatchMode.SINGLETON, in_flight=FULL_LOCAL)
+    worker = await featured(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED}, dispatch=dispatch)
+
+    assert await worker.provider.select_for(worker.job) is worker.adapters[SOVEREIGN]
+    assert dispatch.reserved == []
+
+
+async def test_nothing_eligible_is_ledgered_as_a_selection_of_nothing(tmp_path: Path) -> None:
+    worker = Worker(tmp_path, {}, pool=(EngineId.CLAUDELOOP,))
+
+    with pytest.raises(CapacityDeferred):
+        await worker.provider.select_for(worker.job)
+
+    (payload,) = worker.payloads(EventKind.ENGINE_SELECTED)
+    assert (payload["outcome"], payload["winner"]) == ("no_eligible_engine", None)
+
+
+async def test_an_ageing_paid_login_is_rechecked_before_selection(tmp_path: Path) -> None:
+    worker = Worker(
+        tmp_path,
+        {Loop.PAIDLOOP: PAID_ROUTED},
+        pool=(EngineId.CLAUDELOOP,),
+        clock=_WallClock(),
+    )
+    stale = datetime.now(UTC) - EngineSelector.AUTH_TTL * 2
+    await worker.row(EngineId.CLAUDELOOP, auth_ok_at=stale)
+
+    await worker.provider.select_for(worker.job)
+
+    record = await worker.health.get_or_create(worker.project_id, EngineId.CLAUDELOOP)
+    assert record.auth_ok_at is not None and record.auth_ok_at > stale

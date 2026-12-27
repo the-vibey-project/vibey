@@ -70,6 +70,9 @@ from vibey.application.engine.services.interfaces.job_failure_history_interface 
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_rotation_sweep_interface import (
+    LedgerRotationSweepInterface,
+)
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
 )
@@ -232,6 +235,8 @@ class AppResources:
     # Resolves a waiting gate to its default only where the project declared that kind may
     # (`[human_gates] timeout_defaults`, 12.d); runs beside the reminder sweep.
     gate_timeouts: GateTimeoutSweepInterface
+    # Queues the next old ledger window of a project that declared `[ledger] standard_n`.
+    ledger_rotation: LedgerRotationSweepInterface
     # `[queue.defect]` as resolved, like `[queue.reap]`: from ./vibey.toml, or the
     # environment alone in a pod with none.
     queue_defect: QueueDefectConfig

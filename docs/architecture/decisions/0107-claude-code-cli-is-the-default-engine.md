@@ -1,6 +1,6 @@
 # 0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover
 
-**Status:** proposed · **Date:** 2026-12-18 · **Cites:** SD-01 v1.0 §6; sub-doctrines 8.a, 8.b, 8.c, 12.c, 12.d · **Related:** ADR-0005, ADR-0027, ADR-0038, ADR-0042, ADR-0064, ADR-0099, ADR-0103 · **Amends:** sub-doctrine 8.a (its "always and forever" sovereign-first rule, for the engine surface) and sub-doctrine 8.b (the engine surface's default); ADR-0064 (`gptossloop` is no longer on by default)
+**Status:** proposed · **Date:** 2026-12-18 · **Cites:** SD-01 v1.0 §6; sub-doctrines 8.a, 8.b, 8.c, 12.c, 12.d · **Related:** ADR-0005, ADR-0027, ADR-0038, ADR-0042, ADR-0064, ADR-0099, ADR-0103 · **Amends:** sub-doctrine 8.a (its "always and forever" sovereign-first rule, for the engine surface) and sub-doctrine 8.b (the engine surface's default); ADR-0064 (`gptossloop` is no longer on by default) · **Amended by:** ADR-0137 (§2: `claudeloop-local` is paid-side and declared-only)
 
 **Owes:** the advertised ADR count in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md` and `docs/index.md` (`tests/meta/test_adr_counts.py`), a nav entry in `properdocs.yml`, a fragment in `changelog.d/`, and a regenerated corpus index. All are in the change that carries this record.
 

@@ -241,6 +241,7 @@ summary with its assumptions beside it."""
             EventKind.WEIGHTS_DERIVED,
             # Which corpora the operator keeps, until a ruling says it may be shown.
             EventKind.CORPUS_REFRESHED,
+            EventKind.LEDGER_SEGMENT_SEALED,
             # Hybrid dispatch names the operator's engines, their slots and the paid cap.
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,

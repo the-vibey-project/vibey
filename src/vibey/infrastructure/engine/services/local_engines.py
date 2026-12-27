@@ -35,6 +35,17 @@ class LocalEngines(LocalEnginesInterface):
 
     CLAUDELOOP_LOCAL_PROFILE_ENV = "VIBEY_CLAUDELOOP_LOCAL_PROFILE"
 
+    #: The switch claudeloop-local had before ADR-0137, with its `[features]` key; both are
+    #: read only to say they are ignored.
+    CLAUDELOOP_LOCAL_SWITCH_ENV = "VIBEY_FEATURE_CLAUDELOOP_LOCAL"
+
+    CLAUDELOOP_LOCAL_SWITCH_KEY = "claudeloop_local"
+
+    CLAUDELOOP_LOCAL_SWITCH_IGNORED = (
+        "claudeloop-local is declared-only now (ADR-0137, sub-doctrine 8.b): name it in "
+        "[engines].enabled; ignoring VIBEY_FEATURE_CLAUDELOOP_LOCAL and [features] claudeloop_local"
+    )
+
     GPTOSSLOOP_BASE_URL_ENV = "GPTOSSLOOP_BASE_URL"
 
     GPTOSSLOOP_MODEL_ENV = "GPTOSSLOOP_MODEL"

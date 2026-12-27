@@ -514,7 +514,7 @@ async def test_a_healthy_local_engine_is_preferred_over_every_paid_one() -> None
         assert {c.engine_id for c in selection.candidates} == {EngineId.QWENLOOP}
 
 
-async def test_local_engines_share_the_work_by_swrr_within_their_tier() -> None:
+async def test_claudeloop_local_is_paid_side_and_never_shares_the_sovereign_tier() -> None:
     selector, project_id = await _setup(
         engines=[EngineId.CLAUDELOOP, EngineId.QWENLOOP, EngineId.CLAUDELOOP_LOCAL]
     )
@@ -524,7 +524,7 @@ async def test_local_engines_share_the_work_by_swrr_within_their_tier() -> None:
         for _ in range(4)
     ]
 
-    assert set(picked) == {EngineId.QWENLOOP, EngineId.CLAUDELOOP_LOCAL}
+    assert set(picked) == {EngineId.QWENLOOP}
 
 
 async def test_paid_engines_are_the_fallback_when_no_local_engine_is_eligible() -> None:

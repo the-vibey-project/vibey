@@ -113,7 +113,16 @@ def test_a_shared_volume_needs_no_co_location() -> None:
         ((*ON, "--set", "loopServices.sovereignloop.models={a:1,a-1}"), "share the name"),
         ((*ON, "--set", "affinity.podAffinity.x=y"), "cannot be combined"),
         (
-            (*ON, "--set", "broker.enabled=false", "--set", "surfaces.enabled=false"),
+            (
+                *ON,
+                "--set",
+                "broker.enabled=false",
+                "--set",
+                "surfaces.enabled=false",
+                # The harness is on by default and needs a broker too; this is about the loops.
+                "--set",
+                "testHarness.enabled=false",
+            ),
             "loopServices needs a broker",
         ),
     ],

@@ -112,7 +112,7 @@ def test_it_mounts_the_worktrees_beside_the_worker() -> None:
 
 @pytest.mark.integration
 def test_the_worker_joins_the_volume_only_when_the_harness_is_on() -> None:
-    off = _deployments()
+    off = _deployments("--set", "testHarness.enabled=false")
     on = _deployments(*ON, "--set", "affinity.podAntiAffinity.x=y")
     worker = on["vibey-vibey-worker"]["template"]
 

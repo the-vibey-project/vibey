@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -129,7 +130,9 @@ def test_estimate_ledger_is_digest_linked_idempotent_and_human_readable(tmp_path
     assert ledger.record(first, path)
     assert not ledger.record(first, path)
     assert ledger.record(second, path)
-    assert ledger.record(changed_billing, path)
+    # Unpublished billing is not in the record, so it alone changes nothing (#1560).
+    assert not ledger.record(changed_billing, path)
+    assert ledger.record(replace(changed_billing, publish_billing=True), path)
     records = ledger.read(path)
     assert len(records) == 3
     assert records[0]["source_fingerprint"] == "a"

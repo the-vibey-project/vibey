@@ -158,6 +158,8 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 )
 from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.engine.services.ledger_rotate_handler import LedgerRotateHandler
+from vibey.application.engine.services.ledger_rotation_sweep import LedgerRotationSweep
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
 from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
@@ -239,6 +241,7 @@ from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.otlp_config import OtlpConfig
 from vibey.domain.engine.models.phase import Phase
@@ -309,6 +312,12 @@ from vibey.infrastructure.engine.repositories.job_queue_sampler import JobQueueS
 from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.repositories.postgres_ledger_rotation_record import (
+    PostgresLedgerRotationRecord,
+)
+from vibey.infrastructure.engine.repositories.postgres_ledger_segment_store import (
+    PostgresLedgerSegmentStore,
+)
 from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
@@ -381,6 +390,7 @@ from vibey.infrastructure.engine.services.ledger_measurement_sink import LedgerM
 from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
     LedgerMediaSpendRecorder,
 )
+from vibey.infrastructure.engine.services.ledger_window_sealer import LedgerWindowSealer
 from vibey.infrastructure.engine.services.local_endpoint_environment import LocalEndpointEnvironment
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_marketplace_copier import LocalMarketplaceCopier
@@ -668,6 +678,8 @@ class BootstrapSupport(BootstrapSupportInterface):
         "build.integrate": timedelta(minutes=15),
         # A push and a pull request are a handful of network calls, each bounded at three minutes.
         "review.publish": timedelta(minutes=15),
+        # One window: read, compress, store, read back.
+        "ledger.rotate": timedelta(minutes=15),
     }
 
     @staticmethod
@@ -715,7 +727,8 @@ limit, not a policy limit -- about 1.4 million years."""
         None when the resources carry no dispatch store -- a resources object the faked harness
         built without a database. The local engines are the ones this worker can dispatch to:
         switched on, configured, and inside the `--engines` allow-list, exactly the pool the
-        provider computes. Module-level, as `_engine_run_deadline` is, for the reason given
+        provider computes. claudeloop-local is paid-side (ADR-0137), so it holds no local slot
+        and is not measured as one. Module-level, as `_engine_run_deadline` is, for the reason given
         there (ADR-0016's last resort, stated).
         """
         store = getattr(resources, "engine_dispatch_store", None)
@@ -725,7 +738,12 @@ limit, not a policy limit -- about 1.4 million years."""
         return EngineDispatchService(
             store=store,
             config=ConfigLoader.engine_dispatch_config().load(project.config, environ),
-            local_engines=tuple(engine for engine in local_engines if engine in pool),
+            local_engines=tuple(
+                engine
+                for engine in local_engines
+                if engine in pool
+                and ClaudeloopLocalDescriptors.by_engine_id()[engine].tier is EngineTier.LOCAL
+            ),
             clock=resources.clock,
             implementation=f"vibey-engine {VibeyVersion.CURRENT}",
             logger=StructlogAppLogger(owner="engine-dispatch"),
@@ -1023,32 +1041,39 @@ limit, not a policy limit -- about 1.4 million years."""
             gate_notices=gate_notices,
             notification_config=project.config,
         )
-        engine_provider: SelectingEngineProvider | SelectingLoopProvider = SelectingEngineProvider(
-            selector=resources.engine_selector,
-            health=resources.engine_health_service,
-            adapters=adapters,
-            jobs=resources.jobs,
-            ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
-            clock=clock,
-            owner=owner,
-            allow_list=allow_list,
-            local_engines=local.enabled_engines,
-            metrics=metrics,
-            decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
-            loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
-            dispatch=BootstrapSupport._engine_dispatch(
-                resources, project, local.enabled_engines, adapters, allow_list
-            ),
-            failover=failover.guard,
-            failover_prober=failover.prober,
+        dispatch = BootstrapSupport._engine_dispatch(
+            resources, project, local.enabled_engines, adapters, allow_list
         )
-        if service is not None:
+        engine_provider: SelectingEngineProvider | SelectingLoopProvider
+        if service is None:
+            engine_provider = SelectingEngineProvider(
+                selector=resources.engine_selector,
+                health=resources.engine_health_service,
+                adapters=adapters,
+                jobs=resources.jobs,
+                ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+                clock=clock,
+                owner=owner,
+                allow_list=allow_list,
+                local_engines=local.enabled_engines,
+                metrics=metrics,
+                decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+                loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
+                dispatch=dispatch,
+                failover=failover.guard,
+                failover_prober=failover.prober,
+            )
+        else:
             engine_provider = service.provider(
                 resources,
                 adapters=adapters,
                 owner=owner,
                 allow_list=allow_list,
                 local_engines=local.enabled_engines,
+                metrics=metrics,
+                dispatch=dispatch,
+                failover=failover.guard,
+                failover_prober=failover.prober,
             )
         # The runaway brake: caps come from the project's own config
         # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by
@@ -1327,6 +1352,13 @@ limit, not a policy limit -- about 1.4 million years."""
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
                 evaluator=DeploymentPlanEvaluator(),
+            ),
+            "ledger.rotate": LedgerRotateHandler(
+                sealer=LedgerWindowSealer(
+                    resources.ledger, PostgresLedgerSegmentStore(resources.orm)
+                ),
+                record=PostgresLedgerRotationRecord(resources.orm, resources.ledger),
+                clock=clock,
             ),
             "deploy.cancel": DeployCancelHandler(
                 ledgers={
@@ -1851,6 +1883,14 @@ limit, not a policy limit -- about 1.4 million years."""
                         answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
                         clock=clock,
                         logger=StructlogAppLogger(owner="gate-timeout"),
+                        interval_seconds=notice_settings.sweep_interval_seconds,
+                    ),
+                    ledger_rotation=LedgerRotationSweep(
+                        projects=projects,
+                        record=PostgresLedgerRotationRecord(store.orm, ledger),
+                        jobs=jobs,
+                        clock=clock,
+                        logger=StructlogAppLogger(owner="ledger-rotation"),
                         interval_seconds=notice_settings.sweep_interval_seconds,
                     ),
                     queue_defect=defect_settings,

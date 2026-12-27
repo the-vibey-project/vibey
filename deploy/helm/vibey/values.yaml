@@ -297,7 +297,7 @@ affinity: {}
 # one replica, so there is no replica key. It needs a broker, and it shares the worktrees
 # volume, so while this is on it and the worker are scheduled on one node.
 testHarness:
-  enabled: false
+  enabled: true
   instance: cluster
   # How long one run may take; the pod is given this plus 60s to drain.
   runBoundSeconds: 3600

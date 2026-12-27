@@ -580,9 +580,9 @@ full = '''
   engine on GPT-OSS 20B, is the **failover** target (`[failover] target_engine`) and runs when its
   switch is on (`VIBEY_FEATURE_GPTOSSLOOP=1` or `[features] gptossloop = true`); `qwenloop`, the
   same runner on a Qwen model (`qwen3:14b`), is off by default (`VIBEY_FEATURE_QWENLOOP=1` or
-  `[features] qwenloop = true`); and `claudeloop-local`, the claudeloop binary on a local backend
-  profile, is off by default (`VIBEY_FEATURE_CLAUDELOOP_LOCAL` or `[features] claudeloop_local`).
-  ADR-0064. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: BUILD
+  `[features] qwenloop = true`). `claudeloop-local`, the claudeloop binary on a local backend
+  profile, is paid-side and declared-only: it has no switch and runs only when `[engines].enabled`
+  names it (sub-doctrine 8.b, ADR-0137). ADR-0064. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: BUILD
   selection runs SWRR within the LOCAL tier and falls back to PAID only when no local engine is
   eligible (ADR-0038, amending ADR-0015's standby). With no `--provider`, DESIGN and DECOMPOSE run
   on `claudeloop` (ADR-0107); `--provider gptossloop` selects the sovereign providers
@@ -592,8 +592,8 @@ brief = '''
 - **Engines:** the default is **`paidloop`**, default adapter **`claudeloop`** (the Claude Code CLI,
   ADR-0107); `codexloop` is the other paid adapter. Local engines are **opt-in** by their switch:
   `gptossloop` (GPT-OSS 20B, `VIBEY_FEATURE_GPTOSSLOOP=1`), the sovereign **failover** target;
-  `qwenloop` (`VIBEY_FEATURE_QWENLOOP=1`); `claudeloop-local` (`VIBEY_FEATURE_CLAUDELOOP_LOCAL=1`)
-  (ADR-0064). A switched-on local engine is preferred under sub-doctrine 8.a: SWRR runs within the
+  `qwenloop` (`VIBEY_FEATURE_QWENLOOP=1`) (ADR-0064). `claudeloop-local` is paid-side and
+  declared-only, named in `[engines].enabled` (ADR-0137). A switched-on local engine is preferred under sub-doctrine 8.a: SWRR runs within the
   LOCAL tier and the paid pool is the fallback (ADR-0038; rotation via `SelectingEngineProvider` →
   `EngineSelector` → `domain/rotation.select()`, ADR-0005). `VIBEY_OLLAMA_URL` is the one local
   endpoint setting.'''
@@ -904,7 +904,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (136 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (137 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -932,7 +932,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (136 ADRs: 0001–0136) |
+| ADRs | `docs/architecture/decisions/` (137 ADRs: 0001–0137) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

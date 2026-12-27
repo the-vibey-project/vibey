@@ -829,6 +829,9 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         if not isinstance(found, dict):
             return None, f"Forgejo answered no branch object for {branch}"
         merge, protected = found.get("user_can_merge"), found.get("protected")
+        # A protected branch refusing a push says nothing about pushing a new branch, so only a
+        # yes is read from `user_can_push`; anything else is unknown.
+        push = True if found.get("user_can_push") is True else None
         basis = (
             f"Forgejo: user_can_merge={merge!r}, protected={protected!r}; Forgejo reports no"
             " separate bypass, and user_can_merge already counts any merge whitelist"
@@ -839,6 +842,7 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
             protected if isinstance(protected, bool) else None,
             None,
             basis,
+            can_push=push,
         )
         return access, ""
 

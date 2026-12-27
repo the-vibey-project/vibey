@@ -201,7 +201,10 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             *collect,
             *paths,
         ]
-        return self._runner.run(argv, self._wiring.root, {"COVERAGE_FILE": str(data)})
+        # Serialised, not queued: this measurement reads the data file it names, and a queued run
+        # may answer from the record and hands its child no coverage environment (#748).
+        env = {"COVERAGE_FILE": str(data), "VIBEY_HARNESS_ROUTE": "locked"}
+        return self._runner.run(argv, self._wiring.root, env)
 
     def _measured(self, data: Path, out: Path) -> dict[str, Mapping[str, Any]]:
         argv = [self._python, "-m", "coverage", "json", "--data-file", str(data), "-o", str(out)]

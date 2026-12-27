@@ -785,6 +785,8 @@ series appends one `hardware_sample` line to it on each run, and `--no-journal` 
 | `report_first` | string list / `["agency"]` | Materials whose shortfalls lead the report, in order. |
 | `merge_stages` | table / `{develop = "integration", main = "release"}` | Which stages merge, and into which branch of `[branches]`. Read by the agency probe. |
 | `required_token_scopes` | string list / empty | Scopes the calling token must hold. One it lacks makes `agency.availability` 0. |
+| `push_stages` | string list / `["feature-branch"]` | Stages whose agency is the right to push a branch. The agency probe asks the forge. |
+| `write_stages` | string list / `["install"]` | Stages whose agency is the right to write this checkout. The agency probe reads it on this machine, even offline. Deployment credentials are not read, so a path with any other agency stage stays unknown unless a right is measured absent. |
 | `hardware_window` | integer / `32` | How many of the latest `hardware_sample` lines of the fit journal the hardware series judges. |
 | `hardware_minimum` | integer / `3` | The fewest samples it will judge; with fewer, `hardware.stability` and `hardware.reliability` stay unknown. |
 | `endpoints` | table of string lists / empty | Per stage, the `tcp://host:port`, `http://` or `https://` endpoints the network probe samples. Empty leaves the network coordinates unknown. |

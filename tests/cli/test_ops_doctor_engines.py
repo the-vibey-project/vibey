@@ -277,8 +277,12 @@ def test_doctor_omits_the_sovereign_engine_when_it_is_off(
 def test_doctor_lists_claudeloop_local_when_it_is_switched_on(
     app: InMemoryApp,
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "1")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "vibey.toml").write_text(
+        '[engines]\nenabled = ["claudeloop", "claudeloop-local"]\n', encoding="utf-8"
+    )
     monkeypatch.setenv("VIBEY_CLAUDELOOP_LOCAL_PROFILE", "ollama")
     preflights = ScriptedPreflights()
 
@@ -307,7 +311,8 @@ def test_doctor_omits_claudeloop_local_when_it_is_off(
     )
 
     assert res.exit_code == 0, res.output
-    assert "claudeloop-local" not in res.output
+    assert "claudeloop-local" not in listed_engines(res.output)
+    assert "claudeloop-local is declared-only now" in res.output  # the old switch says so
 
 
 def test_doctor_can_be_asked_for_claudeloop_local_by_name(

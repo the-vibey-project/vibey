@@ -65,6 +65,9 @@ it to `record_gap` for that worker."""
         # can read it off the record; validated by `parse_config`, so a target with no adapter is
         # refused at `vibey new`.
         "deploy",
+        # `[ledger]`: whether the ledger is rotated into sealed segments (vibey#114). Copied so
+        # the sweep reads it off the record; validated by `parse_config`.
+        "ledger",
     )
 
     _SURFACE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (

@@ -94,7 +94,12 @@ class ImpactCommand(ImpactCommandInterface):
         # core (the default on Python 3.14) switches a line's event off after its first hit and
         # so records a line under only the FIRST test that ran it: a shared module would map to
         # one test and the selector would under-select. The C tracer reports every hit.
-        env = {"COVERAGE_FILE": str(data), "COVERAGE_CORE": "ctrace"}
+        # Serialised, not queued: a queued run hands its child none of this environment (#748).
+        env = {
+            "COVERAGE_FILE": str(data),
+            "COVERAGE_CORE": "ctrace",
+            "VIBEY_HARNESS_ROUTE": "locked",
+        }
         done = self._runner.run(argv, wiring.root, env)
         try:
             return self._write(done, data, commit, dirty)

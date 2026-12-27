@@ -33,6 +33,8 @@ class EstimateConfig:
       `required_token_scopes` (empty): what the agency probe asks the forge.
     - `[estimate.phi]`: `min_graded_runs` (30), `min_varied` (8) and `ridge` (1.0): when a
       fitted duration dilation is trusted (ADR gh/0005).
+    - `push_stages` (["feature-branch"]) and `write_stages` (["install"]): stages whose agency
+      is the right to push a branch, and to write this checkout.
     - `hardware_window` (32) and `hardware_minimum` (3): the samples the hardware series
       judges, and the fewest it will judge.
     - `endpoints` (empty): per stage, the endpoints the network probe samples; empty leaves
@@ -59,6 +61,9 @@ class EstimateConfig:
     forecast_ledger: str = ".vibey/delivery-estimates.jsonl"
     forecast_report: str = "docs/estimate.md"
     forecast_billing_ledger: str = ".vibey/billing-ledger.jsonl"
+    # Billing totals stay on the machine that holds the billing ledger (#1560): the recorded
+    # forecast, its report and its summary carry none unless this is turned on.
+    forecast_publish_billing: bool = False
     prediction_ledger: str = ".vibey/feasibility-predictions.jsonl"
     forecast_phi_floor: float = 0.1
     forecast_phi_epsilon: float = 0.01
@@ -81,6 +86,9 @@ class EstimateConfig:
     phi_min_graded_runs: int = 30
     phi_min_varied: int = 8
     phi_ridge: float = 1.0
+    # Stages that push a branch, and stages that write this checkout.
+    push_stages: tuple[str, ...] = ("feature-branch",)
+    write_stages: tuple[str, ...] = ("install",)
     # The hardware series: how many journal samples it keeps, and how many it needs to judge.
     hardware_window: int = 32
     hardware_minimum: int = 3
@@ -121,6 +129,8 @@ class EstimateConfig:
             raise ValueError("estimate.forecast ledger and report paths must be non-empty")
         if not self.forecast_billing_ledger.strip():
             raise ValueError("estimate.forecast billing ledger path must be non-empty")
+        if not isinstance(self.forecast_publish_billing, bool):
+            raise ValueError("estimate.forecast publish_billing must be true or false")
         if not self.prediction_ledger.strip():
             raise ValueError("estimate.forecast predictions path must be non-empty")
         floor = InfrastructureGhConfig._finite_forecast_number(
@@ -169,6 +179,8 @@ class EstimateConfig:
         ridge = InfrastructureGhConfig._finite_forecast_number("estimate.phi.ridge", self.phi_ridge)
         if ridge <= 0:
             raise ValueError("estimate.phi.ridge must be a positive number")
+        InfrastructureGhConfig._unique_nonempty("estimate.push_stages", self.push_stages)
+        InfrastructureGhConfig._unique_nonempty("estimate.write_stages", self.write_stages)
         for name in ("hardware_window", "hardware_minimum"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -249,6 +261,7 @@ class EstimateConfig:
             forecast_billing_ledger=str(
                 forecast.get("billing_ledger", ".vibey/billing-ledger.jsonl")
             ),
+            forecast_publish_billing=forecast.get("publish_billing", False),
             prediction_ledger=str(
                 forecast.get("predictions", ".vibey/feasibility-predictions.jsonl")
             ),
@@ -278,6 +291,8 @@ class EstimateConfig:
             phi_min_graded_runs=phi.get("min_graded_runs", 30),
             phi_min_varied=phi.get("min_varied", 8),
             phi_ridge=phi.get("ridge", 1.0),
+            push_stages=tuple(section.get("push_stages", cls.push_stages)),
+            write_stages=tuple(section.get("write_stages", cls.write_stages)),
             hardware_window=section.get("hardware_window", 32),
             hardware_minimum=section.get("hardware_minimum", 3),
             endpoints=tuple((str(stage), tuple(declared)) for stage, declared in endpoints.items()),

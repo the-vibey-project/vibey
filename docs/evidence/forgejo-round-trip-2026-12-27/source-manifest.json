@@ -1,0 +1,396 @@
+{
+  "captured_at": "2026-12-27T15:26:09Z",
+  "classes": {
+    "branch-protection": {
+      "appended": 0,
+      "captured_at": "2026-12-27T16:23:36Z",
+      "cursor": null,
+      "head": null,
+      "native_class": "branch_protection",
+      "observed": null,
+      "problem": "`gh api repos/the-vibey-project/vibey/branches?protected=true&per_page=100` failed: gh: API rate limit exceeded for user ID 200863496. If you reach out to GitHub Support for help, please include the request ID B251:68DB7:289A72C:307C18F:6B313B89 and timestamp 2026-12-27 16:23:37 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (HTTP 403)",
+      "records": 0,
+      "status": "could-not-look",
+      "unchanged": 0
+    },
+    "change-request": {
+      "appended": 1736,
+      "captured_at": "2026-12-27T15:26:52Z",
+      "cursor": "2026-12-27T15:26:41Z",
+      "head": "b3fbc8ffb98b880c5e7bcb2e568f158778fcb3e18078bd51de1fb483e1f8a938",
+      "native_class": "pull_request",
+      "observed": 1736,
+      "problem": "",
+      "records": 1736,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "check-run": {
+      "appended": 78861,
+      "captured_at": "2026-12-27T15:46:55Z",
+      "cursor": "2026-12-27T15:26:41Z",
+      "head": "1b54b63c828a6aec51c9809a0b10aca89b7719849eea44b54898e59cfc4199fb",
+      "native_class": "check_run",
+      "observed": 78861,
+      "problem": "",
+      "records": 78861,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "comment": {
+      "appended": 3869,
+      "captured_at": "2026-12-27T15:26:36Z",
+      "cursor": "2026-12-27T15:25:36Z",
+      "head": "56c2f05cd391efa233966c1174ae484c2bfa3c9fb795b3deb685afc9754a851c",
+      "native_class": "issue_comment",
+      "observed": 3869,
+      "problem": "",
+      "records": 3869,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "commit-comment": {
+      "appended": 0,
+      "captured_at": "2026-12-27T15:46:54Z",
+      "cursor": null,
+      "head": null,
+      "native_class": "commit_comment",
+      "observed": 0,
+      "problem": "",
+      "records": 0,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "commit-status": {
+      "appended": 0,
+      "captured_at": "2026-12-27T16:09:47Z",
+      "cursor": null,
+      "head": null,
+      "native_class": "status",
+      "observed": null,
+      "problem": "`gh api repos/the-vibey-project/vibey/commits/1dd450022ffc90e953b10e2ff65952dee69aeedd/statuses?per_page=100` failed: gh: API rate limit exceeded for user ID 200863496. If you reach out to GitHub Support for help, please include the request ID 7BCD:58CDC:2C9B7EB:346DA42:6B313B83 and timestamp 2026-12-27 16:23:31 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (HTTP 403)",
+      "records": 0,
+      "status": "could-not-look",
+      "unchanged": 0
+    },
+    "issue": {
+      "appended": 2714,
+      "captured_at": "2026-12-27T15:26:09Z",
+      "cursor": "2026-12-27T15:25:37Z",
+      "head": "db569a45371cf1f96a630509349429de68f2a1c9c14ba9124ca44ebd467be09f",
+      "native_class": "issue",
+      "observed": 2714,
+      "problem": "",
+      "records": 2714,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "label": {
+      "appended": 52,
+      "captured_at": "2026-12-27T15:46:51Z",
+      "cursor": null,
+      "head": "9bb21d70814cdec97bd43bd86ec34c8a06b22bb47350dcf9c74439de10779bdf",
+      "native_class": "label",
+      "observed": 52,
+      "problem": "",
+      "records": 52,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "milestone": {
+      "appended": 0,
+      "captured_at": "2026-12-27T15:46:52Z",
+      "cursor": null,
+      "head": null,
+      "native_class": "milestone",
+      "observed": 0,
+      "problem": "",
+      "records": 0,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "release": {
+      "appended": 6,
+      "captured_at": "2026-12-27T15:46:52Z",
+      "cursor": null,
+      "head": "72ddba75dd9ae4df327b7360f889d392c09f9eb0d32c69abecddf9380212f925",
+      "native_class": "release",
+      "observed": 6,
+      "problem": "",
+      "records": 6,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "repository-metadata": {
+      "appended": 1,
+      "captured_at": "2026-12-27T15:46:54Z",
+      "cursor": null,
+      "head": "920411562370965dee0a5f24a82ced1305670f2b0fcfc9730fbfbbdf325f9e54",
+      "native_class": "repository",
+      "observed": 1,
+      "problem": "",
+      "records": 1,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "review": {
+      "appended": 396,
+      "captured_at": "2026-12-27T15:27:42Z",
+      "cursor": "2026-12-27T15:26:41Z",
+      "head": "02c38c677657e5aa40c1fa9f2e81a6de0b37553982b9e519778a99a95fbbebd4",
+      "native_class": "pull_request_review",
+      "observed": 396,
+      "problem": "",
+      "records": 396,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "review-comment": {
+      "appended": 936,
+      "captured_at": "2026-12-27T15:46:42Z",
+      "cursor": "2026-12-27T15:21:09Z",
+      "head": "c184de086bd0edac7452402cf0e8b011d249a0cbe382c6f82d56f2a994fc62e2",
+      "native_class": "pull_request_review_comment",
+      "observed": 936,
+      "problem": "",
+      "records": 936,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "ruleset": {
+      "appended": 2,
+      "captured_at": "2026-12-27T16:23:35Z",
+      "cursor": null,
+      "head": "e7fe243d4fb4419345776283cc6a8df0f81c4245bc9d4ad8ff1471368aec1288",
+      "native_class": "repository_ruleset",
+      "observed": 2,
+      "problem": "",
+      "records": 2,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "tag": {
+      "appended": 6,
+      "captured_at": "2026-12-27T15:46:53Z",
+      "cursor": null,
+      "head": "5836596f615a4c230922d46f24ea067711ad0f471045297f6252bda309c1e1e2",
+      "native_class": "tag",
+      "observed": 6,
+      "problem": "",
+      "records": 6,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "timeline-event": {
+      "appended": 0,
+      "captured_at": "2026-12-27T16:23:32Z",
+      "cursor": null,
+      "head": null,
+      "native_class": "timeline_event",
+      "observed": null,
+      "problem": "`gh api repos/the-vibey-project/vibey/issues/1/timeline?per_page=100` failed: gh: API rate limit exceeded for user ID 200863496. If you reach out to GitHub Support for help, please include the request ID E5D0:7CD4B:2C4B57C:3429935:6B313B84 and timestamp 2026-12-27 16:23:32 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (HTTP 403)",
+      "records": 0,
+      "status": "could-not-look",
+      "unchanged": 0
+    },
+    "traffic": {
+      "appended": 16,
+      "captured_at": "2026-12-27T16:23:32Z",
+      "cursor": null,
+      "head": "5c3d07fffef0765782ebd74d4bb7c6b5803313703ffe938a040c230a6cea5db4",
+      "native_class": "traffic",
+      "observed": 16,
+      "problem": "",
+      "records": 16,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "workflow-run": {
+      "appended": 0,
+      "captured_at": "2026-12-27T16:23:34Z",
+      "cursor": null,
+      "head": null,
+      "native_class": "workflow_run",
+      "observed": null,
+      "problem": "`gh api repos/the-vibey-project/vibey/actions/runs?per_page=100` failed: gh: API rate limit exceeded for user ID 200863496. If you reach out to GitHub Support for help, please include the request ID B10D:4C48D:2DBA4AC:359BD30:6B313B86 and timestamp 2026-12-27 16:23:35 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (HTTP 403)",
+      "records": 0,
+      "status": "could-not-look",
+      "unchanged": 0
+    }
+  },
+  "clock_skew_seconds": 300,
+  "complete": false,
+  "excluded": [
+    {
+      "class": "review-thread",
+      "reason": "Whether a review thread is resolved exists only in the GraphQL API."
+    },
+    {
+      "class": "reaction",
+      "reason": "Who reacted is one call per item."
+    },
+    {
+      "class": "edit-history",
+      "reason": "Earlier versions of an edited body are not read."
+    },
+    {
+      "class": "single-item-detail",
+      "reason": "Some fields exist only when one item is fetched by number."
+    },
+    {
+      "class": "deletion",
+      "reason": "A deleted artifact is never returned again."
+    },
+    {
+      "class": "release-asset-content",
+      "reason": "Asset bytes themselves are not downloaded."
+    },
+    {
+      "class": "discussion",
+      "reason": "Discussions exist only in the GraphQL API."
+    },
+    {
+      "class": "project",
+      "reason": "Projects belong to a user or an organisation."
+    },
+    {
+      "class": "collaborator",
+      "reason": "Collaborators and their permissions are not read."
+    },
+    {
+      "class": "git-object",
+      "reason": "Commits, trees, blobs are the git repository itself."
+    },
+    {
+      "class": "wiki",
+      "reason": "The wiki is a git repository of its own."
+    },
+    {
+      "class": "deployment",
+      "reason": "Deployments and environments are not read."
+    },
+    {
+      "class": "webhook",
+      "reason": "Repository webhooks need administration permission."
+    },
+    {
+      "class": "secret",
+      "reason": "Secrets are write-only by design."
+    },
+    {
+      "class": "variable",
+      "reason": "Actions variables are not read."
+    },
+    {
+      "class": "security-alert",
+      "reason": "Security alerts are permission-gated."
+    },
+    {
+      "class": "package",
+      "reason": "Packages belong to the owning account."
+    },
+    {
+      "class": "stargazer-watcher-fork",
+      "reason": "Stars, watchers and forks are other accounts' relationships."
+    },
+    {
+      "class": "pages",
+      "reason": "The GitHub Pages site configuration is not read."
+    },
+    {
+      "class": "sub-issue",
+      "reason": "Sub-issue links and issue types are not read."
+    },
+    {
+      "class": "pinned-issue",
+      "reason": "Which issues are pinned exists only in the GraphQL API."
+    },
+    {
+      "class": "autolink",
+      "reason": "Autolink references need administration permission."
+    },
+    {
+      "class": "deploy-key",
+      "reason": "Deploy keys need administration permission."
+    },
+    {
+      "class": "custom-property",
+      "reason": "Repository custom properties are set by the organisation."
+    },
+    {
+      "class": "app-installation",
+      "reason": "Which apps are installed on a repository is an account setting."
+    },
+    {
+      "class": "attestation",
+      "reason": "Build attestations are signed by the workflow that made them."
+    },
+    {
+      "class": "codespace",
+      "reason": "Codespaces and coding agents are per-user working environments."
+    },
+    {
+      "class": "dependency-graph",
+      "reason": "The dependency graph is derived from the files in the repository."
+    },
+    {
+      "class": "dispatch",
+      "reason": "A repository dispatch is a write-only trigger."
+    },
+    {
+      "class": "import",
+      "reason": "A source import is a migration job, not repository history."
+    },
+    {
+      "class": "interaction-limit",
+      "reason": "Interaction limits are a temporary moderation setting."
+    },
+    {
+      "class": "mirror",
+      "reason": "Mirror configuration holds credentials for another host."
+    },
+    {
+      "class": "notification",
+      "reason": "Notifications belong to the account reading them."
+    },
+    {
+      "class": "repository-event",
+      "reason": "The activity feed repeats events the artifact classes already hold."
+    },
+    {
+      "class": "signing-key",
+      "reason": "Signing keys are account material."
+    },
+    {
+      "class": "time-tracking",
+      "reason": "Tracked time is read one issue at a time."
+    },
+    {
+      "class": "attachment",
+      "reason": "Files attached to issues and comments are not downloaded."
+    },
+    {
+      "class": "git-hook",
+      "reason": "Server-side Git hooks need administration permission."
+    },
+    {
+      "class": "issue-dependency",
+      "reason": "Which issues block or depend on which is not read."
+    },
+    {
+      "class": "runner",
+      "reason": "Registered runners are machines, not repository history."
+    }
+  ],
+  "forge": "github",
+  "inventory": {
+    "sha256": "06c918d95a74278353b0d2c5324fe409ec76f946c8fe14ed3b64127e783fa975",
+    "unaccounted": [],
+    "verified": true
+  },
+  "record_schema": "vibey.forge-record/1",
+  "repository": "the-vibey-project/vibey",
+  "resume_since": null,
+  "schema": "vibey.forge-manifest/1",
+  "since": null
+}

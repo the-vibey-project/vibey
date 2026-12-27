@@ -3530,12 +3530,13 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             available = ", ".join(sorted(e.value for e in adapters))
                             typer.echo(
                                 f"--engines {engines_opt} matches none of this worker's engines "
-                                f"({available}); a local engine joins them only with its switch "
-                                "on -- gptossloop with VIBEY_FEATURE_GPTOSSLOOP=1, qwenloop "
-                                "with VIBEY_FEATURE_QWENLOOP=1, claudeloop-local with "
-                                "VIBEY_FEATURE_CLAUDELOOP_LOCAL=1, or the same keys under "
+                                f"({available}); a sovereign engine joins them only with its "
+                                "switch on -- gptossloop with VIBEY_FEATURE_GPTOSSLOOP=1, "
+                                "qwenloop with VIBEY_FEATURE_QWENLOOP=1, or the same keys under "
                                 "[features] in the project's config when that environment "
-                                "override is unset."
+                                "override is unset. claudeloop-local joins only when the project "
+                                "declares it in [engines].enabled or in its VibeyProject engines "
+                                "list."
                             )
                             raise typer.Exit(Errors.EXIT_USAGE)
                         adapters = allowed
@@ -3762,6 +3763,12 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             await resources.gate_timeouts.run_if_due(remind_scope)
                         except Exception as exc:
                             typer.echo(f"drive[{idx}] gate timeouts failed: {exc}", err=True)
+                        # A project that declared `[ledger] standard_n` has its next old
+                        # window queued to be sealed (vibey#114). Nothing is removed.
+                        try:
+                            await resources.ledger_rotation.run_if_due(remind_scope)
+                        except Exception as exc:
+                            typer.echo(f"drive[{idx}] ledger rotation failed: {exc}", err=True)
                         # Only when the operator said `--auto-answer`: the retry and interview
                         # gates this project's worker may answer, up to its limit.
                         if auto_answers is not None:

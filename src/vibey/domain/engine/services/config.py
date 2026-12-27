@@ -62,10 +62,11 @@ class Config(ConfigInterface):
 
     DEFAULT_ENGINES = ("claudeloop",)
 
+    # The sovereign engines' [features] switch keys (ADR-0015). claudeloop-local has none: it
+    # is a paidloop adapter, declared in [engines].enabled (ADR-0137, sub-doctrine 8.b).
     LOCAL_ENGINE_FEATURES = {
         "gptossloop": "gptossloop",
         "qwenloop": "qwenloop",
-        "claudeloop-local": "claudeloop_local",
     }
 
     LOCAL_ENGINES_ON_BY_DEFAULT: frozenset[str] = frozenset()
@@ -817,6 +818,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         from vibey.domain.engine.models.vibey_config import VibeyConfig
         from vibey.domain.engine.models.visual_config import VisualConfig
         from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
+        from vibey.domain.engine.services.ledger_rotation_policy import LedgerRotationPolicy
         from vibey.domain.engine.services.loop_services_config_parser import (
             LoopServicesConfigParser,
         )
@@ -887,6 +889,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             telemetry=Config._parse_telemetry(data),
             features=features,
             qwenloop=Config._parse_qwenloop(data),
+            ledger=LedgerRotationPolicy.from_config(data),
             tracker=Config._parse_tracker(data),
             docs=Config._parse_docs(data),
             secrets=Config._parse_secrets(data),

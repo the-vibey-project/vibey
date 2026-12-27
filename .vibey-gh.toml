@@ -664,8 +664,8 @@ concurrent_runs = "measured"
 model = "gpt-oss:20b"
 context_window = 65536
 
-# The delivery forecast is a repository-owned, append-only projection.  The workflow
-# refreshes it on integration changes, issue/PR changes and a schedule; these paths and
+# The delivery forecast is a repository-owned, append-only projection, published from the
+# operator's machine (#1560); the hourly workflow only reads. These paths and
 # the four phi constants are still keys so another adopter can keep the same calculator
 # while choosing a different archive or empirical dilation.
 # When a fitted duration dilation is trusted (ADR gh/0005). N = 30 graded runs is the
@@ -679,6 +679,9 @@ ridge = 1.0
 ledger = ".vibey/delivery-estimates.jsonl"
 report = "docs/estimate.md"
 billing_ledger = ".vibey/billing-ledger.jsonl"
+# The operator's ruling (#1560): the forecast runs where the billing ledger is, and no dollar
+# or turn total is published.
+publish_billing = false
 phi_floor = 0.1
 phi_epsilon = 0.01
 phi_exponent = 1.0

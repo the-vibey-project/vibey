@@ -1,5 +1,5 @@
 ---
-description: How `vibey-gh forecast` estimates the remaining delivery time and cost from real repository history, how to run it, and why the published estimate is currently stale and billing-free.
+description: How `vibey-gh forecast` estimates the remaining delivery time and cost from real repository history, how to run it, and how to publish it from the machine that holds the billing ledger.
 ---
 
 # Estimate how long the remaining work will take
@@ -8,9 +8,9 @@ description: How `vibey-gh forecast` estimates the remaining delivery time and c
 > **Bottom Line Up Front (BLUF):** `vibey-gh forecast` reads open issues, pull requests and the
 > integration branch's commits, and prints how much work remains and a range of active days to
 > finish it. Unknowns stay unknown, never zero. Run it yourself in about a minute. The published
-> [current estimate](../estimate.md) is a snapshot from 2026-10-30: its hourly refresh workflow
-> has been switched off on GitHub since 2026-11-05, it has never carried billing, and its history
-> read now truncates at 1,000 pull requests.
+> [current estimate](../estimate.md) is a snapshot from 2026-10-30. It is now published from the
+> operator's machine, carries no billing totals, and its history read truncates at 1,000 pull
+> requests.
 
 ## The lesson
 
@@ -42,7 +42,7 @@ export, every dollar figure says `unknown`, not zero.
 **Professor Feynman:** That is the honest part. A forecast is graded once the work it predicted
 is done. None has been graded yet, so nobody knows how good this forecaster is. Here my weather
 picture fails in a second way, too: a weather service updates itself. This page is updated only
-when a workflow runs and its pull request merges, and neither has happened since early November.
+when a workflow runs and its pull request merges, and neither had happened since early November when this was written.
 Look at the date before you look at the number.
 
 ## Do it
@@ -91,7 +91,7 @@ Run on 2026-11-24 in a clone of this repository with vibey-engine 0.4.0 and a lo
 per active day, and gives a range of days. It records every assumption with the number, leaves
 unmeasured conditions and missing billing as unknown, and keeps an append-only history so each
 forecast can be graded later. Today none has been graded, the published page is weeks old, and
-dollars are unknown because nothing exports billing in CI.
+the published page says only whether dollars were measured, never how many.
 
 **Professor Feynman:** All correct. Add one warning: it reads at most 1,000 issues and 1,000 pull
 requests, and the repository now has more pull requests than that, so the history it reads is
@@ -114,8 +114,8 @@ empirical parameters to measurement.
   active days, and the estimator's time and dollar track records.
 
 A refresh is a new record in the append-only `.vibey/delivery-estimates.jsonl` ledger. The same
-complete forecast input is never appended twice, while a billing-only change still creates a new
-record. Each record is also shaped as the core ledger's `DeliveryEstimateRecorded` event, so an
+published forecast input is never appended twice, so with billing unpublished a billing-only
+change creates no new record. Each record is also shaped as the core ledger's `DeliveryEstimateRecorded` event, so an
 archive or the conductor can replay it without a second vocabulary; that kind is on the
 [publication allowlist](ledger-publication.md).
 
@@ -163,6 +163,7 @@ time also uses the observed throughput band and the material dilation.
 ledger = ".vibey/delivery-estimates.jsonl"
 report = "docs/estimate.md"
 billing_ledger = ".vibey/billing-ledger.jsonl"
+publish_billing = false
 phi_floor = 0.1
 phi_epsilon = 0.01
 phi_exponent = 1.0
@@ -174,25 +175,28 @@ The code is [`vibey_gh/delivery_estimate.py`](https://github.com/the-vibey-proje
 [`delivery_sources.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/delivery_sources.py)
 and [`estimate_ledger.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/estimate_ledger.py).
 
-## The published estimate, and its state today
+## Publishing the estimate
+
+The published page is made on the operator's machine, where the billing export is. From a
+clone of `develop`:
+
+```bash
+vibey ledger export PROJECT_ID --billing   # writes .vibey/billing-ledger.jsonl, never committed
+vibey-gh forecast                          # appends the ledger and rewrites docs/estimate.md
+python scripts/paper_figures.py            # moves the paper's forecast figure with it
+```
+
+Commit `.vibey/delivery-estimates.jsonl`, `docs/estimate.md` and `docs/paper.md` through a pull
+request. Your terminal shows the billing totals. The three committed files carry none: they say
+only whether billing was measured (`[estimate.forecast] publish_billing = false`).
 
 [`.github/workflows/delivery-estimate.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/delivery-estimate.yml)
-is written to run at 17 minutes past every hour, and by hand, never on each push, pull request or
-issue. It runs `vibey-gh forecast`, regenerates the paper's forecast figure, and pushes the ledger,
-`docs/estimate.md` and `docs/paper.md` to the `automation/delivery-estimate` branch with a pull
-request that runs every CI gate like any other change.
+still runs hourly and by hand, but only prints a forecast to its job summary and triages open
+issues. It publishes nothing, so it cannot overwrite your page. On 2026-11-24 the workflow was
+`disabled_manually` on GitHub; that has not been rechecked.
 
-What was observed on 2026-11-24 (from the GitHub API and this repository at develop `d91a3791e`):
-
-- **The workflow is switched off.** Its state on GitHub is `disabled_manually`, since 2026-11-05.
-  Its last run was 2026-11-05 at 03:29 UTC. The file still says hourly; the switch lives in
-  GitHub's settings, not in the repository.
-- **The page is a snapshot.** [`docs/estimate.md`](../estimate.md) was recorded
-  2026-10-30T23:47Z. The last refresh that merged is #1734; the later refresh pull requests
-  #1819, #1833 and #1835 were closed without merging.
-- **It has never carried billing.** The workflow runs bare `vibey-gh forecast`, and CI has no
-  `.vibey/billing-ledger.jsonl`, so every published dollar figure is `unknown`.
-- **Its track record is empty.** No forecast has been graded against an outcome.
+[`docs/estimate.md`](../estimate.md) is still the snapshot recorded 2026-10-30, until the
+commands above are run.
 
 ## When it goes wrong
 
@@ -202,7 +206,7 @@ What was observed on 2026-11-24 (from the GitHub API and this repository at deve
 | `source problem: issues: ...` or `pull requests: ...` | `gh` could not read the tracker. | Run `gh auth status`; add `--strict` in automation so this fails the job. |
 | `materials measured: 0/18` | No condition was measured, so no dilation is applied (φ=1). | Supply `--materials` readings if you have them. |
 | The figures look too optimistic or too low on completed work | The history read may be truncated. `gh issue list` and `gh pr list` stop at `--limit` with no warning, and no problem is recorded. On 2026-11-24 the repository had 945 issues and 1,028 pull requests, past the default 1,000. | Pass `--limit` above the repository's totals, for example `--limit 5000`. |
-| The published page's date is weeks old | The refresh workflow is disabled, or its pull requests are not merging. | Run `vibey-gh forecast` yourself, or re-enable the workflow and merge its pull request. |
+| The published page's date is weeks old | Nobody has published it since. | Follow [Publishing the estimate](#publishing-the-estimate). |
 
 The truncation is a defect against sub-doctrine 10.g ("consume the whole gap"): a figure computed
 over an unknown subset is not evidence. It is reported, not fixed, by this page.
@@ -218,4 +222,4 @@ over an unknown subset is not evidence. It is reported, not fixed, by this page.
 ## Say it in one line
 
 vibey-gh forecast turns open work and past throughput into a range of days and keeps unknowns
-unknown; run it yourself, because the published copy is stale and billing-free.
+unknown; the published copy is only as fresh as the last run on the operator's machine.

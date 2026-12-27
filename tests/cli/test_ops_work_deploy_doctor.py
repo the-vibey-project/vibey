@@ -484,7 +484,7 @@ def test_the_feature_flag_falls_back_to_project_config(
         "[features]\nqwenloop = true\nclaudeloop_local = true\n", encoding="utf-8"
     )
     assert on(EngineId.QWENLOOP) is True
-    assert on(EngineId.CLAUDELOOP_LOCAL) is True
+    assert on(EngineId.CLAUDELOOP_LOCAL) is False
 
     (tmp_path / "vibey.toml").write_text("[features]\nqwenloop = false\n", encoding="utf-8")
     assert on(EngineId.QWENLOOP) is False

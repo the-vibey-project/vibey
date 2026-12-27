@@ -162,8 +162,8 @@ Interactive: ①, ③, ④, ⑥, VISUAL_DESIGN. Autonomous: ②, ⑤.
 - **Engines:** the default is **`paidloop`**, default adapter **`claudeloop`** (the Claude Code CLI,
   ADR-0107); `codexloop` is the other paid adapter. Local engines are **opt-in** by their switch:
   `gptossloop` (GPT-OSS 20B, `VIBEY_FEATURE_GPTOSSLOOP=1`), the sovereign **failover** target;
-  `qwenloop` (`VIBEY_FEATURE_QWENLOOP=1`); `claudeloop-local` (`VIBEY_FEATURE_CLAUDELOOP_LOCAL=1`)
-  (ADR-0064). A switched-on local engine is preferred under sub-doctrine 8.a: SWRR runs within the
+  `qwenloop` (`VIBEY_FEATURE_QWENLOOP=1`) (ADR-0064). `claudeloop-local` is paid-side and
+  declared-only, named in `[engines].enabled` (ADR-0137). A switched-on local engine is preferred under sub-doctrine 8.a: SWRR runs within the
   LOCAL tier and the paid pool is the fallback (ADR-0038; rotation via `SelectingEngineProvider` →
   `EngineSelector` → `domain/rotation.select()`, ADR-0005). `VIBEY_OLLAMA_URL` is the one local
   endpoint setting.
@@ -300,7 +300,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (136 ADRs: 0001–0136) |
+| ADRs | `docs/architecture/decisions/` (137 ADRs: 0001–0137) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

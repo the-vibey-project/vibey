@@ -200,3 +200,6 @@ class EventKind(StrEnum):
     # and what it replaced. In the fleet ledger. Trusted only; it opens, closes and spends
     # nothing.
     CORPUS_REFRESHED = "CorpusRefreshed"
+    # A window of the ledger was copied into a sealed segment (vibey#114). It counts and
+    # measures the copy; no record is changed or removed.
+    LEDGER_SEGMENT_SEALED = "LedgerSegmentSealed"
