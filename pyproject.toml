@@ -128,6 +128,15 @@ operator = [
     "kopf>=1.37",
     "kubernetes>=31.0",
 ]
+# A throwaway PostgreSQL for the opt-in integration tier (#467): `pgserver` carries the server
+# binaries in its wheel, so `VIBEY_TEST_EMBEDDED_PG=1` runs that tier on a machine with no
+# PostgreSQL installed. Never a runtime or default dev dependency, never the default tier and
+# never CI, where real 14-18 service containers stay the conformance evidence (the operator's
+# decision of 2026-12-26). 10.e: no family package provides an embedded PostgreSQL. Its wheels
+# stop at Python 3.12 and carry PostgreSQL 16, hence the marker.
+pg-embedded = [
+    "pgserver>=0.1.4; python_version < '3.13'",
+]
 # Empty, and deliberately kept rather than deleted. `vibey_skills` now ships inside this
 # wheel -- infrastructure/skills_context.py spawns it as `sys.executable -m
 # vibey.cli.skills.services.cli_support`, the same interpreter -- so the extra has nothing left to install. It
@@ -587,6 +596,9 @@ ignore_missing_imports = true
 source = ["vibey"]
 branch = true
 parallel = true
+# SQLAlchemy's asyncio layer runs its driver calls in greenlets; without this the tracer loses
+# lines that run after such a switch and reports executed code as missed.
+concurrency = ["greenlet", "thread"]
 # vibey-gh's `templates/` hold programs it RENDERS onto adopters' hosts (the runner's egress gate
 # and its interfaces); they run as standalone scripts in subprocesses and containers, and were
 # never part of what vibey_gh measured. Their behaviour is asserted by tests/infrastructure/gh.

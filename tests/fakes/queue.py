@@ -10,6 +10,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
@@ -37,6 +38,9 @@ from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder
     JobEventDraftBuilderInterface,
 )
 from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
+
+if TYPE_CHECKING:
+    from tests.fakes.dispatch_records import FakeDispatchingJobRecords
 
 
 class InMemoryJobReadyNotifier:
@@ -570,10 +574,17 @@ class FakeJobRepository:
 
 
 class FakeHumanGateRepository:
-    def __init__(self, *, store: InMemoryQueueStore | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        store: InMemoryQueueStore | None = None,
+        dispatch_records: "FakeDispatchingJobRecords | None" = None,
+    ) -> None:
         self.store = store if store is not None else InMemoryQueueStore()
         self.calls: list[str] = []
         self.accounts: dict[UUID, str | None] = {}
+        # The RabbitMQ backend's: an answer that re-readies a job also dispatches it.
+        self._dispatch_records = dispatch_records
 
     @property
     def raised(self) -> list[HumanGateRecord]:
@@ -670,16 +681,24 @@ class FakeHumanGateRepository:
             answer_request_id=request_id,
         )
         # The job moves first: a release that cannot be ledgered leaves the gate open.
-        await self._release_job(answered)
+        readied = await self._move_job(answered)
         self.accounts[gate_id] = account
         self.store.gates[gate_id] = answered
+        if readied is not None and self._dispatch_records is not None:
+            await self._dispatch_records.redispatch(readied)
         return GateAnswerOutcome(record=answered)
 
     async def _release_job(self, gate: HumanGateRecord) -> None:
+        readied = await self._move_job(gate)
+        if readied is not None and self._dispatch_records is not None:
+            await self._dispatch_records.redispatch(readied)
+
+    async def _move_job(self, gate: HumanGateRecord) -> JobRecord | None:
         """Answering moves the parked job in the same transaction: cancelled when a defect
-        is abandoned, otherwise ready and announced. A job not parked is left as it is."""
+        is abandoned, otherwise ready and announced. A job not parked is left as it is.
+        Returns the job it made ready."""
         if gate.job_id is None:
-            return
+            return None
         abandoned = Defect.defect_answers().abandons(gate.kind, gate.answer)
         job = self.store.jobs.get(gate.job_id)
         if job is not None and job.state is JobState.AWAITING_HUMAN:
@@ -702,6 +721,9 @@ class FakeHumanGateRepository:
             self.store.jobs[job.id] = moved
         if not abandoned:
             self.store.announce(gate.project_id)
+        if abandoned or job is None or job.state is not JobState.AWAITING_HUMAN:
+            return None
+        return self.store.jobs[job.id]
 
     async def latest_for_job(
         self, job_id: UUID, *, include_queue_gates: bool = False
@@ -773,3 +795,19 @@ def make_job(
         created_at=now,
         updated_at=now,
     )
+
+
+class RecordingQueueConsumerControl:
+    """`QueueConsumerControlInterface` that records what a worker told it."""
+
+    def __init__(self, returned: int = 0) -> None:
+        self.prefetch: list[int] = []
+        self.drains = 0
+        self._returned = returned
+
+    def set_prefetch(self, n: int) -> None:
+        self.prefetch.append(n)
+
+    async def drain(self) -> int:
+        self.drains += 1
+        return self._returned

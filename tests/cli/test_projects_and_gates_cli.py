@@ -28,7 +28,7 @@ from vibey.cli.engine.controllers.main import Main
 from vibey.domain.engine.models.phase import Phase
 
 pytestmark = pytest.mark.integration
-# See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer embed ANSI codes
+# See tests/cli/ops_support.py: CI's GITHUB_ACTIONS makes typer embed ANSI codes
 # in help and errors; plain substring checks need it off.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 AT = datetime(2026, 9, 24, 9, 0, tzinfo=UTC)

@@ -8,7 +8,9 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.resources import FakeSeamResources
 from tests.test_bootstrap_surface_timeouts import _database
+from vibey.application.engine.services.evidence_weights_deriver import EvidenceWeightsDeriver
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.project_config import ProjectConfig
@@ -22,9 +24,11 @@ async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> Non
         project=ProjectConfig(name="demo"),
         telemetry=TelemetryConfig(max_spans=2, max_samples=3),
     )
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=cfg) as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory(), config=cfg
+        ) as resources:
             tracer = resources.telemetry_tracer
             for index in range(5):
                 with tracer.start_span(f"s{index}"):
@@ -43,9 +47,11 @@ async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> Non
 @pytest.mark.asyncio
 async def test_build_app_uses_the_default_caps_when_config_omits_them() -> None:
     cfg = VibeyConfig(project=ProjectConfig(name="demo"))
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=cfg) as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory(), config=cfg
+        ) as resources:
             tracer = resources.telemetry_tracer
             for index in range(10_001):
                 with tracer.start_span(f"s{index}"):
@@ -62,9 +68,11 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
     from vibey.infrastructure.engine.services.startup_config_resolver import StartupConfigResolver
 
     monkeypatch.setattr(StartupConfigResolver, "resolve", lambda self, directory: None)
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app() as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory()
+        ) as resources:
             tracer = resources.telemetry_tracer
             for index in range(10_001):
                 with tracer.start_span(f"s{index}"):
@@ -78,3 +86,14 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
                 )
             exported = resources.telemetry_metrics.export_metrics(project_id)
             assert len(exported["queue_latencies"]["build"]) == 1_000
+
+
+@pytest.mark.asyncio
+async def test_build_app_gives_selection_the_evidence_deriver() -> None:
+    cfg = VibeyConfig(project=ProjectConfig(name="demo"))
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory(), config=cfg
+        ) as resources:
+            assert isinstance(resources.engine_selector._evidence, EvidenceWeightsDeriver)

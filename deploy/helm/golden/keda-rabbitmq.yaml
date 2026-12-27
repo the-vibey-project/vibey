@@ -1,0 +1,75 @@
+---
+# Source: vibey/templates/keda-scaledobject.yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: vibey-vibey-worker
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+spec:
+  scaleTargetRef:
+    name: vibey-vibey-worker
+  minReplicaCount: 0
+  maxReplicaCount: 4
+  pollingInterval: 15
+  # Engine sessions are long. A short cooldown would scale in a worker
+  # that is minutes into a paid turn, so this defaults far above KEDA's
+  # own 300s only when the operator raises it deliberately.
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          # Smooths HPA-driven scale-down between minReplicas and max, so
+          # a brief dip in claimable work does not shed the whole pool.
+          #
+          # It does NOT govern the N->0 transition: KEDA's deactivation
+          # path sets the replica count directly and bypasses this
+          # behavior entirely -- measured on minikube going 4->0 in a
+          # single step. Do not read this policy as protection against
+          # losing several in-flight sessions at once. That protection is
+          # the worker's own SIGTERM drain (finish the job in hand, claim
+          # no more) bounded by terminationGracePeriodSeconds below.
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 300
+  triggers:
+    # Ready and in-flight deliveries of this project's queue: a worker that is
+    # mid-job holds its delivery unacknowledged and must keep counting.
+    - type: rabbitmq
+      metadata:
+        protocol: http
+        mode: QueueLength
+        value: "2"
+        activationValue: "0"
+        queueName: "vibey.jobs.6f1c2a4e-0000-4000-8000-000000000000"
+        vhostName: "/"
+        excludeUnacknowledged: "false"
+      authenticationRef:
+        name: vibey-vibey-worker-rabbitmq
+
+
+---
+# Source: vibey/templates/keda-scaledobject.yaml
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: vibey-vibey-worker-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: vibey-vibey-rabbitmq
+      key: keda-host
+
+

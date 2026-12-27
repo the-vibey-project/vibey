@@ -22,6 +22,7 @@ from vibey.domain.engine.services.interfaces.defect_answer_policy_interface impo
     DefectAnswerPolicyInterface,
 )
 from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
@@ -29,6 +30,9 @@ from vibey.infrastructure.engine.repositories.human_gate_repository_support impo
     HumanGateRepositorySupport,
 )
 from vibey.infrastructure.engine.repositories.human_gate_row_mapper import HumanGateRowMapper
+from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
+    DispatchOutboxWriterInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.human_gate_row_mapper_interface import (
     HumanGateRowMapperInterface,
 )
@@ -66,10 +70,13 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
         defect_answers: DefectAnswerPolicyInterface = Defect.defect_answers(),
         telemetry: RepositoryTelemetryInterface | None = None,
         gate_rows: HumanGateRowMapperInterface | None = None,
+        dispatch_writer: DispatchOutboxWriterInterface | None = None,
     ) -> None:
         if drafts is None:
             drafts = HumanGateRepositorySupport.gate_answered_drafts()
         self._orm = orm
+        # The RabbitMQ backend's: an answer that re-readies a job also dispatches it.
+        self._dispatch_writer = dispatch_writer
         tables = OrmTables()
         self._gates = tables.table("human_gate")
         self._jobs = tables.table("job")
@@ -190,18 +197,30 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
             return GateAnswerOutcome(record=gate)
 
     async def _release(self, conn: AsyncConnection, gate: HumanGateRecord, job_id: UUID) -> None:
-        """Make the parked job ready and ledger the release, in the answer's transaction.
+        """Make the parked job ready and ledger the release, in the answer's transaction;
+        with a dispatch writer, start a new dispatch episode in it too.
 
-        A job no longer parked on the gate matches no row, and writes no event."""
+        A job no longer parked on the gate matches no row: no event, no dispatch."""
         jobs = self._jobs
-        statement = (
-            self._leave_waiting(job_id, state="ready")
-            .values(run_after=func.greatest(jobs.c["run_after"], func.now()))
-            .returning(*jobs.c)
+        ready = self._leave_waiting(job_id, state="ready").values(
+            run_after=func.greatest(jobs.c["run_after"], func.now())
         )
-        row = (await conn.execute(statement)).mappings().first()
+        if self._dispatch_writer is not None:
+            ready = ready.values(dispatch_seq=jobs.c["dispatch_seq"] + 1, dispatched_at=None)
+        row = (await conn.execute(ready.returning(*jobs.c))).mappings().first()
         if row is None:
             return
+        if self._dispatch_writer is not None:
+            await self._dispatch_writer.write(
+                conn,
+                JobDispatch(
+                    row["id"],
+                    row["project_id"],
+                    int(row["dispatch_seq"]),
+                    str(row["kind"]),
+                    row["run_after"],
+                ),
+            )
         draft = self._job_drafts.released(
             JobRepositorySupport.strict_job_rows().to_record(dict(row)),
             gate_id=gate.gate_id,
