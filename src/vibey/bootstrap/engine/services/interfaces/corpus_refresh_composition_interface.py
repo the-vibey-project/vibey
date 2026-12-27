@@ -12,7 +12,9 @@ if TYPE_CHECKING:
         CorpusRefresherInterface,
     )
     from vibey.bootstrap.engine.models.app_resources import AppResources
-    from vibey.infrastructure.engine.services.disk_fit_check import DiskFitCheck
+    from vibey.infrastructure.engine.services.interfaces.disk_fit_check_interface import (
+        DiskFitCheckInterface,
+    )
 
 
 @runtime_checkable
@@ -24,5 +26,5 @@ class CorpusRefreshCompositionInterface(Protocol):
         dump: Path,
         dumped_on: date,
         index: str,
-        disk: DiskFitCheck,
+        disk: DiskFitCheckInterface,
     ) -> CorpusRefresherInterface: ...
