@@ -1023,32 +1023,39 @@ limit, not a policy limit -- about 1.4 million years."""
             gate_notices=gate_notices,
             notification_config=project.config,
         )
-        engine_provider: SelectingEngineProvider | SelectingLoopProvider = SelectingEngineProvider(
-            selector=resources.engine_selector,
-            health=resources.engine_health_service,
-            adapters=adapters,
-            jobs=resources.jobs,
-            ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
-            clock=clock,
-            owner=owner,
-            allow_list=allow_list,
-            local_engines=local.enabled_engines,
-            metrics=metrics,
-            decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
-            loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
-            dispatch=BootstrapSupport._engine_dispatch(
-                resources, project, local.enabled_engines, adapters, allow_list
-            ),
-            failover=failover.guard,
-            failover_prober=failover.prober,
+        dispatch = BootstrapSupport._engine_dispatch(
+            resources, project, local.enabled_engines, adapters, allow_list
         )
-        if service is not None:
+        engine_provider: SelectingEngineProvider | SelectingLoopProvider
+        if service is None:
+            engine_provider = SelectingEngineProvider(
+                selector=resources.engine_selector,
+                health=resources.engine_health_service,
+                adapters=adapters,
+                jobs=resources.jobs,
+                ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+                clock=clock,
+                owner=owner,
+                allow_list=allow_list,
+                local_engines=local.enabled_engines,
+                metrics=metrics,
+                decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+                loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
+                dispatch=dispatch,
+                failover=failover.guard,
+                failover_prober=failover.prober,
+            )
+        else:
             engine_provider = service.provider(
                 resources,
                 adapters=adapters,
                 owner=owner,
                 allow_list=allow_list,
                 local_engines=local.enabled_engines,
+                metrics=metrics,
+                dispatch=dispatch,
+                failover=failover.guard,
+                failover_prober=failover.prober,
             )
         # The runaway brake: caps come from the project's own config
         # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by
