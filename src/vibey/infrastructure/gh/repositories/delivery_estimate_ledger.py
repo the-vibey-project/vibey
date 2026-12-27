@@ -70,7 +70,10 @@ class DeliveryEstimateLedger(DeliveryEstimateLedgerInterface):
             "",
             "## Current estimate",
             "",
-            *[f"- {line.removeprefix('vibey-gh forecast: ')}" for line in forecast.lines()],
+            *[
+                f"- {line.removeprefix('vibey-gh forecast: ')}"
+                for line in forecast.published_lines()
+            ],
             "",
             *(
                 []
@@ -80,7 +83,7 @@ class DeliveryEstimateLedger(DeliveryEstimateLedgerInterface):
             "## Full machine-readable record",
             "",
             "```json",
-            json.dumps(forecast.as_dict(), indent=2, sort_keys=True),
+            json.dumps(forecast.event_payload(), indent=2, sort_keys=True),
             "```",
             "",
         ]

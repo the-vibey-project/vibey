@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from vibey.infrastructure.gh.services.interfaces.billing_usage_interface import (
@@ -38,6 +38,8 @@ class DeliveryForecast(DeliveryForecastInterface):
     phi: tuple[tuple[str, float | None, float], ...] = ()
     assumptions: tuple[str, ...] = ()
     problems: tuple[str, ...] = ()
+    publish_billing: bool = False
+    billing_problems: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -70,8 +72,41 @@ class DeliveryForecast(DeliveryForecastInterface):
         }
 
     def event_payload(self) -> Mapping[str, object]:
-        """The safe, replayable payload for ``DeliveryEstimateRecorded``."""
-        return self.as_dict()
+        """The safe, replayable payload for ``DeliveryEstimateRecorded``.
+
+        Unless billing is published, nothing derived from the billing ledger is in it: no
+        total, no plan, no grade and no problem that counts its records (#1560).
+        """
+        document = self.as_dict()
+        if self.publish_billing:
+            return document
+        document["billing"] = {"published": False, "measured": self._billing_measured()}
+        document["track_record"] = {"published": False}
+        document["problems"] = list(self._public_problems())
+        return document
+
+    def published_lines(self) -> list[str]:
+        """`lines()` as a report or summary may carry them."""
+        if self.publish_billing:
+            return self.lines()
+        private = ("vibey-gh forecast: billing ", "vibey-gh forecast: track record:")
+        said = (
+            "measured where this was recorded; totals are not published"
+            if self._billing_measured()
+            else "not measured where this was recorded; no billing ledger was read"
+        )
+        shown = replace(self, problems=self._public_problems()).lines()
+        kept = [line for line in shown if not line.startswith(private)]
+        return [*kept[:2], f"vibey-gh forecast: billing: {said}", *kept[2:]]
+
+    def _billing_measured(self) -> bool:
+        return any(
+            getattr(self.billing.actual, field) is not None
+            for field in DeliveryEstimate.BILLING_USAGE_FIELDS
+        )
+
+    def _public_problems(self) -> tuple[str, ...]:
+        return tuple(p for p in self.problems if p not in self.billing_problems)
 
     def lines(self) -> list[str]:
         headline = "vibey-gh forecast:"

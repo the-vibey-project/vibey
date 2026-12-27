@@ -1788,6 +1788,11 @@ class Cli(CliInterface):
                 ),
                 problems=(*source.problems, *billing_problems),
             )
+            forecast = replace(
+                forecast,
+                publish_billing=cfg.estimate.forecast_publish_billing,
+                billing_problems=billing_problems,
+            )
             grader = PredictionGrader()
             track = grader.tally(
                 PredictionLedger().pairs(cfg.root / cfg.estimate.prediction_ledger)
@@ -1802,7 +1807,7 @@ class Cli(CliInterface):
             summary = Path(args.summary) if args.summary else Cli._summary_path()
             if summary is not None:
                 summary.parent.mkdir(parents=True, exist_ok=True)
-                summary.write_text("\n".join(forecast.lines()) + "\n", encoding="utf-8")
+                summary.write_text("\n".join(forecast.published_lines()) + "\n", encoding="utf-8")
         except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
             print(f"vibey-gh forecast: {exc}", file=sys.stderr)
             return 1
