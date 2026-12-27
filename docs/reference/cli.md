@@ -2584,7 +2584,8 @@ is missing; `FAIL` instead of `WARN` with `[supervisor] required = true`. An unr
 ## `vibey corpus`
 
 The local, offline corpus DESIGN research reads in shadow mode
-([`[design.corpus]`](configuration.md#designcorpus), ADR-0141). Neither command uses the network.
+([`[design.corpus]`](configuration.md#designcorpus), ADR-0141). No command here uses the
+network beyond `refresh` reaching your database.
 
 ### `vibey corpus build DUMP`
 
@@ -2595,10 +2596,25 @@ index atomically. vibey downloads nothing.
 |---|---|---|
 | `--dump-date` | required | The dump's date, `YYYY-MM-DD`. |
 | `--source` | `wikipedia` | `wikipedia`. `grokipedia` is refused: its terms have not been shown to allow copying. |
-| `--index` | state folder | The index file to write. |
+| `--index` | `[design.corpus] index`, else the state folder | The index file to write. |
 
-Exit 0 when built; 1 when the dump or source is refused, with the reason on stderr, and the
+Exit 0 when built; 1 when the dump or source is refused, or the index would not fit on disk
+(the message names the required and available space), with the reason on stderr and the
 previous index kept.
+
+### `vibey corpus refresh DUMP`
+
+Brings the index to a newer Wikipedia dump you have downloaded, records `CorpusRefreshed` in
+the fleet ledger and records its duration and the corpus size as `corpus` measurements. It
+needs the database (`VIBEY_PG_URL`). Run again with the same dump, it does nothing. A dump
+that is not newer than the one held or recorded is refused. Nothing runs it on a schedule.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--dump-date` | required | The dump's date, `YYYY-MM-DD`. |
+| `--index` | `[design.corpus] index`, else the state folder | The index file to refresh. |
+
+Exit 0 when refreshed or already current; 1 when refused, as for `build`.
 
 ### `vibey corpus query WORDS`
 

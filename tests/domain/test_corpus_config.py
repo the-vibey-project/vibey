@@ -24,12 +24,15 @@ def test_the_corpus_is_off_unless_declared() -> None:
                     "index": "~/w.sqlite3",
                     "max_passages": 3,
                     "budget_chars": 900,
+                    "disk_headroom": 2,
+                    "disk_reserve_bytes": 0,
                 }
             }
         }
     ).corpus
     assert (declared.mode, declared.index) == (CorpusMode.SHADOW, "~/w.sqlite3")
     assert (declared.max_passages, declared.budget_chars) == (3, 900)
+    assert (declared.disk_headroom, declared.disk_reserve_bytes) == (2.0, 0)
 
 
 @pytest.mark.parametrize(
@@ -42,6 +45,11 @@ def test_the_corpus_is_off_unless_declared() -> None:
         {"max_passages": 0},
         {"max_passages": True},
         {"budget_chars": 100_000},
+        {"disk_headroom": 0.5},
+        {"disk_headroom": "4"},
+        {"disk_headroom": float("inf")},
+        {"disk_reserve_bytes": -1},
+        {"disk_reserve_bytes": 1.5},
     ],
 )
 def test_a_malformed_corpus_table_is_refused(table: dict[str, Any]) -> None:

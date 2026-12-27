@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.measurement import InMemoryMeasurements
+from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.corpus_config import CorpusConfig
 from vibey.domain.engine.models.corpus_mode import CorpusMode
@@ -33,6 +35,18 @@ async def test_shadow_mode_composes_a_recorder_over_the_declared_index(tmp_path:
 
     (event,) = repository.events
     assert event.payload["status"] == "error" and str(index) in str(event.payload["detail"])
+
+
+def test_a_measurement_port_gives_the_recorder_a_meter(tmp_path: Path) -> None:
+    resources = SimpleNamespace(
+        design_ledger=LedgerViews.design(InMemoryLedgerRepository(None)),
+        design_corpus=CorpusConfig(mode=CorpusMode.SHADOW, index=str(tmp_path / "i.sqlite3")),
+        measurements=InMemoryMeasurements(),
+    )
+
+    recorder = BootstrapSupport._corpus_shadow(resources, FixedClock())
+
+    assert isinstance(recorder._meter, CorpusMeter)
 
 
 def test_off_is_the_default_and_composes_nothing() -> None:

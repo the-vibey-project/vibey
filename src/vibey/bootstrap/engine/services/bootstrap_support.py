@@ -37,6 +37,7 @@ from vibey.application.engine.services.build_integrate_handler import BuildInteg
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
 from vibey.application.engine.services.conductor_preflight import ConductorPreflight
+from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.application.engine.services.corpus_shadow_recorder import CorpusShadowRecorder
 from vibey.application.engine.services.deferring_handler import DeferringHandler
 from vibey.application.engine.services.dependency_wait import DependencyWait
@@ -477,11 +478,13 @@ class BootstrapSupport(BootstrapSupportInterface):
         config: CorpusConfig = getattr(resources, "design_corpus", CorpusConfig())
         if config.mode is CorpusMode.OFF:
             return None
+        measurements: MeasurementPortInterface | None = getattr(resources, "measurements", None)
         return CorpusShadowRecorder(
             ledger=cast("AppResources", resources).design_ledger,
             source=CorpusLocation().index(config.index),
             clock=clock,
             config=config,
+            meter=None if measurements is None else CorpusMeter(measurements, clock),
         )
 
     @staticmethod

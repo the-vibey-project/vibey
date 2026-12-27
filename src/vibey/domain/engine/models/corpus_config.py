@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,12 +12,16 @@ class CorpusConfig:
     """`[design.corpus]`: the local corpus DESIGN research reads. Off unless declared.
 
     `index` is the file `vibey corpus build` wrote; empty means the person's state folder.
+    Before an index is written, `disk_headroom` times the dump file's size must be free,
+    with `disk_reserve_bytes` still left over (#1609). The headroom is an estimate.
     """
 
     mode: CorpusMode = CorpusMode.OFF
     index: str = ""
     max_passages: int = 5
     budget_chars: int = 8_000
+    disk_headroom: float = 4.0
+    disk_reserve_bytes: int = 1024**3
 
     @classmethod
     def from_table(cls, table: dict[str, Any], path: str) -> "CorpusConfig":
@@ -37,4 +42,16 @@ class CorpusConfig:
             if type(value) is not int or not low <= value <= high:
                 raise ConfigError(f"{path}.{key}", f"must be an integer from {low} to {high}")
             numbers[key] = value
-        return cls(mode=CorpusMode(mode), index=index, **numbers)
+        headroom = table.get("disk_headroom", 4.0)
+        if type(headroom) not in (int, float) or not (math.isfinite(headroom) and headroom >= 1):
+            raise ConfigError(f"{path}.disk_headroom", "must be a number of at least 1")
+        reserve = table.get("disk_reserve_bytes", 1024**3)
+        if type(reserve) is not int or reserve < 0:
+            raise ConfigError(f"{path}.disk_reserve_bytes", "must be a whole number, 0 or more")
+        return cls(
+            mode=CorpusMode(mode),
+            index=index,
+            disk_headroom=float(headroom),
+            disk_reserve_bytes=reserve,
+            **numbers,
+        )

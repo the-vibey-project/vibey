@@ -16,9 +16,11 @@ from tests.fakes.design import ScriptedResearchProvider
 from tests.fakes.encyclopaedia import FakeCorpusSource, MiniDump
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.measurement import InMemoryMeasurements
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.park import Park
+from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.application.engine.services.corpus_shadow_recorder import CorpusShadowRecorder
 from vibey.application.engine.services.design_research_handler import DesignResearchHandler
 from vibey.domain.engine.models.corpus_config import CorpusConfig
@@ -132,3 +134,20 @@ async def test_an_empty_answer_and_an_unreadable_corpus_are_recorded_and_never_r
         assert repository.events[-1].payload["status"] == status
         assert source.queries[0][1:] == (2, 900)
     assert repository.events[-1].payload["detail"] == "no index"
+
+
+async def test_a_metered_recorder_measures_the_packet_latency() -> None:
+    repository = InMemoryLedgerRepository(None)
+    measured = InMemoryMeasurements()
+    recorder = CorpusShadowRecorder(
+        ledger=LedgerViews.design(repository),
+        source=FakeCorpusSource(),
+        clock=FixedClock(),
+        config=CorpusConfig(mode=CorpusMode.SHADOW),
+        meter=CorpusMeter(measured, FixedClock()),
+    )
+
+    await recorder.record(_job("prior-art"), "prior-art")
+
+    (measurement,) = measured.recorded
+    assert measurement.subject.name == "wikipedia:packet"
