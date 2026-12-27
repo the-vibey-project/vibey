@@ -141,7 +141,7 @@ async def test_an_acp_session_append_stays_within_its_query_budget(
     repo = PostgresAcpSessionRepository(migrated_pool)
     await repo.create(SESSION, "/work", "agent", limit=LIMIT)
     await repo.append(SESSION, 1, "plan", {"entries": []}, limit=LIMIT)
-    async with query_counter.count(migrated_pool) as log:
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         await repo.append(SESSION, 2, "plan", {"entries": []}, limit=LIMIT)
     check_budget("acp_session_append", log)
 
@@ -152,7 +152,7 @@ async def test_an_acp_session_list_stays_within_its_query_budget(
     repo = PostgresAcpSessionRepository(migrated_pool)
     await repo.create(SESSION, "/work", "agent", limit=LIMIT)
     await repo.list("agent", cwd=None, cursor=None, limit=10)
-    async with query_counter.count(migrated_pool) as log:
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         await repo.list("agent", cwd="/work", cursor=(datetime.now(UTC), SESSION), limit=10)
     check_budget("acp_session_list", log)
 
@@ -164,7 +164,7 @@ async def test_an_acp_session_summary_stays_within_its_query_budget(
     await repo.create(SESSION, "/work", "agent", limit=LIMIT)
     await repo.append(SESSION, 1, "mode", {"modeId": "drive"}, limit=LIMIT)
     await repo.summary(SESSION)
-    async with query_counter.count(migrated_pool) as log:
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         await repo.summary(SESSION)
     check_budget("acp_session_summary", log)
 

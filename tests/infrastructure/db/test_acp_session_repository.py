@@ -8,10 +8,12 @@ application never writes itself (shared timestamps) and to show the triggers ref
 Module-level test functions rather than a class with an interface beside it (ADR-0016)."""
 
 import asyncio
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from vibey.application.engine.services.interfaces.acp_session_repository_interface import (
     AcpSessionRepositoryInterface,
@@ -21,6 +23,7 @@ from vibey.domain.engine.models.session_event_conflict import SessionEventConfli
 from vibey.infrastructure.engine.repositories.postgres_acp_session_repository import (
     PostgresAcpSessionRepository,
 )
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 
 S1 = "00000000-0000-4000-8000-000000000001"
 S2 = "00000000-0000-4000-8000-000000000002"
@@ -59,6 +62,16 @@ async def test_append_is_idempotent_for_an_identical_replay(migrated_pool: async
     )
     events = await repo.events_after(S1, 0, 10)
     assert [(e.seq, e.kind, dict(e.payload)) for e in events] == [(1, "user_message", payload)]
+
+
+@pytest.fixture
+async def owner_orm(owner_pool: asyncpg.Pool, database_url: str) -> AsyncIterator[PostgresOrm]:
+    """The seam as the schema's owner, for proving the triggers bind the owner too."""
+    orm = PostgresOrm.from_dsn(database_url, pool_size=1)
+    try:
+        yield orm
+    finally:
+        await orm.dispose()
 
 
 @pytest.mark.parametrize(
@@ -108,12 +121,12 @@ async def test_a_concurrent_identical_append_is_answered_as_stored(
 
 async def test_an_event_needs_its_session_and_a_known_kind(migrated_pool: asyncpg.Pool) -> None:
     repo = PostgresAcpSessionRepository(migrated_pool)
-    with pytest.raises(asyncpg.ForeignKeyViolationError):
+    with pytest.raises(IntegrityError, match="ForeignKeyViolationError"):
         await repo.append(S1, 1, "plan", {}, limit=LIMIT)
     await repo.create(S1, "/work", "agent", limit=LIMIT)
-    with pytest.raises(asyncpg.CheckViolationError):
+    with pytest.raises(IntegrityError, match="CheckViolationError"):
         await repo.append(S1, 1, "request_permission", {}, limit=LIMIT)
-    with pytest.raises(asyncpg.CheckViolationError):
+    with pytest.raises(IntegrityError, match="CheckViolationError"):
         await repo.append(S1, 0, "plan", {}, limit=LIMIT)
 
 
@@ -139,9 +152,9 @@ async def test_events_after_reads_in_seq_order_from_the_watermark(
     ],
 )
 async def test_update_and_delete_are_refused_by_the_database(
-    owner_pool: asyncpg.Pool, table: str, statement: str
+    owner_pool: asyncpg.Pool, owner_orm: PostgresOrm, table: str, statement: str
 ) -> None:
-    repo = PostgresAcpSessionRepository(owner_pool)
+    repo = PostgresAcpSessionRepository(owner_orm)
     await repo.create(S1, "/work", "agent", limit=LIMIT)
     await repo.append(S1, 1, "user_message", {"text": "hi"}, limit=LIMIT)
     async with owner_pool.acquire() as conn:
@@ -150,8 +163,10 @@ async def test_update_and_delete_are_refused_by_the_database(
         assert await conn.fetchval("SELECT count(*) FROM acp_session_event") == 1
 
 
-async def test_even_the_owner_cannot_rewrite_an_event(owner_pool: asyncpg.Pool) -> None:
-    repo = PostgresAcpSessionRepository(owner_pool)
+async def test_even_the_owner_cannot_rewrite_an_event(
+    owner_pool: asyncpg.Pool, owner_orm: PostgresOrm
+) -> None:
+    repo = PostgresAcpSessionRepository(owner_orm)
     await repo.create(S1, "/work", "agent", limit=LIMIT)
     await repo.append(S1, 1, "user_message", {"text": "hi"}, limit=LIMIT)
     async with owner_pool.acquire() as conn:
