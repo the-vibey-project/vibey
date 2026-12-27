@@ -89,7 +89,7 @@ feature = [
 integration = [
   "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
   "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
-  "arch-gates",
+  "arch-gates", "macos-gates",
 ]
 release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
 
@@ -216,6 +216,10 @@ ci = ["ci.yml:cluster-smoke:helm install"]
 # Sub-doctrine 8.h: the same gates on Arch Linux, the whole suite whatever the diff (#500).
 [gates.check.arch-gates]
 ci = ["ci.yml:tests-arch:Run test suite with coverage", "ci.yml:gates-arch:Gate 4a - pytest domain layer (100% coverage)"]
+
+# Sub-doctrine 8.h: the same gates on macOS (#502).
+[gates.check.macos-gates]
+ci = ["ci.yml:tests-macos:Run test suite with coverage", "ci.yml:gates-macos:Gate 4a - pytest domain layer (100% coverage)"]
 
 # The whole suite runs inside it, so it stands for the lower levels' selected tests. Locally it
 # records coverage for the floors and the diff gate that follow.
@@ -397,8 +401,11 @@ bypass_actors = "Forgejo push/merge whitelists are managed as a follow-up"
 # retired (ADR-0108); a check that no job produces would block every merge, so they left first.
 # "No skip markers" is skip-markers.yml's job: a skip-ci marker in a commit, or in the title
 # or body a squash merge commits, never reaches a permanent branch unrefused.
+# The two OS gates are required under sub-doctrine 8.h (#503), here and on release below.
+# Apply this only once both jobs are on develop: a required check no job reports blocks
+# every merge.
 required_checks  = [
-  "gates", "Lint and static gates", "No-loss property suite (10,000 examples)",
+  "gates", "gates (Arch Linux)", "gates (macOS)", "Lint and static gates", "No-loss property suite (10,000 examples)",
   "No skip markers", "CI result",
 ]
 required_approvals = 1
@@ -435,7 +442,7 @@ absent_rules = ["code_coverage"]
 # branch that drifts there is a release branch whose gates never ran.
 [rulesets.release]
 required_checks  = [
-  "gates", "Lint and static gates", "No-loss property suite (10,000 examples)", "uv.lock is in sync with pyproject.toml",
+  "gates", "gates (Arch Linux)", "gates (macOS)", "Lint and static gates", "No-loss property suite (10,000 examples)", "uv.lock is in sync with pyproject.toml",
   "No skip markers",
 ]
 required_approvals = 1

@@ -9,7 +9,8 @@ allowed-tools: Bash
 CI runs a 7-gate sweep over the root `vibey` package, split over two jobs in
 `.github/workflows/ci.yml`: `lint` (named "Lint and static gates": Gates 1, 2, 3, 3b and 5
 with the corpus index and TypeScript artifact checks) and `gates` (the test run, Gate 4,
-bandit and pip-audit). **All seven must pass** — together with the other CI
+bandit and pip-audit). The same gates run again on the two default operating systems, as
+`gates (Arch Linux)` and `gates (macOS)` (sub-doctrine 8.h; ADR-0130). **All seven must pass** — together with the other CI
 jobs below — before a PR can merge. Run them locally with
 `pre-commit run --all-files --hook-stage pre-push` (a plain
 `pre-commit run --all-files` runs only the ruff hooks) or individually:
@@ -75,9 +76,11 @@ uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
 layer and must never drop below 100%. An aggregate gate would allow a 95%
 domain to hide behind a 100% infrastructure. See ADR-0023.
 
-The test run needs a reachable Postgres even for a subset: `tests/conftest.py`
-clones a migrated template database per xdist worker at session start. See the
-`vibey-testing` skill.
+A run that selects no `integration` test needs no PostgreSQL: `tests/conftest.py` builds a
+database only when a selected test is marked `integration`, and the other seams have
+in-memory fakes. A full run selects those tests, so it needs a server. Every root `pytest`
+run also takes the machine's one test lock (`vibey_harness_route = "locked"`, sub-doctrine
+8.e), so a second run waits for the first. See the `vibey-testing` skill.
 
 ## Gate 5: lint-imports
 
@@ -192,19 +195,19 @@ push went ahead but none of that stage's gates ran. Run them by hand before you 
 ## The other CI jobs
 
 `ci.yml` declares its check jobs for every push to `develop`/`main` and every pull request (which of them
-run, and on how big a matrix, is the `plan` job's call: see below the table). The seven
-below are the Python and deployment gates; the others are `noloss` (the no-loss
+run, and on how big a matrix, is the `plan` job's call: see below the table). The table
+below lists the Python and deployment gates; the others are `noloss` (the no-loss
 property suite at 10,000 examples), `postgres-compatibility` (the database suite on
 PostgreSQL 14 to 18) and the other jobs:
 
 | Job | What it checks |
 |---|---|
 | `uv-lock` | `uv lock --check`. `gates` depends on it. The lock carries vibey's own version, so a version bump without `uv lock` fails here first. |
-| `gates` | The seven gates above, against a `postgres:17` service. `postgres-compatibility` additionally runs the database suite on PostgreSQL 14, 15, 16, 17, and 18. |
+| `gates`, `gates (Arch Linux)`, `gates (macOS)` | The seven gates above, on Ubuntu (the required check), Arch Linux and macOS: every change is proven on both default operating systems (8.h). Their tests run in `Test shard i/4` jobs, one set per OS, and the gate job combines the coverage. All three give the suite PostgreSQL 17 (macOS from Homebrew); only the Ubuntu jobs start a RabbitMQ, so the broker tests skip on the other two. A pull request into a feature branch runs only `gates`. `postgres-compatibility` runs the database tests on PostgreSQL 14, 15, 16, 17 and 18. |
 | `python-compatibility` | The whole suite once per Python (3.13 and 3.14; `gates` is 3.12), no coverage floors. |
 | `image`, `image-arm64` | Build `deploy/docker/Dockerfile` for amd64 and (on an arm64 runner) arm64; `image` asserts each `Image contract - …` step: the entrypoint runs, it runs as non-root uid 10001, it has no compiler/uv/pip, migrations ship in the image, and every console script is on PATH. |
 | `chart` | Render-only: `deploy/helm/golden/render.sh` runs `helm lint --strict` and `helm template` for each profile (defaults, `ollama.enabled`, the GPU + gptossloop wiring with qwenloop switched on beside it, and the KEDA query unbound and bound to a project) and diffs each render against its committed golden under `deploy/helm/golden/`, with helm pinned. After an intended chart change, regenerate with `deploy/helm/golden/render.sh --update`. |
-| `cluster-smoke` | Helm install of `deploy/helm/vibey` on minikube and four cluster contracts: a projectless worker parks instead of crash-looping, the worker picks up a project created in-cluster, the KEDA ScaledObject reconciles against real Postgres, and a worker drains promptly on SIGTERM (ADR-0025, ADR-0026). |
+| `cluster-smoke` | Helm install of `deploy/helm/vibey` on minikube. Each `Contract - …` step asserts one cluster behaviour: all sovereign surface deployments become Available; the forge surface is Forgejo, configured by FORGEJO__ variables; an upgrade never silently deletes the old Gitea volume; the operator marks every VibeySurface Ready; a scaled-down surface is reported Degraded, then recovers; every surface lane becomes Available; every surface lane answers a ping from the worker pod; a projectless worker parks instead of crash-looping; the worker picks up a project created in-cluster; the worker's role cannot rewrite the ledger; the broker enforces the declared consumer timeout and the reaper's policy; the ScaledObject reconciles against real Postgres; a worker drains promptly on SIGTERM (ADR-0025, ADR-0026). |
 
 Which jobs run is decided by the `plan` job (`vibey-gh ci-areas` over `.github/ci-areas.toml`
 and `.github/ci-matrices.toml`). A pull request into `develop`, or a push to it, runs `uv-lock`,

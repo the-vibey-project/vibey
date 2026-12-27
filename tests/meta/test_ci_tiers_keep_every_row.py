@@ -70,7 +70,7 @@ NIGHTLY_GUARDED_JOBS = {"lint", "nightly-report"}
 LADDER_JOBS = {"tests", "gates"}
 # The default-OS sweeps (8.h) read the plan for the level and the shard list only, never for
 # areas, so no diff skips them; pinned in tests/meta/test_ci_default_os.py.
-LADDER_JOBS |= {"tests-arch", "gates-arch"}
+LADDER_JOBS |= {"tests-arch", "gates-arch", "tests-macos", "gates-macos"}
 PLAN_OUTPUTS = (
     "areas",
     "full",
