@@ -312,6 +312,9 @@ from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
 from vibey.infrastructure.engine.services.git_hub_publisher import GitHubPublisher
 from vibey.infrastructure.engine.services.git_marketplace_fetcher import GitMarketplaceFetcher
 from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
+from vibey.infrastructure.engine.services.harness_routing_environment import (
+    HarnessRoutingEnvironment,
+)
 from vibey.infrastructure.engine.services.host_connector import HostConnector
 from vibey.infrastructure.engine.services.host_installer import HostInstaller
 from vibey.infrastructure.engine.services.hub_gateway import HubGateway
@@ -369,6 +372,7 @@ from vibey.infrastructure.engine.services.supervisor_settings_loader import Supe
 from vibey.infrastructure.engine.services.surface_meter import SurfaceMeter
 from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
 from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
+from vibey.infrastructure.engine.services.test_harness_settings import TestHarnessSettings
 from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 from vibey.infrastructure.engine.services.toml_trusted_table_writer import TomlTrustedTableWriter
@@ -865,7 +869,11 @@ limit, not a policy limit -- about 1.4 million years."""
         # The one resolver for "which local engines are on" (ADR-0038): the `worker`
         # command asks the same one, so the pool it preflights is the pool this runs.
         # An injected adapter wins (the faked harness passes ScriptedEngines here).
-        local = LocalEngineSettings(environ=os.environ, config=project.config)
+        local = LocalEngineSettings(
+            environ=os.environ,
+            config=project.config,
+            routing_overlay=getattr(resources, "harness_routing", {}),
+        )
         for engine_id, local_adapter in local.adapters(
             LocalEndpointEnvironment(os.environ)
         ).items():
@@ -1513,9 +1521,15 @@ limit, not a policy limit -- about 1.4 million years."""
                 )
                 rotation_handoff = RotationHandoffService(engine_selector)
 
-                # Build engine adapters
+                # Build engine adapters. Each one's pytest is routed to the test harness when
+                # `[test_harness] route_engines` says so (sub-doctrine 8.e).
+                harness_routing = HarnessRoutingEnvironment(
+                    TestHarnessSettings.from_sources(resolved_config, os.environ)
+                ).overlay()
                 engine_adapters = {
-                    desc.engine_id: LoopProcessAdapter(descriptor=desc)
+                    desc.engine_id: LoopProcessAdapter(
+                        descriptor=desc, routing_overlay=harness_routing
+                    )
                     for desc in ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS
                 }
 
@@ -1563,6 +1577,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     engine_selector=engine_selector,
                     rotation_handoff=rotation_handoff,
                     engine_adapters=engine_adapters,
+                    harness_routing=harness_routing,
                     handoffs=store.handoffs,
                     clock=clock,
                     notifications=notifications,

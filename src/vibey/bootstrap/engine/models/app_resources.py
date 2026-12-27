@@ -255,6 +255,9 @@ class AppResources:
     # its provider can obtain no evidence -- park for a person (the default) or record the
     # topic as not researched.
     design_research: DesignResearchConfig = field(default_factory=DesignResearchConfig)
+    # What routes every engine's pytest to the test harness (ADR-0045 section 10), read once
+    # from `[test_harness]` and the environment; empty when `route_engines` is off.
+    harness_routing: Mapping[str, str] = field(default_factory=dict)
     # Hybrid engine dispatch (ADR-0079): the slots in use, the daily paid-overflow cap and
     # `auto`'s measurements, all from the queue and the ledger. None -- a resources object
     # built without a database -- is today's selection.
