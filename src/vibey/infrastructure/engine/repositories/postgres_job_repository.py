@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
@@ -21,6 +21,10 @@ from vibey.domain.engine.models.reap_thresholds import (
     ReapThresholds,
 )
 from vibey.domain.engine.services.job import Job, StoredJobState
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder_interface import (
+    JobEventDraftBuilderInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.job_statements_interface import (
     JobStatementsInterface,
 )
@@ -33,12 +37,17 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface 
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.job_statements import JobStatements
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.postgres_queue_reap_store import (
     PostgresQueueReapStore,
 )
 from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
+from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
+    EventAppenderInterface,
+)
 
 
 class PostgresJobRepository(PostgresJobRepositoryInterface):
@@ -50,9 +59,15 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         reap_thresholds: ReapThresholds = QueueReapStoreSupport.DEFAULT_THRESHOLDS,
         telemetry: RepositoryTelemetryInterface | None = None,
         statements: JobStatementsInterface | None = None,
+        events: EventAppenderInterface | None = None,
+        drafts: JobEventDraftBuilderInterface | None = None,
     ) -> None:
         self._orm = orm
         self._statements = JobStatements() if statements is None else statements
+        # Every queue transition is a ledger event, appended on the connection and inside
+        # the transaction that writes the row (sub-doctrine 7.c).
+        self._events = LedgerRepository.default_event_appender() if events is None else events
+        self._drafts = JobEventDraftBuilder() if drafts is None else drafts
         # Reports each committed transition (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
         # `reap` is the queue reaper's lease reap (ADR-0056): bounded by each job's
@@ -131,8 +146,12 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
 
         # `pg_notify`, inside the transaction: delivered at commit (and a rolled-back
         # batch announces nothing), with duplicates in one transaction folded.
+        # The append follows every job statement: it takes the project's `event_seq` row,
+        # so a transaction never waits on a job row while holding it.
+        record = self._record(row)
+        await self._events.append(conn, self._drafts.enqueued(record, depends_on=depends_on))
         await conn.execute(statements.notify_ready(request.project_id))
-        return self._record(row)
+        return record
 
     async def _job_id(
         self,
@@ -169,12 +188,11 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
 
     async def claim(self, project_id: UUID, *, owner: str, lease: timedelta) -> JobRecord | None:
         statement = self._statements.claim(project_id, owner=owner, lease=lease)
-        async with self._orm.transaction() as conn:
-            row = (await conn.execute(statement)).mappings().first()
-        if row is None:
+        record = await self._ledgered(statement, self._drafts.claimed)
+        if record is None:
             return None
         self._transition(project_id, "claimed")
-        return self._record(row)
+        return record
 
     async def claimable_projects(self) -> tuple[UUID, ...]:
         async with self._orm.connect() as conn:
@@ -185,7 +203,13 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return await self._matched(self._statements.heartbeat(job_id, owner=owner, lease=lease))
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
-        return await self._settle(self._statements.ack(job_id, owner=owner), "acked")
+        # The lease guard is also the replay guard: a replayed or stale ack matches no
+        # row, so it writes no event.
+        record = await self._ledgered(
+            self._statements.ack(job_id, owner=owner),
+            lambda done: self._drafts.succeeded(done, owner=owner),
+        )
+        return self._moved(None if record is None else record.project_id, "acked")
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
         statement = self._statements.nack(job_id, owner=owner, error=error)
@@ -231,6 +255,21 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return await self._matched(
             self._statements.assign_engine(job_id, owner=owner, engine_id=engine_id)
         )
+
+    async def _ledgered(
+        self,
+        statement: ReturningUpdate[Any],
+        draft: Callable[[JobRecord], LedgerEventDraft],
+    ) -> JobRecord | None:
+        """One write of a whole job row and its ledger event, in one transaction. None,
+        and no event, when the write matched no row."""
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(statement)).mappings().first()
+            if row is None:
+                return None
+            record = self._record(row)
+            await self._events.append(conn, draft(record))
+        return record
 
     async def _matched(self, statement: Update) -> bool:
         """One lease-guarded write in its own transaction: did it find the row?"""

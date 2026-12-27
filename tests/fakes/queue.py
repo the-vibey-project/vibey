@@ -12,6 +12,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.gate_answer_outcome import GateAnswerOutcome
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
@@ -32,6 +33,10 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.job import Job, StoredJobState
+from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder_interface import (
+    JobEventDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
 
 
 class InMemoryJobReadyNotifier:
@@ -129,7 +134,12 @@ class InMemoryQueueStore:
         clock: ClockInterface | None = None,
         jitter: Callable[[], float] | None = None,
         on_ready: Callable[[UUID], None] | None = None,
+        ledger: InMemoryLedgerRepository | None = None,
+        drafts: JobEventDraftBuilderInterface | None = None,
     ) -> None:
+        # The ledger the queue transitions are written to, and the builder of their drafts.
+        self.ledger = InMemoryLedgerRepository(projects=None) if ledger is None else ledger
+        self.drafts = JobEventDraftBuilder() if drafts is None else drafts
         self.clock: ClockInterface = clock if clock is not None else _UtcClock()
         # Stands in for SQL's `random()` in the nack backoff.
         self.jitter: Callable[[], float] = jitter if jitter is not None else lambda: 0.5
@@ -163,15 +173,16 @@ class FakeJobRepository:
 
     async def enqueue(self, request: EnqueueRequest) -> JobRecord:
         """Idempotent on (project_id, idempotency_key), like the Postgres insert."""
-        return self._enqueue_all([request])[0]
+        return (await self._enqueue_all([request]))[0]
 
     async def enqueue_batch(self, requests: Sequence[EnqueueRequest]) -> tuple[JobRecord, ...]:
         """All-or-nothing and idempotent per request, like the Postgres batch:
-        nothing lands until every request has resolved its dependency keys."""
+        nothing lands until every request has resolved its dependency keys. The ledger has
+        no rollback, so an append that fails part-way through a batch is not modelled."""
         self.calls.append("enqueue_batch")
-        return self._enqueue_all(requests)
+        return await self._enqueue_all(requests)
 
-    def _enqueue_all(self, requests: Sequence[EnqueueRequest]) -> tuple[JobRecord, ...]:
+    async def _enqueue_all(self, requests: Sequence[EnqueueRequest]) -> tuple[JobRecord, ...]:
         by_key = {(job.project_id, job.idempotency_key): job for job in self._jobs.values()}
         staged: dict[UUID, JobRecord] = {}
         staged_dependencies: dict[UUID, tuple[UUID, ...]] = {}
@@ -200,6 +211,10 @@ class FakeJobRepository:
             staged[job.id] = job
             staged_dependencies[job.id] = tuple(depends_on)
             records.append(job)
+        for job_id, job in staged.items():
+            await self.store.ledger.append(
+                self.store.drafts.enqueued(job, depends_on=staged_dependencies[job_id])
+            )
         self._jobs.update(staged)
         self.dependencies.update(staged_dependencies)
         # One NOTIFY per project per transaction, and none for a replay that inserted nothing.
@@ -278,14 +293,21 @@ class FakeJobRepository:
         self.calls.append("claim")
         for job in self._claimable():
             if job.project_id == project_id:
-                return self.lease(job.id, owner=owner, lease=lease)
+                leased = self._leased_row(job, owner=owner, lease=lease)
+                await self.store.ledger.append(self.store.drafts.claimed(leased))
+                self._jobs[job.id] = leased
+                return leased
         return None
 
     def lease(self, job_id: UUID, *, owner: str, lease: timedelta) -> JobRecord:
         """What `claim` does to the row it picks: leased to `owner`, one more attempt. For a
         test that must lease a particular job, not whichever the queue would hand out."""
-        job = self._jobs[job_id]
-        return self._write(
+        written = self._leased_row(self._jobs[job_id], owner=owner, lease=lease)
+        self._jobs[job_id] = written
+        return written
+
+    def _leased_row(self, job: JobRecord, *, owner: str, lease: timedelta) -> JobRecord:
+        return self._updated(
             job,
             state=JobState.LEASED,
             lease_owner=owner,
@@ -293,9 +315,13 @@ class FakeJobRepository:
             attempts=job.attempts + 1,
         )
 
+    def _updated(self, job: JobRecord, **changes: object) -> JobRecord:
+        """The row an UPDATE would leave, not yet stored."""
+        return _with(job, updated_at=self.store.clock.now(), **changes)
+
     def _write(self, job: JobRecord, **changes: object) -> JobRecord:
         """Every UPDATE the repository makes also sets `updated_at = now()`."""
-        written = _with(job, updated_at=self.store.clock.now(), **changes)
+        written = self._updated(job, **changes)
         self._jobs[job.id] = written
         return written
 
@@ -353,7 +379,9 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner:
             return False
-        self._write(job, state=JobState.SUCCEEDED, lease_owner=None, lease_expires_at=None)
+        done = self._updated(job, state=JobState.SUCCEEDED, lease_owner=None, lease_expires_at=None)
+        await self.store.ledger.append(self.store.drafts.succeeded(done, owner=owner))
+        self._jobs[job_id] = done
         return True
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:

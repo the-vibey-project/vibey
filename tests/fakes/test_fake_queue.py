@@ -8,6 +8,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
+
 from tests.fakes.queue import (
     FakeHumanGateRepository,
     FakeJobRepository,
@@ -16,7 +18,9 @@ from tests.fakes.queue import (
 )
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import Job
 
@@ -191,3 +195,85 @@ async def test_abandoning_a_defect_announces_nothing_even_when_the_job_is_not_pa
     untouched = await q.jobs.get(job.id)
     assert untouched is not None and untouched.state is JobState.READY
     assert q.woken == []
+
+
+def _of(q: _Queue, kind: EventKind) -> list[LedgerEvent]:
+    return [e for e in q.store.ledger.events if e.kind is kind]
+
+
+async def test_enqueue_ledgers_one_job_enqueued_and_a_replay_ledgers_none() -> None:
+    q = _Queue()
+
+    first = await q.jobs.enqueue(q.request())
+    await q.jobs.enqueue(q.request())
+
+    (event,) = _of(q, EventKind.JOB_ENQUEUED)
+    assert (event.job_id, event.payload["depends_on"]) == (first.id, [])
+
+
+async def test_a_rolled_back_batch_ledgers_nothing() -> None:
+    q = _Queue()
+
+    with pytest.raises(LookupError):
+        await q.jobs.enqueue_batch(
+            [q.request("a"), q.request("b"), q.request("c", depends_on_keys=("nowhere",))]
+        )
+
+    assert q.store.ledger.events == ()
+
+
+async def test_a_batch_enqueue_ledgers_one_event_per_new_job_in_request_order() -> None:
+    q = _Queue()
+    await q.jobs.enqueue(q.request("a"))
+
+    records = await q.jobs.enqueue_batch(
+        [q.request("a"), q.request("b"), q.request("c", depends_on_keys=("b",))]
+    )
+
+    events = _of(q, EventKind.JOB_ENQUEUED)
+    assert [e.job_id for e in events[1:]] == [records[1].id, records[2].id]
+    assert events[2].payload["depends_on"] == [str(records[1].id)]
+
+
+async def test_claim_ledgers_job_claimed_with_owner_and_attempt() -> None:
+    q = _Queue()
+    job = await q.jobs.enqueue(q.request())
+
+    await q.claim()
+
+    (event,) = _of(q, EventKind.JOB_CLAIMED)
+    assert (event.job_id, event.payload["owner"], event.payload["attempts"]) == (job.id, "w", 1)
+
+
+async def test_ack_ledgers_job_succeeded_once() -> None:
+    q = _Queue()
+    job = await q.jobs.enqueue(q.request())
+    await q.claim()
+
+    assert await q.jobs.ack(job.id, owner="w") is True
+    assert await q.jobs.ack(job.id, owner="w") is False
+
+    (event,) = _of(q, EventKind.JOB_SUCCEEDED)
+    assert event.payload["owner"] == "w"
+
+
+async def test_a_stale_owner_ack_ledgers_nothing() -> None:
+    q = _Queue()
+    job = await q.jobs.enqueue(q.request())
+    await q.claim()
+
+    assert await q.jobs.ack(job.id, owner="other") is False
+
+    assert _of(q, EventKind.JOB_SUCCEEDED) == []
+    assert q.store.jobs[job.id].state is JobState.LEASED
+
+
+async def test_a_failed_append_rolls_the_claim_back() -> None:
+    q = _Queue()
+    job = await q.jobs.enqueue(q.request())
+    q.store.ledger.fail_next_append(RuntimeError("x"))
+
+    with pytest.raises(RuntimeError):
+        await q.claim()
+
+    assert q.store.jobs[job.id] == job

@@ -69,7 +69,7 @@ async def test_the_claim_and_every_settlement_use_the_seam() -> None:
         FakeResult(),  # claim: nothing ready
         FakeResult([{"project_id": project}]),  # claimable_projects
         matched,  # heartbeat
-        settled,  # ack
+        FakeResult(),  # ack: no row matched; a ledgered ack is the database tests'
         lost,  # nack
         settled,  # park
         matched,  # grant_attempts
@@ -85,7 +85,7 @@ async def test_the_claim_and_every_settlement_use_the_seam() -> None:
     assert await repo.claim(project, owner="a", lease=lease) is None
     assert await repo.claimable_projects() == (project,)
     assert await repo.heartbeat(job, owner="a", lease=lease) is True
-    assert await repo.ack(job, owner="a") is True
+    assert await repo.ack(job, owner="a") is False
     assert await repo.nack(job, owner="a", error={}) is False
     assert await repo.park(job, owner="a") is True
     assert await repo.grant_attempts(job, owner="a", max_attempts=5) is True

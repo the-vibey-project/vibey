@@ -212,7 +212,7 @@ class JobStatements(JobStatementsInterface):
                 lease_expires_at=None,
                 updated_at=func.now(),
             )
-            .returning(self._jobs.c["project_id"])
+            .returning(*self._jobs.c)
         )
 
     def nack(
