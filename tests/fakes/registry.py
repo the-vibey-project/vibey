@@ -1666,6 +1666,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.SearchTokenizerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SeedPromptInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SelectingEngineProviderInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.SelectingLoopProviderInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SessionRegistrySweepInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SessionTokenLookupInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SessionWebPrincipalsInterface": ExemptReason.CLASS_CONTRACT,
