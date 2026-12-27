@@ -182,7 +182,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     engine_dispatch_store=PostgresEngineDispatchStore(orm),
                     failover_store=PostgresFailoverStore(orm),
                     pairing_ledger=PostgresPairingLedger(orm),
-                    acp_session_repository=PostgresAcpSessionRepository(pool),
+                    acp_session_repository=PostgresAcpSessionRepository(orm),
                     web_audit=PostgresWebAudit(pool),
                     ledger_guard=guard,
                     orm=orm,
