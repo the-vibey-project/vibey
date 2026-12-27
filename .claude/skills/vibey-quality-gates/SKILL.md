@@ -79,8 +79,8 @@ domain to hide behind a 100% infrastructure. See ADR-0023.
 A run that selects no `integration` test needs no PostgreSQL: `tests/conftest.py` builds a
 database only when a selected test is marked `integration`, and the other seams have
 in-memory fakes. A full run selects those tests, so it needs a server. Every root `pytest`
-run also takes the machine's one test lock (`vibey_harness_route = "locked"`, sub-doctrine
-8.e), so a second run waits for the first. See the `vibey-testing` skill.
+run is also a test-harness request (`vibey_harness_route = "queue"`, sub-doctrine
+8.e): a second run waits for the first. See the `vibey-testing` skill.
 
 ## Gate 5: lint-imports
 

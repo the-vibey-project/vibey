@@ -59,8 +59,8 @@ questions ([ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md),
 A declared `kind = "forgejo"` also moves the managed workflows
 ([ADR 0006](../architecture/decisions/gh/0006-rendering-the-managed-workflow-set-per-forge.md)):
 `install` and `check` use `.forgejo/workflows`, render only the templates ported to Forgejo
-(`provenance.yml` and `skip-markers.yml` so far), name every other declared one with the reason it is
-not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
+(`provenance.yml`, `skip-markers.yml` and, once `token_env` names the variable the forge token is read
+from, `changelog.yml`), name every other declared one with the reason it is not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
 rendering has been run on a live runner. Every other repository keeps `.github/workflows`.
 
 Apart from that refusal, which every command makes, only the reads that have moved onto the
@@ -555,6 +555,9 @@ input a repository has, so the defaults are closed.
 | `respond_to_untrusted` | boolean / `false` | Answer commenters outside the owner/trusted set. A response costs tokens, so answering everyone is a deliberate spending decision. |
 | `allow_changes` | boolean / `true` | Permit file changes. Only ever on a pull request, only from a trusted commenter, and never on a fork or permanent branch. |
 | `ignore_actors` | string list / the automation's own bot identities | **The loop guard.** Its own reply mentions the trigger too; answering it would run and bill forever. Cannot be empty while enabled. |
+
+A `trigger` set to a legacy handle (`"@vibey-gh"`) still loads and is answered; `vibey-gh check`
+prints an advisory `notice:` naming the current handle, and never fails for it.
 
 An issue is answered in words only — there is nowhere to put a commit. A pull request from
 a trusted commenter may also receive one guarded commit on its own branch.

@@ -72,6 +72,7 @@ from vibey.cli.engine.services.budget_support import BudgetSupport
 from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.command_examples import CommandExamples
 from vibey.cli.engine.services.connect_command import ConnectCommand
+from vibey.cli.engine.services.corpus_command import CorpusCommand
 from vibey.cli.engine.services.cost import Cost
 from vibey.cli.engine.services.deploy_plan_presenter import DeployPlanPresenter
 from vibey.cli.engine.services.design_auto_accept_support import DesignAutoAcceptSupport
@@ -328,6 +329,8 @@ class Main(MainInterface):
     app.add_typer(SearxngCommand.searxng_app, name="searxng")
 
     app.add_typer(StateCommand.state_app, name="state")
+
+    app.add_typer(CorpusCommand.corpus_app, name="corpus")
 
     @staticmethod
     def _version_callback(value: bool) -> None:

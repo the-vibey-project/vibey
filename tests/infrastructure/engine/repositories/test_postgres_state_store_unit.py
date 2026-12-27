@@ -56,6 +56,7 @@ async def test_a_snapshot_reads_every_table_in_one_read_only_view() -> None:
         FakeResult(),
         FakeResult(["0001_a"]),  # type: ignore[list-item]
         _columns("id", "parent", generated="digest"),
+        FakeResult(),  # no sealed segment is short of raw rows
         _rows({"id": 1, "parent": None}),
         _columns("a", "b"),
         _rows(),

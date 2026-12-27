@@ -49,6 +49,9 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface 
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.tiered_event_table_interface import (
+    TieredEventTableInterface,
+)
 from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
@@ -57,6 +60,7 @@ from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer im
 )
 from vibey.infrastructure.engine.repositories.queue_reap_statements import QueueReapStatements
 from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
+from vibey.infrastructure.engine.repositories.tiered_event_table import TieredEventTable
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
 )
@@ -81,6 +85,7 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         exhausted_gate: DeliveryExhaustedGateInterface = QueueReaper.delivery_exhausted_gate(),
         dead_letter_gate: BusDeadLetterGateInterface = BusDeadLetterHandler.bus_dead_letter_gate(),
         writer: DispatchOutboxWriterInterface | None = None,
+        tiered: TieredEventTableInterface | None = None,
     ) -> None:
         if drafts is None:
             drafts = QueueReapStoreSupport.reap_event_drafts()
@@ -97,6 +102,7 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         self._appender = appender
         self._exhausted_gate = exhausted_gate
         self._dead_letter_gate = dead_letter_gate
+        self._tiered = tiered or TieredEventTable()
 
     async def preview_leases(self) -> tuple[ReapVerdict, ...]:
         statement = self._statements.expired(QueueReapStoreSupport.KNOWN_PHASES)
@@ -284,7 +290,8 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
 
     async def open_sightings(self) -> tuple[tuple[UUID, ReapVerdict], ...]:
         async with self._orm.connect() as conn:
-            rows = (await conn.execute(self._statements.open_sightings())).mappings().all()
+            events = await self._tiered.events(conn, None)
+            rows = (await conn.execute(self._statements.open_sightings(events))).mappings().all()
         opened: list[tuple[UUID, ReapVerdict]] = []
         for row in rows:
             try:
@@ -305,7 +312,11 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         deciding at once decide one after the other."""
         key = "vibey.queue_reap:" + "\x1f".join(verdict.sighting)
         await conn.execute(self._statements.lock_key(key))
-        latest: str | None = await conn.scalar(self._statements.latest_sighting(verdict.sighting))
+        # Every project: a broker sighting is keyed by what it names, not by a project.
+        events = await self._tiered.events(conn, None)
+        latest: str | None = await conn.scalar(
+            self._statements.latest_sighting(events, verdict.sighting)
+        )
         return latest
 
     async def _append(

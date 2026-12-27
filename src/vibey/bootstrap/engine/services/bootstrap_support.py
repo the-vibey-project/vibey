@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mappin
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import uuid4
 
 import httpx
@@ -37,6 +37,7 @@ from vibey.application.engine.services.build_integrate_handler import BuildInteg
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
 from vibey.application.engine.services.conductor_preflight import ConductorPreflight
+from vibey.application.engine.services.corpus_shadow_recorder import CorpusShadowRecorder
 from vibey.application.engine.services.deferring_handler import DeferringHandler
 from vibey.application.engine.services.dependency_wait import DependencyWait
 from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
@@ -237,6 +238,8 @@ from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
 from vibey.domain.engine.models.build_config import BuildConfig
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.corpus_config import CorpusConfig
+from vibey.domain.engine.models.corpus_mode import CorpusMode
 from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
@@ -340,6 +343,7 @@ from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.configured_media_catalog import ConfiguredMediaCatalog
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.corpus_location import CorpusLocation
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
@@ -469,6 +473,19 @@ class BootstrapSupport(BootstrapSupportInterface):
         return policy
 
     @staticmethod
+    def _corpus_shadow(resources: object, clock: ClockInterface) -> CorpusShadowRecorder | None:
+        """DESIGN research's shadow read of the local corpus, when `[design.corpus]` asks."""
+        config: CorpusConfig = getattr(resources, "design_corpus", CorpusConfig())
+        if config.mode is CorpusMode.OFF:
+            return None
+        return CorpusShadowRecorder(
+            ledger=cast("AppResources", resources).design_ledger,
+            source=CorpusLocation().index(config.index),
+            clock=clock,
+            config=config,
+        )
+
+    @staticmethod
     def build_design_worker(
         *,
         resources: AppResources,
@@ -502,6 +519,7 @@ class BootstrapSupport(BootstrapSupportInterface):
                     clock=clock,
                     engine_id=provider.engine_id,
                     on_unavailable=BootstrapSupport._design_research(resources).on_unavailable,
+                    corpus_shadow=BootstrapSupport._corpus_shadow(resources, clock),
                 ),
                 "design.synthesize": DesignSynthesizeHandler(
                     ledger=resources.design_ledger,
@@ -1252,6 +1270,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=clock,
                 engine_id=design_provider.engine_id,
                 on_unavailable=BootstrapSupport._design_research(resources).on_unavailable,
+                corpus_shadow=BootstrapSupport._corpus_shadow(resources, clock),
             ),
             "design.synthesize": DesignSynthesizeHandler(
                 ledger=resources.design_ledger,
@@ -1576,6 +1595,7 @@ limit, not a policy limit -- about 1.4 million years."""
             # A skipped vibey.toml leaves this at what the environment alone declares, and so at
             # the default -- a person waits for the reading -- unless the operator said otherwise.
             design_research_settings: DesignResearchConfig = declared.design.research
+            design_corpus_settings: CorpusConfig = declared.design.corpus
             measure_settings: MeasureConfig = declared.measure
             if skipped_toml:
                 # A vibey.toml the surfaces could not use is still the operator's word on the
@@ -1903,6 +1923,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     ),
                     queue_defect=defect_settings,
                     design_research=design_research_settings,
+                    design_corpus=design_corpus_settings,
                     engine_dispatch_store=store.engine_dispatch_store,
                     failover_store=store.failover_store,
                     telemetry_exporter=telemetry_exporter,

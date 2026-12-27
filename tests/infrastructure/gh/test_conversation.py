@@ -417,6 +417,20 @@ def test_load_config_defaults_the_trigger_to_vibey(tmp_path):
     assert (talk.trigger, talk.legacy_triggers) == ("@robot", ("@old", "@older"))
 
 
+def test_a_legacy_handle_named_as_the_trigger_loads_and_is_advised(tmp_path):
+    (tmp_path / ".vibey-gh.toml").write_text('[conversation]\ntrigger = "@vibey-gh"\n')
+    talk = InfrastructureGhConfig.load_config(tmp_path).conversation
+    assert (talk.trigger, talk.legacy_triggers) == ("@vibey-gh", ())
+    assert '"@vibey"' in Conversation.legacy_trigger_notice(talk)
+
+
+def test_only_an_enabled_legacy_trigger_is_advised():
+    assert Conversation.legacy_trigger_notice(ConversationConfig()) == ""
+    assert Conversation.legacy_trigger_notice(ConversationConfig(trigger="@robot")) == ""
+    off = ConversationConfig(enabled=False, trigger="@vibey-gh", legacy_triggers=())
+    assert Conversation.legacy_trigger_notice(off) == ""
+
+
 def test_the_matched_handle_is_the_trigger_first_then_a_legacy_one(tmp_path):
     policy = cfg(tmp_path).conversation
     assert Conversation.matched_trigger("@vibey and @vibey-gh", policy) == "@vibey"
