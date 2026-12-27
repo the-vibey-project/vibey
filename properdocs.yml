@@ -263,4 +263,5 @@ nav:
           - "0136 — Every persistence access goes through the ORM seam": architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam.md
           - "0137 — claudeloop-local is a declared-only paidloop adapter": architecture/decisions/0137-claudeloop-local-is-a-declared-only-paidloop-adapter.md
           - "0138 — A raw ledger row is removed only behind a proven copy": architecture/decisions/0138-a-raw-ledger-row-is-retired-only-behind-a-proven-copy.md
+          - "0139 — A run request names a profile the loop service declares": architecture/decisions/0139-a-run-request-names-a-profile-the-loop-service-declares.md
   - Research paper: paper.md
