@@ -32,7 +32,7 @@
   "tests/cli/test_acp_cli.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_acp_trust.py": {
     "setattr": 6,
@@ -42,7 +42,7 @@
   "tests/cli/test_acp_unload.py": {
     "setattr": 1,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_connect_cli.py": {
     "setattr": 2,
@@ -77,22 +77,22 @@
   "tests/cli/test_hub_engine_cli.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_hub_pair_cli.py": {
     "setattr": 6,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_inputs.py": {
     "setattr": 3,
     "patch": 0,
-    "mock": 3
+    "mock": 0
   },
   "tests/cli/test_inputs_integration.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_isolation_doctor.py": {
     "setattr": 1,
@@ -112,12 +112,12 @@
   "tests/cli/test_local_install_cli.py": {
     "setattr": 1,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_loops_bundle.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_main_integration.py": {
     "setattr": 1,
@@ -127,22 +127,17 @@
   "tests/cli/test_retry.py": {
     "setattr": 1,
     "patch": 0,
-    "mock": 1
-  },
-  "tests/cli/test_run_inputs_doctor.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_sabbath.py": {
     "setattr": 3,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_searxng_cli.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 2
+    "mock": 0
   },
   "tests/cli/test_serve_cli.py": {
     "setattr": 3,
@@ -157,12 +152,12 @@
   "tests/cli/test_state_cli.py": {
     "setattr": 1,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_supervisor_cli.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/cli/test_up.py": {
     "setattr": 2,
@@ -207,7 +202,7 @@
   "tests/cli/test_workflows_cli.py": {
     "setattr": 2,
     "patch": 0,
-    "mock": 1
+    "mock": 0
   },
   "tests/conftest.py": {
     "setattr": 21,
@@ -605,9 +600,9 @@
     "mock": 1
   },
   "tests/meta/test_session_environment.py": {
-    "setattr": 11,
+    "setattr": 9,
     "patch": 0,
-    "mock": 3
+    "mock": 0
   },
   "tests/meta/test_storm_containment.py": {
     "setattr": 5,

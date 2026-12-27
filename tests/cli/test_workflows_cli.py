@@ -3,7 +3,6 @@
 
 import io
 from collections.abc import Mapping, Sequence
-from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
@@ -122,7 +121,7 @@ def test_the_entry_point_sends_a_w_command_line_to_the_workflows(
             sent.append(tuple(argv))
             return 5
 
-    monkeypatch.setattr(WorkflowsCommand, "workflows", Mock(return_value=Recording()))
+    monkeypatch.setattr(WorkflowsCommand, "workflows", lambda *_, **__: Recording())
     with pytest.raises(SystemExit) as exited:
         Main.run(["-d", "-w", "status", "--json"])
     assert exited.value.code == 5
