@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import DBAPIError
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -518,6 +519,21 @@ async def test_the_rows_and_the_event_commit_together_or_not_at_all(
         await store.bump(job, context=_context(project_id), at=AT)
     record = await repo.get(job)
     assert record is not None and record.bump_seq is None
+
+
+async def test_a_database_error_that_is_not_a_deadlock_is_not_a_reorder_conflict(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    class Refusing:
+        async def append(self, conn: object, draft: LedgerEventDraft) -> LedgerEvent:
+            raise DBAPIError("INSERT", None, RuntimeError("disk full"))
+
+    repo = PostgresJobRepository(migrated_pool)
+    store = PostgresJobPriorityStore(migrated_pool, appender=Refusing())
+    (job,) = await _enqueue(repo, project_id, "x")
+
+    with pytest.raises(DBAPIError, match="disk full"):
+        await store.bump(job, context=_context(project_id), at=AT)
 
 
 # -- un-bumping (item 6) ------------------------------------------------------------------------

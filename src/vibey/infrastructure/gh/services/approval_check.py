@@ -74,7 +74,7 @@ from typing import TYPE_CHECKING, Any
 from vibey.infrastructure.gh.models.approval_lane_config import ApprovalLaneConfig
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.unattended_approval_config import UnattendedApprovalConfig
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_approvals import GitHubApprovals
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.approval_check_interface import (
     ApprovalCheckInterface,
@@ -131,7 +131,7 @@ class ApprovalCheck(ApprovalCheckInterface):
         guard: ProtectedPathsInterface | None = None,
     ) -> None:
         self._config = config
-        self._transport: ForgeTransportInterface = transport or GhTransport()
+        self._forge = GitHubApprovals(transport)
         self._reader: PullRequestReader = reader or self.read_pull_request
         self._guard: ProtectedPathsInterface = guard or ProtectedPathsGuard()
 
@@ -222,21 +222,7 @@ class ApprovalCheck(ApprovalCheckInterface):
         forge's answer beside a problem sentence, which is exactly what confirming a write
         needs. `-f` sends each field as a raw string, so a body is never read as a file.
         """
-        answer, problem = self._transport.survey(
-            [
-                "api",
-                "-X",
-                "POST",
-                f"repos/{{owner}}/{{repo}}/pulls/{number}/reviews",
-                "-f",
-                "event=APPROVE",
-                "-f",
-                f"commit_id={head}",
-                "-f",
-                f"body={body}",
-            ],
-            cwd=cfg.root,
-        )
+        answer, problem = self._forge.approve(number, head=head, body=body, cwd=cfg.root)
         state = answer.get("state") if isinstance(answer, dict) else None
         if problem or state != "APPROVED":
             print(
@@ -304,9 +290,7 @@ class ApprovalCheck(ApprovalCheckInterface):
     def _switch(self, cfg: GhConfig) -> list[str]:
         grant = cfg.unattended_approval
         name = grant.switch_variable
-        answer, problem = self._transport.survey(
-            ["api", f"repos/{{owner}}/{{repo}}/actions/variables/{name}"], cwd=cfg.root
-        )
+        answer, problem = self._forge.variable(name, cwd=cfg.root)
         if problem:
             # With the grant declared in the configuration alone, an unset variable is a
             # withdrawal nobody made. Only a clean 404 says that: any other failure cannot
@@ -476,16 +460,14 @@ class ApprovalCheck(ApprovalCheckInterface):
 
     def _authorship(self, number: int, pr: Mapping[str, Any], cfg: GhConfig) -> list[str]:
         unknown = "authorship: could not be established"
-        who, problem = self._transport.survey(["api", "user"], cwd=cfg.root)
+        who, problem = self._forge.viewer(cwd=cfg.root)
         approver = ApprovalCheck._login(who) if not problem else ""
         if not approver:
             return [f"{unknown} — the approving account is unreadable ({problem or 'no login'})"]
         mine = InfrastructureGhConfig.normalise_actor(approver)
         if InfrastructureGhConfig.normalise_actor(ApprovalCheck._login(pr.get("author"))) == mine:
             return [f"authorship: the approving account @{approver} is the pull request's author"]
-        listing, problem = self._transport.survey(
-            ["pr", "view", str(number), "--json", "commits"], cwd=cfg.root
-        )
+        listing, problem = self._forge.commits(number, cwd=cfg.root)
         commits = listing.get("commits") if isinstance(listing, dict) else None
         if problem or not isinstance(commits, list):
             return [f"{unknown} — the commits are unreadable ({problem or 'no commit list'})"]

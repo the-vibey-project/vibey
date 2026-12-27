@@ -42,6 +42,9 @@ from vibey.domain.engine.services.queue_reap import QueueReap
 if TYPE_CHECKING:
     from tests.fakes.dispatch_records import FakeDispatchingJobRecords
 
+if TYPE_CHECKING:
+    from tests.fakes.dispatch_records import FakeDispatchingJobRecords
+
 
 class InMemoryJobReadyNotifier:
     """`LISTEN vibey_job_ready` with no connection (implements `JobReadyNotifierInterface`).

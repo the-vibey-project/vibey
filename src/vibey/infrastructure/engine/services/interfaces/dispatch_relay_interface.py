@@ -1,15 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Declares `DispatchRelay`: the drain of `job_outbox` into the broker."""
+"""Declares `DispatchRelay`: the drain of `job_outbox` into the broker.
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+The dispatch is typed `Any`: an interface imports nothing outside `models/` or `contracts/`.
+"""
 
-if TYPE_CHECKING:
-    from vibey.domain.engine.services.job_dispatch import JobDispatch
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class DispatchRelayInterface(Protocol):
-    async def publish(self, dispatch: "JobDispatch") -> None: ...
+    async def publish(self, dispatch: Any) -> None: ...
 
     async def drain(self, limit: int | None = None) -> int: ...
 

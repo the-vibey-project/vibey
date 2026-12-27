@@ -20,6 +20,17 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 ## [Unreleased]
 
 - feat(db): the RabbitMQ backend claims a job by dispatch generation and stamps what was published (#358).
+- **engine:** residency bounds follow measured model load and run times, and each change is ledgered (ADR-0046, #705).
+- **engine:** the resident seat scheduler keeps one model loaded and switches only between runs (ADR-0046, #579).
+- **engine:** a model runtime seam over Ollama that lists loaded models and unloads one (ADR-0046, #578).
+- **engine:** a seat host publishes a run's progress, takes control commands, stops superseded attempts and drains on shutdown (ADR-0046, #576).
+- **engine:** the seat host fences each worktree, abandons a run its predecessor left unfinished, and rebinds a redelivered request to the run already going (ADR-0046, #575).
+- **engine:** a worktree fence, so one run at a time owns a worktree and a newer attempt stops the older one (ADR-0046, #574).
+- **engine:** the seat host, one model's consumer of its seat queue, refusing a second instance of a model (ADR-0046, #573).
+- **engine:** a local run executor for the loop services, running one request against one local engine binary (ADR-0046, #560).
+- **engine:** a route store and a loop cursor store, so a route is decided once (ADR-0046, #558).
+- **engine:** a run result store and a loop measurement log for the loop services (ADR-0046, #555).
+- **rotation:** the loop routing and routed-adapter-binder ports, with in-memory implementations (ADR-0046, #554).
 
 ## [0.8.0] (2026-09-16)
 

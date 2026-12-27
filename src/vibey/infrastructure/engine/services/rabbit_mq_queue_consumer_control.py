@@ -1,18 +1,18 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Sizes and drains the broker consumer behind the job repository."""
 
-from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
-    QueueConsumerControlInterface,
-)
 from vibey.infrastructure.engine.repositories.interfaces.rabbit_mq_job_repository_interface import (
     RabbitMqJobRepositoryInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.project_deliveries_interface import (
     ProjectDeliveriesInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.rabbit_mq_queue_consumer_control_interface import (
+    RabbitMqQueueConsumerControlInterface,
+)
 
 
-class RabbitMqQueueConsumerControl(QueueConsumerControlInterface):
+class RabbitMqQueueConsumerControl(RabbitMqQueueConsumerControlInterface):
     def __init__(
         self, deliveries: ProjectDeliveriesInterface, jobs: RabbitMqJobRepositoryInterface
     ) -> None:

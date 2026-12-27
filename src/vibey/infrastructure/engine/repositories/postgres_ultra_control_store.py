@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import ClassVar, Final
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import select
 
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
@@ -32,10 +32,14 @@ from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDra
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ultra_control_store_interface import (
     PostgresUltraControlStoreInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -44,8 +48,6 @@ from vibey.infrastructure.engine.services.interfaces.event_appender_interface im
 
 class PostgresUltraControlStore(PostgresUltraControlStoreInterface):
     """Declared by `interfaces/ultra_control_store_interface.py`."""
-
-    _LOCK_PROJECT: Final = "SELECT * FROM project WHERE id = $1 FOR NO KEY UPDATE"
 
     ULTRA_CONTROL_KINDS: Final = frozenset(
         {EventKind.ULTRA_STARTED, EventKind.ULTRA_STOPPED, EventKind.ULTRA_NO_CAP_CHANGED}
@@ -59,13 +61,14 @@ class PostgresUltraControlStore(PostgresUltraControlStoreInterface):
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         rows: ProjectRowMapper = ProjectRepository.project_rows(),
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
     ) -> None:
-        self._pool = pool
+        self._orm = orm
+        self._projects = OrmTables().table("project")
         self._appender = appender
         self._rows = rows
         self._correlation = correlation
@@ -80,11 +83,17 @@ class PostgresUltraControlStore(PostgresUltraControlStoreInterface):
     ) -> None:
         if kind not in self.KINDS:
             raise ValueError(f"{kind.value} is not {self.WHAT}")
-        async with self._pool.acquire() as conn, conn.transaction():
-            row = await conn.fetchrow(PostgresUltraControlStore._LOCK_PROJECT, project_id)
+        async with self._orm.transaction() as conn:
+            # FOR NO KEY UPDATE: never blocks the KEY SHARE an event or a job takes.
+            statement = (
+                select(self._projects)
+                .where(self._projects.c["id"] == project_id)
+                .with_for_update(key_share=True)
+            )
+            row = (await conn.execute(statement)).mappings().first()
             if row is None:
                 raise UnknownProject(f"unknown project {project_id}")
-            project = self._rows.to_record(row)
+            project = self._rows.to_record(dict(row))
             if not isinstance(project.phase, Phase):
                 raise WrongPhase(
                     f"project {project_id} is in phase {project.phase.value!r}, which this "

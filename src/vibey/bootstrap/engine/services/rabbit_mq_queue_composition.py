@@ -40,6 +40,7 @@ from vibey.infrastructure.engine.repositories.rabbit_mq_job_repository import (
 from vibey.infrastructure.engine.services.dispatch_publisher import DispatchPublisher
 from vibey.infrastructure.engine.services.dispatch_relay import DispatchRelay
 from vibey.infrastructure.engine.services.project_deliveries import ProjectDeliveries
+from vibey.infrastructure.engine.services.queue_backend_resolver import QueueBackendResolver
 from vibey.infrastructure.engine.services.rabbit_mq_job_topology import RabbitMqJobTopology
 from vibey.infrastructure.engine.services.rabbit_mq_job_wakeup import RabbitMqJobWakeup
 from vibey.infrastructure.engine.services.rabbit_mq_queue_consumer_control import (
@@ -68,7 +69,9 @@ class RabbitMqQueueComposition(RabbitMqQueueCompositionInterface):
     ) -> RabbitMqQueue:
         """No connection is made here: the client connects on first use."""
         settings = self._settings
-        client = self._client_factory(AmqpSettings(url=settings.connection_url()))
+        client = self._client_factory(
+            AmqpSettings(url=QueueBackendResolver().connection_url(settings))
+        )
         names = QueueNames(settings.prefix)
         topology = RabbitMqJobTopology(client, names, settings.rabbitmq)
         writer = DispatchOutboxWriter()

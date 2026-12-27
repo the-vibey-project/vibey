@@ -4,12 +4,12 @@
 from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
     JobReadyNotifierInterface,
 )
-from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
-    JobWakeupOpenerInterface,
+from vibey.bootstrap.engine.services.interfaces.rabbit_mq_job_wakeup_opener_interface import (
+    RabbitMqJobWakeupOpenerInterface,
 )
 
 
-class RabbitMqJobWakeupOpener(JobWakeupOpenerInterface):
+class RabbitMqJobWakeupOpener(RabbitMqJobWakeupOpenerInterface):
     def __init__(self, wakeup: JobReadyNotifierInterface) -> None:
         self._wakeup = wakeup
 
