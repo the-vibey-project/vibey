@@ -1,9 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import json
-from typing import Any, cast
+from typing import Any
 
-import asyncpg
 from sqlalchemy import func, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -29,11 +27,7 @@ class ConnectionEventAppender(ConnectionEventAppenderInterface):
     later correction that can put a missing event back where it belonged.
     """
 
-    async def append(
-        self,
-        conn: asyncpg.pool.PoolConnectionProxy | asyncpg.Connection | AsyncConnection,
-        draft: LedgerEventDraft,
-    ) -> LedgerEvent:
+    async def append(self, conn: AsyncConnection, draft: LedgerEventDraft) -> LedgerEvent:
         # Redaction happens here, immediately before the payload is
         # persisted, and the digest is recomputed over what actually lands
         # in the column -- never over the pre-redaction payload the caller
@@ -44,54 +38,10 @@ class ConnectionEventAppender(ConnectionEventAppenderInterface):
         # from the form it will hand back.
         from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
-        redacted_payload = JsonbPayload.stored_form(
+        payload: dict[str, Any] = JsonbPayload.stored_form(
             CredentialRedactor.redact_payload(draft.payload)
         )
-        digest = Ledger.digest_event(redacted_payload)
-
-        if not hasattr(conn, "fetchval"):
-            seam = cast(AsyncConnection, conn)
-            return await self._append_through_orm(seam, draft, redacted_payload, digest)
-
-        # legacy asyncpg path: removed once every writer's transaction is on the ORM seam
-        legacy = cast("asyncpg.Connection", conn)
-        seq = await legacy.fetchval(
-            """
-            SELECT append_event(
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12
-            )
-            """,
-            draft.project_id,
-            draft.cycle,
-            draft.phase.value,
-            draft.kind.value,
-            draft.engine_id.value if draft.engine_id is not None else None,
-            draft.job_id,
-            draft.causation_id,
-            draft.correlation_id,
-            draft.provenance.value,
-            draft.produced_at,
-            json.dumps(redacted_payload),
-            digest,
-        )
-        row = await legacy.fetchrow(
-            "SELECT * FROM event WHERE project_id = $1 AND seq = $2",
-            draft.project_id,
-            seq,
-        )
-        if row is None:
-            raise LookupError(f"append_event returned seq {seq} but no row exists")
-        return LedgerRepository.event_rows().to_event(row)
-
-    async def _append_through_orm(
-        self,
-        conn: AsyncConnection,
-        draft: LedgerEventDraft,
-        payload: dict[str, Any],
-        digest: str,
-    ) -> LedgerEvent:
-        from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
-
+        digest = Ledger.digest_event(payload)
         event = OrmTables().table("event")
         columns: tuple[tuple[str, object], ...] = (
             ("project_id", draft.project_id),

@@ -24,18 +24,22 @@ from vibey.infrastructure.engine.services.interfaces.postgres_ultra_control_stor
 NOW = datetime(2026, 9, 25, tzinfo=UTC)
 
 
-class _Conn:
-    async def fetchrow(self, query: str, *args: object) -> object:
+class _Result:
+    def mappings(self) -> "_Result":
+        return self
+
+    def first(self) -> dict[str, object]:
         return {"row": True}
 
+
+class _Conn:
+    async def execute(self, statement: object) -> _Result:
+        return _Result()
+
+
+class _Orm:
     @asynccontextmanager
     async def transaction(self):  # type: ignore[no-untyped-def]
-        yield
-
-
-class _Pool:
-    @asynccontextmanager
-    async def acquire(self):  # type: ignore[no-untyped-def]
         yield _Conn()
 
 
@@ -60,7 +64,7 @@ async def test_an_unknown_phase_is_refused_and_nothing_is_appended() -> None:
         updated_at=NOW,
     )
     record = dataclasses.replace(record, phase=UnrecognizedPhase("hyperspace"))
-    store = PostgresUltraControlStore(_Pool(), rows=_Rows(record))  # type: ignore[arg-type]
+    store = PostgresUltraControlStore(_Orm(), rows=_Rows(record))  # type: ignore[arg-type]
     assert isinstance(store, PostgresUltraControlStoreInterface)
     with pytest.raises(WrongPhase, match="hyperspace"):
         await store.record(record.project_id, EventKind.ULTRA_STOPPED, {}, at=NOW)

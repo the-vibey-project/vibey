@@ -14,6 +14,7 @@ import json
 import subprocess
 import threading
 import urllib.error
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Self
@@ -247,7 +248,7 @@ def test_every_class_honours_its_declared_seam(tmp_path: Path) -> None:
     assert isinstance(DarwinDeviceProbe(), DeviceProbeInterface)
     assert isinstance(LinuxDeviceProbe(), DeviceProbeInterface)
     assert isinstance(MacOSAppParallelism(client), RunnerParallelismInterface)
-    assert isinstance(SystemdParallelism(), RunnerParallelismInterface)
+    assert isinstance(SystemdParallelism(client), RunnerParallelismInterface)
     assert isinstance(DarwinHostSampler(), HostMemorySamplerInterface)
     assert isinstance(LinuxHostSampler(), HostMemorySamplerInterface)
     assert isinstance(SpawnedOllamaServer("ollama", tmp_path), SlotServerInterface)
@@ -492,13 +493,55 @@ def test_a_macos_app_that_never_comes_back_is_reported() -> None:
         app.apply(2)
 
 
-def test_the_systemd_runner_is_a_marked_stub_until_a_linux_host_measures_it() -> None:
-    stub = SystemdParallelism()
-    assert stub.drop_in(2) == "[Service]\nEnvironment=OLLAMA_NUM_PARALLEL=2\n"
-    with pytest.raises(NotImplementedError, match="#1116"):
-        stub.current()
-    with pytest.raises(NotImplementedError, match="systemctl daemon-reload"):
-        stub.apply(2)
+def test_the_systemd_runner_writes_a_drop_in_restarts_and_reads_it_back() -> None:
+    calls: list[list[str]] = []
+    written: list[str] = []
+    stated = {"environment": "HOME=/x OLLAMA_NUM_PARALLEL=2"}
+
+    def run(argv: Sequence[str]) -> str:
+        calls.append(list(argv))
+        if argv[:2] == ["systemctl", "show"]:
+            return stated["environment"]
+        if "install" in argv:
+            written.append(Path(argv[-2]).read_text(encoding="utf-8"))
+            stated["environment"] = "OLLAMA_NUM_PARALLEL=3"
+        if "rm" in argv:
+            stated["environment"] = "HOME=/x"
+        return ""
+
+    runner = SystemdParallelism(FakeClient(), run=run)
+    assert runner.current() == 2
+    runner.apply(3)
+
+    assert written == ["[Service]\nEnvironment=OLLAMA_NUM_PARALLEL=3\n"]
+    assert [c[:3] for c in calls[1:4]] == [
+        ["sudo", "-n", "install"],
+        ["sudo", "-n", "systemctl"],
+        ["sudo", "-n", "systemctl"],
+    ]
+    assert calls[3] == ["sudo", "-n", "systemctl", "restart", "ollama.service"]
+
+    calls.clear()
+    runner.apply(1)
+    assert calls[0] == ["sudo", "-n", "rm", "-f", SystemdParallelism.DROP_IN]
+    assert runner.current() is None
+
+
+def test_a_systemd_change_that_did_not_take_is_reported() -> None:
+    runner = SystemdParallelism(FakeClient(), run=lambda argv: "")
+    with pytest.raises(RuntimeError, match="passwordless sudo"):
+        runner.apply(2)
+
+
+def test_a_systemd_runner_that_never_comes_back_is_reported() -> None:
+    client = FakeClient(version="")
+    naps: list[float] = []
+    runner = SystemdParallelism(
+        client, run=lambda argv: "", sleep=naps.append, clock=Clock(step=50.0), timeout_s=100.0
+    )
+    with pytest.raises(RuntimeError, match="did not answer"):
+        runner.apply(1)
+    assert naps
 
 
 class Samples:

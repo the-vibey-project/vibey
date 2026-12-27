@@ -212,6 +212,18 @@ A ratified change to the doctrine canon is also a release event: Article V.4 of
 the constitution (`docs/governance/constitution.md`) requires every prior
 release to be yanked. See the `vibey-architecture` skill.
 
+After each publish, the `superseded-testpypi` (on `develop`) and `superseded-pypi`
+(on `main`) jobs of `vibey-engine.yml` run `vibey-gh report-superseded
+--project vibey-engine --governance-since <the head before the push> --checklist-out
+yank.md`. When the pushed range carries a governance change, the job opens one issue
+per index and version, labelled `article-v4-yank`, whose body is the checklist of
+releases to yank. The indexes offer no yank API, so the maintainer yanks each release
+by hand and ticks the list. An ordinary release only logs its retention housekeeping
+and opens no issue. A dispatched run has no pushed range, so it warns that Article V.4
+was not evaluated and someone must check by hand. Both jobs are `continue-on-error`: a
+failed report never withholds the tag or the documentation, so read them after a
+canon change.
+
 ## The changelog
 
 **Never edit `CHANGELOG.md` by hand.** Every PR editing the same
@@ -232,6 +244,10 @@ The slug is letters, digits, `-` and `_` (the PR number or a short name); the
 type is one of `breaking`, `feature`, `fix`, `perf`, `refactor`, `removed`,
 `docs`, `chore`, which files it under `### BREAKING CHANGES`, `### Features`,
 `### Bug Fixes` and so on. No heading inside a fragment.
+
+A change with a `!` subject or a `BREAKING CHANGE:` footer gets a `breaking` fragment
+of its own saying what breaks and what to do about it. If an upgrade can lose data,
+say that first.
 
 `vibey-gh promote` folds every fragment into `## [Unreleased]` under its heading
 in the release commit, deletes it, and cuts the section to `## [x.y.z] (date)`

@@ -2,9 +2,6 @@
 from __future__ import annotations
 
 import functools
-from typing import Final
-
-import asyncpg
 
 from vibey.infrastructure.engine.repositories.interfaces.job_priority_repository_interface import (
     JobPriorityRepositoryInterface,
@@ -12,8 +9,6 @@ from vibey.infrastructure.engine.repositories.interfaces.job_priority_repository
 from vibey.infrastructure.engine.repositories.priority_event_draft_builder import (
     PriorityEventDraftBuilder,
 )
-
-type _Connection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
 
 
 class JobPriorityRepository(JobPriorityRepositoryInterface):
@@ -40,60 +35,6 @@ class JobPriorityRepository(JobPriorityRepositoryInterface):
     cycle -- with the reaper's multi-row update, say -- it surfaces as `ReorderConflict`, a
     clean refusal the caller records, never a traceback: nothing moved, and a retry is safe.
     """
-
-    _DEPENDENCY_CLOSURE: Final = """
-WITH RECURSIVE closure(id) AS (
-    SELECT j.id FROM job j WHERE j.id = $1 AND j.project_id = $2
-  UNION
-    SELECT d.depends_on_job_id
-    FROM closure c
-    JOIN job cj ON cj.id = c.id
-    JOIN job_dependency d ON d.job_id = c.id
-    WHERE cj.state NOT IN ('succeeded', 'failed', 'cancelled')
-)
-SELECT id FROM closure
-"""
-
-    _LOCK_CLOSURE: Final = """
-SELECT id, phase, state, priority, run_after, bump_seq, bump_named FROM job
-WHERE id = ANY($1::uuid[])
-   OR (project_id = $2 AND bump_seq IS NOT NULL
-       AND state NOT IN ('succeeded', 'failed', 'cancelled'))
-ORDER BY id
-FOR NO KEY UPDATE
-"""
-
-    _LOCK_BUMPED: Final = """
-SELECT id, phase, state, priority, run_after, bump_seq, bump_named FROM job
-WHERE project_id = $2
-  AND (id = $1 OR (bump_seq IS NOT NULL AND state NOT IN ('succeeded', 'failed', 'cancelled')))
-ORDER BY id
-FOR NO KEY UPDATE
-"""
-
-    _UNFINISHED: Final = """
-SELECT id, phase, state, priority, run_after, bump_seq, bump_named FROM job
-WHERE project_id = $1 AND state NOT IN ('succeeded', 'failed', 'cancelled') AND NOT (id = ANY($2::uuid[]))
-"""
-
-    _EDGES: Final = """
-SELECT job_id, depends_on_job_id FROM job_dependency
-WHERE job_id = ANY($1::uuid[]) AND depends_on_job_id = ANY($1::uuid[])
-"""
-
-    _QUEUE: Final = """
-SELECT j.*,
-       ARRAY(
-           SELECT d.depends_on_job_id FROM job_dependency d
-           JOIN job p ON p.id = d.depends_on_job_id
-           WHERE d.job_id = j.id AND p.state <> 'succeeded'
-           ORDER BY d.depends_on_job_id
-       ) AS waiting_on
-FROM job j
-WHERE j.project_id = $1 AND j.state NOT IN ('succeeded', 'failed', 'cancelled')
-ORDER BY (j.state = 'leased') DESC, j.bump_seq ASC NULLS LAST, j.priority DESC,
-         j.run_after ASC, j.id ASC
-"""
 
     @classmethod
     @functools.cache

@@ -280,6 +280,24 @@ async def test_flush_with_nothing_held_sends_nothing() -> None:
     assert channel.updates == [] and feed.watermark("nobody") == 0
 
 
+async def test_a_queue_record_never_moves_the_plan() -> None:
+    channel, hub = FakeChannel(), FakeHub()
+    hub.pages = [
+        page(
+            event(1, phase="review"),
+            event(2, phase="done", kind="PhaseTransitioned"),
+            event(3, phase="review", kind="JobSucceeded"),
+        )
+    ]
+    feed, _ = build(channel, hub)
+
+    await run_until(feed.follow("s", PID, after=0), lambda: feed.watermark("s") == 3)
+
+    assert len(plans(channel)) == 2
+    assert {status for _, status in plans(channel)[-1]} == {"completed"}
+    assert seqs(channel) == [1, 2, 3]  # the record is still streamed
+
+
 async def test_attach_catches_up_without_replaying_and_sends_the_plan_once() -> None:
     channel, hub = FakeChannel(), FakeHub()
     hub.ledger = [

@@ -14,14 +14,19 @@
 # repository wraps both in a transaction, which adds BEGIN and COMMIT.
 ledger_append = 4
 
-# One UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING *.
-job_claim = 1
+# BEGIN, one UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING *, COMMIT.
+# Raised from 1 when the claim moved to the ORM seam (#595): every write there is an explicit
+# transaction, which a ledger event written beside it will share.
+# Plus the JobClaimed event: append_event, then its row read back (sub-doctrine 7.c).
+job_claim = 5
 
-# BEGIN, INSERT ... ON CONFLICT DO NOTHING RETURNING *, NOTIFY vibey_job_ready, COMMIT.
-job_enqueue = 4
+# BEGIN, INSERT ... ON CONFLICT DO NOTHING RETURNING *, the JobEnqueued event (append_event,
+# then its row read back), NOTIFY vibey_job_ready, COMMIT.
+job_enqueue = 6
 
-# One UPDATE.
-job_ack = 1
+# BEGIN, one UPDATE, COMMIT. Raised from 1 with job_claim, for the same reason (#595).
+# Plus the JobSucceeded event: append_event, then its row read back.
+job_ack = 5
 
 # One INSERT ... ON CONFLICT DO NOTHING inside a CTE that also says whether the row already
 # there is the same event (an ACP session's log, migration 0023). Its cap is a bound on the seq,

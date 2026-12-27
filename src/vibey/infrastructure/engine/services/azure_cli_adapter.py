@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
-from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.services.consent_guard import ConsentGuard
 from vibey.infrastructure.engine.services.interfaces.azure_cli_adapter_interface import (
     AzureCliAdapterInterface,
 )
@@ -34,7 +34,7 @@ class AzureCliAdapter(AzureCliAdapterInterface):
     async def execute_plan(
         self, spec: DeploymentSpec, consent: DeploymentConsent
     ) -> AzureExecutionResult:
-        self._verify_consent(consent, spec.scope_digest())
+        ConsentGuard().require(consent, spec.scope_digest())
         now = datetime.now(UTC)
         return AzureExecutionResult(
             deployment_id=f"az-dep-{spec.spec_id}",
@@ -55,15 +55,4 @@ class AzureCliAdapter(AzureCliAdapterInterface):
     async def delete_resource(
         self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
     ) -> None:
-        self._verify_consent(consent, scope.digest())
-
-    def _verify_consent(self, consent: DeploymentConsent, expected_digest: str) -> None:
-        if not consent.explicit_mutation_authorized:
-            raise MutationNotAuthorizedError(
-                "Mutation rejected: explicit mutation consent is not authorized."
-            )
-        if consent.target_scope_digest != expected_digest:
-            raise MutationNotAuthorizedError(
-                f"Mutation rejected: consent scope digest mismatch "
-                f"(expected {expected_digest}, got {consent.target_scope_digest})."
-            )
+        ConsentGuard().require(consent, scope.digest())

@@ -73,6 +73,8 @@ class LedgerGuard(LedgerGuardInterface):
                     # The claim is SELECT ... FOR UPDATE SKIP LOCKED, which needs UPDATE.
                     "job": ("SELECT", "INSERT", "UPDATE"),
                     "job_dependency": ("SELECT", "INSERT"),
+                    # Undispatched jobs (migration 0025): written with the job, then marked sent.
+                    "job_outbox": ("SELECT", "INSERT", "UPDATE"),
                     "handoff": ("SELECT", "INSERT"),
                     # Sealed segments (migration 0026): a verified copy, append-only.
                     "ledger_segment": ("SELECT", "INSERT"),

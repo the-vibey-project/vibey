@@ -30,3 +30,39 @@ In `.github/workflows/ci.yml` every job runs on an Ubuntu runner; none runs on A
 
 - **Ubuntu as the sovereign default:** 8.h names Arch Linux. Ubuntu runners are what CI uses today, not the default.
 - **Proving on Linux and trusting macOS:** 8.h gives them the same standing.
+
+## Amendment 2026-12-26 — the gates run on Arch Linux, with a PostgreSQL
+
+**Context.** The specs for [#500](https://github.com/the-vibey-project/vibey/issues/500) and
+[#502](https://github.com/the-vibey-project/vibey/issues/502) asked for one job with no services,
+holding a byte-for-byte copy of the `gates` steps. Since they were written the suite runs in
+shards and `gates` only combines their coverage, and the database tests are what carry several
+floors.
+
+**Ruling.** The operator decided in chat on 2026-12-26 that each sweep may have a PostgreSQL: a
+service container on Arch Linux, Homebrew's `postgresql@17` on macOS.
+
+**Mechanism, for Arch Linux.** `tests-arch` runs the suite in the same shards as `tests`, and
+`gates-arch`, published as `gates (Arch Linux)`, runs the static gates of `lint`, combines the
+shards' coverage and runs the floors, bandit and pip-audit. "The same as `gates`" means the same
+`run` text for every gate and for the suite, held by `tests/meta/test_ci_default_os.py`. Neither
+job narrows with the diff. A pull request into a feature branch does not run them (ADR-0120). The
+container's kernel is the Ubuntu host's, so this proves the Arch userland, and the steps run as an
+unprivileged user. There is no RabbitMQ: the ruling names PostgreSQL only.
+
+This amends the "owed" in decision 2 for Arch Linux. macOS
+([#502](https://github.com/the-vibey-project/vibey/issues/502)) is below; the required checks
+([#503](https://github.com/the-vibey-project/vibey/issues/503)) follow in their own change.
+
+**Mechanism, for macOS** ([#502](https://github.com/the-vibey-project/vibey/issues/502), the same
+day, under the same ruling). `tests-macos` and `gates-macos`, published as `gates (macOS)`, hold
+what the Arch pair holds, on `macos-latest`. A hosted macOS runner has no service containers, so
+the suite's server is Homebrew's `postgresql@17`, started in the job with scram-sha-256 sign-in.
+Hosted macOS runners run at most five jobs at once on the current plan, so these queue behind each
+other and behind the other macOS jobs.
+
+**The required checks** ([#503](https://github.com/the-vibey-project/vibey/issues/503)).
+`gates (Arch Linux)` and `gates (macOS)` are declared required on develop and main, beside what
+was already required (`.vibey-gh.toml`). The ruleset is applied only once both jobs are on develop
+and have run green there.
+

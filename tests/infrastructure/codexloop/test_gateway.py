@@ -323,7 +323,6 @@ async def test_send_turn_wires_output_schema_and_loads_structured_output(
 
 
 def test_read_structured_handles_missing_empty_and_non_json(tmp_path: Path) -> None:
-    from unittest.mock import MagicMock
 
     from vibey.infrastructure.codexloop.services.gateway_support import GatewaySupport
 
@@ -338,10 +337,14 @@ def test_read_structured_handles_missing_empty_and_non_json(tmp_path: Path) -> N
     plain.write_text("not-json\n", encoding="utf-8")
     assert GatewaySupport._read_structured(plain) == "not-json"
 
-    boom = MagicMock()
-    boom.is_file.return_value = True
-    boom.read_text.side_effect = OSError("boom")
-    assert GatewaySupport._read_structured(boom) is None
+    class _Unreadable:
+        def is_file(self) -> bool:
+            return True
+
+        def read_text(self, **_: object) -> str:
+            raise OSError("boom")
+
+    assert GatewaySupport._read_structured(_Unreadable()) is None  # type: ignore[arg-type]
 
 
 async def test_send_turn_unlinks_stale_last_message(

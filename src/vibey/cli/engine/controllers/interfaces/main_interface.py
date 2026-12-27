@@ -56,6 +56,11 @@ class MainInterface(Protocol):
         ...
 
     @staticmethod
+    def eternity_status() -> None:
+        """ETERNITY on this host: one lane at a time, a duty cycle, and what the host reads now (#1178). Reads only; never held."""
+        ...
+
+    @staticmethod
     def list_projects(as_json: bool = ...) -> None:
         """List every project, newest first: its id, phase, cycle, and open gates."""
         ...
@@ -304,6 +309,7 @@ class MainInterface(Protocol):
         azure: str | None = ...,
         all_projects: bool = ...,
         ignore_sabbath: Any = ...,
+        eternity_mode: Any = ...,
         auto_answer: bool = ...,
         auto_answer_limit: int = ...,
         local_max_turns: str | None = ...,

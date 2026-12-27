@@ -42,3 +42,15 @@ def test_application_and_tui_forbid_the_orm_and_every_driver() -> None:
 def test_external_packages_are_in_the_graph() -> None:
     # Without this, forbidding an external package checks nothing.
     assert _config()["importlinter"]["include_external_packages"] == "True"
+
+
+def test_only_the_named_modules_import_the_driver() -> None:
+    contract = _config()["importlinter:contract:driver-confined"]
+
+    assert contract["type"] == "forbidden"
+    assert _modules("driver-confined", "source_modules") == {"vibey"}
+    assert _modules("driver-confined", "forbidden_modules") == {"asyncpg"}
+    assert (
+        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier"
+        in contract["ignore_imports"]
+    )

@@ -67,6 +67,10 @@ from vibey.domain.engine.services.interfaces.acp_update_mapper_interface import 
 from vibey.domain.engine.services.interfaces.gate_permission_mapper_interface import (
     GatePermissionMapperInterface,
 )
+from vibey.domain.engine.services.interfaces.queue_record_policy_interface import (
+    QueueRecordPolicyInterface,
+)
+from vibey.domain.engine.services.queue_record_policy import QueueRecordPolicy
 
 type Sleep = Callable[[float], Awaitable[None]]
 
@@ -89,6 +93,7 @@ class AcpLiveFeed(AcpLiveFeedInterface):
     RESUMED_TEXT: Final = "the project's ledger is read again."
 
     _LOG: Final = logging.getLogger(__name__)
+    _QUEUE_RECORDS: Final[QueueRecordPolicyInterface] = QueueRecordPolicy()
 
     def __init__(
         self,
@@ -307,7 +312,11 @@ class AcpLiveFeed(AcpLiveFeedInterface):
 
     @staticmethod
     def _next_phase(follow: _Follow, event: Mapping[str, Any]) -> str | None:
-        """The event's phase when it differs from the last one in the history; else None."""
+        """The event's phase when it differs from the last one in the history; else None.
+
+        A queue record carries its job's phase, so it never moves the project's."""
+        if AcpLiveFeed._QUEUE_RECORDS.describes_a_job(event.get("kind")):
+            return None
         phase = event.get("phase")
         if not isinstance(phase, str) or (follow.history and follow.history[-1] == phase):
             return None

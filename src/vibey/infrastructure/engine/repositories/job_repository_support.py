@@ -50,8 +50,3 @@ class JobRepositorySupport(JobRepositorySupportInterface):
 """
 
     _CLAIM_ORDER: Final = "j.bump_seq ASC NULLS LAST, j.priority DESC, j.run_after ASC, j.id ASC"
-
-    @staticmethod
-    def _rowcount(command_tag: str) -> int:
-        # asyncpg command tags look like "UPDATE 3" or "INSERT 0 1".
-        return int(command_tag.rsplit(" ", 1)[-1])
