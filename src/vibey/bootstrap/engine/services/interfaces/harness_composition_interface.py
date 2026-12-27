@@ -28,14 +28,23 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface import (
         ReuseFastPathInterface,
     )
+    from vibey.infrastructure.engine.services.interfaces.test_harness_names_interface import (
+        TestHarnessNamesInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.test_harness_request_builder_interface import (
         TestHarnessRequestBuilderInterface,
     )
     from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
         TestHarnessRunStoreInterface,
     )
+    from vibey.infrastructure.engine.services.interfaces.test_harness_service_interface import (
+        TestHarnessServiceInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.test_harness_settings_interface import (
         TestHarnessSettingsInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.test_harness_topology_interface import (
+        TestHarnessTopologyInterface,
     )
     from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
         WorkingTreeDigestInterface,
@@ -79,4 +88,18 @@ class HarnessCompositionInterface(Protocol):
 
     def instance(self, backend: str = "local") -> HarnessInstanceInterface: ...
 
-    async def client(self) -> HarnessClientInterface: ...
+    def names(self) -> TestHarnessNamesInterface: ...
+
+    def topology(self) -> TestHarnessTopologyInterface: ...
+
+    async def client(self) -> HarnessClientInterface:
+        """The requester for the backend resolved, kept once chosen."""
+        ...
+
+    def service(self) -> TestHarnessServiceInterface:
+        """The service `vibey test-harness serve` runs; refused without a broker URL."""
+        ...
+
+    async def aclose(self) -> None:
+        """Close whatever broker connection was opened."""
+        ...

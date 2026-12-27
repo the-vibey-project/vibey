@@ -28,6 +28,7 @@ from tests.db_roles import TestDatabaseRoles
 from tests.fakes.harness_composition import InMemoryHarnessComposition
 from tests.fakes.measurement import InMemoryMeasurements
 from tests.fakes.orm import FakeOrm
+from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
@@ -58,6 +59,9 @@ from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.engine.services.measure_config import MeasureConfig
+from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
+from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
 )
@@ -76,6 +80,7 @@ from vibey.infrastructure.engine.repositories.postgres_surface_dead_letter_repos
 from vibey.infrastructure.engine.repositories.postgres_surface_operation_repository import (
     PostgresSurfaceOperationRepository,
 )
+from vibey.infrastructure.engine.services.amqp_harness_client import AmqpHarnessClient
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
 )
@@ -94,6 +99,8 @@ from vibey.infrastructure.engine.services.scripted_design_provider import Script
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
 from vibey.infrastructure.engine.services.surface_meter import SurfaceMeter
+from vibey.infrastructure.engine.services.test_harness_settings import TestHarnessSettings
+from vibey.infrastructure.engine.services.test_harness_topology import TestHarnessTopology
 
 
 class FakeLedger:
@@ -1342,28 +1349,101 @@ async def test_build_test_harness_composes_a_local_client(tmp_path: Path) -> Non
         "--request-file",
     )
     assert (tmp_path / "state" / "requests").is_dir()
-    assert harness.announcement is None
+    assert harness.announcement == "backend=local (auto: no [bus] amqp_url is configured)"
     assert harness.config_path is None
     assert harness.requester.endswith(f"@{harness.settings.instance}:{os.getpid()}")
 
 
-async def test_an_auto_test_harness_backend_is_local_in_this_build(tmp_path: Path) -> None:
+URL = "amqp://broker.invalid/"
+
+
+def _queued_harness(
+    tmp_path: Path, broker: InMemoryAmqpClient, *, url: str | None = URL, **extra: str
+) -> HarnessComposition:
+    environ = _harness_environ(tmp_path, **extra)
+    if url is not None:
+        environ["VIBEY_BUS_AMQP_URL"] = url
+    return HarnessComposition(
+        settings=TestHarnessSettings.from_sources(None, environ),
+        environ=environ,
+        clock=FakeClock(),
+        amqp_factory=lambda _url: broker,
+    )
+
+
+async def test_auto_without_a_url_is_local_and_says_why(tmp_path: Path) -> None:
     harness = HarnessComposition.from_sources(
         None,
         _harness_environ(tmp_path, VIBEY_HARNESS_BACKEND="auto"),
         config_path=tmp_path / "vibey.toml",
     )
     assert isinstance(await harness.client(), LocalHarnessClient)
+    assert harness.announcement == "backend=local (auto: no [bus] amqp_url is configured)"
     assert harness.config_path == tmp_path / "vibey.toml"
 
 
-async def test_rabbitmq_test_harness_backend_is_not_configured_in_this_build(
-    tmp_path: Path,
-) -> None:
-    environ = _harness_environ(tmp_path, VIBEY_HARNESS_BACKEND="rabbitmq")
-    harness = HarnessComposition.from_sources(None, environ)
+async def test_auto_without_a_consumer_is_local_and_says_why(tmp_path: Path) -> None:
+    broker = InMemoryAmqpClient()
+    harness = _queued_harness(tmp_path, broker)
+    queue = harness.names().request_queue()
+    assert isinstance(await harness.client(), LocalHarnessClient)
+    assert harness.announcement == f"backend=local (auto: no harness service has declared {queue})"
+
+    again = _queued_harness(tmp_path, broker)
+    await again.topology().declare()
+    assert isinstance(await again.client(), LocalHarnessClient)
+    assert again.announcement == f"backend=local (auto: no harness service consumes {queue})"
+
+
+async def test_auto_with_a_consumer_is_rabbitmq(tmp_path: Path) -> None:
+    broker = InMemoryAmqpClient()
+    harness = _queued_harness(tmp_path, broker)
+    service = harness.service()
+    await service.start()
+    client = await harness.client()
+    assert isinstance(client, AmqpHarnessClient)
+    assert harness.announcement is None
+    assert await harness.client() is client
+    await service.stop(grace_seconds=1)
+
+
+async def test_rabbitmq_without_a_url_names_both_remedies(tmp_path: Path) -> None:
+    harness = _queued_harness(
+        tmp_path, InMemoryAmqpClient(), url=None, VIBEY_HARNESS_BACKEND="rabbitmq"
+    )
     with pytest.raises(TestHarnessNotConfigured, match="VIBEY_HARNESS_BACKEND=local"):
         await harness.client()
+
+
+async def test_the_harness_service_needs_a_url_and_uses_the_injected_broker(
+    tmp_path: Path,
+) -> None:
+    broker = InMemoryAmqpClient()
+    with pytest.raises(TestHarnessNotConfigured, match="VIBEY_BUS_AMQP_URL"):
+        _queued_harness(tmp_path, broker, url=None).service()
+    service = _queued_harness(tmp_path, broker).service()
+    await service.start()
+    assert await broker.consumer_count(_queued_harness(tmp_path, broker).names().request_queue())
+    await service.stop(grace_seconds=1)
+
+
+async def test_aclose_closes_the_broker_client(tmp_path: Path) -> None:
+    broker = InMemoryAmqpClient()
+    harness = _queued_harness(tmp_path, broker, VIBEY_HARNESS_BACKEND="rabbitmq")
+    await harness.client()
+    await harness.aclose()
+    await harness.aclose()
+    with pytest.raises(AmqpNotConnected):
+        await broker.consumer_count("any")
+
+
+async def test_the_default_broker_factory_builds_the_family_client(tmp_path: Path) -> None:
+    environ = _harness_environ(tmp_path, VIBEY_BUS_AMQP_URL=URL, VIBEY_BUS_PREFIX="other")
+    harness = HarnessComposition.from_sources(None, environ)
+    assert harness.names().exchange() == "other.tests"
+    assert isinstance(harness.topology(), TestHarnessTopology)
+    assert isinstance(harness._amqp, AmqpClient)
+    await harness.aclose()
 
 
 async def test_test_harness_pieces_are_built_once(tmp_path: Path) -> None:
