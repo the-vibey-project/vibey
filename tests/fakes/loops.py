@@ -536,3 +536,22 @@ class FakeProbeConsumer:
 
     async def stop(self) -> None:
         self.started = False
+
+
+class FakeLoopServiceProcess:
+    """LoopServiceProcessInterface in memory: records its lifecycle calls."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self._stopping = asyncio.Event()
+
+    async def start(self) -> None:
+        self.calls.append("start")
+
+    async def run_forever(self) -> None:
+        self.calls.append("run_forever")
+        await self._stopping.wait()
+
+    async def stop(self, grace_seconds: float) -> None:
+        self.calls.append(f"stop:{grace_seconds}")
+        self._stopping.set()

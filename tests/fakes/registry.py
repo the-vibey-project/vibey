@@ -84,6 +84,7 @@ from tests.fakes.loops import (
     FakeLocalRun,
     FakeLocalRunExecutor,
     FakeLoopRouter,
+    FakeLoopServiceProcess,
     FakeMeasuredResidencyBounds,
     FakeModelRuntime,
     FakeOllamaJsonTransport,
@@ -582,6 +583,9 @@ from vibey.infrastructure.engine.services.interfaces.local_run_interface import 
 from vibey.infrastructure.engine.services.interfaces.loop_router_interface import (
     LoopRouterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.loop_service_process_interface import (
+    LoopServiceProcessInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interface import (
     MachineLoadReaderInterface,
 )
@@ -848,6 +852,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LoopRouterInterface, build=FakeLoopRouter),
+    FakeRegistration(port=LoopServiceProcessInterface, build=FakeLoopServiceProcess),
     FakeRegistration(
         port=ProbeCacheInterface,
         build=ProbeCache,
@@ -1468,6 +1473,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    LoopServiceProcessInterface,
     ProbeCacheInterface,
     ProbeConsumerInterface,
     DeadLetterReplierInterface,
