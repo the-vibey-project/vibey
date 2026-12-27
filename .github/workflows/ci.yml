@@ -708,6 +708,267 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
+  # Sub-doctrine 8.h: every change is proven on Arch Linux, the default sovereign OS (#500).
+  # The same static gates, suite and floors as `lint`, `tests` and `gates`, never narrowed.
+  # The suite has a PostgreSQL (the operator's decision of 2026-12-26, in place of the spec's
+  # "no services" rule). The container's kernel is the Ubuntu host's: this proves Arch userland.
+  tests-arch:
+    # The suite of `gates (Arch Linux)`, split over runners as `tests` is.
+    name: Test shard ${{ matrix.shard }} (Arch Linux)
+    needs: [plan, uv-lock, lint]
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+      # GitHub starts a job container on `tail -f /dev/null`, which never reaps an orphan:
+      # a killed grandchild stays a zombie that still answers `kill(pid, 0)`, so every test
+      # that proves a process tree died fails. `--init` puts a reaping init at PID 1, as a
+      # real host has.
+      options: --init
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          # scram-sha-256 for every connection, local and remote (10.j, ADR-0061).
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+          --network-alias postgres.ci.test
+    defaults:
+      run:
+        shell: runuser -u ci -- env HOME=/home/ci USER=ci LOGNAME=ci bash -eo pipefail {0}
+    env:
+      # A container job reaches its service by name, not on localhost. The name is the dotted
+      # alias above: the preflight's `dsn-host` check refuses a bare name such as `postgres`.
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@postgres.ci.test:5432/vibey_test
+    steps:
+      # git before checkout, so actions/checkout makes a clone rather than a tarball. Retried:
+      # one unreachable mirror must not fail the job. jq, sudo and psql (postgresql-libs) are
+      # on the Ubuntu runner image and not on Arch's: the suite runs the real scripts that use
+      # them, and skips the real-`psql` setup test without one.
+      - name: Toolchain (Arch)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed git uv python jq sudo postgresql-libs && exit 0
+            echo "::warning::pacman attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The container runs as root, and the suite holds permission refusals that root does not
+      # meet, so every later step runs as an ordinary user (the job's default shell).
+      - name: An unprivileged user for the suite
+        shell: bash
+        run: |
+          useradd --create-home ci
+          chown -R ci: "$GITHUB_WORKSPACE"
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Run test suite with coverage
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
+          # The affected-tests map is the Ubuntu run's to record.
+          COVERAGE_CONTEXT: ""
+        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+
+      - name: Hand the shard's coverage to `gates (Arch Linux)`
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-arch-${{ strategy.job-index }}
+          path: .coverage.shard-${{ strategy.job-index }}
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: true
+
+  gates-arch:
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (Arch Linux, feature)' || 'gates (Arch Linux)' }}
+    needs: [plan, uv-lock, lint, tests-arch]
+    # `!cancelled()` so a failed shard cannot skip this: a skipped check passes. The first
+    # step turns a lost shard into a failure.
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    container: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+    defaults:
+      run:
+        shell: runuser -u ci -- env HOME=/home/ci USER=ci LOGNAME=ci bash -eo pipefail {0}
+    steps:
+      - name: Require the test shards
+        shell: bash
+        env:
+          TESTS_RESULT: ${{ needs.tests-arch.result }}
+        run: |
+          if [ "$TESTS_RESULT" = "success" ]; then exit 0; fi
+          echo "::error::the Arch Linux test shards ended '$TESTS_RESULT'"
+          exit 1
+
+      # git before checkout, so actions/checkout makes a clone rather than a tarball. Retried:
+      # one unreachable mirror must not fail the job.
+      - name: Toolchain (Arch)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed git uv python && exit 0
+            echo "::warning::pacman attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The container runs as root, and the suite holds permission refusals that root does not
+      # meet, so every later step runs as an ordinary user (the job's default shell).
+      - name: An unprivileged user for the suite
+        shell: bash
+        run: |
+          useradd --create-home ci
+          chown -R ci: "$GITHUB_WORKSPACE"
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Gate 0a - committed JavaScript is generated from TypeScript
+        run: python3 scripts/typescript_artifacts.py --check
+
+      - name: Gate 0 - governance corpus index
+        run: uv run vibey-gh corpus-index --check
+
+      - name: Gate 0 - secret scan
+        run: uv run python scripts/secret_scan.py
+
+      - name: Gate 0 - marketplace manifests match their members
+        run: uv run vibey-gh marketplace --check
+
+      - name: Gate 1 - ruff check
+        run: uv run ruff check .
+
+      - name: Gate 2 - ruff format --check
+        run: uv run ruff format --check .
+
+      - name: Gate 3 - mypy --strict
+        run: uv run mypy --strict src/vibey
+
+      - name: Gate 3b - mypy --strict on the other declared trees
+        run: uv run python scripts/static_gates.py
+
+      - name: Gate 5 - lint-imports (onion contract)
+        run: uv run lint-imports
+
+      - name: Fetch every shard's coverage
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-arch-*
+          merge-multiple: true
+
+      - name: Combine the shards' coverage
+        env:
+          SHARDS: ${{ needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          want = len(json.loads(os.environ["SHARDS"]))
+          found = sorted(glob.glob(".coverage.shard-*"))
+          print(f"coverage data: {found}")
+          if len(found) != want:
+              sys.exit(f"{len(found)} coverage files for {want} shards")
+          PY
+          uv run coverage combine
+
+      - name: Gate 4a - pytest domain layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
+
+      - name: Gate 4b - pytest application layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/application/*' --fail-under=100
+
+      - name: Gate 4c - pytest infrastructure layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
+
+      - name: Gate 4d - pytest CLI layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+
+      - name: Gate 4e - pytest capabilities layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+
+      - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+
+      - name: Gate 4g - pytest MCP layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+
+      - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
+        run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
+      - name: Gate 6 - bandit
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
+
+      - name: Gate 7 - pip-audit
+        # The workspace contains editable unpublished packages; audit the
+        # resolvable third-party environment without querying PyPI for them.
+        run: uv run pip-audit --skip-editable
+
   # The definition of done says "No-loss property suite green over 10,000 adversarial
   # examples" (docs/plans/implementation-plan.md); `gates` runs the same tests at
   # Hypothesis' default 100. This job runs only the `noloss`-marked suite, at the `noloss`
@@ -1572,6 +1833,13 @@ jobs:
         run: |
           kubectl get all -n vibey || true
           kubectl describe pods -n vibey || true
+          kubectl get events -n vibey --sort-by=.lastTimestamp || true
+          # A pod that cannot pull names no reason above once its events have aged out:
+          # pull each such image again on the node and keep what the runtime says.
+          for image in $(kubectl get pods -n vibey -o jsonpath='{range .items[*].status.containerStatuses[?(@.state.waiting.reason=="ImagePullBackOff")]}{.image}{"\n"}{end}'); do
+            echo "--- crictl pull $image ---"
+            minikube ssh -- sudo crictl pull "$image" || true
+          done
           if [ -n "${SIGTERM_TEST_POD:-}" ]; then
             echo "--- logs: the specific pod the SIGTERM test deleted ($SIGTERM_TEST_POD) ---"
             # --timestamps, because the question this log has to answer is *when* the
@@ -1752,6 +2020,8 @@ jobs:
       - lint
       - tests
       - gates
+      - tests-arch
+      - gates-arch
       - noloss
       - postgres-compatibility
       - python-compatibility

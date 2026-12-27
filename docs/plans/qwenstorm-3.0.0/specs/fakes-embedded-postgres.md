@@ -6,6 +6,11 @@ test(harness): the opt-in integration tier can start a throwaway PostgreSQL from
 native binaries (`pgserver`). It is offered, not assumed. See the recommendation in
 `specs/ADR-test-harness-fakes-amendment.md` section A8.
 
+**Decided 2026-12-26.** The operator approved `pgserver` in chat ("yes to both, build 467,
+500, 502 and 503"): an optional `pg-embedded` extra, used only by the opt-in integration tier,
+never a core or default dev dependency (#467). The extra carries the marker
+`python_version < '3.13'`, because the wheels stop at 3.12, and ships PostgreSQL 16.
+
 ## Why
 After `fakes-harness-decouple`, the default tier needs no PostgreSQL. The `integration` tier
 still needs one:

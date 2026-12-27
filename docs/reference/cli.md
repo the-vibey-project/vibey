@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -957,7 +957,7 @@ What each package manager installs:
 | Package manager | Installs | Starts it with | Needs |
 |---|---|---|---|
 | Homebrew | `postgresql@17` (`brew install`, skipped when a supported server is already there) | `brew services start postgresql@17` | your user |
-| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role and a `vibey` database for you | `systemctl enable --now postgresql` | root or `sudo` |
+| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role for you (none for an account called `root`, `postgres`, `vibey` or `vibey_app`); the database is made by `--database` | `systemctl enable --now postgresql` | root or `sudo` |
 | apt-get | the distribution's default `postgresql` (`apt-get update`, then `apt-get install -y postgresql`) | the host's service manager | root or `sudo` (a password prompt may appear) |
 | dnf | the distribution's default `postgresql-server`, then `postgresql-setup --initdb` on a first install | the host's service manager | root or `sudo` |
 
@@ -2171,6 +2171,25 @@ refuses (and typer's own usage errors), or `marketplace update` of a name `[loop
 declare; `78` your `vibey.toml` cannot be read (or its `[loops]` is refused) or cannot be
 rewritten. `marketplace update` with no name returns the highest code of its marketplaces.
 
+## `vibey loop submit`
+
+```bash
+vibey loop submit PROMPT_FILE --engine ENGINE [--cwd DIR] [--model NAME] [--timeout-seconds 3600]
+```
+
+Sends one run, pinned to `ENGINE`, to that engine's loop over the message bus, and prints its
+progress lines as they arrive. It needs `VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no
+database. It reads `vibey.toml` from the current directory when there is one. `--cwd` is the
+worktree the run edits (default: the current directory) and `--model` pins a model.
+
+| Exit | Meaning |
+|---|---|
+| the run's own | the run exited |
+| `75` | saturated: no seat accepted the run in time, so try again |
+| `69` | unroutable: the loop cannot run this pin |
+| `2` | unknown engine, or no AMQP URL |
+| `1` | any other ending, or the bus failed |
+
 ## `vibey models`
 
 List the local model families vibey knows by name -- Qwen Coder, DeepSeek Coder, Codestral,
@@ -2745,7 +2764,7 @@ vibey deploy status
 
 | Subcommand | What it does |
 |---|---|
-| `deploy status` | Prints the project name, its current phase, cycle, deploy target (marked as the default when the project stored no `[deploy]` table), and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
+| `deploy status` | Prints the project name, its current phase, cycle, deploy target (marked as the default when the project stored no `[deploy]` table; a `"paid"` declaration is named beside the cloud it reached), and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
 | `deploy inspect` | Prints spec id, scope digest, and monthly budget from the most recent `deployment_spec_accepted` decision. When no spec has been accepted it prints the placeholders `default` / `none` / `$100.00`. |
 | `deploy plan` | Placeholder, not yet implemented: prints `Status: NOT EVALUATED` with every check marked "not checked". Reads no IaC changeset and evaluates no budget. |
 | `deploy cancel` | Placeholder, not yet implemented: prints a notice and cancels nothing. No cloud resource, ledger event, or job or phase state is touched. |
