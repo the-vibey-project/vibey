@@ -66,6 +66,19 @@ as_user() {
     docker exec -u vibey -e HOME=/home/vibey -e USER=vibey -w /home/vibey/src "$name" "$@"
 }
 
+# Keeps what systemd saw when a step failed: without it the report says only that the
+# service could not start.
+diagnose() {
+    docker exec "$name" sh -c '
+        systemctl --version
+        systemctl --no-pager --full status postgresql.service
+        journalctl --no-pager -u postgresql.service
+        systemctl cat postgresql.service
+        journalctl --no-pager -p warning
+        ls -ld /var/lib/postgres /var/lib/postgres/data /run/postgresql
+    ' 2>&1 | tee "$out/$1.log" || :
+}
+
 # Runs one command, keeps its output as <log>.log, and leaves its exit code in `code`.
 record() {
     log="$1"
@@ -79,7 +92,11 @@ as_user uv sync --python 3.12
 
 record install-postgres uv run vibey install --postgres
 install_postgres="$code"
-[ "$code" -eq 0 ] || { echo "vibey install --postgres exited $code" >&2; exit 1; }
+[ "$code" -eq 0 ] || {
+    diagnose postgres-diagnostics
+    echo "vibey install --postgres exited $code" >&2
+    exit 1
+}
 
 record install-database uv run vibey install --database
 install_database="$code"
