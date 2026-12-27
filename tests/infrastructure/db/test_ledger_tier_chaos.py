@@ -77,8 +77,10 @@ class _ChaosStore(PostgresLedgerSegmentStore):
 class _DropsARecord(LedgerSegmentCodec):
     """The mutation the chaos run must catch: a transition that loses an event."""
 
-    def seal(self, project_id: UUID, events: Sequence[LedgerEvent]) -> LedgerSegment:
-        return super().seal(project_id, events[:-1])
+    def seal(
+        self, project_id: UUID, events: Sequence[LedgerEvent], *, prev_link: str | None = None
+    ) -> LedgerSegment:
+        return super().seal(project_id, events[:-1], prev_link=prev_link)
 
 
 def _draft(project_id: UUID, n: int) -> LedgerEventDraft:
