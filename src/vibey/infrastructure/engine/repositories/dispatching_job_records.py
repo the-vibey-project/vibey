@@ -1,11 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql.dml import ReturningUpdate
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -13,6 +14,7 @@ from vibey.application.engine.services.interfaces.repository_telemetry_interface
     RepositoryTelemetryInterface,
 )
 from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
+from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.infrastructure.engine.repositories.dispatch_statements import DispatchStatements
 from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
@@ -82,6 +84,38 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
         return (await self.ack_and_release(job_id, owner=owner))[0]
+
+    async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
+        statement = self._dispatches.nack_redispatch(job_id, owner=owner, error=error)
+        return await self._settle_and_redispatch(statement, "nacked")
+
+    async def defer(
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+    ) -> bool:
+        statement = self._dispatches.defer_redispatch(
+            job_id, owner=owner, retry_at=retry_at, error=error
+        )
+        return await self._settle_and_redispatch(statement, "deferred")
+
+    async def _settle_and_redispatch(
+        self, statement: ReturningUpdate[Any], transition: str
+    ) -> bool:
+        """A settle and the next dispatch in one transaction. A row the settle failed
+        for good has no next dispatch."""
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(statement)).mappings().first()
+            if row is None:
+                return False
+            # `defer` returns no state: it always re-readies.
+            if str(row.get("state", JobState.READY.value)) == JobState.READY.value:
+                await self._writer.write(conn, self._dispatch_from(row))
+        self._transition(row["project_id"], transition)
+        return True
 
     async def claim_dispatched(
         self, dispatch: JobDispatch, *, owner: str, lease: timedelta

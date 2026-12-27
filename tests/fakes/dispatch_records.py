@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """In-memory twins of the RabbitMQ backend's job rows and outbox writer (ADR-0044 §4)."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
@@ -63,6 +63,10 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         await self.writer.write(None, dispatch)
         return dispatch
 
+    async def redispatch(self, job: JobRecord) -> None:
+        """What a settle that re-readies `job` does in the same transaction."""
+        await self._dispatch(job)
+
     async def _release(self, job: JobRecord) -> JobDispatch | None:
         if (
             job.state is JobState.READY
@@ -82,6 +86,43 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         for record in records:
             await self._release(record)
         return records
+
+    async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
+        if not await super().nack(job_id, owner=owner, error=error):
+            return False
+        job = self._jobs[job_id]
+        if job.state is JobState.READY:
+            await self._dispatch(job)
+        return True
+
+    async def defer(
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+    ) -> bool:
+        if not await super().defer(job_id, owner=owner, retry_at=retry_at, error=error):
+            return False
+        await self._dispatch(self._jobs[job_id])
+        return True
+
+    async def reap(self) -> int:
+        now = self.store.clock.now()
+        dispatched = [
+            job.id
+            for job in self._jobs.values()
+            if job.state is JobState.LEASED
+            and job.lease_expires_at is not None
+            and job.lease_expires_at < now
+            and self.dispatch_seq.get(job.id, 0) > 0
+        ]
+        reaped = await super().reap()
+        for job_id in dispatched:
+            if self._jobs[job_id].state is JobState.READY:
+                await self._dispatch(self._jobs[job_id])
+        return reaped
 
     async def ack_and_release(
         self, job_id: UUID, *, owner: str

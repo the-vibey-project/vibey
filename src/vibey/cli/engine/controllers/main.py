@@ -3494,6 +3494,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     count = len(loops)
                     target = f"project={project.name}"
 
+                resources.queue_consumer.set_prefetch(count)
                 notifier = await resources.wakeup.open()
 
                 typer.echo(
@@ -3639,6 +3640,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     measure_stop.set()
                     if ticker_task is not None:
                         await ticker_task
+                    await resources.queue_consumer.drain()
                     await resources.wakeup.close(notifier)
 
         with Errors.guard():
