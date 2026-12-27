@@ -18,8 +18,8 @@
 # Added since: tests/contracts 1, the live cache backend's TTL.
 
 [entries]
-"tests/cli/test_operational_commands.py::test_worker_parallelism_spawns_gathered_loops.sigterm" = { count = 1, reason = "yields to the loop so a real SIGTERM (os.kill) is delivered before the next claim; a fixed 0.1s yield, not a wait on a clock" }
-"tests/cli/test_operational_commands.py::test_worker_drains_on_sigterm_rather_than_claiming_more.sigterm" = { count = 1, reason = "yields to the loop so a real SIGTERM (os.kill) is delivered before the next claim; a fixed 0.1s yield, not a wait on a clock" }
+"tests/cli/test_ops_worker_loop.py::test_worker_parallelism_spawns_gathered_loops.sigterm" = { count = 1, reason = "yields to the loop so a real SIGTERM (os.kill) is delivered before the next claim; a fixed 0.1s yield, not a wait on a clock" }
+"tests/cli/test_ops_worker_loop.py::test_worker_drains_on_sigterm_rather_than_claiming_more.sigterm" = { count = 1, reason = "yields to the loop so a real SIGTERM (os.kill) is delivered before the next claim; a fixed 0.1s yield, not a wait on a clock" }
 "tests/cli/test_worker_all_projects.py::test_all_projects_parallel_loops_share_one_worker.sigterm" = { count = 1, reason = "yields to the loop so a real SIGTERM (os.kill) is delivered; a fixed 0.1s yield, not a wait on a clock" }
 "tests/infrastructure/bus/test_rabbitmq_live.py::Broker.settled" = { count = 1, reason = "live broker: poll interval of settled(), bounded by a deadline, for the management statistics" }
 "tests/infrastructure/bus/test_rabbitmq_live.py::test_finding_2_a_single_mixed_policy_is_caught_as_not_in_force" = { count = 1, reason = "live broker: waits for a real RabbitMQ to detach a policy, which no injected clock can speed up" }

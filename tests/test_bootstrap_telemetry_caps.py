@@ -10,6 +10,7 @@ import pytest
 
 from tests.fakes.resources import FakeSeamResources
 from tests.test_bootstrap_surface_timeouts import _database
+from vibey.application.engine.services.evidence_weights_deriver import EvidenceWeightsDeriver
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.project_config import ProjectConfig
@@ -85,3 +86,12 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
                 )
             exported = resources.telemetry_metrics.export_metrics(project_id)
             assert len(exported["queue_latencies"]["build"]) == 1_000
+
+
+@pytest.mark.asyncio
+async def test_build_app_gives_selection_the_evidence_deriver() -> None:
+    cfg = VibeyConfig(project=ProjectConfig(name="demo"))
+    a, b, c, d = _database()
+    with a, b, c, d:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(config=cfg) as resources:
+            assert isinstance(resources.engine_selector._evidence, EvidenceWeightsDeriver)

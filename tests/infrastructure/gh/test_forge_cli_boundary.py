@@ -1,9 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Only the GitHub adapter and its transport run `gh` (#1577, ADR-0017).
 
-The rule is not yet whole, so the modules and templates that still break it are named below.
-Both lists are exact: a new offender fails, and so does an entry that no longer offends, so
-they only shrink.
+The modules keep the rule. The workflow templates do not yet, so the ones that still break it
+are named below. The list is exact: a new offender fails, and so does an entry that no longer
+offends, so it only shrinks.
 """
 
 from __future__ import annotations
@@ -25,16 +25,9 @@ ADAPTER = frozenset(
         "git_hub_reads.py",
         "github_forge_reader.py",
         "forge_selector.py",
-    )
-)
-
-# Still to move onto the adapter (#1577). Remove a line with the move that frees it.
-STILL_DIRECT = frozenset(
-    (
-        SERVICES + "approval_check.py",
-        SERVICES + "approver_run.py",
-        SERVICES + "sabbath_guard.py",
-        SERVICES + "sovereign_runner.py",
+        "git_hub_approvals.py",
+        "git_hub_runner_access.py",
+        "git_hub_workflow_dispatch.py",
     )
 )
 
@@ -110,7 +103,7 @@ def test_no_module_outside_the_adapter_runs_gh() -> None:
         for path in (PACKAGE / context).rglob("*.py")
         if Boundary.offends(path.read_text(encoding="utf-8"))
     }
-    assert found - ADAPTER == STILL_DIRECT
+    assert found - ADAPTER == set()
 
 
 def test_no_new_workflow_template_runs_gh() -> None:

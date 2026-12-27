@@ -25,7 +25,7 @@ class DeploymentSpecCodec(DeploymentSpecCodecInterface):
     application layer cannot import infrastructure, and it is the application that records and reads
     the accepted spec (sub-doctrine 10.e). Moving the repository onto this codec is a later
     convergence. Secrets never enter it: `secret_references` are references, validated as such by the
-    spec, never values. Stateless.
+    spec, never values; the payload calls them `reference_names`. Stateless.
     """
 
     def to_payload(self, spec: DeploymentSpec) -> dict[str, object]:
@@ -70,7 +70,9 @@ class DeploymentSpecCodec(DeploymentSpecCodecInterface):
                 "max_monthly_budget_usd": cost.max_monthly_budget_usd,
                 "max_deployment_cost_usd": cost.max_deployment_cost_usd,
             },
-            "secret_references": list(spec.secret_references),
+            # Not "secret_references": the ledger redacts any key naming a secret, which would
+            # leave a recorded spec unreadable.
+            "reference_names": list(spec.secret_references),
         }
 
     def from_payload(self, payload: Mapping[str, object]) -> DeploymentSpec:
@@ -137,7 +139,7 @@ class DeploymentSpecCodec(DeploymentSpecCodecInterface):
                     cost, "max_deployment_cost_usd", "cost_boundary.max_deployment_cost_usd"
                 ),
             ),
-            secret_references=self._strings(payload, "secret_references", "secret_references"),
+            secret_references=self._strings(payload, "reference_names", "reference_names"),
         )
 
     def digest(self, spec: DeploymentSpec) -> str:

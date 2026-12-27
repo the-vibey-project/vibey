@@ -16,6 +16,9 @@ from vibey.infrastructure.gh.services.interfaces.conversation_interface import C
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.git_hub_discussions_interface import (
+    GitHubDiscussionsInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
     InteractionPolicyInterface,
 )
@@ -241,6 +244,8 @@ class Conversation(ConversationInterface):
 
         number = int(subject["number"])
         kind = "pull request" if ConversationThread(subject).is_pull_request else "issue"
+        if subject.get("discussionId"):
+            kind = "discussion"
         author = (
             str((comment.get("author") or comment.get("user") or {}).get("login", "")) or "unknown"
         )
@@ -348,6 +353,63 @@ class Conversation(ConversationInterface):
             error="could not persist conversation state",
             forge=forge,
         )
+        return state
+
+    @staticmethod
+    def fetch_discussion(
+        number: int, *, discussions: GitHubDiscussionsInterface | None = None
+    ) -> dict[str, Any]:
+        """One GitHub discussion as a thread, its opening post first (#1593)."""
+        discussions = discussions or ForgeSelector().discussions()
+        facts, problem = discussions.subject(number)
+        if facts is None or problem:
+            raise RuntimeError(problem)
+        return facts
+
+    @staticmethod
+    def reply_to_discussion(
+        number: int,
+        body: str,
+        cfg: GhConfig,
+        *,
+        discussions: GitHubDiscussionsInterface | None = None,
+    ) -> tuple[str, str]:
+        """`reply` for a discussion: the same label, posted as a discussion comment."""
+        discussions = discussions or ForgeSelector().discussions(cfg)
+        subject = Conversation.fetch_discussion(number, discussions=discussions)
+        return discussions.add_comment(
+            subject["discussionId"], f"{cfg.conversation.machine_label}\n\n{body}"
+        )
+
+    @staticmethod
+    def record_discussion(
+        number: int,
+        payload: dict[str, Any],
+        *,
+        discussions: GitHubDiscussionsInterface | None = None,
+    ) -> ConversationState:
+        """`record` for a discussion: one state comment, edited in place."""
+        discussions = discussions or ForgeSelector().discussions()
+        subject = Conversation.fetch_discussion(number, discussions=discussions)
+        state = Conversation.updated_state(subject, payload)
+        summary = str(payload.get("summary") or f"Responded on discussion #{number}.")
+        body = Conversation.state_body(state, summary)
+        existing = next(
+            (
+                comment
+                for comment in reversed(subject["comments"])
+                # The opening post has no `nodeId`: it is a person's, never the state.
+                if comment.get("nodeId") and Conversation._STATE_RE.search(str(comment["body"]))
+            ),
+            None,
+        )
+        if existing is not None:
+            ok, problem = discussions.update_comment(existing["nodeId"], body)
+        else:
+            made, problem = discussions.add_comment(subject["discussionId"], body)
+            ok = bool(made)
+        if not ok:
+            raise RuntimeError(f"could not persist conversation state: {problem}")
         return state
 
     @staticmethod

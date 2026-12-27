@@ -219,3 +219,18 @@ note = "bridge to the gh context, not a platform hook"
 class = "WazuhSiemAdapter"
 module = "vibey.infrastructure.engine.services.wazuh_siem_adapter"
 kind = "sovereign"
+
+[[row]]
+class = "InMemoryLoopRouting"
+module = "vibey.infrastructure.engine.services.in_memory_loop_routing"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryRoutedAdapterBinder"
+module = "vibey.infrastructure.engine.services.in_memory_routed_adapter_binder"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryLoopClient"
+module = "vibey.infrastructure.engine.services.in_memory_loop_client"
+kind = "in-memory"
