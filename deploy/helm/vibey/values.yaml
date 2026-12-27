@@ -660,7 +660,9 @@ surfaces:
   forgejo:
     enabled: true
     image:
-      repository: codeberg.org/forgejo/forgejo
+      # Forgejo's own registry: Codeberg's copy of this index lists platform
+      # manifests it no longer serves, so a pull from there cannot succeed.
+      repository: data.forgejo.org/forgejo/forgejo
       tag: "16.0.5"
       # The multi-arch index (amd64, arm64, arm/v6), read from the registry.
       # Bump tag and digest together.
