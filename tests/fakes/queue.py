@@ -713,3 +713,19 @@ def make_job(
         created_at=now,
         updated_at=now,
     )
+
+
+class RecordingQueueConsumerControl:
+    """`QueueConsumerControlInterface` that records what a worker told it."""
+
+    def __init__(self, returned: int = 0) -> None:
+        self.prefetch: list[int] = []
+        self.drains = 0
+        self._returned = returned
+
+    def set_prefetch(self, n: int) -> None:
+        self.prefetch.append(n)
+
+    async def drain(self) -> int:
+        self.drains += 1
+        return self._returned
