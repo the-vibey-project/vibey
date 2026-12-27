@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 140, the newest 0141 — DESIGN reads a local encyclopaedia, in shadow first.
+- **Decision records:** 141, the newest 0141 — DESIGN reads a local encyclopaedia, in shadow first.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
