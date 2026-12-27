@@ -80,6 +80,8 @@ from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
     FakeLocalRun,
     FakeLocalRunExecutor,
+    FakeModelRuntime,
+    FakeOllamaJsonTransport,
     FakeSeatHost,
     InMemoryLoopCursorStore,
     InMemoryLoopMeasurementLog,
@@ -564,8 +566,14 @@ from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interfa
 from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
     MachineLockInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.model_runtime_interface import (
+    ModelRuntimeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_json_transport_interface import (
+    OllamaJsonTransportInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
@@ -789,6 +797,8 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=ModelRuntimeInterface, build=FakeModelRuntime),
+    FakeRegistration(port=OllamaJsonTransportInterface, build=FakeOllamaJsonTransport),
     FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
@@ -1401,6 +1411,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ModelRuntimeInterface,
+    OllamaJsonTransportInterface,
     WorktreeFenceInterface,
     SeatHostInterface,
     LocalRunInterface,

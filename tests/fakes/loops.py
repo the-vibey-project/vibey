@@ -335,3 +335,58 @@ class InMemoryWorktreeFence:
 
     def high_water(self, cwd: Path, key: str) -> int | None:
         return self.marks.get((str(cwd), key))
+
+
+class FakeModelRuntime:
+    """ModelRuntimeInterface in memory: `loaded=None` is an unreachable runtime. A
+    successful unload removes the model from what is loaded."""
+
+    def __init__(
+        self,
+        loaded: tuple[str, ...] | None = (),
+        *,
+        base_url: str = "http://127.0.0.1:11434",
+        unload_result: bool = True,
+    ) -> None:
+        self.resident = loaded
+        self._base_url = base_url
+        self.unload_result = unload_result
+        self.unloads: list[str] = []
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    async def loaded(self) -> tuple[str, ...] | None:
+        return self.resident
+
+    async def unload(self, model: str) -> bool:
+        self.unloads.append(model)
+        if self.unload_result and self.resident is not None:
+            self.resident = tuple(name for name in self.resident if name != model)
+        return self.unload_result
+
+
+class FakeOllamaJsonTransport:
+    """OllamaJsonTransportInterface in memory: answers by URL. An Exception answer is
+    raised; a URL with no answer is unreachable (OSError)."""
+
+    def __init__(self, answers: Mapping[str, dict[str, object] | Exception] | None = None) -> None:
+        self.answers = dict(answers or {})
+        self.calls: list[tuple[str, str, dict[str, object] | None, int]] = []
+
+    async def post_json(
+        self, url: str, payload: Mapping[str, object], *, timeout: int
+    ) -> dict[str, object]:
+        self.calls.append(("POST", url, dict(payload), timeout))
+        return self._answer(url)
+
+    async def get_json(self, url: str, *, timeout: int) -> dict[str, object]:
+        self.calls.append(("GET", url, None, timeout))
+        return self._answer(url)
+
+    def _answer(self, url: str) -> dict[str, object]:
+        answer = self.answers.get(url, OSError(f"connection refused: {url}"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
