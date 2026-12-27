@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 134, the newest 0135 — The archival node: what it stores, serves and costs.
+- **Decision records:** 135, the newest 0135 — The archival node: what it stores, serves and costs.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

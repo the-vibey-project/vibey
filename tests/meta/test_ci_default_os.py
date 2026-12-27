@@ -105,13 +105,26 @@ def test_the_arch_gates_run_in_the_arch_container_as_an_ordinary_user() -> None:
 
     for name in ("tests-arch", "gates-arch"):
         job = jobs[name]
-        assert job["container"].startswith("archlinux:"), name
+        container = job["container"]
+        image = container["image"] if isinstance(container, dict) else container
+        assert image.startswith("archlinux:"), name
         assert job["defaults"]["run"]["shell"].startswith("runuser -u ci "), name
         assert "An unprivileged user for the suite" in _names(job), name
     postgres = jobs["tests-arch"]["services"]["postgres"]
     assert postgres["image"].startswith("postgres:17@sha256:")
     assert postgres["env"]["POSTGRES_HOST_AUTH_METHOD"] == "scram-sha-256"
-    assert "@postgres:5432/" in jobs["tests-arch"]["env"]["VIBEY_TEST_DATABASE_URL"]
+    # Dotted, so the preflight's `dsn-host` check reads it as resolving beyond one namespace.
+    assert "--network-alias postgres.ci.test" in postgres["options"]
+    assert "@postgres.ci.test:5432/" in jobs["tests-arch"]["env"]["VIBEY_TEST_DATABASE_URL"]
+
+
+def test_the_arch_suite_has_a_reaping_init_and_the_tools_the_ubuntu_runner_ships() -> None:
+    job = _jobs()["tests-arch"]
+
+    # GitHub's job container runs `tail` as PID 1, which leaves killed orphans as zombies.
+    assert "--init" in job["container"]["options"].split()
+    (install,) = [line for line in _runs(job).splitlines() if "pacman -Syu" in line]
+    assert {"jq", "sudo", "postgresql-libs"} <= set(install.split())
 
 
 def test_the_installer_is_smoked_on_both_default_oses() -> None:

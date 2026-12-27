@@ -3,6 +3,10 @@
 
 It runs only the binaries of its own loop's adapters, only under the loop's root, with an
 environment built from the loop's configuration -- never from a message (*Security impact*).
+
+A session never gets the service's own environment. It gets what a session a worker spawns
+gets (`EngineEnvironmentPolicy`: the system basics and its adapter's declared names), the test
+harness route, and, because no run request carries a web grant, `VIBEY_WEB_STATE=none:not-given`.
 """
 
 from __future__ import annotations
@@ -19,8 +23,15 @@ from vibey.domain.engine.services.interfaces.run_args_policy_interface import (
     RunArgsPolicyInterface,
 )
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
     AsyncioProcessSpawnerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.engine_environment_policy_interface import (
+    EngineEnvironmentPolicyInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
@@ -40,6 +51,7 @@ from vibey.infrastructure.engine.services.interfaces.worktree_files_interface im
 from vibey.infrastructure.engine.services.local_run import LocalRun
 from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
 from vibey.infrastructure.engine.services.plain_files import PlainFiles
+from vibey.infrastructure.engine.services.session_web_overlay import SessionWebOverlay
 
 
 class LocalRunExecutor(LocalRunExecutorInterface):
@@ -57,6 +69,7 @@ class LocalRunExecutor(LocalRunExecutorInterface):
         base_environ: Mapping[str, str],
         python_env: OrchestratorPythonEnvInterface | None = None,
         worktree_files: WorktreeFilesInterface | None = None,
+        environment: EngineEnvironmentPolicyInterface | None = None,
     ) -> None:
         self._binaries: dict[str, str] = {str(k): v for k, v in binaries.items()}
         self._root = root
@@ -67,6 +80,10 @@ class LocalRunExecutor(LocalRunExecutorInterface):
         self._base_environ = dict(base_environ)
         self._python_env = python_env or OrchestratorPythonEnv(self._base_environ)
         self._worktree_files = worktree_files or PlainFiles()
+        self._environment = environment or EngineEnvironmentPolicy()
+        self._descriptors = {
+            str(d.engine_id): d for d in ClaudeloopLocalDescriptors.all_descriptors()
+        }
 
     def reason_to_reject(self, request: RunRequest) -> str | None:
         if request.engine_id not in self._binaries:
@@ -87,10 +104,22 @@ class LocalRunExecutor(LocalRunExecutorInterface):
     async def start(self, request: RunRequest, *, env_overlay: Mapping[str, str]) -> LocalRun:
         binary = self._binaries[request.engine_id]
         argv = (self._locator.which(binary) or binary, *request.args)
-        environment = ChildEnvironment.without_python_env(
-            self._base_environ, venv_prefixes=self._python_env.venv_prefixes()
-        )
-        environment.update(env_overlay)
+        # The harness route is vibey's own, so no allow-list admits it: it is laid over.
+        routing = {
+            name: self._base_environ[name]
+            for name in ChildEnvironment.HARNESS_ROUTING_VARIABLES
+            if name in self._base_environ
+        }
+        environment = self._environment.environment(
+            self._descriptors[request.engine_id],
+            overlay={
+                **routing,
+                **SessionWebOverlay.session_web_overlay().environment(None),
+                **env_overlay,
+            },
+            python_env=self._python_env,
+            source=self._base_environ,
+        ).build()
         cwd = Path(request.cwd)
         run_dir = None if request.run_dir is None else cwd / request.run_dir
         stdout: int | TextIO = asyncio.subprocess.PIPE

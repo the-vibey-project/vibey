@@ -651,14 +651,13 @@ def test_pacman_install_initializes_starts_and_creates_the_role() -> None:
     result = service.install()
 
     assert result.ok is True
-    assert "role alice and database vibey are ready" in result.detail
+    assert "role alice is ready" in result.detail
     assert result.commands == (
         ("sudo", "pacman", "-S", "--needed", "--noconfirm", "postgresql"),
         ("sudo", "test", "-e", f"{_DATA}/PG_VERSION"),
         ("sudo", "-u", "postgres", "initdb", "--locale=C.UTF-8", "--encoding=UTF8", "-D", _DATA),
         ("sudo", "systemctl", "enable", "--now", "postgresql"),
         ("sudo", "-u", "postgres", "createuser", "--createdb", "alice"),
-        ("sudo", "-u", "postgres", "createdb", "--owner", "alice", "vibey"),
     )
 
 
@@ -686,7 +685,7 @@ def test_pacman_install_as_root_uses_runuser() -> None:
     ) in result.commands
 
 
-@pytest.mark.parametrize("user", ["root", "postgres"])
+@pytest.mark.parametrize("user", ["root", "postgres", "vibey", "vibey_app"])
 def test_pacman_install_creates_no_role_for_a_system_account(user: str) -> None:
     service, _ = _arch(user=user)
     result = service.install()
@@ -695,9 +694,9 @@ def test_pacman_install_creates_no_role_for_a_system_account(user: str) -> None:
     assert not any("createuser" in command for command in result.commands)
 
 
-def test_pacman_install_tolerates_an_existing_role_and_database() -> None:
+def test_pacman_install_tolerates_an_existing_role() -> None:
     there = PostgresCommandResult(1, stderr="ERROR: role already exists")
-    service, _ = _arch(results={("createuser",): there, ("createdb",): there})
+    service, _ = _arch(results={("createuser",): there})
     assert service.install().ok is True
 
 
@@ -712,11 +711,7 @@ def test_pacman_install_tolerates_an_existing_role_and_database() -> None:
         ({("enable",): PostgresCommandResult(1)}, "its service could not start"),
         (
             {("createuser",): PostgresCommandResult(1, stderr="denied")},
-            "role or database for alice could not be created: denied",
-        ),
-        (
-            {("createdb",): PostgresCommandResult(1, stderr="denied")},
-            "role or database for alice could not be created: denied",
+            "role for alice could not be created: denied",
         ),
     ],
 )

@@ -1,0 +1,1 @@
+A stage-one ledger window sealer (ADR-0123, proposed) copies a whole window of raw rows into a sealed segment and reads it back; it removes nothing and nothing wires it. A PostgreSQL chaos test runs it under concurrent appends and holds `seq` gapless and the ledger complete (vibey#1519).
