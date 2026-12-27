@@ -17,6 +17,7 @@ from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.loop_profile_declaration import LoopProfileDeclaration
 from vibey.infrastructure.engine.contracts.operator_composition import OperatorComposition
 from vibey.infrastructure.engine.controllers.interfaces.handlers_interface import HandlersInterface
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
@@ -80,8 +81,13 @@ class Handlers(HandlersInterface):
             config["skills_context"] = dict(context)
         # What a gate command and an engine session may see of the worker's environment:
         # the same objects `vibey new` reads from vibey.toml's [gates] and
-        # [engine_environment], validated by the parsers the worker builds them with.
-        for field, key in (("gates", "gates"), ("engineEnvironment", "engine_environment")):
+        # [engine_environment], validated by the parsers the worker builds them with. The
+        # third, [loop_profile], is what lets service mode honour them (ADR-0139).
+        for field, key in (
+            ("gates", "gates"),
+            ("engineEnvironment", "engine_environment"),
+            ("loopProfile", "loop_profile"),
+        ):
             if spec.get(field) is not None:
                 declared = spec[field]
                 if not isinstance(declared, Mapping):
@@ -89,6 +95,7 @@ class Handlers(HandlersInterface):
                 config[key] = dict(declared)
         SubprocessGateRunner.from_config(config)
         EngineEnvironmentPolicy.from_config(config)
+        LoopProfileDeclaration().name_from(config)
         return config
 
     @staticmethod

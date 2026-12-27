@@ -123,8 +123,9 @@ The project record is written once, at creation, by one of two paths:
 - **The Kubernetes operator** ([ADR-0025](../architecture/decisions/0025-kubernetes-operator-crd-keda.md)):
   a `VibeyProject` spec's `maxCycles` sets the column (default `10`);
   `repo`, `maxCycleDollars`, `maxCycleTurns` and `skillsContext` are stored in
-  the `config` JSON, and `gates` and `engineEnvironment` as its `gates` and
-  `engine_environment` objects (validated the same way). `spec.engines` is stored as
+  the `config` JSON, and `gates`, `engineEnvironment` and `loopProfile` as its `gates`,
+  `engine_environment` and [`loop_profile`](#loop-profiles) objects (validated the same way).
+  `spec.engines` is stored as
   a flat `engines` list that nothing reads back yet.
 
 `vibey new` validates what it copies before the project exists: `parse_config` checks the

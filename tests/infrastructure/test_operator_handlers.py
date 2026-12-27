@@ -125,9 +125,29 @@ async def test_spec_carries_the_declared_gate_and_engine_environments(
     }
 
 
+async def test_spec_loop_profile_reaches_the_record_as_loop_profile(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    """`spec.loopProfile` is vibey.toml's `[loop_profile]` (ADR-0139): without it a project in
+    service mode cannot keep its isolation or engine environment."""
+    async with memory_app.open_app() as resources:
+        project = await Handlers.ensure_project(
+            resources,
+            name="demo",
+            spec={"repo": str(tmp_path), "loopProfile": {"name": "hardened"}},
+            known_project_id=None,
+        )
+        stored = await resources.projects.get(project.project_id)
+    assert stored is not None
+    assert stored.config["loop_profile"] == {"name": "hardened"}
+
+
 @pytest.mark.parametrize(
     ("spec", "message"),
     [
+        ({"loopProfile": "hardened"}, "spec.loopProfile must be an object"),
+        ({"loopProfile": {"name": " "}}, "loop_profile.name must name"),
+        ({"loopProfile": {"digest": "x"}}, "must hold `name` and nothing else"),
         ({"gates": "fast"}, "spec.gates must be an object"),
         ({"engineEnvironment": ["X"]}, "spec.engineEnvironment must be an object"),
         ({"gates": {"env_allow": ["VIBEY_PG_URL"]}}, "VIBEY_PG_URL can never be passed"),
