@@ -36,6 +36,10 @@ class FakeResult:
     def scalar(self) -> object:
         return self._scalar
 
+    def scalar_one(self) -> object:
+        assert self._scalar is not None, "expected one value, scripted none"
+        return self._scalar
+
     def scalars(self) -> "FakeResult":
         return self
 
