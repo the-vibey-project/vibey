@@ -2748,6 +2748,10 @@ fails and writes nothing if the database's own segments fail it, and exits 3 wit
 writes a file only when the whole archive verifies. The file is the full, unredacted ledger,
 readable by its owner only; it is not loaded back into a database.
 
+With `[surfaces] transport = "queue"` the archive is written and read through the blob lane, so
+the broker and `vibey surface serve` must be running, and one object larger than
+`[surfaces] inline_max_bytes` (8 MiB by default) is refused.
+
 `ledger show` prints one line per event, oldest first:
 `#<seq> <YYYY-MM-DD HH:MM:SS> [<PHASE>] <kind> [<engine>]`. Filters apply
 before `--limit`. Defaults to the most recently created project.
