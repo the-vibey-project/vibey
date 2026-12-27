@@ -36,7 +36,7 @@ def _config(root: Path, platform: str, managed: str = "") -> GhConfig:
 
 @pytest.fixture
 def forgejo(tmp_path: Path) -> GhConfig:
-    return _config(tmp_path, '[platform]\nkind = "forgejo"\n')
+    return _config(tmp_path, '[platform]\nkind = "forgejo"\ntoken_env = "FORGE_TOKEN"\n')
 
 
 def _problems(cfg: GhConfig) -> list[str]:
@@ -62,6 +62,33 @@ def test_a_ported_rendering_needs_nothing_from_github(name: str, forgejo: GhConf
     assert not re.search(r"(?m)^\s*(?:.*\$\()?gh (api|pr|issue|release|repo|run|label) ", body)
     used = {match.split("@")[0] for match in re.findall(r"uses:\s*(\S+)", body)}
     assert used <= {"actions/checkout", "actions/setup-python"}
+
+
+def test_a_forge_call_reads_the_token_variable_each_forge_names(
+    tmp_path: Path, forgejo: GhConfig
+) -> None:
+    github = dataclasses.replace(forgejo, platform=PlatformConfig(kind="github", declared=True))
+    source = Action.WORKFLOWS / "changelog.yml"
+
+    there, here = (Action.render_workflow(source, cfg) for cfg in (forgejo, github))
+
+    assert "          GH_TOKEN: ${{ github.token }}\n" in here
+    assert there == here.replace("GH_TOKEN: ${{", "FORGE_TOKEN: ${{")
+
+
+def test_without_a_token_variable_the_templates_that_call_the_forge_are_left_out(
+    tmp_path: Path,
+) -> None:
+    cfg = _config(tmp_path, '[platform]\nkind = "forgejo"\n')
+    Action.install(cfg, hooks_path=False)
+
+    written = sorted(path.name for path in (cfg.root / ".forgejo/workflows").iterdir())
+    assert written == sorted(set(PORTED) - WorkflowDialects.FORGEJO_NEEDS_TOKEN)
+    assert (
+        "changelog.yml is not installed on forgejo: it needs [platform] token_env to name "
+        "the forge token's variable"
+    ) in Action.forge_notices(cfg)
+    assert WorkflowDialects.FORGEJO_NEEDS_TOKEN <= WorkflowDialects.FORGEJO_PORTED
 
 
 def test_the_server_url_is_the_one_thing_the_dialects_render_differently(
@@ -154,7 +181,7 @@ def test_every_other_repository_keeps_the_github_set(tmp_path: Path, platform: s
 
 def test_a_template_in_neither_list_is_not_installed_and_says_so() -> None:
     dialects = WorkflowDialects()
-    empty = WorkflowDialect("elsewhere", ".elsewhere", "", False, ported=frozenset())
+    empty = WorkflowDialect("elsewhere", ".elsewhere", "", False, "", ported=frozenset())
 
     assert not dialects.installs(empty, "new.yml")
     assert dialects.waiver(empty, "new.yml") == "has not been ported yet"

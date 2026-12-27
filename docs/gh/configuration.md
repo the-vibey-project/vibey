@@ -59,8 +59,8 @@ questions ([ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md),
 A declared `kind = "forgejo"` also moves the managed workflows
 ([ADR 0006](../architecture/decisions/gh/0006-rendering-the-managed-workflow-set-per-forge.md)):
 `install` and `check` use `.forgejo/workflows`, render only the templates ported to Forgejo
-(`provenance.yml` and `skip-markers.yml` so far), name every other declared one with the reason it is
-not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
+(`provenance.yml`, `skip-markers.yml` and, once `token_env` names the variable the forge token is read
+from, `changelog.yml`), name every other declared one with the reason it is not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
 rendering has been run on a live runner. Every other repository keeps `.github/workflows`.
 
 Apart from that refusal, which every command makes, only the reads that have moved onto the
