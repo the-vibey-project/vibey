@@ -89,6 +89,16 @@ def test_no_config_means_the_queue_default_which_needs_a_url() -> None:
         composition.select(InMemoryBus())
 
 
+def test_no_config_still_takes_the_direct_opt_out_from_the_environment() -> None:
+    composition = SurfaceComposition(
+        config=None,
+        environ={"VIBEY_SURFACES_TRANSPORT": "direct"},
+        clock=FakeClock(),
+        logger=RecordingLogger(),
+    )
+    assert composition.select(InMemoryBus()).transport == "direct"
+
+
 def test_queue_selects_queued_ports_over_one_client() -> None:
     factories = Factories()
     bus = InMemoryBus()

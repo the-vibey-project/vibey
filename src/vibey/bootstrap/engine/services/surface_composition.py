@@ -94,7 +94,14 @@ class SurfaceComposition(SurfaceCompositionInterface):
         caller: SurfaceCallerScopeInterface | None = None,
     ) -> None:
         self._config = config
-        self._settings = SurfacesConfig() if config is None else config.surfaces
+        # With no configuration resolved, the environment can still opt out of the lanes.
+        self._settings = (
+            config.surfaces
+            if config is not None
+            else SurfacesConfig(
+                transport=environ.get("VIBEY_SURFACES_TRANSPORT") or SurfacesConfig().transport
+            )
+        )
         bus = BusConfig() if config is None else config.bus
         # The environment wins over the file, as it does wherever the bus is resolved.
         self._amqp_url = environ.get("VIBEY_BUS_AMQP_URL") or bus.amqp_url

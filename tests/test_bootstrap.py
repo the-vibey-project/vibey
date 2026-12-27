@@ -1273,9 +1273,9 @@ def test_the_notification_service_sends_through_measured_surfaces() -> None:
 @pytest.mark.usefixtures("_a_freshly_migrated_database")
 async def test_build_app_publishes_a_replayed_notification_once() -> None:
     cfg = VibeyConfig(
+        surfaces=SurfacesConfig(transport="direct"),
         project=ProjectConfig(name="demo"),
         messaging=MessagingConfig(room_id="!ops:matrix.test"),
-        surfaces=SurfacesConfig(transport="direct"),
     )
     async with BootstrapSupport.build_app(config=cfg) as resources:
         project_id = uuid4()
