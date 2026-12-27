@@ -181,3 +181,15 @@ async def test_an_article_of_markup_alone_is_left_out(tmp_path: Path) -> None:
     )
 
     assert [passage.title for passage in packet.passages] == ["Fig"]
+
+
+async def test_an_index_built_before_the_digest_is_searched_and_not_named_installed(
+    tmp_path: Path,
+) -> None:
+    index = _index(tmp_path)
+    with sqlite3.connect(tmp_path / "corpus" / "wiki.sqlite3") as connection:
+        connection.execute("ALTER TABLE meta DROP COLUMN digest")
+
+    assert (await index.packet("banana", max_passages=1, budget_chars=500)).passages
+    with pytest.raises(ValueError, match="unreadable corpus index"):
+        index.release("wikipedia")

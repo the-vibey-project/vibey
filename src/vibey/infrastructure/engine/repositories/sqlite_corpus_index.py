@@ -120,10 +120,9 @@ class SqliteCorpusIndex(SqliteCorpusIndexInterface):
             with closing(
                 sqlite3.connect(f"{self._path.resolve().as_uri()}?mode=ro", uri=True)
             ) as connection:
-                source, dump_date, digest = connection.execute(
-                    "SELECT source, dump_date, digest FROM meta"
-                ).fetchone()
-        except sqlite3.Error as error:
+                meta = self._meta(connection)
+            source, dump_date, digest = meta["source"], meta["dump_date"], meta["digest"]
+        except (sqlite3.Error, KeyError) as error:
             raise ValueError(f"unreadable corpus index {self._path.name}: {error}") from error
         if source != corpus:
             return None
@@ -146,9 +145,8 @@ class SqliteCorpusIndex(SqliteCorpusIndexInterface):
             with closing(
                 sqlite3.connect(f"{self._path.resolve().as_uri()}?mode=ro", uri=True)
             ) as connection:
-                source, dump_date = connection.execute(
-                    "SELECT source, dump_date FROM meta"
-                ).fetchone()
+                meta = self._meta(connection)
+                source, dump_date = meta["source"], meta["dump_date"]
                 rows = (
                     connection.execute(
                         "SELECT article_id, revision_id, revision_date, url, title, text "
@@ -179,6 +177,15 @@ class SqliteCorpusIndex(SqliteCorpusIndexInterface):
             passages=tuple(passages),
             dump_date=dump_date,
             retrieval_latency_ns=self._nanoseconds() - started,
+        )
+
+    @staticmethod
+    def _meta(connection: sqlite3.Connection) -> dict[str, str]:
+        """What the index says of itself, by column. An index built before `digest` was
+        recorded has no such key."""
+        cursor = connection.execute("SELECT * FROM meta")
+        return dict(
+            zip((column[0] for column in cursor.description), cursor.fetchone(), strict=True)
         )
 
     def _cite(self, source: CorpusSource, article: CorpusArticle) -> CorpusPassage:
