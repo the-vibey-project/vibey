@@ -1,0 +1,17 @@
+vibey-gh forge-replay: github the-vibey-project/vibey: 52 label(s), 979 issue(s), 3570 comment(s)
+  not restored: ids and numbers: assigned by the target; mapped, not preserved
+  not restored: authors: the token's account writes; the source author is in the header
+  not restored: timestamps: set by the target; the source creation time is in the header
+  not restored: assignees and issue milestones: accounts and milestones are not restored
+  not restored: reactions and edit history: not held by the snapshot's write verbs
+  not restored: comment (299): on a change request or an issue the snapshot does not hold
+  not restored: change-request (1736): needs its branches in git first; mirror the repository
+  not restored: review (396): the adapter has no verb that writes a review as its author
+  not restored: review-comment (936): hangs on a diff of a change request that is not restored
+  not restored: release (6): the adapter's release verb cannot set a release's notes
+  not restored: tag (6): a tag is git itself; `git clone --mirror` carries it
+  not restored: repository-metadata (1): repository settings are declared in the repository, not replayed
+  not restored: check-run (78861): there is no replay write for this class
+  not restored: traffic (16): there is no replay write for this class
+  not restored: ruleset (2): there is no replay write for this class
+vibey-gh forge-replay: 0 difference(s); evidence in /var/folders/_8/kbndvzyd60dgqj2sq8rffpp00000gn/T/forgejo-throwaway.jKiZkG/evidence/target-snapshot/round-trip.json

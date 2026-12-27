@@ -1,0 +1,452 @@
+{
+  "captured_at": "2026-12-27T16:32:15Z",
+  "classes": {
+    "branch-protection": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "branch_protection",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "change-request": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "pull_request",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "check-run": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "check_run",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "comment": {
+      "appended": 3570,
+      "captured_at": "2026-12-27T16:32:16Z",
+      "cursor": "2026-12-27T16:32:15Z",
+      "head": "677513cc5f71edf47f33956378da2fd745cf5f6ee812c0dd3f930b220e2d53c6",
+      "native_class": "issue_comment",
+      "observed": 3570,
+      "problem": "",
+      "records": 3570,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "commit-comment": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "commit_comment",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "commit-status": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "status",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "issue": {
+      "appended": 979,
+      "captured_at": "2026-12-27T16:32:15Z",
+      "cursor": "2026-12-27T16:32:15Z",
+      "head": "b4f456637763e45c32d9aaca64efe4b4eec83faa185eb8028ddbeef30e1f2caa",
+      "native_class": "issue",
+      "observed": 979,
+      "problem": "",
+      "records": 979,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "label": {
+      "appended": 52,
+      "captured_at": "2026-12-27T16:32:19Z",
+      "cursor": null,
+      "head": "e46f7fe408f3e1d20ff34819e43dcc4e7a4c921ddfa4043e15e585996d5047e3",
+      "native_class": "label",
+      "observed": 52,
+      "problem": "",
+      "records": 52,
+      "status": "captured",
+      "unchanged": 0
+    },
+    "milestone": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "milestone",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "release": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "release",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "repository-metadata": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "repository",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "review": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "pull_request_review",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "review-comment": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "pull_request_review_comment",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "ruleset": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "repository_ruleset",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "tag": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "tag",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "timeline-event": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "timeline_event",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "traffic": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "traffic",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    },
+    "workflow-run": {
+      "appended": 0,
+      "captured_at": null,
+      "cursor": null,
+      "head": null,
+      "native_class": "workflow_run",
+      "observed": null,
+      "problem": "",
+      "records": 0,
+      "status": "not-selected",
+      "unchanged": 0
+    }
+  },
+  "clock_skew_seconds": 300,
+  "complete": true,
+  "excluded": [
+    {
+      "class": "review-thread",
+      "reason": "Whether a review thread is resolved exists only in the GraphQL API."
+    },
+    {
+      "class": "reaction",
+      "reason": "Who reacted is one call per item."
+    },
+    {
+      "class": "edit-history",
+      "reason": "Earlier versions of an edited body are not read."
+    },
+    {
+      "class": "single-item-detail",
+      "reason": "Some fields exist only when one item is fetched by number."
+    },
+    {
+      "class": "deletion",
+      "reason": "A deleted artifact is never returned again."
+    },
+    {
+      "class": "release-asset-content",
+      "reason": "Asset bytes themselves are not downloaded."
+    },
+    {
+      "class": "discussion",
+      "reason": "Discussions exist only in the GraphQL API."
+    },
+    {
+      "class": "project",
+      "reason": "Projects belong to a user or an organisation."
+    },
+    {
+      "class": "collaborator",
+      "reason": "Collaborators and their permissions are not read."
+    },
+    {
+      "class": "git-object",
+      "reason": "Commits, trees, blobs are the git repository itself."
+    },
+    {
+      "class": "wiki",
+      "reason": "The wiki is a git repository of its own."
+    },
+    {
+      "class": "deployment",
+      "reason": "Deployments and environments are not read."
+    },
+    {
+      "class": "webhook",
+      "reason": "Repository webhooks need administration permission."
+    },
+    {
+      "class": "secret",
+      "reason": "Secrets are write-only by design."
+    },
+    {
+      "class": "variable",
+      "reason": "Actions variables are not read."
+    },
+    {
+      "class": "security-alert",
+      "reason": "Security alerts are permission-gated."
+    },
+    {
+      "class": "package",
+      "reason": "Packages belong to the owning account."
+    },
+    {
+      "class": "stargazer-watcher-fork",
+      "reason": "Stars, watchers and forks are other accounts' relationships."
+    },
+    {
+      "class": "pages",
+      "reason": "The GitHub Pages site configuration is not read."
+    },
+    {
+      "class": "sub-issue",
+      "reason": "Sub-issue links and issue types are not read."
+    },
+    {
+      "class": "pinned-issue",
+      "reason": "Which issues are pinned exists only in the GraphQL API."
+    },
+    {
+      "class": "autolink",
+      "reason": "Autolink references need administration permission."
+    },
+    {
+      "class": "deploy-key",
+      "reason": "Deploy keys need administration permission."
+    },
+    {
+      "class": "custom-property",
+      "reason": "Repository custom properties are set by the organisation."
+    },
+    {
+      "class": "app-installation",
+      "reason": "Which apps are installed on a repository is an account setting."
+    },
+    {
+      "class": "attestation",
+      "reason": "Build attestations are signed by the workflow that made them."
+    },
+    {
+      "class": "codespace",
+      "reason": "Codespaces and coding agents are per-user working environments."
+    },
+    {
+      "class": "dependency-graph",
+      "reason": "The dependency graph is derived from the files in the repository."
+    },
+    {
+      "class": "dispatch",
+      "reason": "A repository dispatch is a write-only trigger."
+    },
+    {
+      "class": "import",
+      "reason": "A source import is a migration job, not repository history."
+    },
+    {
+      "class": "interaction-limit",
+      "reason": "Interaction limits are a temporary moderation setting."
+    },
+    {
+      "class": "mirror",
+      "reason": "Mirror configuration holds credentials for another host."
+    },
+    {
+      "class": "notification",
+      "reason": "Notifications belong to the account reading them."
+    },
+    {
+      "class": "repository-event",
+      "reason": "The activity feed repeats events the artifact classes already hold."
+    },
+    {
+      "class": "signing-key",
+      "reason": "Signing keys are account material."
+    },
+    {
+      "class": "time-tracking",
+      "reason": "Tracked time is read one issue at a time."
+    },
+    {
+      "class": "attachment",
+      "reason": "Files attached to issues and comments are not downloaded."
+    },
+    {
+      "class": "git-hook",
+      "reason": "Server-side Git hooks need administration permission."
+    },
+    {
+      "class": "issue-dependency",
+      "reason": "Which issues block or depend on which is not read."
+    },
+    {
+      "class": "runner",
+      "reason": "Registered runners are machines, not repository history."
+    },
+    {
+      "class": "change-request",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "review",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "review-comment",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "milestone",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "release",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "tag",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "repository-metadata",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "commit-comment",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "check-run",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "commit-status",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "timeline-event",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "traffic",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "workflow-run",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "ruleset",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    },
+    {
+      "class": "branch-protection",
+      "reason": "not selected for this capture; its file and its chain were left untouched"
+    }
+  ],
+  "forge": "forgejo",
+  "inventory": null,
+  "record_schema": "vibey.forge-record/1",
+  "repository": "vibey-throwaway/roundtrip",
+  "resume_since": null,
+  "schema": "vibey.forge-manifest/1",
+  "since": null
+}
