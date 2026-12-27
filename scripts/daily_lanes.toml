@@ -85,7 +85,7 @@ name = "paper figures, re-pinned to today's develop"
 argv = ["python", "scripts/paper_figures.py", "--rev", "{integration_sha}"]
 
 [[docs_updater.repair]]
-name = "autonomy scorecard pages"
+name = "autonomy scorecard table"
 argv = ["python", "scripts/autonomy_scorecard.py", "render"]
 
 [[docs_updater.repair]]
