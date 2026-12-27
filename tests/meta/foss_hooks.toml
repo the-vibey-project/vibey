@@ -229,3 +229,8 @@ kind = "in-memory"
 class = "InMemoryRoutedAdapterBinder"
 module = "vibey.infrastructure.engine.services.in_memory_routed_adapter_binder"
 kind = "in-memory"
+
+[[row]]
+class = "InMemoryLoopClient"
+module = "vibey.infrastructure.engine.services.in_memory_loop_client"
+kind = "in-memory"
