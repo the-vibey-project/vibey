@@ -15,6 +15,9 @@ if TYPE_CHECKING:
     from datetime import timedelta
 
     from vibey.domain.engine.contracts.run_request import RunRequest
+    from vibey.domain.engine.models.loop import Loop
+    from vibey.domain.engine.models.run_accepted import RunAccepted
+    from vibey.domain.engine.models.run_control import RunControl
     from vibey.domain.engine.models.run_progress import RunProgress
     from vibey.domain.engine.models.run_result import RunResult
 
@@ -38,10 +41,15 @@ class LoopClientInterface(LoopRoutingPortInterface, Protocol):
         accept_wait: timedelta,
         run_wait: timedelta,
         on_progress: Callable[[RunProgress], None] | None = ...,
+        on_accepted: Callable[[RunAccepted], None] | None = ...,
     ) -> RunResult:
         """Submit `request`, forward its progress and return its terminal result."""
         ...
 
     async def submit(self, request: RunRequest) -> str:
         """Submit `request` without asking for any reply; returns its message id."""
+        ...
+
+    async def publish_control(self, loop_id: Loop, control: RunControl) -> None:
+        """Send a command about a run to its loop; nothing replies."""
         ...
