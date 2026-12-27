@@ -19,6 +19,9 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- **engine:** residency bounds follow measured model load and run times, and each change is ledgered (ADR-0046, #705).
+- **engine:** the resident seat scheduler keeps one model loaded and switches only between runs (ADR-0046, #579).
+- **engine:** a model runtime seam over Ollama that lists loaded models and unloads one (ADR-0046, #578).
 - **engine:** a seat host publishes a run's progress, takes control commands, stops superseded attempts and drains on shutdown (ADR-0046, #576).
 - **engine:** the seat host fences each worktree, abandons a run its predecessor left unfinished, and rebinds a redelivered request to the run already going (ADR-0046, #575).
 - **engine:** a worktree fence, so one run at a time owns a worktree and a newer attempt stops the older one (ADR-0046, #574).

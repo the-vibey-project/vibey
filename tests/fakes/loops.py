@@ -7,10 +7,13 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
+from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
+from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -335,3 +338,162 @@ class InMemoryWorktreeFence:
 
     def high_water(self, cwd: Path, key: str) -> int | None:
         return self.marks.get((str(cwd), key))
+
+
+class FakeModelRuntime:
+    """ModelRuntimeInterface in memory: `loaded=None` is an unreachable runtime. A
+    successful unload removes the model from what is loaded."""
+
+    def __init__(
+        self,
+        loaded: tuple[str, ...] | None = (),
+        *,
+        base_url: str = "http://127.0.0.1:11434",
+        unload_result: bool = True,
+    ) -> None:
+        self.resident = loaded
+        self._base_url = base_url
+        self.unload_result = unload_result
+        self.unloads: list[str] = []
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    async def loaded(self) -> tuple[str, ...] | None:
+        return self.resident
+
+    async def unload(self, model: str) -> bool:
+        self.unloads.append(model)
+        if self.unload_result and self.resident is not None:
+            self.resident = tuple(name for name in self.resident if name != model)
+        return self.unload_result
+
+
+class FakeOllamaJsonTransport:
+    """OllamaJsonTransportInterface in memory: answers by URL. An Exception answer is
+    raised; a URL with no answer is unreachable (OSError)."""
+
+    def __init__(self, answers: Mapping[str, dict[str, object] | Exception] | None = None) -> None:
+        self.answers = dict(answers or {})
+        self.calls: list[tuple[str, str, dict[str, object] | None, int]] = []
+
+    async def post_json(
+        self, url: str, payload: Mapping[str, object], *, timeout: int
+    ) -> dict[str, object]:
+        self.calls.append(("POST", url, dict(payload), timeout))
+        return self._answer(url)
+
+    async def get_json(self, url: str, *, timeout: int) -> dict[str, object]:
+        self.calls.append(("GET", url, None, timeout))
+        return self._answer(url)
+
+    def _answer(self, url: str) -> dict[str, object]:
+        answer = self.answers.get(url, OSError(f"connection refused: {url}"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class FakeResidentScheduler:
+    """ResidentSeatSchedulerInterface in memory: `next_seat` scripts the next switch."""
+
+    def __init__(
+        self,
+        *,
+        resident_seat: str = "gpt-oss-20b",
+        resident_model: str = "gpt-oss:20b",
+        next_seat: str | None = None,
+    ) -> None:
+        self._resident_seat = resident_seat
+        self._resident_model = resident_model
+        self.next_seat = next_seat
+        self.started = False
+        self.finished: list[str] = []
+        self.ticks = 0
+        self._stopping = asyncio.Event()
+
+    @property
+    def resident_seat(self) -> str:
+        return self._resident_seat
+
+    @property
+    def resident_model(self) -> str:
+        return self._resident_model
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def on_run_finished(self, seat: str) -> None:
+        self.finished.append(seat)
+        await self.tick()
+
+    async def tick(self) -> str | None:
+        self.ticks += 1
+        target, self.next_seat = self.next_seat, None
+        if target is not None:
+            self._resident_seat = target
+        return target
+
+    async def run_forever(self) -> None:
+        await self._stopping.wait()
+
+    async def stop(self) -> None:
+        self._stopping.set()
+
+
+class FakeMeasuredResidencyBounds:
+    """MeasuredResidencyBoundsInterface in memory: `tuned` overrides the defaults."""
+
+    def __init__(self, *, tuned: ResidencyBounds | None = None) -> None:
+        self.tuned = tuned
+        self.asked: list[str] = []
+
+    async def bounds(self, model: str, defaults: ResidencyBounds) -> ResidencyBounds:
+        self.asked.append(model)
+        return self.tuned or defaults
+
+
+class FakeLoopRouter:
+    """LoopRouterInterface in memory: routes every request to the scripted engine and
+    seat, or answers UNROUTABLE when none is scripted."""
+
+    def __init__(
+        self,
+        *,
+        engine_id: str | None = None,
+        seat: str | None = None,
+        model: str | None = None,
+        reason: str = "",
+    ) -> None:
+        self.engine_id = engine_id
+        self.seat = seat
+        self.model = model
+        self.reason = reason
+        self.requests: list[RouteRequest] = []
+        self.started = False
+        self.stopped = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.stopped = True
+
+    async def route(self, request: RouteRequest) -> RunRouted:
+        self.requests.append(request)
+        routed = self.engine_id is not None and self.seat is not None
+        return RunRouted(
+            route_id=request.route_id,
+            loop_id=request.loop_id,
+            status=RouteStatus.ROUTED if routed else RouteStatus.UNROUTABLE,
+            engine_id=self.engine_id if routed else None,
+            seat=self.seat if routed else None,
+            model=self.model if routed else None,
+            switched=False,
+            reason=self.reason or ("" if routed else "FakeLoopRouter has no scripted route"),
+            routed_at=request.requested_at,
+            route_ms=0.0,
+            seat_depth=None,
+            seat_oldest_wait_seconds=None,
+        )
