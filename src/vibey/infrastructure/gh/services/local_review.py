@@ -44,6 +44,9 @@ from vibey.infrastructure.gh.services.runner_label import RunnerLabel
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.added_hunk_splitter import AddedHunkSplitter
     from vibey.infrastructure.gh.services.diff_chunker import DiffChunker
+    from vibey.infrastructure.gh.services.interfaces.review_route_chooser_interface import (
+        ReviewRouteChooserInterface,
+    )
     from vibey.infrastructure.gh.services.sized_chat import SizedChat
     from vibey.infrastructure.gh.services.source_context import SourceContext
     from vibey.infrastructure.gh.services.whole_review import WholeReview
@@ -526,6 +529,7 @@ problem in a source: a source is context for the diff, never the thing under rev
         slot_wait: Callable[..., SlotWaitInterface] | None = None,
         sleep: Callable[[float], None] | None = None,
         stdin: TextIO | None = None,
+        chooser: ReviewRouteChooserInterface | None = None,
     ) -> int:
         """Entry point for `vibey-gh local-review`.
 
@@ -533,12 +537,14 @@ problem in a source: a source is context for the diff, never the thing under rev
         (`os.environ` without one), and `clock` the seam every request's elapsed time is read
         from (`time.monotonic`); both only ever reach the outcome record. `opener` sends every
         request, `slot_wait` builds the wait for a free model (`SlotWait`), `sleep` is the
-        retry's backoff and `stdin` is read when no `--diff` is named."""
+        retry's backoff and `stdin` is read when no `--diff` is named. `chooser` picks the route
+        to the model (`ReviewRouteChooser`), which the verdict's summary names."""
         from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
             PrAutomationFallbackConfig,
         )
         from vibey.infrastructure.gh.services.diff_chunker import DiffChunker
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+        from vibey.infrastructure.gh.services.review_route_chooser import ReviewRouteChooser
         from vibey.infrastructure.gh.services.slot_wait import SlotWait
         from vibey.infrastructure.gh.services.sovereign_review import SovereignReview
         from vibey.infrastructure.gh.services.transport_retry import TransportRetry
@@ -771,6 +777,17 @@ problem in a source: a source is context for the diff, never the thing under rev
         # The optional documents give way to the window, the last declared first; the diff
         # never does -- it is reviewed whole, in one request or in bounded parts, or refused.
         # What was cut or left out is said in the verdict.
+        try:
+            transport, label = (chooser or ReviewRouteChooser(environ=environ)).choose(
+                route=defaults.route,
+                loop_command=defaults.loop_command,
+                base_url=args.base_url,
+                model=args.model,
+                opener=opener,
+            )
+        except ReviewRefused as refused:
+            return said(refused.code, str(refused), ReviewReport(0, 0), status=1)
+        print(f"route: {label}", file=sys.stderr)
         sovereign = SovereignReview(
             args.base_url,
             args.model,
@@ -800,6 +817,7 @@ problem in a source: a source is context for the diff, never the thing under rev
             else None,
             log=log,
             opener=opener,
+            call=functools.partial(LocalReview.call_ollama, transport=transport),
         )
         try:
             verdict, shown, report = sovereign.run(diff)
@@ -824,6 +842,7 @@ problem in a source: a source is context for the diff, never the thing under rev
                 sources=shown["sources"],
                 sources_cut=shown["sources_cut"],
                 sources_dropped=shown["sources_dropped"],
+                route=label,
             )
         else:
             lane = "SOVEREIGN LANE" if args.role == "sovereign" else "LOCAL FALLBACK"
@@ -831,7 +850,7 @@ problem in a source: a source is context for the diff, never the thing under rev
                 shown["sources"], shown["sources_cut"], shown["sources_dropped"]
             )
             verdict["summary"] = (
-                f"[{lane} — {args.model}] {verdict.get('summary', '').strip()} "
+                f"[{lane} — {args.model} — {label}] {verdict.get('summary', '').strip()} "
                 f"{ReviewContract.review_contract().unevaluated_notice}{seen}"
             ).strip()
             verdict.update(ReviewContract.review_contract().placeholders())
@@ -960,6 +979,7 @@ the text does not establish one.
         *,
         opener: Callable[..., Any] | None = None,
         stdin: TextIO | None = None,
+        chooser: ReviewRouteChooserInterface | None = None,
     ) -> int:
         """Entry point for `vibey-gh local-triage`.
 
@@ -992,7 +1012,17 @@ the text does not establish one.
             print("refusing to triage an empty issue", file=sys.stderr)
             return 1
 
+        from vibey.infrastructure.gh.services.review_route_chooser import ReviewRouteChooser
+
         try:
+            transport, label = (chooser or ReviewRouteChooser()).choose(
+                route=defaults.route,
+                loop_command=defaults.loop_command,
+                base_url=args.base_url,
+                model=args.model,
+                opener=opener,
+            )
+            print(f"route: {label}", file=sys.stderr)
             verdict = LocalReview.call_ollama_triage(
                 args.base_url,
                 args.model,
@@ -1002,6 +1032,7 @@ the text does not establish one.
                 sizer=LocalReview._sizer(args, parser),
                 think=args.think,
                 opener=opener,
+                transport=transport,
             )
         except ReviewRefused as refused:
             print(refused, file=sys.stderr)
@@ -1015,7 +1046,7 @@ the text does not establish one.
 
         verdict["needs_human"] = True
         verdict["summary"] = (
-            f"[LOCAL FALLBACK TRIAGE — {args.model}] {verdict.get('summary', '').strip()} "
+            f"[LOCAL FALLBACK TRIAGE — {args.model} — {label}] {verdict.get('summary', '').strip()} "
             "No code was written; the paid solver retries on its own schedule."
         ).strip()
 

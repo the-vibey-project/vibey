@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import secrets
+import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -36,6 +38,10 @@ class LoopReviewTransport(LoopReviewTransportInterface):
     """
 
     ROUTE = "sovereignloop"
+    #: The runner's exit when the model server refused the request (EX_DATAERR).
+    EXIT_MODEL_REFUSED = 65
+    #: How long `vibey loop ask --check` may take to say whether anything can answer.
+    CHECK_SECONDS = 30
     DEFAULT_COMMAND: tuple[str, ...] = ("vibey", "loop", "ask")
 
     def __init__(
@@ -55,6 +61,17 @@ class LoopReviewTransport(LoopReviewTransportInterface):
     def route(self) -> str:
         return self.ROUTE
 
+    def unavailable_reason(self, model: str) -> str | None:
+        """Why nothing on the loop can answer for `model`, or None when something can."""
+        argv = [*self._command, "--check", "--model", model]
+        try:
+            done = self._runner.run(argv, timeout=self.CHECK_SECONDS)
+        except OSError as error:  # `TimeoutError` included
+            return str(error)
+        if done.returncode == 0:
+            return None
+        return done.stderr.strip()[:500] or f"loop ask --check exited {done.returncode}"
+
     def ask(
         self,
         payload: dict[str, Any],
@@ -67,8 +84,15 @@ class LoopReviewTransport(LoopReviewTransportInterface):
         slot: SlotWaitInterface | None = None,
         log: RequestLogInterface | None = None,
     ) -> ReviewAnswer:
-        system, user = (message["content"] for message in payload["messages"])
-        schema, model = payload["format"], payload["model"]
+        from vibey.infrastructure.gh.services.local_review import LocalReview
+
+        # Sealed exactly as the direct route seals it, and its reply read by the same
+        # guards, so no route accepts a verdict about part of a prompt.
+        sized = LocalReview.sized_chat()
+        codes = (secrets.token_hex(sized.code_bytes), secrets.token_hex(sized.code_bytes))
+        sealed = sized.seal(payload, *codes)
+        system, user = (message["content"] for message in sealed["messages"])
+        schema, model = sealed["format"], sealed["model"]
         total = len(system) + len(user) + len(json.dumps(schema))
         # Never send what would be cut: the same refusal the direct route makes.
         if not sizer.fits(total):
@@ -80,6 +104,12 @@ class LoopReviewTransport(LoopReviewTransportInterface):
             )
         if deadline is not None:
             timeout = min(timeout, deadline.seconds(sizer.tokens(total), sizer.reserve))
+        num_ctx = sizer.num_ctx(total)
+        options: list[str] = []
+        if sizer.reserve > 0:
+            options += ["--num-predict", str(sizer.reserve)]
+        if sealed.get("think"):
+            options += ["--think", str(sealed["think"])]
         with tempfile.TemporaryDirectory(prefix="vibey-gh-ask-") as folder:
             files = {
                 "system.txt": system,
@@ -100,20 +130,28 @@ class LoopReviewTransport(LoopReviewTransportInterface):
                     "--schema-file",
                     str(Path(folder) / "schema.json"),
                     "--num-ctx",
-                    str(sizer.num_ctx(total)),
+                    str(num_ctx),
                     "--timeout",
                     str(timeout),
+                    *options,
                 ],
                 # The child bounds its own wait; the grace lets it report instead of dying.
                 timeout=timeout + self._grace_seconds,
+            )
+        if done.returncode == self.EXIT_MODEL_REFUSED:
+            raise ReviewRefused(
+                f"the model server refused the request: {done.stderr.strip()[:500]}",
+                code=ReviewOutcome.MODEL_REFUSED,
             )
         if done.returncode != 0:
             raise OSError(
                 f"{self._command[0]} loop ask exited {done.returncode}: {done.stderr.strip()[:500]}"
             )
         reply = json.loads(done.stdout)
-        answer = reply["answer"]
-        if not isinstance(answer, dict):
-            raise TypeError(f"expected a JSON object, got {type(answer).__name__}")
+        body = reply["response"]
+        if not isinstance(body, dict):
+            raise TypeError(f"expected a JSON object, got {type(body).__name__}")
+        verdict = sized.answer(body, num_ctx=num_ctx, reserve=sizer.reserve, codes=codes)
         where = f"sovereignloop seat {reply['seat']} ({model}), run {reply['run_id']}"
-        return ReviewAnswer(answer, self.ROUTE, where)
+        print(f"route: {where}", file=sys.stderr)
+        return ReviewAnswer(verdict, self.ROUTE, where)
