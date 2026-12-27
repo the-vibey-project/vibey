@@ -18,3 +18,7 @@ class CorpusInterface(Protocol):
     async def install(self, release: DumpRelease) -> None:
         """Bring the corpus to `release`. Safe to repeat after an interruption."""
         ...
+
+    async def size_bytes(self, corpus: str) -> int:
+        """The bytes the installed corpus takes."""
+        ...

@@ -1,13 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """#1608: a refresh updates the corpus from a newer dump, records it, and repeats as a no-op."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from tests.fakes.ledger_publication import InMemoryLedgerSearch
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
-from tests.fakes.measurement import InMemoryFleetLedgerProject
+from tests.fakes.measurement import InMemoryFleetLedgerProject, InMemoryMeasurements
+from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.application.engine.services.corpus_refresher import CorpusRefresher
 from vibey.application.engine.services.interfaces.corpus_interface import CorpusInterface
 from vibey.application.engine.services.interfaces.corpus_refresher_interface import (
@@ -30,6 +31,8 @@ NEW = DumpRelease("test-corpus", date(2026, 12, 1), "sha256:new")
 
 
 class Source:
+    corpus = "test-corpus"
+
     def __init__(self, release: DumpRelease) -> None:
         self.release = release
 
@@ -42,6 +45,9 @@ class Corpus:
         self.held: dict[str, DumpRelease] = {}
         self.installs: list[DumpRelease] = []
 
+    async def size_bytes(self, corpus: str) -> int:
+        return 1000 * len(self.installs)
+
     async def installed(self, corpus: str) -> DumpRelease | None:
         return self.held.get(corpus)
 
@@ -51,8 +57,14 @@ class Corpus:
 
 
 class Clock:
+    """Moves one second on every reading."""
+
+    def __init__(self) -> None:
+        self._readings = 0
+
     def now(self) -> datetime:
-        return datetime(2026, 12, 2, tzinfo=UTC)
+        self._readings += 1
+        return datetime(2026, 12, 2, tzinfo=UTC) + timedelta(seconds=self._readings)
 
 
 class Rig:
@@ -66,7 +78,9 @@ class Rig:
             InMemoryFleetLedgerProject(),
             Clock(),
         )
-        self.refresher = CorpusRefresher(self.source, self.corpus, self.record)
+        self.measured = InMemoryMeasurements()
+        self.meter = CorpusMeter(self.measured, Clock())
+        self.refresher = CorpusRefresher(self.source, self.corpus, self.record, self.meter)
 
 
 async def test_a_newer_dump_is_installed_and_recorded() -> None:
