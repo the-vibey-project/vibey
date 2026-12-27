@@ -556,6 +556,9 @@ input a repository has, so the defaults are closed.
 | `allow_changes` | boolean / `true` | Permit file changes. Only ever on a pull request, only from a trusted commenter, and never on a fork or permanent branch. |
 | `ignore_actors` | string list / the automation's own bot identities | **The loop guard.** Its own reply mentions the trigger too; answering it would run and bill forever. Cannot be empty while enabled. |
 
+A `trigger` set to a legacy handle (`"@vibey-gh"`) still loads and is answered; `vibey-gh check`
+prints an advisory `notice:` naming the current handle, and never fails for it.
+
 An issue is answered in words only — there is nowhere to put a commit. A pull request from
 a trusted commenter may also receive one guarded commit on its own branch.
 

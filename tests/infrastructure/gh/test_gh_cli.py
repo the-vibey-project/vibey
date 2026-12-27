@@ -148,6 +148,25 @@ def test_check_reports_drift_against_the_pin_it_resolved(repo, capsys):
     assert "notice: [install] pin_version" not in err
 
 
+def test_check_advises_on_an_explicit_legacy_trigger_without_failing_for_it(repo, capsys):
+    """#145: a repository still declaring `@vibey-gh` loads, passes, and is told."""
+    Cli.main(["install"])
+    Cli.main(["check", "--ci", "--apply"])
+    capsys.readouterr()
+    assert Cli.main(["check", "--ci"]) == 0
+    assert "legacy handle" not in capsys.readouterr().err
+    config = repo / ".vibey-gh.toml"
+    written = config.read_text() if config.exists() else ""
+    config.write_text(written + '\n[conversation]\ntrigger = "@vibey-gh"\n')
+    Cli.main(["install"])
+    capsys.readouterr()
+    assert Cli.main(["check", "--ci"]) == 0
+    assert (
+        '  notice: [conversation] trigger = "@vibey-gh" is a legacy handle; set it to "@vibey"'
+        in capsys.readouterr().err
+    )
+
+
 def test_check_reports_missing_documentation(repo, capsys):
     """The agent-docs layout is owed by every managed repository; this project's own
     narrative is not owed by anyone else."""
