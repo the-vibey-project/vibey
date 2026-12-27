@@ -316,14 +316,16 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
         return "", self._unsupported("naming a fork's clone URL", BitbucketForge._NO_ACTIONS)
 
     def create_change_request(
-        self, *, base: str, head: str, title: str, body: str
+        self, *, base: str, head: str, title: str, body: str, draft: bool = False
     ) -> tuple[int | None, str]:
-        payload = {
+        payload: dict[str, Any] = {
             "title": title,
             "description": body,
             "source": {"branch": {"name": head}},
             "destination": {"branch": {"name": base}},
         }
+        if draft:
+            payload["draft"] = True
         value, problem = self.transport.survey(
             [f"{self._base()}/pullrequests", "POST", json.dumps(payload)], cwd=self.root
         )

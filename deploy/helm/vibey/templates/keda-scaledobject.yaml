@@ -1,5 +1,21 @@
 {{- if .Values.keda.enabled }}
 {{- $fullName := include "vibey.fullname" . }}
+{{- $rabbitmq := eq .Values.queue.backend "rabbitmq" }}
+{{- $secret := "" }}
+{{- $secretKey := "keda-host" }}
+{{- if $rabbitmq }}
+{{- if not .Values.worker.project }}
+{{- fail "keda.enabled with queue.backend=rabbitmq needs worker.project: a broker cannot follow 'the newest project'. Set worker.project, or set queue.backend=postgres." }}
+{{- end }}
+{{- if include "vibey.brokerEnabled" . }}
+{{- $secret = printf "%s-rabbitmq" $fullName }}
+{{- else if .Values.broker.existingSecret }}
+{{- $secret = .Values.broker.existingSecret }}
+{{- $secretKey = .Values.broker.existingSecretKedaHostKey }}
+{{- else }}
+{{- fail "keda.enabled with queue.backend=rabbitmq needs a broker: enable broker.enabled, or set broker.existingSecret." }}
+{{- end }}
+{{- end }}
 {{- /*
 The project the scaled worker serves. Workers claim only their own
 project's jobs (JobRepository.claim: `j.project_id = $3`), so a count taken
@@ -47,6 +63,32 @@ spec:
               value: 1
               periodSeconds: 300
   triggers:
+    {{- if $rabbitmq }}
+    # Ready and in-flight deliveries of this project's queue: a worker that is
+    # mid-job holds its delivery unacknowledged and must keep counting.
+    - type: rabbitmq
+      metadata:
+        protocol: http
+        mode: QueueLength
+        value: {{ .Values.worker.parallelism | quote }}
+        activationValue: "0"
+        queueName: {{ printf "%s.jobs.%s" .Values.broker.prefix (include "vibey.workerProjectUuid" .) | quote }}
+        vhostName: {{ .Values.broker.vhost | quote }}
+        excludeUnacknowledged: "false"
+      authenticationRef:
+        name: {{ $fullName }}-worker-rabbitmq
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ $fullName }}-worker-rabbitmq
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: {{ $secret }}
+      key: {{ $secretKey }}
+    {{- else }}
     - type: postgresql
       metadata:
         # The claimable-work query, deliberately identical in spirit to
@@ -75,4 +117,5 @@ spec:
             )
         targetQueryValue: "1"
         connectionFromEnv: VIBEY_PG_URL
+    {{- end }}
   {{- end }}

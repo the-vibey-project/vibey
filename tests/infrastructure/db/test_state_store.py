@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import DBAPIError
 
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.row_change import RowChange
@@ -238,6 +239,17 @@ async def test_a_table_held_by_a_writer_past_the_lock_timeout_is_a_merge_again(
         await holder.execute("LOCK TABLE project IN ROW EXCLUSIVE MODE")
         with pytest.raises(StateMoved, match="busy"):
             await store.apply(SnapshotDiffer().diff(read, _with(read, "project", name="x")))
+
+
+async def test_a_refused_write_is_the_databases_error_and_not_a_merge_again(
+    owner_pool: asyncpg.Pool, database_url: str
+) -> None:
+    store = PostgresStateStore(database_url)
+    async with owner_pool.acquire() as conn:
+        await _seed(conn)
+    read = await store.snapshot()
+    with pytest.raises(DBAPIError, match="phase"):
+        await store.apply(SnapshotDiffer().diff(read, _with(read, "project", phase="nowhere")))
 
 
 async def test_a_generated_column_is_neither_read_nor_written(

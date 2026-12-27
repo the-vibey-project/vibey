@@ -1,0 +1,66 @@
+{
+  "application/skills/services/context_engine_error.py": {
+    "sql": 7
+  },
+  "bootstrap/engine/services/postgres_resources_factory.py": {
+    "get_raw_connection": 1
+  },
+  "infrastructure/bootstrap/controllers/sql_handler.py": {
+    "sql": 2,
+    "text": 1
+  },
+  "infrastructure/bootstrap/repositories/db.py": {
+    "sql": 4,
+    "text": 1
+  },
+  "infrastructure/bootstrap/repositories/outbox.py": {
+    "sql": 6,
+    "text": 5
+  },
+  "infrastructure/bootstrap/repositories/outbox_table.py": {
+    "text": 2
+  },
+  "infrastructure/engine/models/handoff_orm.py": {
+    "sql": 1
+  },
+  "infrastructure/engine/models/local_auth.py": {
+    "sql": 4
+  },
+  "infrastructure/engine/repositories/database_role_reconciler.py": {
+    "sql": 19
+  },
+  "infrastructure/engine/repositories/ledger_guard.py": {
+    "sql": 9
+  },
+  "infrastructure/engine/repositories/ledger_guard_inspector.py": {
+    "sql": 3
+  },
+  "infrastructure/engine/repositories/local_auth_probe.py": {
+    "sql": 1
+  },
+  "infrastructure/engine/repositories/local_database_setup.py": {
+    "sql": 5
+  },
+  "infrastructure/engine/repositories/migrator.py": {
+    "sql": 1
+  },
+  "infrastructure/engine/repositories/owner_migration.py": {
+    "sql": 1
+  },
+  "infrastructure/engine/repositories/postgres_job_ready_notifier.py": {
+    "get_raw_connection": 1
+  },
+  "infrastructure/engine/repositories/postgres_migrator.py": {
+    "get_raw_connection": 1
+  },
+  "infrastructure/engine/repositories/postgres_state_store.py": {
+    "DDL": 1,
+    "sql": 1
+  },
+  "infrastructure/engine/services/database_check.py": {
+    "get_raw_connection": 1
+  },
+  "infrastructure/gh/repositories/impact_map_store.py": {
+    "sql": 2
+  }
+}

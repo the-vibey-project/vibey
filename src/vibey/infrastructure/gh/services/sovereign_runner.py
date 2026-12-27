@@ -44,6 +44,7 @@ from vibey.infrastructure.gh.models.launch_agent_unit import (
 from vibey.infrastructure.gh.models.registered_runner import RegisteredRunner
 from vibey.infrastructure.gh.models.runner_file import RunnerFile
 from vibey.infrastructure.gh.models.runner_plan import RunnerPlan
+from vibey.infrastructure.gh.services.git_hub_runner_access import GitHubRunnerAccess
 from vibey.infrastructure.gh.services.interfaces.sovereign_runner_interface import (
     SovereignRunnerInterface,
 )
@@ -359,13 +360,16 @@ class SovereignRunner(SovereignRunnerInterface):
         host = self._host(plan)
         env = {k: v for k, v in os.environ.items() if k not in SovereignRunner.AMBIENT_TOKENS}
         env["GH_CONFIG_DIR"] = str(directory)
-        if self._gh(("gh", "auth", "status", "--hostname", host), env) != 0:
+        if not self._access().accepts(host, env):
             rejected = (
                 f"the token in {directory} is not accepted by {host} (expired, revoked, or"
                 " stored for another host); log in again"
             )
             return [rejected]
         return []
+
+    def _access(self) -> GitHubRunnerAccess:
+        return GitHubRunnerAccess(status=self._gh, read=self._gh_read)
 
     def _runner_env(self) -> dict[str, str]:
         env = {k: v for k, v in os.environ.items() if k not in SovereignRunner.AMBIENT_TOKENS}
@@ -380,17 +384,9 @@ class SovereignRunner(SovereignRunnerInterface):
         output are read; its standard error, which may describe the credential, never is.
         """
         repository = plan.repository
-        argv = (
-            "gh",
-            "api",
-            "--hostname",
-            self._host(plan),
-            "--paginate",
-            f"repos/{repository}/actions/runners",
-            "--jq",
-            SovereignRunner._RUNNER_LINES_JQ,
+        code, out = self._access().runners(
+            self._host(plan), repository, self._runner_env(), query=SovereignRunner._RUNNER_LINES_JQ
         )
-        code, out = self._gh_read(argv, self._runner_env())
         if code != 0:
             return (), (
                 f"could not list the runners registered with {repository} using the runner's"

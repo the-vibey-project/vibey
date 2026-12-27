@@ -21,6 +21,9 @@ if TYPE_CHECKING:
         ForgeReaderInterface,
     )
     from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
+    from vibey.infrastructure.gh.services.interfaces.git_hub_pipeline_steps_interface import (
+        GitHubPipelineStepsInterface,
+    )
     from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
         GitHubPipelinesInterface,
     )
@@ -70,6 +73,17 @@ class ForgeSelectorInterface(Protocol):
         """GitHub's workflow runs for this repository (`repository` overrides which; "" lets
         `gh` find it from the clone). `ValueError` when a forge other than GitHub is
         declared."""
+        ...
+
+    def pipeline_steps(
+        self,
+        cfg: GhConfig | None = ...,
+        *,
+        repository: str = ...,
+        retry: GhRetryInterface | None = ...,
+    ) -> GitHubPipelineStepsInterface:
+        """The GitHub verbs a workflow step needs beyond the neutral ones, for `repository`
+        (else this one). `ValueError` when a forge other than GitHub is declared."""
         ...
 
     def snapshot_reader(

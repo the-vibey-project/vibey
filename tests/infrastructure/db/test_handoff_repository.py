@@ -2,7 +2,6 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-import asyncpg
 import pytest
 
 from vibey.domain.engine.contracts.handoff_envelope import HandoffEnvelope
@@ -17,6 +16,9 @@ from vibey.domain.engine.models.repo_state import RepoState
 from vibey.domain.engine.models.violation import Violation
 from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
 from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_handoff_repository import (
     PostgresHandoffRepository,
 )
@@ -77,9 +79,9 @@ def _envelope(
     )
 
 
-async def test_record_and_get_round_trips(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    repo = PostgresHandoffRepository(migrated_pool)
-    envelope = _envelope(project_id)
+async def test_record_and_get_round_trips(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    repo = PostgresHandoffRepository(orm)
+    envelope = _envelope(orm_project_id)
 
     handoff_id = await repo.record(envelope)
     fetched = await repo.get(handoff_id)
@@ -94,9 +96,9 @@ async def test_record_and_get_round_trips(migrated_pool: asyncpg.Pool, project_i
 
 
 async def test_every_attempts_violations_are_recorded(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresHandoffRepository(migrated_pool)
+    repo = PostgresHandoffRepository(orm)
     violations = (
         Violation(rule=GateRule.R2_QUESTIONS, item_id="q1", detail="missing"),
         Violation(rule=GateRule.R7_ARTIFACTS, item_id="art1", detail="missing"),
@@ -108,7 +110,7 @@ async def test_every_attempts_violations_are_recorded(
         violations=violations,
         rules_run=tuple(GateRule),
     )
-    envelope = _envelope(project_id, gate=failed_gate)
+    envelope = _envelope(orm_project_id, gate=failed_gate)
 
     handoff_id = await repo.record(envelope)
     fetched = await repo.get(handoff_id)
@@ -121,22 +123,24 @@ async def test_every_attempts_violations_are_recorded(
 
 
 async def test_list_for_pair_is_queryable_and_ordered(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresHandoffRepository(migrated_pool)
-    await repo.record(_envelope(project_id, reason=HandoffReason.ROTATION))
-    await repo.record(_envelope(project_id, reason=HandoffReason.ESCALATION))
+    repo = PostgresHandoffRepository(orm)
+    await repo.record(_envelope(orm_project_id, reason=HandoffReason.ROTATION))
+    await repo.record(_envelope(orm_project_id, reason=HandoffReason.ESCALATION))
 
-    records = await repo.list_for_pair(project_id, from_engine="claudeloop", to_engine="codexloop")
+    records = await repo.list_for_pair(
+        orm_project_id, from_engine="claudeloop", to_engine="codexloop"
+    )
 
     assert len(records) == 2
     assert [r["envelope"]["reason"] for r in records] == ["rotation", "escalation"]
 
 
 async def test_get_returns_none_for_nonexistent_handoff(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresHandoffRepository(migrated_pool)
+    repo = PostgresHandoffRepository(orm)
     assert await repo.get(uuid4()) is None
 
 
@@ -163,10 +167,10 @@ def test_json_default_raises_for_unserializable_type() -> None:
 
 
 async def test_list_for_pair_handles_synthesized_from_engine_none(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresHandoffRepository(migrated_pool)
-    envelope = _envelope(project_id)
+    repo = PostgresHandoffRepository(orm)
+    envelope = _envelope(orm_project_id)
     envelope = HandoffEnvelope(
         schema_version=envelope.schema_version,
         handoff_id=uuid4(),
@@ -185,7 +189,7 @@ async def test_list_for_pair_handles_synthesized_from_engine_none(
     )
     await repo.record(envelope)
 
-    records = await repo.list_for_pair(project_id, from_engine=None, to_engine="codexloop")
+    records = await repo.list_for_pair(orm_project_id, from_engine=None, to_engine="codexloop")
 
     assert len(records) == 1
     assert records[0]["from_engine"] is None

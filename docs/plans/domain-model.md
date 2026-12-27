@@ -791,6 +791,8 @@ class EventKind(StrEnum):
     ULTRA_STARTED = "UltraStarted"; ULTRA_STOPPED = "UltraStopped"
     ULTRA_PASS_COMPLETED = "UltraPassCompleted"
     ULTRA_NO_CAP_CHANGED = "UltraNoCapChanged"
+    # ETERNITY backed off: the worker and what was over its limit, one per decision
+    ETERNITY_BACKED_OFF = "EternityBackedOff"
     # A gate answered once: gate, kind, answer, request id, by, account; with the answer
     GATE_ANSWERED = "GateAnswered"
     # A gate closed by `vibey abandon`, never answered: gate, kind, job, request id,

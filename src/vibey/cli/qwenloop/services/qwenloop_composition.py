@@ -39,6 +39,7 @@ from vibey.infrastructure.qwenloop.services.ollama_model_probe import OllamaMode
 from vibey.infrastructure.qwenloop.services.ollama_probe import OllamaProbe
 from vibey.infrastructure.qwenloop.services.rabbit_mq_turn_worker import RabbitMqTurnWorker
 from vibey.infrastructure.qwenloop.services.system_clock import SystemClock
+from vibey.infrastructure.runners.services.memory_probe import MemoryProbe
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,10 @@ class QwenloopComposition(QwenloopCompositionInterface):
     ollama_probe: OllamaProbeInterface = field(default_factory=OllamaProbe)
     model_probe: OllamaModelProbeInterface = field(default_factory=OllamaModelProbe)
     github: GithubInterface = field(default_factory=Github)
+    #: This machine's physical memory in bytes, or None (#383).
+    total_memory: Callable[[], int | None] = field(
+        default_factory=lambda: MemoryProbe().total_bytes
+    )
     gateway: type[McpGateway] = field(default_factory=lambda: McpGateway)
     turn_worker: Callable[..., RabbitMqTurnWorker] = field(
         default_factory=lambda: RabbitMqTurnWorker

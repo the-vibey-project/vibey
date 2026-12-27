@@ -95,9 +95,9 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
-- **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
+- **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `eternity`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
 
 Bare `vibey`, and each bare command group, prints help, with two exceptions:
@@ -203,7 +203,7 @@ when there is no error. `--traceback` is on those two commands only.
 Every other command is not guarded: `connect`, `doctor`, `install`, `status`, `watch`,
 `recover`, `operator`, `migrate`, `sabbath`, `explain`, `mcp`, `acp`, `search`, `fetch`,
 `serve`, `inputs add` and `inputs list`, every `deploy` subcommand, `ledger search`, `ledger
-export`, `ledger site` and `ledger show`, `measure show`, `measure ingest`, every `hub`, `supervisor`, `driver`, `state` and
+forge-capture`, `ledger export`, `ledger site` and `ledger show`, `measure show`, `measure ingest`, every `hub`, `supervisor`, `driver`, `state` and
 `searxng` subcommand, `test run`, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
 `skills`, `snapshots`). Their own checks exit with the codes their sections give; any other
 error surfaces as a Python traceback and exit 1. For example, with `VIBEY_PG_URL` unset,
@@ -957,7 +957,7 @@ What each package manager installs:
 | Package manager | Installs | Starts it with | Needs |
 |---|---|---|---|
 | Homebrew | `postgresql@17` (`brew install`, skipped when a supported server is already there) | `brew services start postgresql@17` | your user |
-| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role and a `vibey` database for you | `systemctl enable --now postgresql` | root or `sudo` |
+| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role for you (none for an account called `root`, `postgres`, `vibey` or `vibey_app`); the database is made by `--database` | `systemctl enable --now postgresql` | root or `sudo` |
 | apt-get | the distribution's default `postgresql` (`apt-get update`, then `apt-get install -y postgresql`) | the host's service manager | root or `sudo` (a password prompt may appear) |
 | dnf | the distribution's default `postgresql-server`, then `postgresql-setup --initdb` on a first install | the host's service manager | root or `sudo` |
 
@@ -1379,6 +1379,22 @@ that one command through the window and says so on stderr; no file can supply it
 ```bash
 vibey sabbath
 ```
+
+## `vibey eternity`
+
+Print ETERNITY pacing on this host
+([#1178](https://github.com/the-vibey-project/vibey/issues/1178)): whether it is on, the
+duty cycle and limits, what the host reads now, which signals it cannot read, and the lane
+lock. It only reads, and takes no lane. `vibey worker --eternity` turns it on for one worker;
+[`[eternity]`](configuration.md#eternity) or `VIBEY_ETERNITY=1` turns it on for every worker
+started from that folder. It is a pacing mode, not an effort level: it does not change how
+hard one job works, and it does not imply `vibey ultra`.
+
+```bash
+vibey eternity
+```
+
+`vibey doctor` prints the same lines in an `eternity` section while the mode is on.
 
 ## `vibey projects`
 
@@ -2171,6 +2187,25 @@ refuses (and typer's own usage errors), or `marketplace update` of a name `[loop
 declare; `78` your `vibey.toml` cannot be read (or its `[loops]` is refused) or cannot be
 rewritten. `marketplace update` with no name returns the highest code of its marketplaces.
 
+## `vibey loop submit`
+
+```bash
+vibey loop submit PROMPT_FILE --engine ENGINE [--cwd DIR] [--model NAME] [--timeout-seconds 3600]
+```
+
+Sends one run, pinned to `ENGINE`, to that engine's loop over the message bus, and prints its
+progress lines as they arrive. It needs `VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no
+database. It reads `vibey.toml` from the current directory when there is one. `--cwd` is the
+worktree the run edits (default: the current directory) and `--model` pins a model.
+
+| Exit | Meaning |
+|---|---|
+| the run's own | the run exited |
+| `75` | saturated: no seat accepted the run in time, so try again |
+| `69` | unroutable: the loop cannot run this pin |
+| `2` | unknown engine, or no AMQP URL |
+| `1` | any other ending, or the bus failed |
+
 ## `vibey models`
 
 List the local model families vibey knows by name -- Qwen Coder, DeepSeek Coder, Codestral,
@@ -2381,7 +2416,7 @@ vibey ultra status --json
 |---|---|---|
 | `ultra start [PROJECT_ID]` | `--by NAME` | Starts the run: records a trusted `UltraStarted` event. |
 | `ultra stop [PROJECT_ID]` | `--by NAME` | Stops it: records `UltraStopped`. No further pass starts; a queued pass ends without running. |
-| `ultra status [PROJECT_ID]` | `--json` | Running or stopped, passes completed, the dollar cap, this cycle's spend and the measured cost per hour (`null`, shown as "unknown", when nothing has been measured). |
+| `ultra status [PROJECT_ID]` | `--json`, `--toml PATH` | Running or stopped, passes completed, the dollar cap, this cycle's spend and the measured cost per hour (`null`, shown as "unknown", when nothing has been measured). A `--toml` file (default `./vibey.toml`) that declares `ultra_no_cap = true` with no ledger event behind it is reported as ignored (`ignored_declaration` in JSON). |
 
 Each event records `by`, `account` and `device` (the host's name). These
 commands run only on the host. `start` after a `stop` does not resume a stopped
@@ -2545,6 +2580,13 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--limit N` / `-n` | `50` | At most this many, the latest matches (min 1). |
 | | `--json` | off | Print JSON: every field of every event. |
 | | `--all-projects` | off | Search every project this deployment holds. Each line starts with its project's name; `--json` carries `"scope": "all-projects"` in place of `project_id`. Naming a project as well is a usage error (exit 2). |
+| `ledger forge-capture` | `--forge NAME` | `github` | Capture the forge's state (`github`, `forgejo`, `gitlab` or `bitbucket`) into the ledger's `forge_record` table, read-only against the forge. A second run over an unchanged forge appends no record. |
+| | `--repo OWNER/NAME` | configured | The repository to read; defaults to GitHub's own answer, or `[platform] repository` for another forge. |
+| | `--classes LIST` | all | Comma-separated artifact classes. |
+| | `--since TIME` | unset | ISO-8601 time, or `resume` for the last capture's. |
+| | `--per-page N` | `100` | Page size asked of the forge (1 to 100). |
+| | `--clock-skew SECONDS` | `300` | Re-read this far before a resume point. |
+| | `--json` | off | Print the capture's manifest. Exit 0 when every selected class was captured, 1 when one could not be looked at or the capture could not run, 2 for a class that does not exist. |
 | `ledger show [PROJECT_ID]` | `--limit N` / `-n` | `50` | Show the most recent N events (min 1). |
 | | `--phase PHASE` | unset | Filter to one phase, by name or value, case-insensitive (`BUILD`, `deploy_design`). |
 | | `--kind KIND` | unset | Filter to one event kind, by name or value, case-insensitive. |
@@ -2745,7 +2787,7 @@ vibey deploy status
 
 | Subcommand | What it does |
 |---|---|
-| `deploy status` | Prints the project name, its current phase, cycle, deploy target (marked as the default when the project stored no `[deploy]` table), and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
+| `deploy status` | Prints the project name, its current phase, cycle, deploy target (marked as the default when the project stored no `[deploy]` table; a `"paid"` declaration is named beside the cloud it reached), and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
 | `deploy inspect` | Prints spec id, scope digest, and monthly budget from the most recent `deployment_spec_accepted` decision. When no spec has been accepted it prints the placeholders `default` / `none` / `$100.00`. |
 | `deploy plan` | Placeholder, not yet implemented: prints `Status: NOT EVALUATED` with every check marked "not checked". Reads no IaC changeset and evaluates no budget. |
 | `deploy cancel` | Placeholder, not yet implemented: prints a notice and cancels nothing. No cloud resource, ledger event, or job or phase state is touched. |
@@ -3060,6 +3102,7 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 | `--project ID` | latest | Project to work on. |
 | `--all-projects` | off | Serve every project ([#1189](https://github.com/the-vibey-project/vibey/issues/1189)). Each pass asks the queue which projects have a job the claim would hand out now, ordered by each project's next job in the claim's own order (bump, priority, due time), and claims through that project's own loop — the same `FOR UPDATE SKIP LOCKED` claim, budgets, Sabbath gate, capacity circuits, phase gates and engine selection a single-project worker uses. A project's loops are built, and its engines preflighted, the first time it has work. A project that cannot be served (an unknown phase, an `--engines` list matching none of its engines, a forbidden `engine_environment`) prints `project <name> refused: its jobs stay queued for a worker that can serve them` and the worker goes on with the others. With nothing queued anywhere it waits on any project's `vibey_job_ready` instead of exiting, so a supervised worker never restart-loops. Parallel loops (`-j`) are clamped to the CPU count only. Exits 2 with `--project`, `--wait-for-project` or `--auto-answer`. This is what `vibey supervisor install` runs. |
 | `--wait-for-project SECONDS` | unset (min 1.0) | Poll every N seconds for a project instead of exiting 1 when none exists yet — for long-lived deployments, where exiting means a restart loop. |
+| `--eternity` | off | Run one lane at a time inside the host's sustainable envelope for this worker (see [`vibey eternity`](#vibey-eternity)). |
 | `--ignore-sabbath` | off | Claim jobs through a Sabbath window that would otherwise leave this worker claiming nothing. For this worker only, said on stderr when a window would have held, never stored (see the [Sabbath guide](../guides/sabbath.md#turning-it-off-for-one-run)). |
 | `--auto-answer` | off | Answer this project's waiting gates for you, so an unattended run keeps going: the DESIGN interview's questions with their own defaults (`accept_defaults`), `{"max_attempts": 10}` for an `escalation_exhausted` gate, `{"max_rounds": 6}` for `verify_repair_exhausted` and `integrate_repair_exhausted`, and `{}` to deliver a `delivery_exhausted` job once more. **Never** a spending gate (`budget_exhausted`), `engine_misconfigured`, `research_evidence`, an approval or a review: those wait for you, and each sweep names them. The consent is the flag, for this one worker and one project (exits 2 with `--all-projects`), and nothing is stored. Each answer is recorded on the ledger as `GateAnswered` by `auto-answer`, under a request id derived from the gate so a replay is a no-op. |
 | `--auto-answer-limit N` | `30` | The most answers `--auto-answer` gives before it says so and leaves every gate to a person (min 1), so a job that cannot finish does not retry for ever. |

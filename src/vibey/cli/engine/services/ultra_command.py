@@ -66,10 +66,14 @@ class UltraCommand(UltraCommandInterface):
         self._confirm = confirm
         self._clear = clear
 
-    async def status(self, project_id: UUID | None, *, as_json: bool) -> None:
+    async def status(self, project_id: UUID | None, *, as_json: bool, toml: Path) -> None:
         async with self._open_app() as resources:
             status = await resources.ultra.status(await self._project(resources, project_id))
-        typer.echo(self.render(status, as_json=as_json))
+        # The file records a declaration; only the ledger event makes one (ADR-0063 step 6).
+        unbacked = self._declaration.read(toml) and not status.no_cap_declared
+        typer.echo(
+            self.render(status, as_json=as_json, ignored_declaration=toml if unbacked else None)
+        )
 
     async def start(self, project_id: UUID | None, *, by: str | None) -> None:
         async with self._open_app() as resources:
@@ -153,7 +157,9 @@ class UltraCommand(UltraCommandInterface):
             UltraCommand._RULE,
         ]
 
-    def render(self, status: UltraStatus, *, as_json: bool) -> str:
+    def render(
+        self, status: UltraStatus, *, as_json: bool, ignored_declaration: Path | None = None
+    ) -> str:
         if as_json:
             return json.dumps(
                 {
@@ -165,6 +171,9 @@ class UltraCommand(UltraCommandInterface):
                     "max_dollars": status.max_dollars,
                     "dollars_spent": status.dollars_spent,
                     "rate_per_hour": status.rate_per_hour,
+                    "ignored_declaration": (
+                        None if ignored_declaration is None else str(ignored_declaration)
+                    ),
                 },
                 indent=2,
             )
@@ -184,6 +193,11 @@ class UltraCommand(UltraCommandInterface):
             lines.append(
                 "  No dollar cap and no declaration: the next pass waits for one "
                 "(`vibey budget set --max-cycle-dollars N` or `vibey budget no-cap`)."
+            )
+        if ignored_declaration is not None:
+            lines.append(
+                f"  {ignored_declaration} declares ultra_no_cap = true with no ledger event "
+                "behind it: ignored (only `vibey budget no-cap` declares it)."
             )
         return "\n".join(lines)
 
@@ -253,7 +267,8 @@ class UltraCommand(UltraCommandInterface):
     def ultra_status(
         project_id: UltraCommand.ProjectArgument = None,
         as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead.")] = False,
+        toml: UltraCommand.TomlOption = Path("vibey.toml"),
     ) -> None:
         """Show the run: running or stopped, passes, cap, spend and measured cost."""
         with Errors.guard():
-            asyncio.run(UltraCommand.ultra().status(project_id, as_json=as_json))
+            asyncio.run(UltraCommand.ultra().status(project_id, as_json=as_json, toml=toml))

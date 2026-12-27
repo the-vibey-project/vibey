@@ -16,7 +16,6 @@ import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
-from unittest.mock import Mock
 from uuid import UUID
 
 import asyncpg
@@ -64,11 +63,9 @@ def commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(
         InputsCommands,
         "inputs",
-        Mock(
-            return_value=InputsCommands(
-                user_config=lambda: config / "vibey.toml",
-                project_config=lambda: tmp_path / "cwd" / "vibey.toml",
-            )
+        lambda *_, **__: InputsCommands(
+            user_config=lambda: config / "vibey.toml",
+            project_config=lambda: tmp_path / "cwd" / "vibey.toml",
         ),
     )
     yield

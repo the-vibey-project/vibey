@@ -106,6 +106,4 @@ async def test_a_wired_ledger_receives_the_draft(tmp_path: Path) -> None:
 
 
 def test_postgres_repository_satisfies_the_port() -> None:
-    assert isinstance(
-        PostgresProjectRepository(object(), orm=FakeOrm()), ProjectRepositoryInterface
-    )
+    assert isinstance(PostgresProjectRepository(FakeOrm()), ProjectRepositoryInterface)

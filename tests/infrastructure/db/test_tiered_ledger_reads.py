@@ -4,13 +4,14 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-import asyncpg
-
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -41,18 +42,18 @@ def _draft(project_id: UUID, n: int) -> LedgerEventDraft:
 
 
 async def test_a_tiered_ledger_reads_exactly_as_the_untiered_one(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    plain = PostgresLedgerRepository(migrated_pool)
+    plain = PostgresLedgerRepository(orm)
     for n in range(6):
-        await plain.append(_draft(project_id, n))
-    untiered = await plain.all_for_project(project_id)
-    store = PostgresLedgerSegmentStore(migrated_pool)
-    await store.put_segment(CODEC.seal(project_id, untiered[:3]))
-    tiered = PostgresLedgerRepository(migrated_pool, segments=store)
+        await plain.append(_draft(orm_project_id, n))
+    untiered = await plain.all_for_project(orm_project_id)
+    store = PostgresLedgerSegmentStore(orm)
+    await store.put_segment(CODEC.seal(orm_project_id, untiered[:3]))
+    tiered = PostgresLedgerRepository(orm, segments=store)
 
-    whole = await tiered.all_for_project(project_id)
+    whole = await tiered.all_for_project(orm_project_id)
 
     assert whole == untiered
     assert Ledger.digest_range(whole) == Ledger.digest_range(untiered)
-    assert await tiered.range(project_id, from_seq=2, to_seq=5) == untiered[1:5]
+    assert await tiered.range(orm_project_id, from_seq=2, to_seq=5) == untiered[1:5]
