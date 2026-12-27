@@ -52,43 +52,43 @@
   {
    "anchor": "7 — The never-lost reader",
    "document": "doctrines.md",
-   "sha256": "cc241074c9701a391de7020b6bc0856dac2390531a594e7b335ad6acccdb2de3",
+   "sha256": "2c9d56fe29575c201c8ffef646d69974eddb2128f8316cbd749efafae93bf181",
    "start_line": 67,
-   "text_lines": 69
+   "text_lines": 82
   },
   {
    "anchor": "8 — Local authority",
    "document": "doctrines.md",
    "sha256": "a3b6d737dd30f1cc19d1a4bb51665120798408ba3541886c3caf03b3685daeb8",
-   "start_line": 136,
+   "start_line": 149,
    "text_lines": 373
   },
   {
    "anchor": "9 — The vibe",
    "document": "doctrines.md",
    "sha256": "9fa0bf2c0001d81e42adcfaa2110f20aea81a9455ff7c96a7eadef5ddedbd7a6",
-   "start_line": 509,
+   "start_line": 522,
    "text_lines": 51
   },
   {
    "anchor": "10 — No guarantees",
    "document": "doctrines.md",
    "sha256": "1a22300279c419db076a67f7da25089c14c65ab36f100ff786fd844bd30b9ef9",
-   "start_line": 560,
+   "start_line": 573,
    "text_lines": 83
   },
   {
    "anchor": "11 — The living roadmap",
    "document": "doctrines.md",
    "sha256": "2b7af17bfc318721c526df138ff45715828a18d9f4892ca8a80d194c4328548d",
-   "start_line": 643,
+   "start_line": 656,
    "text_lines": 7
   },
   {
    "anchor": "12 — Humans first",
    "document": "doctrines.md",
    "sha256": "e718f38f06bf3a0067709f9a11c57aea0c10d6f581e0f5b747bea55ea7cea40d",
-   "start_line": 650,
+   "start_line": 663,
    "text_lines": 271
   },
   {
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "db4935ff7aa32e33e8fafcd3e878f5efa3f230b004cd85548268beb3646ddfd3",
+ "corpus_sha256": "68a6cc84498576651bad5a49fd14b47e4b160c22ad461fe31a90be855da3d50d",
  "documents": [
   "doctrines.md",
   "constitution.md",
