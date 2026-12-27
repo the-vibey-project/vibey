@@ -79,15 +79,12 @@ forbidden_modules =
 ignore_imports =
     vibey.infrastructure.engine.repositories.postgres_job_ready_notifier -> asyncpg
     vibey.cli.engine.services.serve_command -> asyncpg
-    vibey.infrastructure.engine.controllers.ledger_announcements -> asyncpg
     vibey.infrastructure.engine.models.passfile_connector -> asyncpg
     vibey.infrastructure.engine.repositories.database_role_reconciler -> asyncpg
     vibey.infrastructure.engine.repositories.ledger_guard_inspector -> asyncpg
     vibey.infrastructure.engine.repositories.local_auth_probe -> asyncpg
     vibey.infrastructure.engine.repositories.owner_migration -> asyncpg
     vibey.infrastructure.engine.repositories.passwordless_reach_probe -> asyncpg
-    vibey.infrastructure.engine.repositories.postgres_reachability -> asyncpg
-    vibey.infrastructure.engine.services.database_security_checks -> asyncpg
 
 # `vibey.bootstrap` sits outside the onion: `cli` and `tui` call it, and nothing inward of them may.
 # Recorded debt, each entry a lazy lookup of a context's package-root facade that the

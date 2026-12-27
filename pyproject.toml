@@ -565,15 +565,12 @@ package = "asyncpg"
 exempt = ["vibey.infrastructure.engine.repositories.postgres_job_ready_notifier"]
 debt = [
     "vibey.cli.engine.services.serve_command",
-    "vibey.infrastructure.engine.controllers.ledger_announcements",
     "vibey.infrastructure.engine.models.passfile_connector",
     "vibey.infrastructure.engine.repositories.database_role_reconciler",
     "vibey.infrastructure.engine.repositories.ledger_guard_inspector",
     "vibey.infrastructure.engine.repositories.local_auth_probe",
     "vibey.infrastructure.engine.repositories.owner_migration",
     "vibey.infrastructure.engine.repositories.passwordless_reach_probe",
-    "vibey.infrastructure.engine.repositories.postgres_reachability",
-    "vibey.infrastructure.engine.services.database_security_checks",
 ]
 
 [tool.vibey.layout.domain]
