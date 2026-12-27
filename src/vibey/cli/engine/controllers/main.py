@@ -83,6 +83,7 @@ from vibey.cli.engine.services.interfaces.doctor_output_interface import DoctorO
 from vibey.cli.engine.services.interfaces.up_command_interface import UpCommandInterface
 from vibey.cli.engine.services.isolation_doctor import IsolationDoctor
 from vibey.cli.engine.services.json_doctor_output import JsonDoctorOutput
+from vibey.cli.engine.services.ledger_forge_capture_support import LedgerForgeCaptureSupport
 from vibey.cli.engine.services.ledger_publication_support import LedgerPublicationSupport
 from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
 from vibey.cli.engine.services.llm import Llm
@@ -248,6 +249,8 @@ class Main(MainInterface):
     app.add_typer(ledger_app, name="ledger")
 
     ledger_app.command("search")(LedgerSearchSupport.ledger_search)
+
+    ledger_app.command("forge-capture")(LedgerForgeCaptureSupport.ledger_forge_capture)
 
     ledger_app.command("export")(LedgerPublicationSupport.ledger_export)
 
