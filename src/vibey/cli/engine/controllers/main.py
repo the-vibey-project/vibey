@@ -1019,10 +1019,11 @@ kept under this name for the same reason as `_database_security_section`."""
     @staticmethod
     def _ollama_transport(resources: AppResources) -> OllamaTransportInterface:
         """The local model's transport, measured (8.g) when there is a port to record to."""
+        transport = UrllibOllamaTransport(opener=CliComposition.current().local_http)
         if resources.measurements is None:
-            return UrllibOllamaTransport()
+            return transport
         return MeasuringOllamaTransport(
-            UrllibOllamaTransport(),
+            transport,
             measurements=resources.measurements,
             clock=resources.clock,
             instance=platform.node(),

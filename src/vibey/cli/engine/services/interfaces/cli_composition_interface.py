@@ -31,6 +31,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
         SyncCommandRunnerInterface,
     )
+    from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+        UrlOpenerInterface,
+    )
 
 
 @runtime_checkable
@@ -39,6 +42,11 @@ class CliCompositionInterface(Protocol):
 
     def open_app(self) -> AbstractAsyncContextManager[AppResources]:
         """The application's resources, for as long as the block is open."""
+        ...
+
+    @property
+    def local_http(self) -> UrlOpenerInterface:
+        """What opens a request to the local model server."""
         ...
 
     @property

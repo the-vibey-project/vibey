@@ -2,6 +2,7 @@
 """The seam a test uses to hand the CLI another composition (#415)."""
 
 import asyncio
+import urllib.request
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -147,3 +148,7 @@ def test_a_given_collaborator_is_the_one_handed_back() -> None:
     assert composition.operator_runner is operator
     assert composition.sleep is sleep
     assert composition.sigterm is latch
+
+
+def test_local_http_defaults_to_urlopen() -> None:
+    assert CliComposition().local_http is urllib.request.urlopen
