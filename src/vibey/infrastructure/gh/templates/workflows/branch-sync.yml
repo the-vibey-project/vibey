@@ -124,6 +124,22 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # A released vibey-gh may predate the `forge` verbs (#2641): ask first (#2710).
+          if vibey-gh forge workflow dispatch --help >/dev/null 2>&1; then
+            dispatch() {
+              vibey-gh forge workflow dispatch pr-evaluate.yml --repo "$REPO" \
+                --ref "${{ github.event.repository.default_branch }}" \
+                --field "pr=$1" --field "head_sha=$2"
+            }
+          else
+            # bootstrap-fallback: begin
+            dispatch() {
+              gh workflow run pr-evaluate.yml --repo "$REPO" \
+                --ref "${{ github.event.repository.default_branch }}" \
+                -f "pr=$1" -f "head_sha=$2"
+            }
+            # bootstrap-fallback: end
+          fi
           # Each refill is itself budgeted by branch_sync.max_self_heals, so a pull request
           # that keeps failing for the same reason stops for good rather than looping daily.
           result=$(vibey-gh pr-automation self-heal)
@@ -133,7 +149,5 @@ jobs:
           jq -r '.[] | select(.healed == true) | "\(.pr)\t\(.head_sha)"' <<<"$result" |
           while IFS=$'\t' read -r number sha; do
             [ -n "$number" ] || continue
-            gh workflow run pr-evaluate.yml --repo "$REPO" \
-              --ref "${{ github.event.repository.default_branch }}" \
-              -f "pr=${number}" -f "head_sha=${sha}"
+            dispatch "$number" "$sha"
           done
