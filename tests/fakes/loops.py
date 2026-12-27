@@ -1,12 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """In-memory fakes for the loop service's seams (ADR-0046)."""
 
-from collections.abc import Sequence
+import asyncio
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
+from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
+from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.models.seat_cursor import SeatCursor
@@ -86,3 +89,116 @@ class InMemoryLoopCursorStore:
     def save(self, project_id: UUID | None, cursors: Sequence[SeatCursor]) -> None:
         self.cursors[project_id] = tuple(cursors)
         self.saves.append((project_id, tuple(cursors)))
+
+
+class FakeLocalRun:
+    """LocalRunInterface whose end the test scripts: it has exited at start unless `hang`;
+    `finish(code)` ends a hanging run; `stop` ends it with `stop_exit_code`."""
+
+    def __init__(
+        self,
+        request: RunRequest,
+        *,
+        pid: int = 4242,
+        exit_code: int = 0,
+        stdout: str | None = None,
+        stderr: str | None = None,
+        meta_status: str | None = None,
+        hang: bool = False,
+        stop_exit_code: int = -9,
+    ) -> None:
+        self.request = request
+        self._pid = pid
+        self.exit_code: int | None = None
+        self.stdout = stdout
+        self.stderr = stderr
+        self._meta_status = meta_status
+        self.stop_exit_code = stop_exit_code
+        self.stops: list[float] = []
+        self.controls: list[tuple[RunControlCommand, str | None]] = []
+        self._finished = asyncio.Event()
+        if not hang:
+            self.finish(exit_code)
+
+    @property
+    def pid(self) -> int:
+        return self._pid
+
+    @property
+    def run_dir(self) -> Path | None:
+        if self.request.run_dir is None:
+            return None
+        return Path(self.request.cwd) / self.request.run_dir
+
+    def finish(self, exit_code: int) -> None:
+        if not self._finished.is_set():
+            self.exit_code = exit_code
+            self._finished.set()
+
+    async def wait(self, timeout: float | None) -> int | None:
+        try:
+            await asyncio.wait_for(self._finished.wait(), timeout)
+        except TimeoutError:
+            return None
+        return self.exit_code
+
+    async def stop(self, grace_seconds: float) -> None:
+        self.stops.append(grace_seconds)
+        self.finish(self.stop_exit_code)
+
+    def control(self, command: RunControlCommand, text: str | None) -> bool:
+        self.controls.append((command, text))
+        return self.request.run_dir is not None
+
+    def output(self) -> tuple[str | None, str | None]:
+        return (self.stdout, self.stderr)
+
+    def meta_status(self) -> str | None:
+        return self._meta_status
+
+
+class FakeLocalRunExecutor:
+    """LocalRunExecutorInterface in memory. Every start builds a FakeLocalRun from the
+    scripted values (change them between starts); `reject` and `start_error` script refusals."""
+
+    def __init__(
+        self,
+        *,
+        reject: str | None = None,
+        start_error: Exception | None = None,
+        exit_code: int = 0,
+        stdout: str | None = None,
+        stderr: str | None = None,
+        meta_status: str | None = None,
+        hang: bool = False,
+    ) -> None:
+        self.reject = reject
+        self.start_error = start_error
+        self.exit_code = exit_code
+        self.stdout = stdout
+        self.stderr = stderr
+        self.meta_status = meta_status
+        self.hang = hang
+        self.checked: list[UUID] = []
+        self.starts: list[tuple[RunRequest, dict[str, str]]] = []
+        self.runs: list[FakeLocalRun] = []
+
+    def reason_to_reject(self, request: RunRequest) -> str | None:
+        self.checked.append(request.run_id)
+        return self.reject
+
+    async def start(self, request: RunRequest, *, env_overlay: Mapping[str, str]) -> FakeLocalRun:
+        self.starts.append((request, dict(env_overlay)))
+        if self.start_error is not None:
+            raise self.start_error
+        run = FakeLocalRun(
+            request,
+            pid=4242 + len(self.runs),
+            exit_code=self.exit_code,
+            stdout=self.stdout,
+            stderr=self.stderr,
+            meta_status=self.meta_status,
+            hang=self.hang,
+        )
+        self.runs.append(run)
+        return run

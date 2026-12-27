@@ -19,6 +19,7 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- **engine:** a local run executor for the loop services, running one request against one local engine binary (ADR-0046, #560).
 - **engine:** a route store and a loop cursor store, so a route is decided once (ADR-0046, #558).
 - **engine:** a run result store and a loop measurement log for the loop services (ADR-0046, #555).
 - **rotation:** the loop routing and routed-adapter-binder ports, with in-memory implementations (ADR-0046, #554).

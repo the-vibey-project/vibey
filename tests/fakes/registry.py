@@ -10,9 +10,11 @@ this to the source tree: a new port fails there until it is entered here.
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
+from uuid import uuid4
 
 from tests.fakes.app import InMemoryResourcesFactory
 from tests.fakes.build import (
@@ -76,6 +78,8 @@ from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
+    FakeLocalRun,
+    FakeLocalRunExecutor,
     InMemoryLoopCursorStore,
     InMemoryLoopMeasurementLog,
     InMemoryRouteStore,
@@ -430,8 +434,11 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
 )
 from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
 from vibey.cli.engine.services.interfaces.sigterm_latch_interface import SigtermLatchInterface
+from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gpu_vendor import GpuVendor
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.design_spec import DesignSpec
@@ -542,6 +549,10 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.local_run_executor_interface import (
+    LocalRunExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_run_interface import LocalRunInterface
 from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interface import (
     MachineLoadReaderInterface,
 )
@@ -741,6 +752,29 @@ class FakeRegistration:
     note: str = ""
 
 
+def _local_run() -> FakeLocalRun:
+    at = datetime(2026, 1, 1, tzinfo=UTC)
+    return FakeLocalRun(
+        RunRequest(
+            run_id=uuid4(),
+            loop_id=Loop.SOVEREIGNLOOP,
+            engine_id=EngineId.GPTOSSLOOP.value,
+            route_id=None,
+            model_pin=None,
+            purpose=RunPurpose.RUN,
+            args=("run", "plan.md"),
+            cwd="/tmp",  # nosec B108 -- never touched; the fake spawns nothing
+            run_dir=None,
+            supersedes=None,
+            deadline_seconds=60,
+            start_by=at,
+            capture_output=False,
+            requested_at=at,
+            caller="test",
+        )
+    )
+
+
 def _scripted_engine() -> ScriptedEngine:
     return ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.by_engine_id()[EngineId.CLAUDELOOP],
@@ -749,6 +783,8 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=LocalRunInterface, build=_local_run),
+    FakeRegistration(port=LocalRunExecutorInterface, build=FakeLocalRunExecutor),
     FakeRegistration(port=RouteStoreInterface, build=InMemoryRouteStore),
     FakeRegistration(port=LoopCursorStoreInterface, build=InMemoryLoopCursorStore),
     FakeRegistration(port=RunResultStoreInterface, build=InMemoryRunResultStore),
@@ -1357,6 +1393,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    LocalRunInterface,
+    LocalRunExecutorInterface,
     RouteStoreInterface,
     LoopCursorStoreInterface,
     RunResultStoreInterface,
