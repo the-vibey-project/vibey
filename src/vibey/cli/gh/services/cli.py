@@ -258,6 +258,8 @@ class Cli(CliInterface):
         # named is how one diagnosis went through three wrong hypotheses (#273).
         if pin.notice:
             print(f"  notice: {pin.notice}", file=sys.stderr)
+        for notice in args.services.action.forge_notices(cfg):
+            print(f"  notice: {notice}", file=sys.stderr)
 
         if clean:
             scope = f"{report.checked_files} source file(s)"
@@ -285,7 +287,7 @@ class Cli(CliInterface):
         pin = (resolver or FallbackPinResolver()).resolve(cfg)
         for action in Action.install(cfg, fallback_pin=pin):
             print(f"  {action.hook}: {action.outcome}")
-        for notice in Action.installation_notices(forge=forge):
+        for notice in (*Action.forge_notices(cfg), *Action.installation_notices(forge=forge)):
             print(f"  notice: {notice}")
         if pin.notice:
             print(f"  notice: {pin.notice}")

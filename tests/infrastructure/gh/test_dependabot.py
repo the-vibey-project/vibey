@@ -9,6 +9,7 @@ import vibey.infrastructure.gh.services.action as install
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.dependabot import Dependabot
+from vibey.infrastructure.gh.services.workflow_dialects import WorkflowDialects
 
 WORKFLOWS = Path(install.__file__).parent.parent / "templates" / "workflows"
 
@@ -148,7 +149,7 @@ def test_check_names_the_bot_as_the_likely_cause_of_pin_only_drift(tmp_path: Pat
     dependabot merge timestamp gave it away. The message now carries the cause."""
     cfg = GhConfig(root=tmp_path)
     Action.install(cfg, hooks_path=False)
-    target = tmp_path / Action.WORKFLOWS_DIR / "provenance.yml"
+    target = tmp_path / WorkflowDialects.GITHUB.directory / "provenance.yml"
     text = target.read_text(encoding="utf-8")
     bumped, count = __import__("re").subn(
         r"(uses: actions/checkout@)\w+", r"\g<1>deadbeef", text, count=1
