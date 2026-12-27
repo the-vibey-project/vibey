@@ -225,6 +225,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0136 — Every persistence access goes through the ORM seam](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam/)
 - [0137 — claudeloop-local is a declared-only paidloop adapter](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0137-claudeloop-local-is-a-declared-only-paidloop-adapter/)
 - [0138 — A raw ledger row is removed only behind a proven copy](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0138-a-raw-ledger-row-is-retired-only-behind-a-proven-copy/)
+- [0141 — DESIGN reads a local encyclopaedia, in shadow first](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0141-design-reads-a-local-encyclopaedia-in-shadow/)
 
 ## Governance
 
