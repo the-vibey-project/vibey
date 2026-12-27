@@ -9,8 +9,9 @@ The model and the environment come only from the loop's configuration, never fro
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import timedelta
 from pathlib import Path
 from typing import ClassVar
@@ -29,6 +30,8 @@ from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
 from vibey.domain.engine.models.measurement_subject import MeasurementSubject
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control_command import RunControlCommand
+from vibey.domain.engine.models.run_progress import RunProgress
 from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_status import RunStatus
@@ -71,6 +74,7 @@ from vibey.infrastructure.engine.services.local_endpoint_environment import (
     LocalEndpointEnvironment,
 )
 from vibey.infrastructure.engine.services.local_engines import LocalEngines
+from vibey.infrastructure.engine.services.progress_pump import ProgressPump
 
 
 class SeatHost(SeatHostInterface):
@@ -96,6 +100,7 @@ class SeatHost(SeatHostInterface):
         measurements: LoopMeasurementLogInterface,
         prefetch: int,
         fence: WorktreeFenceInterface | None = None,
+        progress_interval_seconds: float = 0.5,
         logger: LoggerInterface | None = None,
     ) -> None:
         if loop_id is Loop.SOVEREIGNLOOP and model is None:
@@ -132,6 +137,8 @@ class SeatHost(SeatHostInterface):
         self._queue = names.seat_queue(loop_id, seat)
         self._tag: str | None = None
         self._active: dict[UUID, ActiveRun] = {}
+        self._progress_interval = progress_interval_seconds
+        self._on_run_finished: Callable[[str], Awaitable[None]] | None = None
 
     @property
     def loop_id(self) -> Loop:
@@ -193,6 +200,61 @@ class SeatHost(SeatHostInterface):
     async def start(self) -> None:
         await self.declare()
         await self.consume()
+
+    @property
+    def busy(self) -> bool:
+        return bool(self._active)
+
+    def active_run_ids(self) -> tuple[UUID, ...]:
+        return tuple(self._active)
+
+    def control(self, run_id: UUID, command: RunControlCommand, text: str | None) -> bool:
+        entry = self._active.get(run_id)
+        if entry is None or entry.run is None:
+            return False
+        return entry.run.control(command, text)
+
+    def stop_lower_attempts(self, key: str, attempt: int) -> tuple[UUID, ...]:
+        stopped: list[UUID] = []
+        for entry in list(self._active.values()):
+            supersedes = entry.request.supersedes
+            if (
+                entry.run is None
+                or supersedes is None
+                or supersedes.key != key
+                or supersedes.attempt >= attempt
+            ):
+                continue
+            entry.run.control(RunControlCommand.STOP, None)
+            stopped.append(entry.request.run_id)
+        self._log.info(
+            "seat_lower_attempts_stopped",
+            seat=self._seat,
+            key=key,
+            attempt=attempt,
+            run_ids=[str(run_id) for run_id in stopped],
+        )
+        return tuple(stopped)
+
+    def set_on_run_finished(self, callback: Callable[[str], Awaitable[None]] | None) -> None:
+        self._on_run_finished = callback
+
+    async def stop(self, grace_seconds: float) -> None:
+        await self.cancel()
+        await self._wait_idle(grace_seconds)
+        running = [
+            (entry, entry.run) for entry in list(self._active.values()) if entry.run is not None
+        ]
+        for entry, run in running:
+            entry.abandoned = True
+            await run.stop(float(self._config.supersede_grace_seconds))
+        await self._wait_idle(float(self._config.supersede_grace_seconds))
+        self._log.info(
+            "seat_drained",
+            seat=self._seat,
+            abandoned=[str(entry.request.run_id) for entry, _ in running],
+            remaining=len(self._active),
+        )
 
     async def handle(self, delivery: AmqpDeliveryInterface) -> None:
         """The consumer callback for one delivery of the seat queue. Public so a test
@@ -284,14 +346,24 @@ class SeatHost(SeatHostInterface):
                 engine=request.engine_id,
                 pid=run.pid,
             )
-            exit_code = await run.wait(float(request.deadline_seconds))
-            if exit_code is None:
-                await run.stop(float(self._config.supersede_grace_seconds))
-                status = RunStatus.DEADLINE_EXCEEDED
-                detail = f"run exceeded its deadline of {request.deadline_seconds}s"
-            else:
-                status = RunStatus.EXITED
-                detail = ""
+            stop_progress = asyncio.Event()
+            progress = self._start_progress(entry, stop_progress)
+            try:
+                exit_code = await run.wait(float(request.deadline_seconds))
+                if exit_code is None:
+                    await run.stop(float(self._config.supersede_grace_seconds))
+                    status = RunStatus.DEADLINE_EXCEEDED
+                    detail = f"run exceeded its deadline of {request.deadline_seconds}s"
+                else:
+                    status = RunStatus.EXITED
+                    detail = ""
+            finally:
+                stop_progress.set()
+                if progress is not None:
+                    await progress
+            if entry.abandoned:
+                status = RunStatus.ABANDONED
+                detail = "the seat host stopped before the run finished"
             stdout, stderr = run.output()
             finished_at = self._clock.now()
             result = RunResult(
@@ -323,6 +395,9 @@ class SeatHost(SeatHostInterface):
         finally:
             self._active.pop(request.run_id, None)
             self._fence.release(Path(request.cwd), request.run_id)
+        if self._on_run_finished is not None:
+            # Only reached when the run started and ended: it has left `busy` by now.
+            await self._on_run_finished(self._seat)
 
     async def _reject(
         self, delivery: AmqpDeliveryInterface, request: RunRequest, detail: str
@@ -379,7 +454,7 @@ class SeatHost(SeatHostInterface):
         self,
         delivery: AmqpDeliveryInterface,
         run_id: UUID,
-        message: RunAccepted | RunResult,
+        message: RunAccepted | RunProgress | RunResult,
     ) -> None:
         reply_to = delivery.properties.reply_to
         if reply_to is None:
@@ -508,3 +583,22 @@ class SeatHost(SeatHostInterface):
             run_id=str(request.run_id),
             status=status.value,
         )
+
+    async def _wait_idle(self, timeout: float) -> None:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while self._active and loop.time() < deadline:
+            await asyncio.sleep(0.01)
+
+    def _start_progress(self, entry: ActiveRun, stop: asyncio.Event) -> asyncio.Task[None] | None:
+        request = entry.request
+        if not self._config.publish_progress or request.run_dir is None:
+            return None
+        pump = ProgressPump(
+            path=Path(request.cwd) / request.run_dir / "events.jsonl",
+            # `entry.delivery`, so a rebound delivery keeps its `reply_to`.
+            publish=lambda progress: self._reply(entry.delivery, request.run_id, progress),
+            run_id=request.run_id,
+            interval_seconds=self._progress_interval,
+        )
+        return asyncio.create_task(pump.run(stop))

@@ -2,7 +2,7 @@
 """In-memory fakes for the loop service's seams (ADR-0046)."""
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
@@ -227,6 +227,12 @@ class FakeSeatHost:
         self.refuse = refuse
         self._consuming = False
         self.calls: list[str] = []
+        self._busy = False
+        self.active: list[UUID] = []
+        self.controls: list[tuple[UUID, RunControlCommand, str | None]] = []
+        self.lower_attempt_stops: list[tuple[str, int]] = []
+        self.stops: list[float] = []
+        self.on_run_finished: Callable[[str], Awaitable[None]] | None = None
 
     @property
     def loop_id(self) -> Loop:
@@ -260,6 +266,38 @@ class FakeSeatHost:
     async def start(self) -> None:
         await self.declare()
         await self.consume()
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
+
+    @busy.setter
+    def busy(self, value: bool) -> None:
+        self._busy = value
+
+    def active_run_ids(self) -> tuple[UUID, ...]:
+        return tuple(self.active)
+
+    def control(self, run_id: UUID, command: RunControlCommand, text: str | None) -> bool:
+        self.controls.append((run_id, command, text))
+        return run_id in self.active
+
+    def stop_lower_attempts(self, key: str, attempt: int) -> tuple[UUID, ...]:
+        self.lower_attempt_stops.append((key, attempt))
+        return tuple(self.active)
+
+    def set_on_run_finished(self, callback: Callable[[str], Awaitable[None]] | None) -> None:
+        self.on_run_finished = callback
+
+    async def stop(self, grace_seconds: float) -> None:
+        self.stops.append(grace_seconds)
+        await self.cancel()
+
+    async def finish_run(self) -> None:
+        """Test helper: a run on this seat ended; call the callback as SeatHost does."""
+        self._busy = False
+        if self.on_run_finished is not None:
+            await self.on_run_finished(self._seat)
 
 
 class InMemoryWorktreeFence:
