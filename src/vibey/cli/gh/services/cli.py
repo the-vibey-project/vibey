@@ -1722,6 +1722,32 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
+    def _run_stage(args: argparse.Namespace) -> int:
+        """Run one stage of a predicted run; its exit code is the observation."""
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
+        from vibey.infrastructure.gh.services.prediction_grader import PredictionGrader
+        from vibey.infrastructure.gh.services.stage_runner import StageRunner
+
+        cfg = InfrastructureGhConfig.load_config()
+        path = cfg.root / cfg.estimate.prediction_ledger
+        command = args.stage_command
+        command = command[1:] if command[:1] == ["--"] else command
+        try:
+            code = StageRunner().run(args.run, args.stage, command, path)
+            pairs = PredictionLedger().pairs(path)
+        except (OSError, TypeError, ValueError) as exc:
+            print(f"vibey-gh run-stage: {exc}", file=sys.stderr)
+            return 2
+        # On stderr: stdout belongs to the stage's own command.
+        grader = PredictionGrader()
+        for prediction, outcome in pairs:
+            if prediction.run == args.run:
+                grade = grader.grade(prediction, outcome)
+                print(f"vibey-gh run-stage: {args.run}: {grade}", file=sys.stderr)
+        print(f"vibey-gh run-stage: {grader.describe(grader.tally(pairs))}", file=sys.stderr)
+        return code
+
+    @staticmethod
     def _forecast(args: argparse.Namespace) -> int:
         """Refresh the append-only delivery estimate and its human report."""
         from dataclasses import replace
@@ -3313,6 +3339,21 @@ class Cli(CliInterface):
             "--source", required=True, help="the run, log or page that shows what happened"
         )
         gr.set_defaults(func=Cli._grade_run)
+
+        rs = sub.add_parser(
+            "run-stage",
+            help="run one stage of a run `estimate --record-run` predicted, and record what"
+            " it did; the run is graded from its stages",
+        )
+        rs.add_argument("--run", required=True, help="the name given to --record-run")
+        rs.add_argument("--stage", required=True, help="the predicted stage this command is")
+        rs.add_argument(
+            "stage_command",
+            nargs=argparse.REMAINDER,
+            metavar="-- COMMAND",
+            help="the stage's own command, run without a shell; its exit code is kept",
+        )
+        rs.set_defaults(func=Cli._run_stage)
 
         fc = sub.add_parser(
             "forecast",

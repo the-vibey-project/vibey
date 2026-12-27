@@ -8,6 +8,7 @@ from typing import cast
 
 from vibey.infrastructure.gh.models.feasibility_prediction import FeasibilityPrediction
 from vibey.infrastructure.gh.models.run_outcome import RunOutcome
+from vibey.infrastructure.gh.models.stage_observation import StageObservation
 from vibey.infrastructure.gh.repositories.delivery_estimate_ledger import DeliveryEstimateLedger
 from vibey.infrastructure.gh.repositories.estimate_ledger import EstimateLedger
 from vibey.infrastructure.gh.repositories.interfaces.prediction_ledger_interface import (
@@ -24,6 +25,7 @@ class PredictionLedger(PredictionLedgerInterface):
 
     PREDICTED = "FeasibilityPredicted"
     OUTCOME = "FeasibilityOutcomeRecorded"
+    STAGE = "FeasibilityStageObserved"
 
     def predict(self, prediction: FeasibilityPrediction, path: Path) -> bool:
         return self._once(PredictionLedger.PREDICTED, prediction.to_payload(), path)
@@ -53,9 +55,20 @@ class PredictionLedger(PredictionLedgerInterface):
             elif kind == PredictionLedger.OUTCOME:
                 outcome = RunOutcome.from_payload(payload)
                 outcomes[outcome.run] = outcome
-            else:
+            elif kind != PredictionLedger.STAGE:
                 raise ValueError(f"prediction ledger holds an unknown record kind: {kind}")
         return tuple((prediction, outcomes.get(run)) for run, prediction in predictions.items())
+
+    def observe(self, observation: StageObservation, path: Path) -> None:
+        self.append(PredictionLedger.STAGE, observation.to_payload(), path)
+
+    def observed_stages(self, run: str, path: Path) -> tuple[StageObservation, ...]:
+        return tuple(
+            StageObservation.from_payload(cast(Mapping[str, object], record["payload"]))
+            for record in DeliveryEstimateLedger()._records(path)
+            if record.get("kind") == PredictionLedger.STAGE
+            and cast(Mapping[str, object], record["payload"]).get("run") == run
+        )
 
     def append(self, kind: str, payload: Mapping[str, object], path: Path) -> None:
         records = DeliveryEstimateLedger()._records(path)
