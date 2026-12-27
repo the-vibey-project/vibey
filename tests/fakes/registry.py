@@ -86,6 +86,7 @@ from tests.fakes.loops import (
     FakeMeasuredResidencyBounds,
     FakeModelRuntime,
     FakeOllamaJsonTransport,
+    FakeProbeConsumer,
     FakeResidentScheduler,
     FakeSeatHost,
     InMemoryLoopCursorStore,
@@ -604,6 +605,12 @@ from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_i
 from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
     PostgresLocalServiceInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.probe_cache_interface import (
+    ProbeCacheInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.probe_consumer_interface import (
+    ProbeConsumerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
 )
@@ -730,6 +737,7 @@ from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interfa
     WorkingTreeDigestInterface,
 )
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
+from vibey.infrastructure.engine.services.probe_cache import ProbeCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
 from vibey.infrastructure.engine.services.queued_config_store import QueuedConfigStore
@@ -833,6 +841,12 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LoopRouterInterface, build=FakeLoopRouter),
+    FakeRegistration(
+        port=ProbeCacheInterface,
+        build=ProbeCache,
+        note="production in-memory: a fresh process has probed nothing yet (ADR-0046 §4)",
+    ),
+    FakeRegistration(port=ProbeConsumerInterface, build=FakeProbeConsumer),
     FakeRegistration(port=DeadLetterReplierInterface, build=FakeDeadLetterReplier),
     FakeRegistration(port=ControlConsumerInterface, build=FakeControlConsumer),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
@@ -1445,6 +1459,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ProbeCacheInterface,
+    ProbeConsumerInterface,
     DeadLetterReplierInterface,
     ControlConsumerInterface,
     LoopRouterInterface,
