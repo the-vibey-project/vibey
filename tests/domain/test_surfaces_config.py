@@ -36,7 +36,7 @@ def test_defaults_match_the_adr_table() -> None:
         config.delivery_limit,
         config.consumer_timeout_seconds,
         config.retry_backoff_seconds,
-    ) == ("direct", 10, 5, 30, 60, 86_400, False, 5, 900, (1, 5, 30))
+    ) == ("queue", 10, 5, 30, 60, 86_400, False, 5, 900, (1, 5, 30))
     assert (
         config.read_prefetch,
         config.read_max_length,

@@ -318,6 +318,15 @@ def test_the_worker_waits_for_a_database_in_the_env_file(tmp_path: Path) -> None
     _env(tmp_path).write_text("NOT A PAIR\n")
     assert units.waiting("worker")  # unreadable: still waiting
     _env(tmp_path).write_text("VIBEY_PG_URL=postgresql://app@localhost/vibey\n")
+    assert "VIBEY_BUS_AMQP_URL" in units.waiting("worker")  # the surface lanes need a broker
+    _env(tmp_path).write_text(
+        "VIBEY_PG_URL=postgresql://app@localhost/vibey\n"
+        "VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/\n"
+    )
+    assert units.waiting("worker") == ""
+    _env(tmp_path).write_text(
+        "VIBEY_PG_URL=postgresql://app@localhost/vibey\nVIBEY_SURFACES_TRANSPORT=direct\n"
+    )
     assert units.waiting("worker") == ""
 
 
@@ -362,3 +371,19 @@ def test_the_searxng_unit_runs_serve_with_no_env_file_and_is_recorded(tmp_path: 
     assert units.waiting("searxng") == ""
     assert units.recorded() == ("dev.vibey.searxng",)
     assert units.remove("dev.vibey.searxng").action == "removed"
+
+
+@pytest.mark.parametrize(
+    "toml",
+    [
+        '[bus]\namqp_url = "amqp://guest:guest@localhost:5672/"\n',
+        '[surfaces]\ntransport = "direct"\n',
+    ],
+)
+def test_the_worker_needs_no_broker_entry_when_its_vibey_toml_settles_it(
+    tmp_path: Path, toml: str
+) -> None:
+    units = _units(tmp_path, config=toml)
+    _env(tmp_path).parent.mkdir(parents=True)
+    _env(tmp_path).write_text("VIBEY_PG_URL=postgresql://app@localhost/vibey\n")
+    assert units.waiting("worker") == ""

@@ -348,6 +348,7 @@ TAG = "hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE"
 FULL_STEPS = [
     "vibey install --postgres",
     "vibey install --database",
+    "vibey install --rabbitmq",
     "vibey models --default-tag",
     "vibey install --model",
     "vibey connect --yes",
@@ -463,6 +464,7 @@ def test_each_full_step_has_its_own_switch(tmp_path: Path) -> None:
     for switch, commands in (
         ("VIBEY_FULL_POSTGRES", ["vibey install --postgres"]),
         ("VIBEY_FULL_DATABASE", ["vibey install --database"]),
+        ("VIBEY_FULL_RABBITMQ", ["vibey install --rabbitmq"]),
         ("VIBEY_FULL_MODEL", ["vibey models --default-tag", "vibey install --model"]),
         ("VIBEY_FULL_CONNECT", ["vibey connect --yes"]),
     ):
@@ -503,6 +505,41 @@ def test_without_full_no_setup_step_runs(tmp_path: Path) -> None:
     m = full_machine(tmp_path)
     m.run(INSTALL, env=OWNER_DSN)
     assert not any(c in m.calls() for c in FULL_STEPS)
+
+
+def test_full_exports_the_local_broker_and_says_to_run_the_lanes(tmp_path: Path) -> None:
+    m = full_machine(tmp_path)
+    done = m.run(INSTALL, "--full")
+    assert done.returncode == 0, done.stderr
+    yours = done.stdout.split("Still yours to do:")[1]
+    assert "export VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/" in yours
+    assert "vibey surface serve --all" in yours
+
+
+def test_full_installs_no_broker_when_one_is_named(tmp_path: Path) -> None:
+    m = full_machine(tmp_path)
+    done = m.run(INSTALL, "--full", env={"VIBEY_BUS_AMQP_URL": "amqp://u:p@broker:5672/"})
+    assert done.returncode == 0, done.stderr
+    assert "vibey install --rabbitmq" not in m.calls()
+    assert "uses that broker" in done.stdout
+    assert "amqp://u:p@broker" not in done.stdout
+
+
+def test_full_with_direct_surfaces_needs_no_broker(tmp_path: Path) -> None:
+    m = full_machine(tmp_path)
+    done = m.run(INSTALL, "--full", env={"VIBEY_SURFACES_TRANSPORT": "direct"})
+    assert done.returncode == 0, done.stderr
+    assert "vibey install --rabbitmq" not in m.calls()
+    assert "vibey surface serve" not in done.stdout
+
+
+def test_full_says_what_is_needed_where_it_cannot_install_a_broker(tmp_path: Path) -> None:
+    m = full_machine(tmp_path, system="Linux")
+    (m.bin / "brew").unlink()
+    done = m.run(INSTALL, "--full", env={"VIBEY_FULL_POSTGRES": "0", "VIBEY_FULL_DATABASE": "0"})
+    assert done.returncode == 0, done.stderr
+    assert "vibey install --rabbitmq" not in m.calls()
+    assert "VIBEY_SURFACES_TRANSPORT=direct" in done.stdout.split("Still yours to do:")[1]
 
 
 # ------------------------------------------------------------------ --full: Ollama

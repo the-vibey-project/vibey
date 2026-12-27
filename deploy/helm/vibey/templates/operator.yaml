@@ -137,6 +137,20 @@ spec:
                 secretKeyRef:
                   name: {{ include "vibey.dsnSecretName" . }}
                   key: {{ include "vibey.dsnSecretKey" . }}
+            {{- /* The operator opens the same app a worker does, so it follows the transport. */}}
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: {{ .Values.surfaceLanes.transport | quote }}
+            {{- if eq .Values.surfaceLanes.transport "queue" }}
+            {{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
+            - name: VIBEY_BUS_VHOST
+              value: {{ .Values.broker.vhost | quote }}
+            - name: VIBEY_BUS_PREFIX
+              value: {{ .Values.broker.prefix | quote }}
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
+            {{- end }}
           securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
           resources: {{- toYaml .Values.operator.resources | nindent 12 }}
       {{- with .Values.nodeSelector }}

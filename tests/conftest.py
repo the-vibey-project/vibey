@@ -375,6 +375,9 @@ def pytest_configure(config: pytest.Config) -> None:
         os.environ["_VIBEY_TEST_BASE_DSN"] = resolver.resolve().dsn
     os.environ.pop("VIBEY_PG_URL", None)
     os.environ.pop("VIBEY_PG_MIGRATE_URL", None)
+    # The historical suite keeps in-process surfaces and needs no broker: `queue` is the default
+    # transport (ADR-0047 section 15), and the lanes' own suites choose it explicitly.
+    os.environ.setdefault("VIBEY_SURFACES_TRANSPORT", "direct")
 
 
 # Module-level: pytest resolves conftest hooks by name at module scope (as

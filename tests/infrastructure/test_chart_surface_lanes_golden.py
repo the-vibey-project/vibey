@@ -131,8 +131,38 @@ def test_the_queue_mode_worker_waits_for_the_broker() -> None:
     assert "wait-for-rabbitmq" in names
 
 
-def test_direct_mode_renders_no_lane() -> None:
+def test_queue_is_the_chart_s_default() -> None:
     documents = _documents("default")
+
+    assert sorted(_lanes(documents)) == sorted(NAMES)
+    assert _env(_worker(documents))["VIBEY_SURFACES_TRANSPORT"]["value"] == "queue"
+
+
+def _operator(documents: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    (found,) = [
+        d["spec"]["template"]["spec"]
+        for d in documents
+        if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-operator")
+    ]
+    return _env(found)
+
+
+def test_the_operator_follows_the_transport_and_has_the_broker_url_in_queue_mode() -> None:
+    queued = _operator(_documents("default"))
+    assert queued["VIBEY_SURFACES_TRANSPORT"]["value"] == "queue"
+    assert "secretKeyRef" in queued["VIBEY_BUS_AMQP_URL"]["valueFrom"]
+
+    result = _template("--set", "surfaceLanes.transport=direct")
+    assert result.returncode == 0, result.stderr
+    direct = _operator(_parse(result.stdout))
+    assert direct["VIBEY_SURFACES_TRANSPORT"]["value"] == "direct"
+    assert "VIBEY_BUS_AMQP_URL" not in direct
+
+
+def test_direct_mode_renders_no_lane() -> None:
+    result = _template("--set", "surfaceLanes.transport=direct")
+    assert result.returncode == 0, result.stderr
+    documents = _parse(result.stdout)
 
     assert _lanes(documents) == {}
     assert _env(_worker(documents))["VIBEY_SURFACES_TRANSPORT"]["value"] == "direct"

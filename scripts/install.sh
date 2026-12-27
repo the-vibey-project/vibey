@@ -24,6 +24,9 @@ OLLAMA_INSTALLER="${VIBEY_OLLAMA_INSTALLER:-https://ollama.com/install.sh}"
 # --full: each setup step has its own switch (0 skips it), so none is forced on anyone.
 FULL_POSTGRES="${VIBEY_FULL_POSTGRES:-1}"
 FULL_DATABASE="${VIBEY_FULL_DATABASE:-1}"
+FULL_RABBITMQ="${VIBEY_FULL_RABBITMQ:-1}"
+# The URL of the broker `vibey install --rabbitmq` sets up; its guest account is loopback only.
+LOCAL_AMQP_URL="amqp://guest:guest@localhost:5672/"
 FULL_MIGRATE="${VIBEY_FULL_MIGRATE:-1}"
 FULL_OLLAMA="${VIBEY_FULL_OLLAMA:-1}"
 FULL_MODEL="${VIBEY_FULL_MODEL:-1}"
@@ -53,6 +56,8 @@ the hub vibey mcp starts work; VIBEY_ENGINE_EXTRAS="" installs the bare engine.
   vibey install --postgres   install and start PostgreSQL (on Linux, sudo may ask for your password)
   vibey install --database   the database, its owner and application roles (passwords kept in
                              ~/.pgpass, never printed) and the migrations
+  vibey install --rabbitmq   the broker the surface lanes run on (Arch Linux and macOS); skipped
+                             when VIBEY_BUS_AMQP_URL is set or VIBEY_SURFACES_TRANSPORT=direct
   vibey migrate              only with VIBEY_FULL_DATABASE=0, when VIBEY_PG_MIGRATE_URL is set
   Ollama                     skipped when ollama is on PATH; macOS: brew install ollama and
                              brew services start ollama; Linux: Ollama's own installer
@@ -60,10 +65,10 @@ the hub vibey mcp starts work; VIBEY_ENGINE_EXTRAS="" installs the bare engine.
   vibey install --model      pull the local model (roughly 12 GB the first time)
   vibey connect --yes        plug vibey into your chat and IDE clients
 Skip one with VIBEY_FULL_POSTGRES=0, VIBEY_FULL_DATABASE=0, VIBEY_FULL_MIGRATE=0,
-VIBEY_FULL_OLLAMA=0, VIBEY_FULL_MODEL=0 or VIBEY_FULL_CONNECT=0.
+VIBEY_FULL_RABBITMQ=0, VIBEY_FULL_OLLAMA=0, VIBEY_FULL_MODEL=0 or VIBEY_FULL_CONNECT=0.
 VIBEY_FULL_CONNECT_CLIENTS="codex zed" connects only those clients.
-At the end it prints what is still yours: the export VIBEY_PG_URL=... line for your shell
-profile, and requiring scram-sha-256 in pg_hba.conf (SECURITY.md section 7).
+At the end it prints what is still yours: the export VIBEY_PG_URL=... and
+VIBEY_BUS_AMQP_URL=... lines for your shell profile, running the surface lanes, and requiring scram-sha-256 in pg_hba.conf (SECURITY.md section 7).
 
 Running it again is a reinstall, so a broken install is repaired by the same command; --full
 is safe to repeat too. It ends by running vibey doctor, which lists what still needs you.
@@ -215,6 +220,27 @@ if [ "$FULL" -eq 1 ]; then
       LATER="${LATER}
   The database: vibey install --database (or, for a database of your own, VIBEY_PG_MIGRATE_URL=<the owner's DSN> VIBEY_PG_URL=<the application role's DSN> vibey migrate)"
     fi
+  fi
+  # Surfaces are reached through their lanes by default (sub-doctrine 8.f), so vibey needs a
+  # broker unless the operator chose `direct`.
+  if [ "${VIBEY_SURFACES_TRANSPORT:-queue}" != direct ]; then
+    if [ -n "${VIBEY_BUS_AMQP_URL:-}" ]; then
+      say "RabbitMQ: VIBEY_BUS_AMQP_URL is set, so vibey uses that broker."
+    elif [ "$FULL_RABBITMQ" = 1 ] && { have brew || have pacman; }; then
+      if ! have brew && [ "$(id -u)" -ne 0 ]; then
+        sudo_notice rabbitmq "pacman and systemctl" "vibey install --rabbitmq" VIBEY_FULL_RABBITMQ
+      fi
+      step rabbitmq "Installing and starting RabbitMQ, the broker the surface lanes run on: vibey install --rabbitmq" vibey install --rabbitmq
+      VIBEY_BUS_AMQP_URL="$LOCAL_AMQP_URL"
+      export VIBEY_BUS_AMQP_URL
+      LATER="${LATER}
+  The broker: add this line to your shell profile: export VIBEY_BUS_AMQP_URL=${LOCAL_AMQP_URL}"
+    else
+      LATER="${LATER}
+  The broker: vibey needs RabbitMQ (vibey install --rabbitmq, on Arch Linux and macOS, or a broker you run): export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or export VIBEY_SURFACES_TRANSPORT=direct to keep the surfaces in-process."
+    fi
+    LATER="${LATER}
+  The surface lanes: keep vibey surface serve --all running."
   fi
   if [ "$FULL_OLLAMA" = 1 ]; then
     if have ollama; then
