@@ -1,0 +1,1 @@
+- **The merge train and repository profile workflows ask the forge through `vibey-gh forge`, and `changelog.yml` renders for Forgejo** (#138). Each step falls back to `gh` when the installed release predates the verbs. A Forgejo repository gets `changelog.yml` once `[platform] token_env` names its token variable; no Forgejo rendering has been run on a live runner.

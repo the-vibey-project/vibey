@@ -405,7 +405,7 @@ async def test_the_search_indexes_exist(migrated_pool: asyncpg.Pool) -> None:
 async def test_a_substituted_compiler_and_row_mapper_are_used(
     orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    events = await _seed(orm, orm_project_id)
+    seeded = await _seed(orm, orm_project_id)
     seen: list[str] = []
 
     class _Rows:
@@ -414,13 +414,15 @@ async def test_a_substituted_compiler_and_row_mapper_are_used(
             return LedgerRepository.event_rows().to_event(row)
 
     class _OnlyTheFirst:
-        def compile(self, orm_project_id: UUID, query: LedgerQuery, *, fetch: int) -> Select[Any]:
+        def compile(
+            self, orm_project_id: UUID, query: LedgerQuery, *, fetch: int, events: Any = None
+        ) -> Select[Any]:
             return LedgerSearchCompiler().compile(
-                orm_project_id, LedgerQuery(event_id=events[0].event_id), fetch=fetch
+                orm_project_id, LedgerQuery(event_id=seeded[0].event_id), fetch=fetch, events=events
             )
 
     repo = PostgresLedgerSearchRepository(orm, compiler=_OnlyTheFirst(), rows=_Rows())
     result = await repo.search(orm_project_id, LedgerQuery())
 
     assert [e.seq for e in result.events] == [1]
-    assert seen == [str(events[0].event_id)]
+    assert seen == [str(seeded[0].event_id)]

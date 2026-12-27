@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, Text, cast, literal, select
+from sqlalchemy.sql.expression import FromClause
 
 from vibey.domain.engine.models.actor import Actor
 from vibey.domain.engine.models.actor_scope import ActorScope
@@ -15,7 +16,8 @@ from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 
 
 class LedgerSearchCompiler(LedgerSearchCompilerInterface):
-    """Turns a `LedgerQuery` into one `SELECT` over the `event` table, every value bound.
+    """Turns a `LedgerQuery` into one `SELECT` over the `event` table (or the `events` a
+    `TieredEventTable` hands it), every value bound.
 
     A `project_id` of None is every project the deployment holds. `seq` is not a global
     order, so that form orders by time, then project, then `seq`.
@@ -25,13 +27,18 @@ class LedgerSearchCompiler(LedgerSearchCompilerInterface):
         self._events = OrmTables().table("event")
 
     def compile(
-        self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int
+        self,
+        project_id: UUID | None,
+        query: LedgerQueryInterface,
+        *,
+        fetch: int,
+        events: FromClause | None = None,
     ) -> Select[Any]:
         from vibey.infrastructure.engine.repositories.ledger_search_repository import (
             LedgerSearchRepository,
         )
 
-        events = self._events
+        events = self._events if events is None else events
         where: list[ColumnElement[bool]] = []
         order: tuple[ColumnElement[Any], ...]
         if project_id is None:
@@ -48,7 +55,7 @@ class LedgerSearchCompiler(LedgerSearchCompilerInterface):
         if query.digest is not None:
             where.append(events.c["digest"] == query.digest)
         if query.actor is not None:
-            where.append(self._actor(query.actor))
+            where.append(self._actor(query.actor, events))
         if query.since is not None:
             where.append(events.c["produced_at"] >= query.since)
         if query.until is not None:
@@ -80,8 +87,7 @@ class LedgerSearchCompiler(LedgerSearchCompilerInterface):
         )
         return f"%{escaped}%"
 
-    def _actor(self, actor: Actor) -> ColumnElement[bool]:
-        events = self._events
+    def _actor(self, actor: Actor, events: FromClause) -> ColumnElement[bool]:
         if actor.scope is ActorScope.SELF:
             return events.c["engine_id"].is_(None)
         if actor.scope is ActorScope.ENGINE:

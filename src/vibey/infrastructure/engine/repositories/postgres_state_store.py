@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.schema import DDL
 from sqlalchemy.sql import column, quoted_name, table
 from sqlalchemy.sql.expression import FromClause, TableClause
+from sqlalchemy.sql.selectable import NamedFromClause
 
 from vibey.application.engine.services.interfaces.state_store_interface import StateStoreInterface
 from vibey.domain.engine.models.row_change import RowChange
@@ -65,8 +66,12 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface 
 from vibey.infrastructure.engine.repositories.interfaces.postgres_state_store_interface import (
     PostgresStateStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.tiered_event_table_interface import (
+    TieredEventTableInterface,
+)
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
+from vibey.infrastructure.engine.repositories.tiered_event_table import TieredEventTable
 
 
 class PostgresStateStore(PostgresStateStoreInterface, StateStoreInterface):
@@ -92,6 +97,7 @@ class PostgresStateStore(PostgresStateStoreInterface, StateStoreInterface):
         specs: Sequence[TableSpec] = StateSyncSupport.TABLES,
         open_orm: PostgresStateStore.Open = PostgresOrm.from_dsn,
         lock_timeout_ms: int = LOCK_TIMEOUT_MS,
+        tiered: TieredEventTableInterface | None = None,
     ) -> None:
         if lock_timeout_ms < 1:
             raise ValueError("the lock timeout is at least 1 ms")
@@ -104,6 +110,7 @@ class PostgresStateStore(PostgresStateStoreInterface, StateStoreInterface):
         self._codec = SnapshotCodec(self._specs)
         self._open = open_orm
         self._lock_timeout = f"{int(lock_timeout_ms)}ms"
+        self._tiered = tiered or TieredEventTable()
 
     @asynccontextmanager
     async def _seam(self) -> AsyncIterator[PostgresOrmInterface]:
@@ -159,7 +166,7 @@ class PostgresStateStore(PostgresStateStoreInterface, StateStoreInterface):
         return writable, generated
 
     @staticmethod
-    def _as_json(source: TableClause, generated: Sequence[str]) -> ColumnElement[Any]:
+    def _as_json(source: NamedFromClause, generated: Sequence[str]) -> ColumnElement[Any]:
         """The whole row as `to_jsonb` renders it, less its generated columns, as text."""
         whole = func.to_jsonb(source.table_valued(), type_=JSONB)
         return sql_cast(
@@ -179,7 +186,12 @@ class PostgresStateStore(PostgresStateStoreInterface, StateStoreInterface):
                 tables: dict[str, list[Row]] = {}
                 for spec in self._specs:
                     writable, generated = await self._columns(conn, spec.name)
-                    source = self._table(spec.name, writable)
+                    source: NamedFromClause = self._table(spec.name, writable)
+                    if spec.name == "event":
+                        # The ledger is exported whole: sealed records with no raw row too.
+                        held = await self._tiered.events(conn, None)
+                        if held is not OrmTables().table("event"):
+                            source = cast(NamedFromClause, held)
                     found = await conn.scalars(select(self._as_json(source, generated)))
                     tables[spec.name] = [self._row(text) for text in found.all()]
                 return self._codec.build(schema, tables)

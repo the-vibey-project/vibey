@@ -44,12 +44,12 @@ TEMPLATE_GH_CALLS: dict[str, tuple[int, int]] = {
     "documentation.yml": (1, 0),
     "github-release.yml": (2, 0),
     "issue-automation.yml": (5, 10),
-    "merge-train.yml": (2, 0),
+    "merge-train.yml": (0, 2),
     "pr-evaluate.yml": (9, 0),
     "pr-review.yml": (42, 0),
     "release-repair.yml": (5, 0),
     "release-surfaces.yml": (7, 0),
-    "repository-profile.yml": (10, 0),
+    "repository-profile.yml": (0, 9),
 }
 
 FALLBACK_BEGIN = "# bootstrap-fallback: begin"

@@ -54,9 +54,13 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_engine_dispatc
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.tiered_event_table_interface import (
+    TieredEventTableInterface,
+)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
+from vibey.infrastructure.engine.repositories.tiered_event_table import TieredEventTable
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
 )
@@ -73,15 +77,16 @@ class PostgresEngineDispatchStore(PostgresEngineDispatchStoreInterface):
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         rows: ProjectRowMapper = ProjectRepository.project_rows(),
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
+        tiered: TieredEventTableInterface | None = None,
     ) -> None:
         self._orm = orm
         tables = OrmTables()
         self._projects = tables.table("project")
         self._jobs = tables.table("job")
-        self._events = tables.table("event")
         self._appender = appender
         self._rows = rows
         self._correlation = correlation
+        self._tiered = tiered or TieredEventTable()
 
     async def in_flight(self, *, excluding: UUID) -> Mapping[EngineId, int]:
         jobs = self._jobs
@@ -174,14 +179,14 @@ class PostgresEngineDispatchStore(PostgresEngineDispatchStoreInterface):
             return True
 
     async def latest_measurement(self, project_id: UUID) -> Mapping[str, object] | None:
-        events = self._events
-        statement = (
-            select(events.c["payload"])
-            .where(*self._of_kind(project_id, EventKind.ENGINE_DISPATCH_MEASURED))
-            .order_by(events.c["seq"].desc())
-            .limit(1)
-        )
         async with self._orm.connect() as conn:
+            events = await self._tiered.events(conn, project_id)
+            statement = (
+                select(events.c["payload"])
+                .where(*self._of_kind(events, project_id, EventKind.ENGINE_DISPATCH_MEASURED))
+                .order_by(events.c["seq"].desc())
+                .limit(1)
+            )
             # Only `record_measurement` writes this kind, and it writes an object.
             payload: dict[str, object] | None = await conn.scalar(statement)
         return payload
@@ -194,24 +199,24 @@ class PostgresEngineDispatchStore(PostgresEngineDispatchStoreInterface):
         since: datetime,
         until: datetime,
     ) -> tuple[LocalSession, ...]:
-        events = self._events
-        statement = (
-            select(
-                events.c["engine_id"],
-                func.min(events.c["produced_at"]).label("started_at"),
-                func.max(events.c["produced_at"]).label("ended_at"),
-            )
-            .where(
-                events.c["project_id"] == project_id,
-                events.c["phase"] == Phase.BUILD.value,
-                events.c["job_id"].is_not(None),
-                events.c["engine_id"].in_([engine.value for engine in engines]),
-                events.c["produced_at"] >= since,
-                events.c["produced_at"] < until,
-            )
-            .group_by(events.c["job_id"], events.c["engine_id"])
-        )
         async with self._orm.connect() as conn:
+            events = await self._tiered.events(conn, project_id)
+            statement = (
+                select(
+                    events.c["engine_id"],
+                    func.min(events.c["produced_at"]).label("started_at"),
+                    func.max(events.c["produced_at"]).label("ended_at"),
+                )
+                .where(
+                    events.c["project_id"] == project_id,
+                    events.c["phase"] == Phase.BUILD.value,
+                    events.c["job_id"].is_not(None),
+                    events.c["engine_id"].in_([engine.value for engine in engines]),
+                    events.c["produced_at"] >= since,
+                    events.c["produced_at"] < until,
+                )
+                .group_by(events.c["job_id"], events.c["engine_id"])
+            )
             found = (await conn.execute(statement)).mappings().all()
         return tuple(
             LocalSession(
@@ -253,16 +258,15 @@ class PostgresEngineDispatchStore(PostgresEngineDispatchStoreInterface):
             )
         return job.phase
 
-    def _of_kind(self, project_id: UUID, kind: EventKind) -> tuple[Any, ...]:
-        events = self._events
+    def _of_kind(self, events: Any, project_id: UUID, kind: EventKind) -> tuple[Any, ...]:
         return (events.c["project_id"] == project_id, events.c["kind"] == kind.value)
 
     async def _wait_started(
         self, conn: Any, project_id: UUID, job_id: UUID, attempt: int
     ) -> datetime | None:
-        events = self._events
+        events = await self._tiered.events(conn, project_id)
         statement = select(func.min(events.c["produced_at"])).where(
-            *self._of_kind(project_id, EventKind.ENGINE_SLOT_WAIT_STARTED),
+            *self._of_kind(events, project_id, EventKind.ENGINE_SLOT_WAIT_STARTED),
             events.c["job_id"] == job_id,
             events.c["payload"]["attempt"].astext == str(attempt),
         )
@@ -282,12 +286,12 @@ class PostgresEngineDispatchStore(PostgresEngineDispatchStoreInterface):
         return row
 
     async def _count(self, conn: Any, project_id: UUID, since: datetime) -> int:
-        events = self._events
+        events = await self._tiered.events(conn, project_id)
         statement = (
             select(func.count())
             .select_from(events)
             .where(
-                *self._of_kind(project_id, EventKind.ENGINE_OVERFLOW_SELECTED),
+                *self._of_kind(events, project_id, EventKind.ENGINE_OVERFLOW_SELECTED),
                 events.c["produced_at"] >= since,
             )
         )

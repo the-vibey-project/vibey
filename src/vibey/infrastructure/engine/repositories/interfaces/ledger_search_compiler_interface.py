@@ -12,8 +12,16 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class LedgerSearchCompilerInterface(Protocol):
-    def compile(self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int) -> Any:
-        """A SQLAlchemy `Select` of at most `fetch` events, newest first."""
+    def compile(
+        self,
+        project_id: UUID | None,
+        query: LedgerQueryInterface,
+        *,
+        fetch: int,
+        events: Any = None,
+    ) -> Any:
+        """A SQLAlchemy `Select` of at most `fetch` events, newest first, from `events`
+        (the `event` table when None)."""
         ...
 
     @staticmethod
