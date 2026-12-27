@@ -13,6 +13,7 @@ from vibey.application.engine.services.interfaces.ledger_segment_store_interface
     LedgerSegmentStoreInterface,
 )
 from vibey.domain.engine.models.ledger_segment_conflict import LedgerSegmentConflict
+from vibey.domain.engine.models.segment_manifest import SegmentManifest
 from vibey.domain.engine.services.ledger_segment import LedgerSegment
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_segment_store_interface import (
     PostgresLedgerSegmentStoreInterface,
@@ -34,7 +35,10 @@ _SEGMENT = _seal(1, 3)
 
 
 def _row(segment: LedgerSegment) -> dict[str, object]:
-    return dataclasses.asdict(segment)
+    columns = dataclasses.asdict(segment)
+    manifest = columns.pop("manifest")
+    names = [field.name for field in dataclasses.fields(SegmentManifest)]
+    return {**columns, **(manifest or dict.fromkeys(names))}
 
 
 def test_the_store_is_its_declared_seam() -> None:
@@ -107,3 +111,20 @@ async def test_rows_map_back_to_segments_in_order() -> None:
 
     assert ranged == every == (_SEGMENT, later)
     assert type(ranged[0].data) is bytes
+
+
+async def test_a_manifest_is_written_and_read_back() -> None:
+    manifest = SegmentManifest("p" * 64, 12, "a" * 64, "b" * 64, "scheme/v1", ((1, "d" * 64),))
+    segment = dataclasses.replace(_seal(1, 1), manifest=manifest)
+    row = {**_row(segment), "event_digests": [[1, "d" * 64]]}
+    orm = FakeOrm(FakeResult(), FakeResult(), FakeResult([row]))
+
+    await PostgresLedgerSegmentStore(orm).put_segment(segment)
+    inserted = orm.connection.statements[1].compile(dialect=postgresql.dialect())  # type: ignore[attr-defined]
+    (back,) = await PostgresLedgerSegmentStore(FakeOrm(FakeResult([row]))).segments_for_project(
+        _PROJECT
+    )
+
+    assert inserted.params["end_link"] == "b" * 64
+    assert inserted.params["event_digests"] == [[1, "d" * 64]]
+    assert back == segment

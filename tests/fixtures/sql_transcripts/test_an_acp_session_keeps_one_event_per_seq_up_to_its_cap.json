@@ -1,5 +1,5 @@
 {
-  "schema_digest": "0ce3d06cf32dae7bbbd20c7a34f4bf01b4f74822440a9851dd84b5aeffa78583",
+  "schema_digest": "9ade03d462267a8860aa7dd077c7f69291424c7811e7fd9db467ec87d5482d95",
   "exchanges": [
     {
       "sql": "SELECT acp_session.created_by, acp_session.cwd FROM acp_session WHERE acp_session.session_id = %(session_id_1)s",
@@ -272,7 +272,7 @@
           "00000000-0000-4000-8000-000000000002",
           "/work",
           {
-            "$datetime": "2026-12-27T07:33:51.326633+00:00"
+            "$datetime": "2026-12-27T14:14:35.410420+00:00"
           },
           "t",
           false
@@ -291,7 +291,7 @@
         "param_2": 1,
         "created_by_1": "agent",
         "param_3": {
-          "$datetime": "2026-12-27T07:33:51.326633+00:00"
+          "$datetime": "2026-12-27T14:14:35.410420+00:00"
         },
         "param_4": "00000000-0000-4000-8000-000000000002",
         "param_5": 5

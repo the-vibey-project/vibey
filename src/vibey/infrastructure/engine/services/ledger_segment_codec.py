@@ -15,6 +15,7 @@ reads back as its `Unrecognized*` type exactly as it does from a raw row.
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 from collections.abc import Sequence
 from datetime import datetime
@@ -22,7 +23,10 @@ from typing import Any
 from uuid import UUID
 
 from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.segment_manifest import SegmentManifest
+from vibey.domain.engine.services.interfaces.ledger_chain_interface import LedgerChainInterface
 from vibey.domain.engine.services.interfaces.ledger_segment_interface import LedgerSegmentInterface
+from vibey.domain.engine.services.ledger_chain import LedgerChain
 from vibey.domain.engine.services.ledger_record import LedgerRecord
 from vibey.domain.engine.services.ledger_segment import LedgerSegment
 from vibey.infrastructure.engine.models.tier_record_error import TierRecordError
@@ -50,16 +54,20 @@ class LedgerSegmentCodec(LedgerSegmentCodecInterface):
         lines: LedgerLinesInterface = LedgerLines.ledger_lines(),
         compression: CompressionCodecInterface = ZlibCodec.default_codec(),
         name: str = JSONL_ZLIB,
+        chain: LedgerChainInterface | None = None,
     ) -> None:
         self._lines = lines
         self._compression = compression
         self._name = name
+        self._chain = chain or LedgerChain()
 
     @property
     def name(self) -> str:
         return self._name
 
-    def seal(self, project_id: UUID, events: Sequence[LedgerEvent]) -> LedgerSegment:
+    def seal(
+        self, project_id: UUID, events: Sequence[LedgerEvent], *, prev_link: str | None = None
+    ) -> LedgerSegment:
         ordered = sorted(events, key=lambda event: event.seq)
         if not ordered:
             raise ValueError("a ledger segment holds at least one event")
@@ -68,13 +76,39 @@ class LedgerSegmentCodec(LedgerSegmentCodecInterface):
             raise ValueError(f"events {seqs} belong to another project than {project_id}")
         if seqs != list(range(seqs[0], seqs[-1] + 1)):
             raise ValueError(f"a ledger segment holds a contiguous run of seqs, not {seqs}")
-        plaintext = "".join(self._lines.encode(event) + "\n" for event in ordered)
+        plaintext = "".join(self._lines.encode(event) + "\n" for event in ordered).encode("utf-8")
         return LedgerSegment.seal(
             project_id=project_id,
             first_seq=seqs[0],
             last_seq=seqs[-1],
             codec=self._name,
-            data=self._compression.compress(plaintext.encode("utf-8")),
+            data=self._compression.compress(plaintext),
+            manifest=self._manifest(project_id, ordered, plaintext, prev_link),
+        )
+
+    def _manifest(
+        self,
+        project_id: UUID,
+        ordered: Sequence[LedgerEvent],
+        plaintext: bytes,
+        prev_link: str | None,
+    ) -> SegmentManifest | None:
+        # A window that starts mid-history has no manifest unless the link before it is
+        # given: a guessed one would be a claim nobody checked.
+        if prev_link is None:
+            if ordered[0].seq != 1:
+                return None
+            prev_link = self._chain.genesis(project_id)
+        end_link = prev_link
+        for event in ordered:
+            end_link = self._chain.link(end_link, event)
+        return SegmentManifest(
+            plaintext_digest=hashlib.sha256(plaintext).hexdigest(),
+            plaintext_bytes=len(plaintext),
+            prev_link=prev_link,
+            end_link=end_link,
+            chain_scheme=self._chain.scheme,
+            event_digests=tuple((event.seq, event.digest) for event in ordered),
         )
 
     def open(self, project_id: UUID, segment: LedgerSegmentInterface) -> tuple[dict[str, Any], ...]:
