@@ -16,6 +16,7 @@ import pytest
 
 from tests.fakes.app import InMemoryApp
 from tests.fakes.http import InMemoryHttpServer
+from tests.fakes.resources import FakeSeamResources
 from tests.fakes.smtp import InMemorySmtpServer
 from tests.fakes.sockets import InMemoryRedis
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
@@ -530,16 +531,6 @@ def test_email_smtp_port_rejects_bool() -> None:
 # ----------------------------------------------------
 
 
-def _mock_pool() -> MagicMock:
-    mock_conn = MagicMock()
-    mock_conn.fetchval = AsyncMock(return_value="170000")
-    mock_pool = MagicMock()
-    mock_pool.acquire.return_value.__aenter__.return_value = mock_conn
-    mock_pool.acquire.return_value.__aexit__.return_value = None
-    mock_pool.close = AsyncMock()
-    return mock_pool
-
-
 class _InForcePreparer:
     """build_app's migrate-and-inspect step, for tests about what it wires afterwards."""
 
@@ -639,7 +630,6 @@ async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_al
     migrator = MagicMock()
     migrator.apply = AsyncMock()
     with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
         patch(
             "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
         ) as migrator_cls,
@@ -647,14 +637,12 @@ async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_al
             "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
         patch("vibey.bootstrap.engine.services.bootstrap_support.Path.is_file", return_value=False),
     ):
         migrator_cls.from_environ.return_value = migrator
-        async with BootstrapSupport.build_app() as resources:
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory()
+        ) as resources:
             assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
             assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
@@ -1300,7 +1288,6 @@ async def _reaper_from(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, toml: str
     migrator = MagicMock()
     migrator.apply = AsyncMock()
     with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
         patch(
             "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
         ) as migrator_cls,
@@ -1308,13 +1295,11 @@ async def _reaper_from(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, toml: str
             "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
     ):
         migrator_cls.from_environ.return_value = migrator
-        async with BootstrapSupport.build_app() as resources:
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory()
+        ) as resources:
             return resources.queue_reaper
 
 

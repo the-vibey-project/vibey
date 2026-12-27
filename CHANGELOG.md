@@ -19,6 +19,8 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- feat(db): the RabbitMQ backend claims a job by dispatch generation and stamps what was published (#358).
+
 ## [0.8.0] (2026-09-16)
 
 ### Features

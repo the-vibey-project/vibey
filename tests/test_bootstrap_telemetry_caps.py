@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.resources import FakeSeamResources
 from tests.test_bootstrap_surface_timeouts import _database
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.phase import Phase
@@ -22,9 +23,11 @@ async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> Non
         project=ProjectConfig(name="demo"),
         telemetry=TelemetryConfig(max_spans=2, max_samples=3),
     )
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=cfg) as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory(), config=cfg
+        ) as resources:
             tracer = resources.telemetry_tracer
             for index in range(5):
                 with tracer.start_span(f"s{index}"):
@@ -43,9 +46,11 @@ async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> Non
 @pytest.mark.asyncio
 async def test_build_app_uses_the_default_caps_when_config_omits_them() -> None:
     cfg = VibeyConfig(project=ProjectConfig(name="demo"))
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=cfg) as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory(), config=cfg
+        ) as resources:
             tracer = resources.telemetry_tracer
             for index in range(10_001):
                 with tracer.start_span(f"s{index}"):
@@ -62,9 +67,11 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
     from vibey.infrastructure.engine.services.startup_config_resolver import StartupConfigResolver
 
     monkeypatch.setattr(StartupConfigResolver, "resolve", lambda self, directory: None)
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app() as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory()
+        ) as resources:
             tracer = resources.telemetry_tracer
             for index in range(10_001):
                 with tracer.start_span(f"s{index}"):

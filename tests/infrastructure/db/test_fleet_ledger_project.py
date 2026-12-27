@@ -35,7 +35,7 @@ async def test_get_latest_never_returns_the_fleet(
 ) -> None:
     await FleetLedgerProject(migrated_pool, project_id=_FLEET).ensure()
 
-    latest = await PostgresProjectRepository(migrated_pool, orm=migrated_pool).get_latest()
+    latest = await PostgresProjectRepository(migrated_pool).get_latest()
 
     assert latest is not None
     assert latest.project_id == project_id
@@ -46,7 +46,7 @@ async def test_get_latest_is_none_when_only_the_fleet_exists(
 ) -> None:
     await FleetLedgerProject(migrated_pool, project_id=_FLEET).ensure()
 
-    assert await PostgresProjectRepository(migrated_pool, orm=migrated_pool).get_latest() is None
+    assert await PostgresProjectRepository(migrated_pool).get_latest() is None
 
 
 async def test_the_fleet_accepts_ledger_events(migrated_pool: MigratedDatabase) -> None:
