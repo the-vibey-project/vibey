@@ -723,7 +723,13 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
     runs-on: ubuntu-latest
-    container: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+    container:
+      image: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+      # GitHub starts a job container on `tail -f /dev/null`, which never reaps an orphan:
+      # a killed grandchild stays a zombie that still answers `kill(pid, 0)`, so every test
+      # that proves a process tree died fails. `--init` puts a reaping init at PID 1, as a
+      # real host has.
+      options: --init
     services:
       postgres:
         image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
@@ -739,20 +745,24 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+          --network-alias postgres.ci.test
     defaults:
       run:
         shell: runuser -u ci -- env HOME=/home/ci USER=ci LOGNAME=ci bash -eo pipefail {0}
     env:
-      # A container job reaches its service by the service's name, not on localhost.
-      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@postgres:5432/vibey_test
+      # A container job reaches its service by name, not on localhost. The name is the dotted
+      # alias above: the preflight's `dsn-host` check refuses a bare name such as `postgres`.
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@postgres.ci.test:5432/vibey_test
     steps:
       # git before checkout, so actions/checkout makes a clone rather than a tarball. Retried:
-      # one unreachable mirror must not fail the job.
+      # one unreachable mirror must not fail the job. jq, sudo and psql (postgresql-libs) are
+      # on the Ubuntu runner image and not on Arch's: the suite runs the real scripts that use
+      # them, and skips the real-`psql` setup test without one.
       - name: Toolchain (Arch)
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            pacman -Syu --noconfirm --needed git uv python && exit 0
+            pacman -Syu --noconfirm --needed git uv python jq sudo postgresql-libs && exit 0
             echo "::warning::pacman attempt $attempt failed"
             sleep 30
           done
