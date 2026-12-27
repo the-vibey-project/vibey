@@ -1,0 +1,84 @@
+{{- if .Values.testHarness.enabled }}
+{{- $fullName := include "vibey.fullname" . }}
+{{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
+{{- if not $amqpRef }}
+{{- fail "testHarness needs a broker: set broker.enabled=true or broker.existingSecret" }}
+{{- end }}
+{{- $database := .Values.testHarness.testDatabase }}
+# The cluster's one test harness (sub-doctrine 8.e; ADR-0045): it takes queued test runs
+# one at a time and runs each in the requester's worktree.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}-test-harness
+  labels:
+    {{- include "vibey.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test-harness
+spec:
+  # A literal, not a value: 8.e fixes the number. Recreate, so a rollout never runs two.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "vibey.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: test-harness
+  template:
+    metadata:
+      labels:
+        {{- include "vibey.labels" . | nindent 8 }}
+        app.kubernetes.io/component: test-harness
+        {{- include "vibey.worktreesLabel" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "vibey.serviceAccountName" . }}
+      # A run in flight is drained: its bound, and a minute to record the answer.
+      terminationGracePeriodSeconds: {{ add .Values.testHarness.runBoundSeconds 60 }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: test-harness
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["test-harness", "serve"]
+          env:
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: {{ .Values.testHarness.instance | quote }}
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
+            - name: VIBEY_HARNESS_ROOT
+              value: /work
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
+            - name: VIBEY_BUS_VHOST
+              value: {{ .Values.broker.vhost | quote }}
+            - name: VIBEY_BUS_PREFIX
+              value: {{ .Values.broker.prefix | quote }}
+            {{- if and $database.existingSecret $database.key }}
+            - name: VIBEY_TEST_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $database.existingSecret }}
+                  key: {{ $database.key }}
+            {{- end }}
+          volumeMounts:
+            - name: worktrees
+              mountPath: /work
+          workingDir: /work
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          resources: {{- toYaml .Values.testHarness.resources | nindent 12 }}
+      volumes:
+        - name: worktrees
+          persistentVolumeClaim:
+            claimName: {{ $fullName }}-worktrees
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      affinity: {{- include "vibey.worktreesAffinity" . | nindent 8 }}
+{{- end }}

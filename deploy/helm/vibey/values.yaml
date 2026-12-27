@@ -289,6 +289,24 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# The cluster's one test harness (sub-doctrine 8.e; ADR-0045): a Deployment that runs the
+# test runs queued on the broker, one at a time, in the requester's worktree. It is always
+# one replica, so there is no replica key. It needs a broker, and it shares the worktrees
+# volume, so while this is on it and the worker are scheduled on one node.
+testHarness:
+  enabled: false
+  instance: cluster
+  # How long one run may take; the pod is given this plus 60s to drain.
+  runBoundSeconds: 3600
+  # What the loop services give their engines (#747): the route, and how long one waits.
+  routeEngines: queue
+  engineWaitSeconds: 110
+  resources: {}
+  # The tests' own PostgreSQL. VIBEY_TEST_DATABASE_URL stays unset unless both are named.
+  testDatabase:
+    existingSecret: ""
+    key: ""
+
 # The RabbitMQ broker is core infrastructure: it runs with every surface off. Its image,
 # credentials, storage and resources are at surfaces.rabbitmq.*.
 broker:
