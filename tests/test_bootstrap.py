@@ -58,6 +58,7 @@ from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.project_config import ProjectConfig
 from vibey.domain.engine.models.subject_kind import SubjectKind
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.engine.services.measure_config import MeasureConfig
@@ -1272,7 +1273,9 @@ def test_the_notification_service_sends_through_measured_surfaces() -> None:
 @pytest.mark.usefixtures("_a_freshly_migrated_database")
 async def test_build_app_publishes_a_replayed_notification_once() -> None:
     cfg = VibeyConfig(
-        project=ProjectConfig(name="demo"), messaging=MessagingConfig(room_id="!ops:matrix.test")
+        surfaces=SurfacesConfig(transport="direct"),
+        project=ProjectConfig(name="demo"),
+        messaging=MessagingConfig(room_id="!ops:matrix.test"),
     )
     async with BootstrapSupport.build_app(config=cfg) as resources:
         project_id = uuid4()

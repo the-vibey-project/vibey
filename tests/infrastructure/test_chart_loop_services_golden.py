@@ -122,6 +122,9 @@ def test_a_shared_volume_needs_no_co_location() -> None:
                 # The harness is on by default and needs a broker too; this is about the loops.
                 "--set",
                 "testHarness.enabled=false",
+                # So do the surface lanes, on by default.
+                "--set",
+                "surfaceLanes.transport=direct",
             ),
             "loopServices needs a broker",
         ),
