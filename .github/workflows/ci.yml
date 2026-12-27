@@ -422,6 +422,7 @@ jobs:
           RABBITMQ_DEFAULT_USER: vibey
           RABBITMQ_DEFAULT_PASS: vibey
         ports:
+          - 5672:5672
           - 15672:15672
         options: >-
           --health-cmd "rabbitmq-diagnostics -q check_running"
@@ -430,6 +431,8 @@ jobs:
           --health-retries 30
     env:
       VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+      # The AMQP port, for the live client, topology and relay tests (ADR-0044 §16, #379).
+      VIBEY_TEST_AMQP_URL: amqp://vibey:vibey@localhost:5672/
       VIBEY_TEST_RABBITMQ_URL: http://localhost:15672
       VIBEY_TEST_RABBITMQ_USER: vibey
       VIBEY_TEST_RABBITMQ_PASSWORD: vibey
@@ -531,6 +534,7 @@ jobs:
           RABBITMQ_DEFAULT_USER: vibey
           RABBITMQ_DEFAULT_PASS: vibey
         ports:
+          - 5672:5672
           - 15672:15672
         options: >-
           --health-cmd "rabbitmq-diagnostics -q check_running"
@@ -539,6 +543,8 @@ jobs:
           --health-retries 30
     env:
       VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+      # The AMQP port, for the live client, topology and relay tests (ADR-0044 §16, #379).
+      VIBEY_TEST_AMQP_URL: amqp://vibey:vibey@localhost:5672/
       VIBEY_TEST_RABBITMQ_URL: http://localhost:15672
       VIBEY_TEST_RABBITMQ_USER: vibey
       VIBEY_TEST_RABBITMQ_PASSWORD: vibey
