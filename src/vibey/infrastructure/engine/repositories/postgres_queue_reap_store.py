@@ -34,6 +34,7 @@ from vibey.domain.engine.services.dead_letter import DeadLetter
 from vibey.domain.engine.services.interfaces.queue_reap_policy_interface import (
     QueueReapPolicyInterface,
 )
+from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.domain.engine.services.queue_reap import QueueReap
 from vibey.domain.engine.services.reap_verdict import ReapVerdict
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
@@ -117,7 +118,7 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
             if verdict is None:
                 return None
             if verdict.action is ReapAction.REQUEUE:
-                await conn.execute(QueueReapStoreSupport._REQUEUE, row["id"])
+                await self._requeue(conn, row["id"])
             else:
                 await conn.execute(QueueReapStoreSupport._PARK_LEASED, row["id"])
                 request = self._exhausted_gate.request(kind=row["kind"], verdict=verdict)
@@ -134,6 +135,26 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
                 ),
             )
             return verdict
+
+    async def _requeue(self, conn: _Connection, job_id: UUID) -> None:
+        """Re-ready the row and, if it is a dispatched one, write its next dispatch to
+        the outbox on the same transaction."""
+        row = await conn.fetchrow(QueueReapStoreSupport._REQUEUE, job_id)
+        assert row is not None  # locked by the caller's transaction
+        if row["dispatch_seq"] == 0:
+            return
+        dispatch = JobDispatch(
+            job_id=row["id"],
+            project_id=row["project_id"],
+            dispatch_seq=row["dispatch_seq"],
+            kind=row["kind"],
+            not_before=row["run_after"],
+        )
+        await conn.execute(
+            QueueReapStoreSupport._DISPATCH_OUTBOX,
+            f"dispatch:{dispatch.job_id}:{dispatch.dispatch_seq}",
+            json.dumps(JobDispatch.job_dispatch_codec().encode(dispatch)),
+        )
 
     def _judge(self, row: asyncpg.Record, now: datetime) -> ReapVerdict | None:
         return self._policy.judge_held(

@@ -64,10 +64,21 @@ WHERE id = $1 AND state = 'leased' AND lease_expires_at < now()
 FOR UPDATE SKIP LOCKED
 """
 
+    # A generation above 0 means the RabbitMQ backend dispatched the row (ADR-0044 §4):
+    # only the message that names the next one can have it claimed again.
     _REQUEUE: Final = """
 UPDATE job SET state = 'ready', lease_owner = NULL, lease_expires_at = NULL,
-               run_after = greatest(run_after, now()), updated_at = now()
+               run_after = greatest(run_after, now()), updated_at = now(),
+               dispatch_seq = CASE WHEN dispatch_seq > 0 THEN dispatch_seq + 1 ELSE 0 END,
+               dispatched_at = NULL
 WHERE id = $1
+RETURNING id, project_id, dispatch_seq, kind, run_after
+"""
+
+    _DISPATCH_OUTBOX: Final = """
+INSERT INTO job_outbox (id, idempotency_key, payload)
+VALUES (gen_random_uuid(), $1, $2::jsonb)
+ON CONFLICT (idempotency_key) DO NOTHING
 """
 
     _PARK_LEASED: Final = """
