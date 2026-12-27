@@ -49,7 +49,7 @@ class LoopClientComposition(LoopClientCompositionInterface):
     async def open(self) -> LoopClientInterface:
         if self._client is None:
             self._amqp = self._amqp_factory(
-                AmqpSettings(self._url(), connection_name=self.CONNECTION_NAME)
+                AmqpSettings(self.broker_url(self._settings), connection_name=self.CONNECTION_NAME)
             )
             client = LoopClient(
                 amqp=self._amqp,
@@ -61,9 +61,10 @@ class LoopClientComposition(LoopClientCompositionInterface):
             self._client = client
         return self._client
 
-    def _url(self) -> str:
+    @staticmethod
+    def broker_url(settings: EngineInvocationSettings) -> str:
         """The URL with the declared vhost, when the URL names none itself."""
-        url, vhost = self._settings.amqp_url or "", self._settings.vhost
+        url, vhost = settings.amqp_url or "", settings.vhost
         parts = urlsplit(url)
         if parts.path.strip("/") or vhost == "/":
             return url
