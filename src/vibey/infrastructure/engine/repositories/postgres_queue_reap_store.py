@@ -52,6 +52,9 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_sto
 from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer import (
+    LedgeredDispatchOutboxWriter,
+)
 from vibey.infrastructure.engine.repositories.queue_reap_statements import QueueReapStatements
 from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
@@ -84,7 +87,9 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         self._orm = orm
         self._statements = QueueReapStatements()
         self._dispatches = DispatchStatements()
-        self._writer = DispatchOutboxWriter() if writer is None else writer
+        self._writer = (
+            LedgeredDispatchOutboxWriter(DispatchOutboxWriter()) if writer is None else writer
+        )
         self._thresholds = thresholds
         self._policy = policy
         self._drafts = drafts
@@ -158,16 +163,22 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
                     expired_at=row["lease_expires_at"],
                 ),
             )
+            if verdict.action is ReapAction.REQUEUE:
+                await self._redispatch(conn, written)
             return verdict
 
     async def _requeue(self, conn: Any, job_id: UUID) -> Mapping[Any, Any]:
-        """Re-ready the row and, if it is a dispatched one, write its next dispatch to
-        the outbox on the same transaction. Returns the row as written."""
+        """Re-ready the row. Returns the row as written."""
         statement = self._statements.requeue(job_id)
         row: Mapping[Any, Any] | None = (await conn.execute(statement)).mappings().first()
         assert row is not None  # nosec B101 -- locked by the caller's transaction
+        return row
+
+    async def _redispatch(self, conn: Any, row: Mapping[Any, Any]) -> None:
+        """The next dispatch of a re-readied row that was dispatched before, written after
+        the events that caused it, on the same transaction."""
         if row["dispatch_seq"] == 0:
-            return row
+            return
         await self._writer.write(
             conn,
             JobDispatch(
@@ -178,7 +189,6 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
                 not_before=row["run_after"],
             ),
         )
-        return row
 
     def _judge(self, row: Mapping[Any, Any], now: datetime) -> ReapVerdict | None:
         return self._policy.judge_held(

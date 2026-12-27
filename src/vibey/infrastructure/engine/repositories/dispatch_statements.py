@@ -204,7 +204,7 @@ class DispatchStatements(DispatchStatementsInterface):
                 attempts=func.greatest(job.c["attempts"] - 1, 0),
                 updated_at=func.now(),
             )
-            .returning(job.c["project_id"], job.c["kind"])
+            .returning(*job.c)
         )
 
     def dead_letter_prompt(self, kind: str, delivery_limit: int) -> str:

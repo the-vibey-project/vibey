@@ -16,6 +16,9 @@ from vibey.domain.engine.models.queue_config import QueueConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.models.queue_backend_settings import QueueBackendSettings
+from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer import (
+    LedgeredDispatchOutboxWriter,
+)
 from vibey.infrastructure.engine.repositories.rabbit_mq_job_repository import (
     RabbitMqJobRepository,
 )
@@ -95,6 +98,9 @@ async def test_the_composed_queue_serves_the_broker_and_connects_lazily() -> Non
     queue.consumer.set_prefetch(3)
 
     assert isinstance(queue.jobs, RabbitMqJobRepository)
+    # Both writers -- the records' and the gates' -- ledger what they dispatch (#625).
+    assert isinstance(queue.jobs._records._writer, LedgeredDispatchOutboxWriter)
+    assert queue.gates._dispatch_writer is queue.jobs._records._writer
     assert isinstance(queue.wakeup, RabbitMqJobWakeupOpener)
     notifier = await queue.wakeup.open()
     await queue.wakeup.close(notifier)

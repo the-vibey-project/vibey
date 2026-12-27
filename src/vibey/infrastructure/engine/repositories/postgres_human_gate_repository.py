@@ -210,6 +210,13 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
         row = (await conn.execute(ready.returning(*jobs.c))).mappings().first()
         if row is None:
             return
+        draft = self._job_drafts.released(
+            JobRepositorySupport.strict_job_rows().to_record(dict(row)),
+            gate_id=gate.gate_id,
+            gate_kind=gate.kind,
+            answered_by=gate.answered_by,
+        )
+        await self._appender.append(conn, draft)
         if self._dispatch_writer is not None:
             await self._dispatch_writer.write(
                 conn,
@@ -221,13 +228,6 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
                     row["run_after"],
                 ),
             )
-        draft = self._job_drafts.released(
-            JobRepositorySupport.strict_job_rows().to_record(dict(row)),
-            gate_id=gate.gate_id,
-            gate_kind=gate.kind,
-            answered_by=gate.answered_by,
-        )
-        await self._appender.append(conn, draft)
 
     def _leave_waiting(self, job_id: UUID, *, state: str) -> Update:
         """The gate's job moves only while it is still parked on the gate."""
