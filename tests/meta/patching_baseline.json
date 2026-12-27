@@ -554,11 +554,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/test_skills_context.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 3
-  },
   "tests/infrastructure/test_sovereign_surfaces.py": {
     "setattr": 0,
     "patch": 10,

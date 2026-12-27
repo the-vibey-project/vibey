@@ -5,13 +5,13 @@ import json
 import sys
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 
 from tests.application.fakes import make_job
-from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
+from tests.fakes.process import ScriptedCommandExecutor
+from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
     VibeySkillsContextCompiler,
 )
@@ -160,9 +160,15 @@ async def test_compile_rejects_non_job(tmp_path: Path) -> None:
 
 
 async def test_packet_failure_and_malformed_outputs_fall_back(tmp_path: Path) -> None:
-    compiler = VibeySkillsContextCompiler(mode="inject", index_path=tmp_path / "index")
-    compiler._ensure_index = AsyncMock()  # type: ignore[method-assign]
-    compiler._run = AsyncMock(return_value=(3, "", "packet failed"))  # type: ignore[method-assign]
+    executor = ScriptedCommandExecutor(
+        {
+            ("skills", "index", "build"): CommandResult(0, "", ""),
+            ("skills", "packet"): CommandResult(3, "", "packet failed"),
+        }
+    )
+    compiler = VibeySkillsContextCompiler(
+        mode="inject", index_path=tmp_path / "index", command=("skills",), executor=executor
+    )
     context = tmp_path / "worktree/.vibey/context/skills"
     context.mkdir(parents=True)
     job = _job()
@@ -171,6 +177,7 @@ async def test_packet_failure_and_malformed_outputs_fall_back(tmp_path: Path) ->
     failed = await compiler.compile(job=job, worktree_path=_worktree(tmp_path, "worktree"))
     assert failed.status == "error"
     assert failed.provenance["detail"] == "packet failed"
+    assert [argv[1] for argv in executor.calls] == ["index", "packet"]
 
     (context / f"{job.id}.packet.json").write_text("[]")
     malformed = await compiler.compile(job=job, worktree_path=_worktree(tmp_path, "worktree"))
@@ -182,72 +189,21 @@ async def test_invalid_index_is_rebuilt_and_build_failure_falls_back(tmp_path: P
     index.mkdir()
     (index / "manifest.json").write_text("{}")
     (index / "index.sqlite3").write_bytes(b"db")
-    compiler = VibeySkillsContextCompiler(mode="shadow", index_path=index)
-    compiler._run = AsyncMock(  # type: ignore[method-assign]
-        side_effect=((1, "", "bad index"), (1, "", "build failed"))
+    executor = ScriptedCommandExecutor(
+        {
+            ("skills", "index", "inspect"): CommandResult(1, "", "bad index"),
+            ("skills", "index", "build"): CommandResult(1, "", "build failed"),
+        }
+    )
+    compiler = VibeySkillsContextCompiler(
+        mode="shadow", index_path=index, command=("skills",), executor=executor
     )
 
     result = await compiler.compile(job=_job(), worktree_path=_worktree(tmp_path, "worktree"))
 
     assert result.status == "error"
     assert "build failed" in str(result.provenance["detail"])
-
-
-async def test_run_kills_the_clis_whole_group_on_timeout_and_reraises(tmp_path: Path) -> None:
-    """The CLI leads a group of its own, so the kill reaches what it started. A plain
-    kill left the background `sleep` holding the pipes, and the wait after it waited
-    on the sleep (#283)."""
-    import asyncio
-
-    from structlog.testing import capture_logs
-
-    from tests.infrastructure.process.escapes import background_script, dead_within, read_pids
-
-    pidfile = tmp_path / "background.pid"
-    compiler = VibeySkillsContextCompiler(mode="shadow", index_path=tmp_path, timeout_seconds=1.0)
-    loop = asyncio.get_running_loop()
-
-    started = loop.time()
-    with capture_logs() as logs, pytest.raises(TimeoutError):
-        await compiler._run("/bin/sh", "-c", background_script(pidfile))
-
-    # The old kill-then-wait returned only when the 30-second sleep did.
-    assert loop.time() - started < 10
-    (background,) = await read_pids(pidfile)
-    assert await dead_within(background, seconds=5)
-    assert not [e for e in logs if e["event"] == "skills_context_process_not_reaped"]
-
-
-@pytest.mark.skipif(not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes from 3.13")
-async def test_run_abandons_the_reap_after_the_grace_when_an_escaped_child_holds_the_pipes(
-    tmp_path: Path,
-) -> None:
-    """No group kill reaches a child that left the group. The compiler gives up on the
-    reap after `kill_grace_seconds`, logs it, and the timeout still propagates."""
-    import asyncio
-
-    from structlog.testing import capture_logs
-
-    from tests.infrastructure.process.escapes import ESCAPE, dead_within, read_pids, release
-
-    pidfile = tmp_path / "escape.pids"
-    compiler = VibeySkillsContextCompiler(
-        mode="shadow", index_path=tmp_path, timeout_seconds=1.0, kill_grace_seconds=0.2
-    )
-    loop = asyncio.get_running_loop()
-
-    started = loop.time()
-    with capture_logs() as logs, pytest.raises(TimeoutError):
-        await compiler._run(sys.executable, "-c", ESCAPE, str(pidfile), "linger")
-    escaped, cli = await read_pids(pidfile)
-    try:
-        assert loop.time() - started < 10
-        (warning,) = [e for e in logs if e["event"] == "skills_context_process_not_reaped"]
-        assert warning["pid"] == cli
-        assert warning["kill_grace_seconds"] == 0.2
-        assert await dead_within(cli, seconds=5)
-    finally:
-        await release(escaped)
+    assert [argv[2] for argv in executor.calls] == ["inspect", "build"]
 
 
 def test_config_and_request_projection_variants(tmp_path: Path) -> None:
