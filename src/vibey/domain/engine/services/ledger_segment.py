@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Self
 from uuid import UUID
 
+from vibey.domain.engine.models.segment_manifest import SegmentManifest
 from vibey.domain.engine.services.interfaces.ledger_segment_interface import LedgerSegmentInterface
 
 
@@ -18,6 +19,7 @@ class LedgerSegment(LedgerSegmentInterface):
     codec: str
     digest: str
     data: bytes
+    manifest: SegmentManifest | None = None
 
     def __post_init__(self) -> None:
         if self.first_seq < 1 or self.last_seq < self.first_seq:
@@ -30,7 +32,14 @@ class LedgerSegment(LedgerSegmentInterface):
 
     @classmethod
     def seal(
-        cls, *, project_id: UUID, first_seq: int, last_seq: int, codec: str, data: bytes
+        cls,
+        *,
+        project_id: UUID,
+        first_seq: int,
+        last_seq: int,
+        codec: str,
+        data: bytes,
+        manifest: SegmentManifest | None = None,
     ) -> Self:
         """The segment for `data`, its digest computed here and nowhere else."""
         return cls(
@@ -40,6 +49,7 @@ class LedgerSegment(LedgerSegmentInterface):
             codec=codec,
             digest=hashlib.sha256(data).hexdigest(),
             data=data,
+            manifest=manifest,
         )
 
     @property

@@ -168,13 +168,17 @@ carried 8.c; its paid defaults set, and OpenCode repealed in favour of VS Code, 
 the merge that carried them; its cap, and the one path to no cap, set by the merge
 that carried that paragraph; two paid adapters retired by the merge that carries
 ADR-0078 — under Article II.3 a ratification-ready draft until the operator's merge
-carries it)*: every operational surface of vibey defaults to
+carries it; its sovereign VS Code named as Code - OSS, `claudeloop-local` placed in
+`paidloop` and its cache named as Valkey, by the merge that carries those words —
+under Article II.3 a ratification-ready draft until the operator's merge carries it)*:
+every operational surface of vibey defaults to
 the freest, most sovereign, self-hosted, free option — and never, ever, to a paid
 platform. This is specific and enumerated, because a preference without a
 concrete default is a platitude:
 
-- **Engines** default to **`paidloop`**, whose default adapter is **`claudeloop`**, the Claude Code CLI (ADR-0107), the one declared exception to sub-doctrine 8.a's sovereign-first rule. **`sovereignloop`** (8.c), which drives the models and tools that run on the operator's own hardware and need no subscription — this era's default model (8.d), and **VS Code** when its provider is local — is **opt-in** by its switch, and **`gptossloop`** is the sovereign **failover** when the paid engine cannot carry the work (`[failover] target_engine`). **`codexloop`**, and VS Code on a paid provider, are
-  declared-only. OpenCode is repealed as an engine of either loop; VS Code takes
+- **Engines** default to **`paidloop`**, whose default adapter is **`claudeloop`**, the Claude Code CLI (ADR-0107), the one declared exception to sub-doctrine 8.a's sovereign-first rule. **`sovereignloop`** (8.c), which drives the models and tools that run on the operator's own hardware and need no subscription — this era's default model (8.d), and **VS Code's open-source build, Code - OSS as VSCodium ships it,** when its provider is local — is **opt-in** by its switch, and **`gptossloop`** is the sovereign **failover** when the paid engine cannot carry the work (`[failover] target_engine`). **`codexloop`**, Microsoft's VS Code on a paid provider, and
+  **`claudeloop-local`**, which is Claude Code driving a local model and is paid-side
+  because its tool is not free, are declared-only. OpenCode is repealed as an engine of either loop; VS Code takes
   its place in both, and the runner that drove OpenCode is retired once the VS Code
   adapter carries its work.
 - **Cloud** defaults to **self-hosted OpenStack**, never to a hosted provider.
@@ -205,7 +209,7 @@ concrete default is a platitude:
   Zoom, WhatsApp, Telegram, Facebook Messenger, Instagram and TikTok are
   declared-only.
 - **Configuration** defaults to **self-hosted Infisical**, the **cache** to
-  **Redis**, the **bus** to **RabbitMQ**, **blob storage** to **Garage** (the S3
+  **Valkey** (it speaks the Redis protocol), the **bus** to **RabbitMQ**, **blob storage** to **Garage** (the S3
   protocol) and **security events** to **Wazuh**, each running in the operator's
   own cluster. Their hosted equivalents are declared-only.
 
@@ -277,10 +281,11 @@ the number measured on each device by the merge that carried that sentence; its
 sovereign runners named by the merge that carries ADR-0064, and its paid adapters
 narrowed by the merge that carries ADR-0078; its heading retitled, at the operator's
 ruling of 2026-10-24 (#668), to say what its body has said since the two-loop
-amendment — under Article II.3 each a
-ratification-ready draft until the operator's merge carries it)*: the family runs **exactly two loops**. **`sovereignloop`** — what `gptossloop`
+amendment; its paid adapters completed by the merge that carries those words — under
+Article II.3 each a ratification-ready draft until the operator's merge carries it)*: the family runs **exactly two loops**. **`sovereignloop`** — what `gptossloop`
 and `qwenloop` become — drives the models and tools that run on the operator's own hardware;
-**`paidloop`** drives every paid engine, with `claudeloop` and `codexloop`
+**`paidloop`** drives every paid engine, with `claudeloop` (its default),
+`codexloop`, Microsoft's VS Code on a paid provider and `claudeloop-local`
 as its adapters. Each loop runs as
 **a single instance per model**, and that
 instance takes its work from **a queue** on the bus surface (8.b). Nothing starts
@@ -323,7 +328,9 @@ unfinished work returns to the queue for the instance that replaces it: a
 restart, never a second copy, is how a loop survives a death.
 
 **8.d — the living model standard** *(ratified by the merge that carried this
-entry; its designated default recorded by the merge that carried that paragraph)*:
+entry; its designated default recorded by the merge that carried that paragraph;
+its tiers set by the merge that carries them — under Article II.3 a ratification-ready
+draft until the operator's merge carries it)*:
 vibey supports **every gold-standard free model that runs on a Linux or
 macOS laptop, at every point in time** — not the best model of the day this was
 written, but whichever models are the best free models for each class of laptop,
@@ -344,6 +351,13 @@ promptly, in the catalogue and in the default selection, and the model it displa
 stays supported until nothing depends on it. Which models are the gold standard is
 a judgment, and it is recorded rather than asserted (10.f): the catalogue names, for
 each choice, the evidence behind it and the date it was made.
+
+**Tiers.** The catalogue sorts the laptops it supports into memory tiers. In every
+tier the designated default below fits, it is that tier's default, and every other
+model the catalogue supports there is an opt-in alternative a human names. A tier the
+designated default does not fit has a default of its own, chosen on recorded evidence
+as above; within any tier, where two models are otherwise comparable, the license
+rule above decides, and an OSI-approved license wins the tie.
 
 **The designated default, for this era** *(recorded 2026-09-22)*: the default free
 model is **GPT-OSS 20B**, served by **Ollama**. It was chosen by measurement on the

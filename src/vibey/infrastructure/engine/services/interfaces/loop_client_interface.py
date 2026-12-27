@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from vibey.application.engine.services.interfaces.loop_routing_port_interface import (
     LoopRoutingPortInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.loop_probe_client_interface import (
+    LoopProbeClientInterface,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -23,16 +26,8 @@ if TYPE_CHECKING:
 
 
 @runtime_checkable
-class LoopClientInterface(LoopRoutingPortInterface, Protocol):
+class LoopClientInterface(LoopRoutingPortInterface, LoopProbeClientInterface, Protocol):
     """Routes a job and submits a run over the bus (ADR-0046 §3)."""
-
-    async def start(self) -> None:
-        """Open the private reply queue; a second call does nothing."""
-        ...
-
-    async def stop(self) -> None:
-        """Stop consuming replies and release every waiting caller."""
-        ...
 
     async def submit_and_wait(
         self,

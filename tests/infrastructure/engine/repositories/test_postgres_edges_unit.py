@@ -220,7 +220,13 @@ async def test_a_search_across_projects_and_a_counted_append() -> None:
     telemetry = _Telemetry()
     search = PostgresLedgerSearchRepository(FakeOrm())  # type: ignore[arg-type]
     ledger = PostgresLedgerRepository(FakeOrm(), appender=_Appender(), telemetry=telemetry)  # type: ignore[arg-type]
-    draft = SimpleNamespace(project_id=PID, kind=EventKind.PHASE_TRANSITIONED)
+    draft = SimpleNamespace(
+        project_id=PID,
+        kind=EventKind.PHASE_TRANSITIONED,
+        payload={},
+        job_id=None,
+        causation_id=None,
+    )
 
     assert (await search.search_all(LedgerQuery())).events == ()
     await ledger.append(draft)  # type: ignore[arg-type]

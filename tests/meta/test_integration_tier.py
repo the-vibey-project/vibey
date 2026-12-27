@@ -30,6 +30,9 @@ _OPENS_A_DATABASE = (
 _MARKED_OR_OPT_IN = ("infrastructure/db/", "contracts/", "live/", "meta/")
 # Modules that name one of the strings above but are not database modules as a whole.
 PER_TEST_MODULES: dict[str, str] = {
+    "infrastructure/bootstrap/composition_roots/engine/test_service_mode_composition.py": (
+        "builds the app over the in-memory resources factory; opens nothing"
+    ),
     "cli/test_serve_cli.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_live.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_pairing.py": "marks its database tests one by one; the rest need none",

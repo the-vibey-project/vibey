@@ -73,6 +73,7 @@ class DoctorProbes(DoctorProbesInterface):
     """The section that reports each detected client's LLM-facing surfaces (`cli/llm_tooling.py`);
 it never fails doctor."""
 
+    LOOP_BUS: Final = "loop-bus"
     RUN_INPUTS: Final = "run-inputs"
 
     """The section that names the run input store `[inputs]` puts in force, the config file it came

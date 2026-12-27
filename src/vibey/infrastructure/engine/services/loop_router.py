@@ -18,14 +18,18 @@ from vibey.application.engine.services.interfaces.clock_interface import ClockIn
 from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
 from vibey.domain.engine.contracts.malformed_run_message import MalformedRunMessage
 from vibey.domain.engine.contracts.route_request import RouteRequest
+from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
 from vibey.domain.engine.models.measurement_subject import MeasurementSubject
 from vibey.domain.engine.models.model_declaration import ModelDeclaration
 from vibey.domain.engine.models.residency import Residency
+from vibey.domain.engine.models.route_candidate import RouteCandidate
 from vibey.domain.engine.models.route_status import RouteStatus
+from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
+from vibey.domain.engine.models.run_status import RunStatus
 from vibey.domain.engine.services.interfaces.loop_config_interface import LoopConfigInterface
 from vibey.domain.engine.services.interfaces.residency_policy_interface import (
     ResidencyPolicyInterface,
@@ -224,6 +228,9 @@ class LoopRouter(LoopRouterInterface):
         if isinstance(message, RouteRequest) and message.loop_id == self._loop_id:
             await self._answer_route(delivery, message)
             return
+        if isinstance(message, RunRequest) and message.loop_id == self._loop_id:
+            await self._forward(delivery, message)
+            return
         await self._dead_letter(delivery, f"not a {self._loop_id.value} route or run request")
 
     async def _declare_pair(self, queue: str, dead: str, key: str) -> None:
@@ -306,6 +313,86 @@ class LoopRouter(LoopRouterInterface):
             self._log.info("route_resent", loop=self._loop_id.value, route_id=str(request.route_id))
         await self._reply(delivery, str(request.route_id), stored)
         await delivery.complete()
+
+    async def _forward(self, delivery: AmqpDeliveryInterface, request: RunRequest) -> None:
+        """Republish the exact bytes to the request's seat, or answer UNROUTABLE."""
+        seat = self._seat_for(request)
+        if seat is None:
+            result = RunResult(
+                run_id=request.run_id,
+                status=RunStatus.UNROUTABLE,
+                exit_code=None,
+                meta_status=None,
+                started_at=None,
+                finished_at=self._clock.now(),
+                detail=(
+                    f"no route or pinned seat for run {request.run_id} on {self._loop_id.value}"
+                ),
+                stdout=None,
+                stderr=None,
+                cached_at=None,
+            )
+            await self._reply(delivery, str(request.run_id), result)
+            await delivery.complete()
+            self._log.info(
+                "run_unroutable",
+                loop=self._loop_id.value,
+                run_id=str(request.run_id),
+                detail=result.detail,
+            )
+            return
+        self._backlog.forwarded(seat, request.run_id, self._clock.now())
+        await self._amqp.publish(
+            self._names.runs_exchange(),
+            self._names.seat_key(self._loop_id, seat),
+            delivery.body,
+            delivery.properties,
+            mandatory=True,
+        )
+        await delivery.complete()
+        self._log.info(
+            "run_forwarded", loop=self._loop_id.value, run_id=str(request.run_id), seat=seat
+        )
+
+    def _seat_for(self, request: RunRequest) -> str | None:
+        """The stored route's seat, else the seat this loop picks for the pinned engine.
+
+        A pinned run is not a rotation decision: no cursor is read or saved. A route this
+        router no longer holds falls through to the pin, so pruning strands no redelivery.
+        """
+        if request.route_id is not None:
+            routed = self._routes.get(request.route_id)
+            if (
+                routed is not None
+                and routed.status is RouteStatus.ROUTED
+                and routed.engine_id == request.engine_id
+            ):
+                return routed.seat
+        if request.engine_id not in self._adapters:
+            return None
+        model: str | None = None
+        if self._loop_id is Loop.SOVEREIGNLOOP:
+            residency = self._residency.choose(
+                resident=self._resident_model(),
+                default=self._default_model,
+                declared=self._declarations,
+                model_pin=request.model_pin,
+                min_context=None,
+            )
+            if residency is None:
+                return None
+            model = residency.model
+        decision = self._chooser.choose(
+            loop_id=self._loop_id,
+            candidates=(RouteCandidate(request.engine_id, 1),),
+            cursors=(),
+            model=model,
+            pin=request.engine_id,
+            default_adapter=self._default_adapter,
+        )
+        if decision.choice is None or decision.choice.seat not in self._seats:
+            return None
+        return decision.choice.seat
 
     async def _reply(
         self, delivery: AmqpDeliveryInterface, correlation_id: str, message: RunMessage
