@@ -1380,6 +1380,20 @@ that one command through the window and says so on stderr; no file can supply it
 vibey sabbath
 ```
 
+## `vibey eternity`
+
+Print ETERNITY pacing on this host
+([#1178](https://github.com/the-vibey-project/vibey/issues/1178)): whether it is on, the
+duty cycle and limits, what the host reads now, which signals it cannot read, and the lane
+lock. It only reads, and takes no lane. `vibey worker --eternity` turns it on for one worker;
+[`[eternity]`](configuration.md#eternity) or `VIBEY_ETERNITY=1` turns it on for every worker
+started from that folder. It is a pacing mode, not an effort level: it does not change how
+hard one job works, and it does not imply `vibey ultra`.
+
+```bash
+vibey eternity
+```
+
 ## `vibey projects`
 
 List every project, newest first (by creation time, then id), with its phase,

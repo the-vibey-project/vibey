@@ -22,6 +22,9 @@ from vibey.application.engine.services.gate_notice_service import GateNoticeServ
 from vibey.application.engine.services.interfaces.defect_triage_interface import (
     DefectTriageInterface,
 )
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
+)
 from vibey.application.engine.services.interfaces.gate_notice_service_interface import (
     GateNoticeServiceInterface,
 )
@@ -83,6 +86,7 @@ class WorkerLoop(WorkerLoopInterface):
         telemetry_enabled: bool = True,
         scope: JobScopeInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
+        eternity: EternityGateInterface | None = None,
         gate_notices: GateNoticeServiceInterface | None = None,
         defects: DefectTriageInterface | None = None,
         log_scope: LogCorrelationScopeInterface | None = None,
@@ -94,6 +98,9 @@ class WorkerLoop(WorkerLoopInterface):
         # only a caller with no host to read (a test harness) may choose.
         self._sabbath = sabbath
         self._resting_until: datetime | None = None
+        # #1178: ETERNITY's one lane and its rest. None runs flat out, as before.
+        self._eternity = eternity
+        self._held_for: str | None = None
         self._jobs = jobs
         # Binds the running job around the handler call alone.
         self._scope = scope if scope is not None else JobScope.production()
@@ -151,12 +158,28 @@ class WorkerLoop(WorkerLoopInterface):
     async def run_once(self, project_id: UUID) -> bool:
         """Claims and executes at most one job. Returns False if there was
         nothing claimable."""
-        if self._resting():
+        if self._resting() or self._holding():
             return False
-        job = await self._jobs.claim(project_id, owner=self._owner, lease=self._lease)
-        if job is None:
-            return False
+        job = None
+        try:
+            job = await self._jobs.claim(project_id, owner=self._owner, lease=self._lease)
+            if job is not None:
+                await self._run_correlated(project_id, job)
+        finally:
+            if self._eternity is not None:
+                self._eternity.release(worked=job is not None)
+        return job is not None
 
+    def _holding(self) -> bool:
+        """Whether ETERNITY holds the lane back now. Says so once per cause, not per poll."""
+        hold = self._eternity.admit() if self._eternity is not None else None
+        cause = None if hold is None else hold.cause
+        if hold is not None and cause != self._held_for:
+            self._log.info("eternity.holding", owner=self._owner, cause=cause, detail=hold.detail)
+        self._held_for = cause
+        return hold is not None
+
+    async def _run_correlated(self, project_id: UUID, job: JobRecord) -> None:
         # Everything the job says, through its settle and the notices it raises,
         # carries its delivery's id (7.c). The claim and the idle poll carry none.
         with (
@@ -165,7 +188,6 @@ class WorkerLoop(WorkerLoopInterface):
             else self._log_scope.bound(self._correlation.for_project(project_id))
         ):
             await self._run_claimed(job)
-        return True
 
     async def _run_claimed(self, job: JobRecord) -> None:
         claimed_at = datetime.now(UTC)

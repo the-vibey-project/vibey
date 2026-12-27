@@ -101,6 +101,9 @@ from vibey.application.engine.services.interfaces.email_port_interface import Em
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
+)
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.host_connector_interface import (
     HostConnectorInterface,
@@ -847,6 +850,7 @@ limit, not a policy limit -- about 1.4 million years."""
         azure_client: CloudClientPortInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
         deploy: DeployConfig | None = None,
+        eternity: EternityGateInterface | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.
 
@@ -1276,6 +1280,7 @@ limit, not a policy limit -- about 1.4 million years."""
             metrics=metrics,
             telemetry_enabled=telemetry_enabled,
             sabbath=sabbath,
+            eternity=eternity,
             gate_notices=gate_notices,
             defects=defects,
         )

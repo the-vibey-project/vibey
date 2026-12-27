@@ -1282,6 +1282,42 @@ def test_worker_ignore_sabbath_says_so_and_runs_through_the_window(
     assert window.resumes.isoformat() in res.output
 
 
+@pytest.mark.usefixtures("_fast_engine_preflight")
+@pytest.mark.parametrize("argv", [["worker", "--once"], ["worker", "--all-projects", "--once"]])
+def test_worker_eternity_runs_one_lane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> None:
+    async def seed_empty() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.projects.create("eternity", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+    lane = tmp_path / "lane"
+    (tmp_path / "vibey.toml").write_text(f'[eternity]\nlock_file = "{lane}"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, [*argv, "--eternity", "-j", "4"], obj=wired.composition)
+    assert res.exit_code == 0, res.output
+    assert "eternity: one lane at a time" in res.output
+
+
+def test_worker_refuses_a_bad_eternity_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def seed_empty() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.projects.create("bad-eternity", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+    (tmp_path / "vibey.toml").write_text("[eternity]\nspeed = 1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert res.exit_code == 2, res.output
+    assert "no key 'speed'" in res.output
+
+
 def test_worker_auto_answer_refuses_to_serve_every_project() -> None:
     res = runner.invoke(Main.app, ["worker", "--auto-answer", "--all-projects"])
     assert res.exit_code == 2
