@@ -510,8 +510,12 @@ class FakeJobRepository:
                     reaped, expired_owner=job.lease_owner, expired_at=job.lease_expires_at
                 )
             )
-            self._jobs[job.id] = reaped
+            await self._settle_reaped(reaped)
         return len(lapsed)
+
+    async def _settle_reaped(self, job: JobRecord) -> None:
+        """The last write of one lapsed row's transaction, after its event."""
+        self._jobs[job.id] = job
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
         self.calls.append("assign_engine")

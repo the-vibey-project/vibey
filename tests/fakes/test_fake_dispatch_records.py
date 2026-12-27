@@ -404,3 +404,145 @@ async def test_a_duplicate_dispatch_key_ledgers_nothing() -> None:
 
     assert await records.writer.write(None, again) is False
     assert _job_events(store) == before
+
+
+def _payloads(store: InMemoryQueueStore, kind: str) -> list[dict[str, object]]:
+    return [dict(e.payload) for e in store.ledger.events if e.kind.value == kind]
+
+
+async def test_a_dispatched_claim_ledgers_its_generation() -> None:
+    records, store = _ledgered()
+
+    await _claimed(records, PROJECT)
+
+    [payload] = _payloads(store, "JobClaimed")
+    assert (payload["dispatch_seq"], payload["owner"]) == (1, "w1")
+
+
+async def test_a_missed_dispatched_claim_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.claim_dispatched(_named(job, 2), owner="w1", lease=LEASE) is None
+
+    assert _payloads(store, "JobClaimed") == []
+
+
+async def test_ack_and_release_ledgers_the_completion_before_the_releases() -> None:
+    records, store = _ledgered()
+    first = await _claimed(records, PROJECT, "a")
+    second = await records.enqueue(_request(PROJECT, "b", depends_on=(first.id,)))
+
+    ok, _ = await records.ack_and_release(first.id, owner="w1")
+
+    assert ok
+    assert _job_events(store)[-2:] == [("JobSucceeded", first.id), ("JobDispatched", second.id)]
+
+
+async def test_a_non_owner_ack_and_release_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await _claimed(records, PROJECT)
+    before = _job_events(store)
+
+    assert await records.ack_and_release(job.id, owner="w2") == (False, ())
+
+    assert _job_events(store) == before
+
+
+async def test_a_dead_letter_park_ledgers_job_parked() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is True
+
+    [payload] = _payloads(store, "JobParked")
+    assert (payload["reason"], payload["owner"], payload["state"]) == (
+        "dead_lettered",
+        None,
+        "awaiting_human",
+    )
+    assert len(store.gates) == 1
+
+
+async def test_a_stale_dead_letter_park_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.park_dead_letter(_named(job, 2), delivery_limit=20) is False
+
+    assert _payloads(store, "JobParked") == []
+    assert store.gates == {}
+
+
+async def test_a_retryable_nack_ledgers_the_failure_then_the_redispatch() -> None:
+    records, store = _ledgered()
+    job = await _claimed(records, PROJECT, max_attempts=3)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "x"})
+
+    assert _job_events(store)[-2:] == [("JobAttemptFailed", job.id), ("JobDispatched", job.id)]
+    [failed] = _payloads(store, "JobAttemptFailed")
+    assert failed["final"] is False
+    assert [e["dispatch_seq"] for e in _payloads(store, "JobDispatched")] == [1, 2]
+
+
+async def test_a_final_nack_ledgers_the_failure_and_no_dispatch() -> None:
+    records, store = _ledgered()
+    job = await _claimed(records, PROJECT, max_attempts=1)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "x"})
+
+    assert _job_events(store)[-1] == ("JobAttemptFailed", job.id)
+    [failed] = _payloads(store, "JobAttemptFailed")
+    assert failed["final"] is True
+    assert len(_payloads(store, "JobDispatched")) == 1
+
+
+async def test_a_stale_nack_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await _claimed(records, PROJECT)
+    before = _job_events(store)
+
+    assert await records.nack(job.id, owner="w2", error={"reason": "x"}) is False
+
+    assert _job_events(store) == before
+
+
+async def test_a_defer_ledgers_the_defer_then_the_redispatch_at_retry_at() -> None:
+    records, store = _ledgered()
+    job = await _claimed(records, PROJECT)
+    retry_at = datetime.now(UTC) + timedelta(hours=1)
+
+    assert await records.defer(job.id, owner="w1", retry_at=retry_at, error={"reason": "x"})
+
+    assert _job_events(store)[-2:] == [("JobDeferred", job.id), ("JobDispatched", job.id)]
+    [deferred] = _payloads(store, "JobDeferred")
+    dispatched = _payloads(store, "JobDispatched")[-1]
+    assert deferred["retry_at"] == dispatched["not_before"] == retry_at.isoformat()
+
+
+async def test_a_reap_ledgers_each_expired_owner_before_its_redispatch() -> None:
+    records, store = _ledgered()
+    retryable = await _claimed(records, PROJECT, "a", max_attempts=3)
+    exhausted = await _claimed(records, PROJECT, "b", max_attempts=1)
+    _expire(records, retryable.id)
+    _expire(records, exhausted.id)
+
+    assert await records.reap() == 2
+
+    assert _job_events(store)[-3:] == [
+        ("JobLeaseExpired", retryable.id),
+        ("JobDispatched", retryable.id),
+        ("JobLeaseExpired", exhausted.id),
+    ]
+    assert [e["expired_owner"] for e in _payloads(store, "JobLeaseExpired")] == ["w1", "w1"]
+
+
+async def test_a_reap_with_nothing_expired_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    await _claimed(records, PROJECT)
+    before = _job_events(store)
+
+    assert await records.reap() == 0
+
+    assert _job_events(store) == before

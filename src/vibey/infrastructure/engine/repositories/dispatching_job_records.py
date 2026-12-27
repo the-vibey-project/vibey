@@ -140,7 +140,10 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
     ) -> JobRecord | None:
         """The row a delivery points at, leased to `owner`, or None."""
         statement = self._dispatches.claim_dispatched(dispatch, owner=owner, lease=lease)
-        record = await self._ledgered(statement, self._drafts.claimed)
+        record = await self._ledgered(
+            statement,
+            lambda held: self._drafts.claimed(held, dispatch_seq=dispatch.dispatch_seq),
+        )
         if record is None:
             return None
         self._transition(dispatch.project_id, "claimed")
@@ -191,6 +194,10 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
             row = (await conn.execute(dispatches.park_dead_letter(dispatch))).mappings().first()
             if row is None:
                 return False
+            record = self._record(row)
+            await self._events.append(
+                conn, self._drafts.parked(record, owner=None, reason="dead_lettered")
+            )
             prompt = dispatches.dead_letter_prompt(str(row["kind"]), delivery_limit)
             gate = dispatches.dead_letter_gate(row["project_id"], dispatch.job_id, prompt)
             gate_id = (await conn.execute(gate)).scalar_one()
