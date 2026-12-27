@@ -1,0 +1,1 @@
+- `vibey-gh forge` gains the remaining verbs the workflow templates need: workflow dispatch, check runs, commit-to-change-request, refs, compare and diff, file contents, runs and artifacts, releases, repository settings, permissions, git auth, draft change requests, and the `baseRefOid` and `headRepository` fields (#2641). No template uses them yet.
