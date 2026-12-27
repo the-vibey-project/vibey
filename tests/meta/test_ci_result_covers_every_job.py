@@ -127,7 +127,12 @@ GATED_BY_LINT = {
     "installer-smoke-arch",
     "installer-smoke-macos",
     "arch-install",
+    "tests-arch",
+    "gates-arch",
 }
+# The default-OS sweeps (8.h) run the same gates on another system, which is their point;
+# tests/meta/test_ci_default_os.py holds them to the Ubuntu ones.
+OS_SWEEPS = {"tests-arch", "gates-arch"}
 # `plan` is neither: it has no `needs` at all (it must never wait on, or be cut by, another
 # job) and it gates nothing itself: the jobs read its outputs (SP1-B). tests/meta/test_ci_plan_job.py
 # pins its shape and tests/meta/test_ci_tiers_keep_every_row.py what reads it.
@@ -205,7 +210,9 @@ def test_moved_steps_live_in_lint_in_order_and_gates_are_not_duplicated() -> Non
     assert [n for n in names if n in MOVED_STEPS] == MOVED_STEPS
     gates_names = _step_names("gates")
     assert not set(MOVED_GATES) & set(gates_names), "a moved gate is still in `gates`"
-    every_gate = [n for job in _jobs() for n in _step_names(job) if n.startswith("Gate ")]
+    every_gate = [
+        n for job in set(_jobs()) - OS_SWEEPS for n in _step_names(job) if n.startswith("Gate ")
+    ]
     assert len(every_gate) == len(set(every_gate)), "a gate runs in more than one job"
 
 
@@ -227,7 +234,7 @@ def test_gates_keeps_the_environment_the_test_suite_needs() -> None:
 
 def test_the_suite_runs_in_the_shards_alone() -> None:
     suite = "Run test suite with coverage"
-    assert [job for job in _jobs() if suite in _step_names(job)] == ["tests"]
+    assert [job for job in _jobs() if suite in _step_names(job)] == ["tests", "tests-arch"]
     for setup in ("Install uv", "Set up Python", "Install dependencies"):
         assert setup in _step_names("tests")
     assert "Install the TypeScript compiler" in _step_names("tests")

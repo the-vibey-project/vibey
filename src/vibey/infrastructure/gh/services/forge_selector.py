@@ -15,6 +15,7 @@ import os
 import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from pathlib import Path
 from types import MappingProxyType
 from typing import cast
 from urllib.parse import urlsplit
@@ -28,6 +29,7 @@ from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchR
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_discussions import GitHubDiscussions
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
@@ -42,6 +44,9 @@ from vibey.infrastructure.gh.services.interfaces.forge_selector_interface import
     ForgeSelectorInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
+from vibey.infrastructure.gh.services.interfaces.git_hub_discussions_interface import (
+    GitHubDiscussionsInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
     GitHubPipelinesInterface,
 )
@@ -131,6 +136,24 @@ class ForgeSelector(ForgeSelectorInterface):
         if platform.declared or platform.kind != PlatformConfig.kind:
             return platform
         return replace(platform, kind=ForgeKind.GITHUB.value)
+
+    def discussions(
+        self, cfg: GhConfig | None = None, *, repository: str | None = None
+    ) -> GitHubDiscussionsInterface:
+        """GitHub Discussions for `repository`, else the configured one. No other forge
+        this automation speaks to has discussions, so any other is refused."""
+        cfg = cfg if cfg is not None else InfrastructureGhConfig.load_config()
+        adapter = self.automation(cfg)
+        if not isinstance(adapter, GitHubForge):
+            kind = ForgeKind(self._automation_platform(cfg).kind)
+            raise ValueError(  # noqa: TRY004 - a configuration this command cannot serve
+                NotSupported(kind, "discussions", "GitHub Discussions only").problem
+            )
+        if repository is None:
+            repository, problem = adapter.repository_name()
+            if problem:
+                raise RuntimeError(problem)
+        return GitHubDiscussions(adapter.transport, repository, Path(adapter.root))
 
     def snapshot_reader(
         self, cfg: GhConfig, *, forge: str, repository: str, per_page: int

@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`doctor --json` (#1686): one document, the same findings, the same exit code.
 
-The text form's own tests are in test_operational_commands.py and are untouched; the parity
+The text form's own tests are in the test_ops_* files and are untouched; the parity
 tests here pin that both forms say the same thing about the same run.
 """
 
