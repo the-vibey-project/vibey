@@ -1209,6 +1209,17 @@ it to select another backend. Sub-doctrine 8.c, which has every loop run once an
 its work from a queue, is likewise ahead of the code: the loop services' configuration is
 declared and read, and no service takes whole runs from a queue.
 
+**Surface lanes.** At `develop` at `5eff86ef2` (2026-12-26) a second use of the bus is in
+the tree, and it is not the job queue. Sub-doctrine 8.f, ratified, puts each sovereign
+surface behind one lane fed by RabbitMQ: a caller publishes an operation to the surface's
+queue and waits for a reply where it needs one, and only the lane talks to the surface
+(ADR-0133). The bus itself is exempt. The lanes are opt-in (`[surfaces] transport =
+queue`); the default, `direct`, calls each adapter in process and does not hold 8.f. Where
+a backend cannot deduplicate, the lane records its intent before the effect, and an
+attempt that began and never finished parks for a person instead of being repeated. No
+benchmark of the lanes is in the tree, so this paper reports no latency or throughput for
+them.
+
 ```latex
 \begin{plainwords}
 Jobs wait in a line in a database. A helper takes the front job with a timer and renews it while working. If the helper crashes, the timer runs out and the job goes back into the line, so it is never lost; a job that keeps crashing its helpers, or fails the same way three times running, goes to a person instead. Helpers never wait for each other, and a late helper cannot finish a job another helper already took. The owner can say ``do this one next'': that job goes to the front with what it needs, never out of a helper's hands or past a checkpoint, and every such request is written down, even the refused ones.
@@ -3559,7 +3570,8 @@ were found.
 
 **What this does not validate**, at `develop` at `b1bfb7f61` (2026-12-25). The chaos level
 runs against the PostgreSQL job queue. Nothing here validates RabbitMQ as a job queue
-(ADR-0044) or a queue-fed loop instance (8.c), because neither is built. The live run
+(ADR-0044) or a queue-fed loop instance (8.c), because neither is built. Nor does it
+measure the surface lanes. The live run
 above predates ADR-0107, which made `claudeloop` the default engine, and no live run
 since is reported.
 
