@@ -62,34 +62,32 @@ def _fields(request: EnqueueRequest) -> dict[str, object]:
 
 async def test_the_claim_and_every_settlement_use_the_seam() -> None:
     project = uuid4()
-    settled = FakeResult(scalar=project)
-    lost = FakeResult(scalar=None)
-    matched = FakeResult(rowcount=1)
     orm = FakeOrm(
         FakeResult(),  # claim: nothing ready
         FakeResult([{"project_id": project}]),  # claimable_projects
-        matched,  # heartbeat
-        settled,  # ack
-        lost,  # nack
-        settled,  # park
-        matched,  # grant_attempts
-        settled,  # defer
+        FakeResult(),  # heartbeat: no row matched
+        FakeResult(),  # ack: no row matched
+        FakeResult(),  # nack: no row matched
+        FakeResult(),  # park: no row matched
+        FakeResult(),  # grant_attempts: no row matched
+        FakeResult(),  # defer: no row matched
         FakeResult(rowcount=2),  # recover_leased
         FakeResult(scalar=4),  # count_leased
         FakeResult(rowcount=0),  # assign_engine: the lease was lost
     )
+    # A ledgered settlement that does match is the database tests'.
     repo = PostgresJobRepository(orm)
     job = uuid4()
     lease = timedelta(seconds=30)
 
     assert await repo.claim(project, owner="a", lease=lease) is None
     assert await repo.claimable_projects() == (project,)
-    assert await repo.heartbeat(job, owner="a", lease=lease) is True
-    assert await repo.ack(job, owner="a") is True
+    assert await repo.heartbeat(job, owner="a", lease=lease) is False
+    assert await repo.ack(job, owner="a") is False
     assert await repo.nack(job, owner="a", error={}) is False
-    assert await repo.park(job, owner="a") is True
-    assert await repo.grant_attempts(job, owner="a", max_attempts=5) is True
-    assert await repo.defer(job, owner="a", retry_at=datetime.now(UTC), error={}) is True
+    assert await repo.park(job, owner="a") is False
+    assert await repo.grant_attempts(job, owner="a", max_attempts=5) is False
+    assert await repo.defer(job, owner="a", retry_at=datetime.now(UTC), error={}) is False
     assert await repo.recover_leased(None) == 2
     assert await repo.count_leased(project) == 4
     assert await repo.assign_engine(job, owner="a", engine_id=EngineId.CLAUDELOOP) is False

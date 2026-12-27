@@ -66,22 +66,14 @@ class DispatchStatements(DispatchStatementsInterface):
         """The queue's own nack, with a new generation only when the row goes back to
         `ready`: the `CASE` reads the old attempts, the test the nack's state `CASE` makes."""
         job = self._job
-        statement: ReturningUpdate[Any] = (
-            self._statements.nack(job_id, owner=owner, error=error)
-            .values(
-                dispatch_seq=case(
-                    (job.c["attempts"] >= job.c["max_attempts"], job.c["dispatch_seq"]),
-                    else_=job.c["dispatch_seq"] + 1,
-                ),
-                dispatched_at=None,
-            )
-            .returning(
-                job.c["id"],
-                job.c["state"],
-                job.c["dispatch_seq"],
-                job.c["kind"],
-                job.c["run_after"],
-            )
+        statement: ReturningUpdate[Any] = self._statements.nack(
+            job_id, owner=owner, error=error
+        ).values(
+            dispatch_seq=case(
+                (job.c["attempts"] >= job.c["max_attempts"], job.c["dispatch_seq"]),
+                else_=job.c["dispatch_seq"] + 1,
+            ),
+            dispatched_at=None,
         )
         return statement
 
@@ -94,11 +86,9 @@ class DispatchStatements(DispatchStatementsInterface):
         error: Mapping[str, object],
     ) -> ReturningUpdate[Any]:
         job = self._job
-        statement: ReturningUpdate[Any] = (
-            self._statements.defer(job_id, owner=owner, retry_at=retry_at, error=error)
-            .values(dispatch_seq=job.c["dispatch_seq"] + 1, dispatched_at=None)
-            .returning(job.c["id"], job.c["dispatch_seq"], job.c["kind"], job.c["run_after"])
-        )
+        statement: ReturningUpdate[Any] = self._statements.defer(
+            job_id, owner=owner, retry_at=retry_at, error=error
+        ).values(dispatch_seq=job.c["dispatch_seq"] + 1, dispatched_at=None)
         return statement
 
     def claim_dispatched(
@@ -214,7 +204,7 @@ class DispatchStatements(DispatchStatementsInterface):
                 attempts=func.greatest(job.c["attempts"] - 1, 0),
                 updated_at=func.now(),
             )
-            .returning(job.c["project_id"], job.c["kind"])
+            .returning(*job.c)
         )
 
     def dead_letter_prompt(self, kind: str, delivery_limit: int) -> str:

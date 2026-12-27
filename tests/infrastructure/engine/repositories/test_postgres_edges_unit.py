@@ -112,6 +112,41 @@ def _database_error(sqlstate: str) -> DBAPIError:
     return DBAPIError("SELECT", {}, original)
 
 
+def _job(**overrides: object) -> dict[str, object]:
+    """A whole `job` row, as a write returns it."""
+    row: dict[str, object] = dict.fromkeys(
+        (
+            "work_item_id",
+            "lease_owner",
+            "lease_expires_at",
+            "assigned_engine",
+            "bump_seq",
+            "last_error",
+        )
+    )
+    row.update(
+        id=JOB,
+        project_id=PID,
+        cycle=1,
+        phase="build",
+        kind="build.implement",
+        idempotency_key="k",
+        state="ready",
+        priority=0,
+        run_after=AT,
+        attempts=1,
+        max_attempts=3,
+        payload={},
+        requirement={},
+        created_at=AT,
+        updated_at=AT,
+        dispatch_seq=1,
+        bump_named=False,
+    )
+    row.update(overrides)
+    return row
+
+
 class _Telemetry:
     def __init__(self) -> None:
         self.told: list[tuple[object, ...]] = []
@@ -194,14 +229,20 @@ async def test_a_search_across_projects_and_a_counted_append() -> None:
 
 
 async def test_the_job_queue_tells_telemetry_what_happened() -> None:
-    orm = FakeOrm(FakeResult(scalar=PID), FakeResult([{"state": "ready", "count": 2}]))
+    orm = FakeOrm(_one(_job(state="succeeded")), FakeResult([{"state": "ready", "count": 2}]))
     telemetry = _Telemetry()
+    events = _Appender()
 
     class _Reaper:
         async def reap_leases(self) -> tuple[object, ...]:
             return ()
 
-    repo = PostgresJobRepository(orm, telemetry=telemetry, reaper=_Reaper())  # type: ignore[arg-type]
+    repo = PostgresJobRepository(
+        orm,  # type: ignore[arg-type]
+        telemetry=telemetry,  # type: ignore[arg-type]
+        reaper=_Reaper(),  # type: ignore[arg-type]
+        events=events,  # type: ignore[arg-type]
+    )
 
     assert await repo.ack(JOB, owner="w1")
     assert await repo.reap() == 0
@@ -212,6 +253,7 @@ async def test_the_job_queue_tells_telemetry_what_happened() -> None:
         "record_leases_reaped",
         "record_queue_depth",
     ]
+    assert [draft.kind for draft in events.drafts] == [EventKind.JOB_SUCCEEDED]  # type: ignore[attr-defined]
 
 
 async def test_an_engine_a_newer_vibey_assigned_is_not_counted() -> None:
@@ -342,6 +384,7 @@ def _expired(job_id: UUID, *, attempts: int = 1, dispatch_seq: int = 1) -> dict[
         "cycle": 1,
         "phase": "build",
         "kind": "build.implement",
+        "lease_owner": "w1",
         "lease_expires_at": AT,
         "attempts": attempts,
         "max_attempts": 3,
@@ -367,15 +410,20 @@ async def test_one_lease_that_fails_does_not_stop_the_others() -> None:
         FakeResult(),  # taken by another reaper
         _one(_expired(JOB)),
         FakeResult(scalar=later),
-        _one(_expired(JOB)),
+        _one(_job()),
         FakeResult(),
     )
-    store = PostgresQueueReapStore(orm, writer=writer, appender=_Appender())  # type: ignore[arg-type]
+    events = _Appender()
+    store = PostgresQueueReapStore(orm, writer=writer, appender=events)  # type: ignore[arg-type]
 
     with pytest.raises(LeaseReapIncomplete, match="lock lost"):
         await store.reap_leases()
 
     assert len(writer.written) == 1
+    assert [draft.kind for draft in events.drafts] == [  # type: ignore[attr-defined]
+        EventKind.QUEUE_REAPED,
+        EventKind.JOB_LEASE_EXPIRED,
+    ]
 
 
 async def test_a_lease_still_running_is_left() -> None:
@@ -439,11 +487,12 @@ async def test_an_answer_dispatches_the_job_it_re_readies() -> None:
     orm = FakeOrm(
         _gate("approval", {"ok": True}),
         _filed_under(),
-        _one({"id": JOB, "project_id": PID, "dispatch_seq": 2, "kind": "k", "run_after": AT}),
+        _one(_job(dispatch_seq=2, kind="k")),
     )
+    events = _Appender()
     gates = PostgresHumanGateRepository(
         orm,  # type: ignore[arg-type]
-        appender=_Appender(),  # type: ignore[arg-type]
+        appender=events,  # type: ignore[arg-type]
         dispatch_writer=writer,  # type: ignore[arg-type]
         telemetry=telemetry,  # type: ignore[arg-type]
     )
@@ -452,6 +501,10 @@ async def test_an_answer_dispatches_the_job_it_re_readies() -> None:
 
     assert len(writer.written) == 1
     assert telemetry.told == [("record_gate", PID, "approval", "answered")]
+    assert [draft.kind for draft in events.drafts] == [  # type: ignore[attr-defined]
+        EventKind.GATE_ANSWERED,
+        EventKind.JOB_RELEASED,
+    ]
 
 
 async def test_a_job_that_moved_on_is_not_dispatched_and_an_abandoned_one_is_cancelled() -> None:

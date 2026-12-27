@@ -99,8 +99,8 @@ class InMemoryResourcesFactory:
         clock: FakeClock | SystemClock,
     ) -> Persistence:
         notifier = InMemoryJobReadyNotifier()
-        queue = InMemoryQueueStore(clock=clock, on_ready=notifier.notify)
         ledger = InMemoryLedgerRepository(projects=None)
+        queue = InMemoryQueueStore(clock=clock, on_ready=notifier.notify, ledger=ledger)
         projects = InMemoryProjectRepository(
             clock=clock, ledger=ledger, notifications=notifications
         )
