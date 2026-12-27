@@ -29,7 +29,9 @@ spec:
       labels:
         {{- include "vibey.labels" . | nindent 8 }}
         app.kubernetes.io/component: test-harness
+        {{- if eq .Values.worker.worktrees.accessMode "ReadWriteOnce" }}
         {{- include "vibey.worktreesLabel" . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: {{ include "vibey.serviceAccountName" . }}
       # A run in flight is drained: its bound, and a minute to record the answer.
@@ -80,5 +82,11 @@ spec:
       {{- with .Values.tolerations }}
       tolerations: {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if eq .Values.worker.worktrees.accessMode "ReadWriteOnce" }}
       affinity: {{- include "vibey.worktreesAffinity" . | nindent 8 }}
+      {{- else }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
 {{- end }}

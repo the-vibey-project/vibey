@@ -36,6 +36,7 @@ PER_TEST_MODULES: dict[str, str] = {
     "domain/test_test_run_record.py": "names it as data; opens nothing",
     "infrastructure/engines/test_engine_environment.py": "names it as data; opens nothing",
     "infrastructure/gh/test_contributor_setup.py": "names it as data; opens nothing",
+    "infrastructure/test_chart_loop_services_golden.py": "names it as data; opens nothing",
     "infrastructure/test_chart_test_harness_golden.py": "names it as data; opens nothing",
     "infrastructure/bootstrap/auth/test_auth.py": "its own _build_app, over a web app",
     "infrastructure/bootstrap/composition_roots/engine/test_build_app_and_searxng.py": "replaces the pool, so it opens no database",
