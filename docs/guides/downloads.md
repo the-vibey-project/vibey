@@ -16,42 +16,18 @@ This page is for anyone choosing which file to download. The install steps are o
 [Install](install.md). Windows is not a supported platform,
 so nothing here is built for it.
 
-## The lesson
+## Three different checks
 
-Daniel had two files in his Downloads folder with nearly the same name and was not sure which
-one he had clicked.
-
-**Daniel:** Professor, the release page has a file called `SHA256SUMS`, and the download page
-talks about attestations and signatures. Are those three names for one thing?
-
-**Professor Feynman:** Three different things. Think of a parcel. The checksum is a list, sent
-separately, of exactly what should be in the box. You unpack and compare. If one item differs,
-you know the parcel was damaged or swapped on the way.
-
-**Daniel:** And the attestation?
-
-**Professor Feynman:** That is the delivery note from the factory, stamped by the carrier: this
-box was packed by this machine, from this order, on this day. It tells you where the file came
-from. GitHub stamps it, so you can check it with GitHub's own tool.
-
-**Daniel:** Then a signature is the same as the delivery note?
-
-**Professor Feynman:** No, and that is the gap worth closing. A signature is the maker's own
-seal, which your computer itself checks before it opens the box. An attestation says where a
-file came from; it does not make your computer trust it.
-
-**Daniel:** So the checksum says the file is unchanged, the attestation says which build made
-it, and the signature is what my computer checks before it runs it.
-
-**Professor Feynman:** Exactly. And the table on this page says, for every file, which seal it
-has, so nothing is promised that is not there. The picture stops in one place: a parcel's list
-travels in a separate envelope, and `SHA256SUMS` sits on the same release page, so it proves the
-download is intact, not that the page itself is honest. The attestation covers that.
+- **A checksum** (`SHA256SUMS`) says your download matches the release's file. It sits on the same
+  release page, so it does not prove the page itself is honest.
+- **An attestation** says which build made the file, and GitHub's tool verifies it.
+- **A code signature** is what your operating system checks before it runs a file. The table's
+  Signing column says which files have one.
 
 ## Do it
 
 1. **Find your file** in [the table below](#what-each-release-carries). `<version>` is the
-   release's version (0.4.0 at the time of writing).
+   release's version, such as `1.0.1`.
 
 2. **Download it and `SHA256SUMS`** from the same release on
    [GitHub Releases](https://github.com/the-vibey-project/vibey/releases), into one folder.
@@ -77,16 +53,6 @@ download is intact, not that the page itself is honest. The attestation covers t
 5. **Install it** with the steps on [Install](install.md),
    or the one-line install in the table's last column.
 
-## Daniel's teach-back
-
-**Daniel:** Each release carries the wheel and the source distribution, plus `SHA256SUMS`. I
-check my download against `SHA256SUMS` and look for `OK`. If I want to know which build made it,
-I verify its attestation with `gh attestation verify`. And the Signing column tells me what
-vouches for the file.
-
-**Professor Feynman:** Right. The files are the very bytes PyPI serves, so the usual
-`uv tool install vibey-engine` gets you the same thing.
-
 ## The details
 
 Every vibey release on GitHub carries the ready-built Python distributions. They are attached to the release's page under
@@ -102,7 +68,7 @@ install vibey is the one command on [Install](install.md), which installs from P
 A release carries two files and `SHA256SUMS`: the wheel and the source distribution of
 `vibey-engine`. Before ADR-0108 retired the krypton desktop, phone, web and VS Code clients, a
 release also carried their builds; the older releases keep the files they were published with.
-The version numbers were reset to 0.x in November 2026 (#1898). The table below is the
+The version numbers were reset to 0.x in November 2026 (#1898), and the line is now 1.x. The table below is the
 declaration, and it is generated, so it is the one to trust if this paragraph ever disagrees
 with it.
 
@@ -155,7 +121,7 @@ fails when the workflow, this page and the file disagree
 ## Where next
 
 - [Install](install.md): the one command for vibey itself.
-- [Let another LLM drive vibey](drive-from-an-llm.md): use Claude Code or another chat tool
+- [Use vibey from another tool](drive-from-an-llm.md): use Claude Code or another chat tool
   instead of an app.
 
 ## Say it in one line

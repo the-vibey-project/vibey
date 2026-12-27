@@ -12,19 +12,9 @@ description: "Reference for vibey-skills, the Claude Code plugin marketplace and
 > `vibey-engine`) copies skills into `~/.claude/skills`. vibey's own loops are given plugins from
 > this marketplace through the loop capability bundle (ADR-0103).
 
-## How to read this page
-
-Daniel scrolled through a table that seemed to have no end.
-
-**Daniel:** Professor, am I meant to read every row?
-
-**Professor Feynman:** No more than you read every book in a library before borrowing one. The
-quick start tells you how to borrow; the table is the catalogue, so you search it for the subject
-you need. The sections after the table say how the shelves are kept in order.
-
 ## What it is
 
-> **Now part of the vibey monorepo.** `vibey-skills` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`src/vibey/infrastructure/skills`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/skills) (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
+> **Now part of the vibey monorepo.** `vibey-skills` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`plugins/`](https://github.com/the-vibey-project/vibey/tree/develop/plugins), with the CLI under `src/vibey/*/skills/` (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
 
 > **153 Claude Code plugins. 826 Agent Skills.** Long-form, source-cited practitioner
 > references. The catalogue began with the parts of software engineering an agent is most likely
@@ -39,7 +29,7 @@ Formerly **vibe-engineering-skills** — see [NOTICE.md](https://github.com/the-
 
 [![Ships in vibey](https://img.shields.io/pypi/v/vibey-engine?label=ships%20in%20vibey)](https://pypi.org/project/vibey-engine/)
 [![CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE)
 
 ## Why
 
@@ -131,7 +121,7 @@ marketplaces, plugins and MCP servers in their own `vibey.toml`, the content is 
 and nothing is fetched except on their word. The copy of this marketplace that ships inside the
 `vibey-engine` wheel is the default marketplace, named `vibey`, and the default bundle gives every
 loop the `currency-research` plugin
-(`src/vibey/capabilities/runners/defaults.py`). The commands are
+(`src/vibey/capabilities/runners/models/defaults.py`). The commands are
 `vibey loops marketplace add|update|list`, `vibey loops plugin`, `vibey loops mcp`,
 `vibey loops skills list` and `vibey loops snapshots`. claudeloop and the local runner read the
 locked snapshot through `--capabilities`; codexloop does not take one.
@@ -142,8 +132,8 @@ locked snapshot through `--capabilities`; codexloop does not take one.
 
 | | 1.x (`vibe-engineering-skills`) | 2.0.0 (`vibey-skills`) |
 |---|---|---|
-| PyPI package | `pip install vibe-engineering-skills` | `pip install vibey-engine` (it carries `vibey_skills`; there is no separate `vibey-skills` project — vibey ADR-0037) |
-| Python import | `import vibe_engineering_skills` | `import vibey_skills` |
+| PyPI package | `pip install vibe-engineering-skills` | `pip install vibey-engine` (there is no separate `vibey-skills` project — vibey ADR-0037) |
+| Python import | `import vibe_engineering_skills` | no `vibey_skills` package; the code is under `src/vibey/*/skills/` |
 | CLI | `vibe-engineering-skills`, `vibe-skills` | `vibey-skills` (`vibe-skills` kept as a deprecated alias; the long form is gone) |
 | Marketplace | `/plugin marketplace add TheViziusGroup/vibe-engineering-skills` | `/plugin marketplace add the-vibey-project/vibey` |
 | Plugin install | `<plugin>@vibe-engineering-skills` | `<plugin>@vibey` |
@@ -318,29 +308,18 @@ own `README.md` with the full skill list and trigger descriptions.
 | [working-with-wood-and-metal](https://github.com/the-vibey-project/vibey/tree/develop/plugins/working-with-wood-and-metal) | 0.1.0 | crafts | 5 | Wood vs metal compared, shop safety, reading wood — grain, figure & moisture, stock preparation, layout & marking, hand tools, sharpening, machines, the table saw & kickback, joinery technique, glue-ups & clamping, wood finishing, shop alloys, speeds, feeds & workholding, marking out, cutting metal, drilling & tapping, lathe & mill work, welding processes, brazing & soldering, forming & forging, heat treatment, metal finishing, fasteners & fits, calipers & micrometers, dust & welding fume control |
 | [writing-craft](https://github.com/the-vibey-project/vibey/tree/develop/plugins/writing-craft) | 0.2.0 | content | 6 | White papers, prose mechanics, technical prose, narrative, legal briefs, journal publishability criteria |
 
-Browse every skill's full text under [`plugins/`](https://github.com/the-vibey-project/vibey/tree/develop/plugins); the skills reference pages are
-generated from that tree at docs-build time by `docs/gen_reference.py`.
+Browse every skill's full text under [`plugins/`](https://github.com/the-vibey-project/vibey/tree/develop/plugins).
 
 ## How it works
 
 ```
-.claude-plugin/marketplace.json         Marketplace manifest — the entry point Claude Code reads
+.claude-plugin/marketplace.json               Marketplace manifest, the entry point Claude Code reads
 plugins/<plugin>/.claude-plugin/plugin.json   Plugin manifest
-plugins/<plugin>/README.md              Plugin overview + skill list
-plugins/<plugin>/skills/<skill>/SKILL.md      One skill: YAML frontmatter (name, trigger) + the reference
-src/vibey_skills/                       Python package + `vibey-skills` CLI (stdlib only)
-src/vibey_skills/context_engine.py      Retrieval context engine behind `vibey-skills index / search / packet / evaluate`
-tools/validate_manifests.py             Manifest and skill-frontmatter validator
-tools/check_links.py                    Hermetic link checker (README is also the PyPI long description)
+plugins/<plugin>/README.md                    Plugin overview and skill list
+plugins/<plugin>/skills/<skill>/SKILL.md      One skill: YAML frontmatter (name, trigger) and the reference
+src/vibey/{application,cli,infrastructure}/skills/   The `vibey-skills` CLI and retrieval context engine
+scripts/skills/                               Manifest validator, link checker and catalogue sync
 ```
-
-CI (the vibey-skills rows of the `tools` job in the root `.github/workflows/ci.yml`, on Python
-3.12, 3.13 and 3.14) runs `tools/sync_catalogue_surfaces.py --check`,
-`tools/validate_manifests.py`, `tools/check_links.py` and the unit tests for the context engine
-and its CLI. On Python 3.12 it also runs `mypy --strict` and builds the docs site with
-`mkdocs build --strict`, then checks that the site has one built page per plugin and one per
-skill, so a missing or broken generated page fails the build. Nothing in CI builds a wheel or
-smoke-tests `vibey-skills install --all` from one.
 
 Beyond installing skills, the CLI can index them for retrieval: `vibey-skills index
 build` compiles every `SKILL.md` into a local search index, `search` queries it,
@@ -353,7 +332,7 @@ documentation.
 
 - **[Documentation](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/index.md)** — [Installation](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/installation.md) · [Usage](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/usage.md) · [Plugin sources](https://github.com/the-vibey-project/vibey/tree/develop/plugins) (the skills reference is generated from them, one page per plugin and per skill)
 - **[PyPI (`vibey-engine`)](https://pypi.org/project/vibey-engine/)** · **[Releases](https://github.com/the-vibey-project/vibey/releases)** · **[Issues](https://github.com/the-vibey-project/vibey/issues)**
-- **[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/CONTRIBUTING.md)** · **[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/SECURITY.md)** · **[CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/CODE_OF_CONDUCT.md)** · **[CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/CLAUDE.md)** (conventions and the `SKILL.md` format)
+- **[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md)** · **[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)** · **[CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md)** · **[CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md)** (repository conventions)
 - Claude Code docs: [Plugins](https://code.claude.com/docs/en/plugins) · [Plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces) · [Agent Skills](https://code.claude.com/docs/en/skills)
 
 ## Related projects
@@ -370,134 +349,34 @@ Part of the same open-source family — MIT, and all shipping inside the one
 
 Nearly every contribution is Markdown (skill content) or JSON (manifests). To add or
 change a plugin: edit under `plugins/<name>/`, bump `version` in its `plugin.json`,
-mirror `version` / `description` / `category` into `marketplace.json`, add or update its row
-in the table above (one row per plugin, in alphabetical order), then:
+mirror `version` / `description` / `category` into `.claude-plugin/marketplace.json`, add or update
+its row in the table above (one row per plugin, in alphabetical order), then from the repository
+root:
 
 ```bash
-python3 tools/sync_catalogue_surfaces.py --write   # rewrite the counts and each row's version and skill count from the tree
-python3 tools/sync_catalogue_surfaces.py --check   # what CI runs: fails on any drift
-python3 tools/validate_manifests.py
-python3 tools/check_links.py
-PYTHONPATH=src python3 -m unittest discover -s tests
-pip install -e ".[docs]" && mkdocs build --strict
+python3 scripts/skills/sync_catalogue_surfaces.py --write   # rewrite the counts and each row's version and skill count from the tree
+python3 scripts/skills/sync_catalogue_surfaces.py --check   # fails on any drift
+python3 scripts/skills/validate_manifests.py
+uv run pytest tests/infrastructure/skills tests/application/skills --no-cov
 ```
 
-`sync_catalogue_surfaces.py` keeps every stated plugin and skill count, and each table row's
-version and skill count, equal to the tree; a line marked `counts:historical` is left alone.
-`tests/test_catalogue_counts.py` fails the build on a stale count, a missing or duplicated row,
-or a row whose version, category or skill count disagrees with the manifest.
+`sync_catalogue_surfaces.py` keeps the stated plugin and skill counts on the surfaces it lists
+equal to the tree; a line marked `counts:historical` is left alone.
+`tests/infrastructure/skills/test_catalogue_counts.py` fails the build on a stale count.
 
-Branch from `develop`; PRs need green CI. Full workflow and the `SKILL.md` format:
-[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/CONTRIBUTING.md)
-and [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/CLAUDE.md).
+Branch from `develop`; pull requests need green CI. The full workflow is in
+[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md).
 
-## Release automation
+## Releases
 
-This package has had no release pipeline of its own since it was absorbed into
-[vibey](https://github.com/the-vibey-project/vibey) (vibey ADR-0021). The fingerprint check,
-version derivation, the merge train, promotion, and branch realignment are the monorepo's,
-run by [`vibey-gh`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/gh)
-from the repository root, and this package ships inside the one `vibey-engine` package (vibey
-ADR-0037). The sections below describe that automation as it applies here, for whoever next
-touches it — not the marketplace itself, covered above.
-
-### Why vibey-gh
-
-Before adopting it, this repository carried roughly 530 lines of its own fingerprint,
-versioning, and merge-train scripts under `tools/`. They were deleted in favor of the
-published package so a fix reaches every repository that uses it, not just this one — see
-[CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/CLAUDE.md#release-tooling-lives-in-a-package-not-in-this-repository).
-
-### Requirements
-
-Python 3.12+ (for `vibey-gh` and this package), Git, and the GitHub CLI
-(`gh`). The repository's secrets and Pages settings belong to the monorepo, not to this
-package; which of them `vibey-gh` needs is in
-[its README](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/gh)
-(a paid review key is needed only where a paid review is declared).
-
-### Commands
-
-```bash
-pip install -e ../gh             # vibey-gh from the tree; or: pip install vibey-engine
-vibey-gh install                 # writes the hooks and the managed workflow files
-vibey-gh check --ci              # exactly what CI runs
-vibey-gh version --since origin/main --explain
-```
-
-`vibey-gh` reads the nearest `.vibey-gh.toml` walking upward, and this directory has none,
-so every command above acts on the repository root, from here or from anywhere else in the
-tree.
-
-### Configuration
-
-Everything project-specific is in the repository root's
-[`.vibey-gh.toml`](https://github.com/the-vibey-project/vibey/blob/develop/.vibey-gh.toml):
-which files carry the fingerprint header, which files hold the version, which paths count
-as content versus code for a version bump (this package's `src/`, `plugins/` and
-`.claude-plugin/marketplace.json`), which workflow templates are managed, and who the merge
-train trusts.
-
-### Architecture
-
-A `commit-msg` hook adds the fingerprint trailer locally; a `pre-push` hook refuses a push
-that fails `vibey-gh check`. The same checks run again, unconditionally, in CI, because a
-hook lives in a clone and can be bypassed. Managed workflow files are regenerated from
-`vibey-gh`'s own templates by `vibey-gh install` — hand-editing one is reported as "out of
-date" by `check` and overwritten on the next `install`.
-
-### Security model
-
-Permanent branches (`develop`, `main`) may advance but are never deleted or force-pushed.
-`develop` is realigned onto `main` only when the two trees are byte-identical, so the
-realignment can never discard work. A pull request's evidence is tied to its exact head
-commit — a check or review against an earlier commit doesn't count once the branch moves.
-The trust-boundary write-up the standalone repository kept was in its `.github/AUTOMATION.md`
-before the package was absorbed and that file was removed.
-
-### Workflows
-
-This package has no workflows of its own. GitHub runs only the repository root's
-[`.github/workflows/`](https://github.com/the-vibey-project/vibey/tree/develop/.github/workflows),
-and this package's gates are rows of the root `ci.yml` `tools` job:
-`tools/sync_catalogue_surfaces.py --check`, `tools/validate_manifests.py`,
-`tools/check_links.py` and the unittest suite on Python 3.12 through 3.14, plus
-`mypy --strict` and the strict docs build on 3.12.
-
-The standalone repository carried sixteen — four hand-authored (`CI`, `Release`,
-`Release artifacts`, `Currency research`) and twelve rendered by `vibey-gh install`
-(`provenance.yml`, `codeql.yml`, `pr-automation.yml`, `merge-train.yml`,
-`promote-to-main.yml`, `branch-intake.yml`, `automation-bootstrap.yml`,
-`github-release.yml`, `repository-profile.yml`, `conventional-commits.yml`,
-`release-repair.yml`, `release-surfaces.yml`) — plus its own `.vibey-gh.toml` and git hooks.
-None of it fired after the absorption, and it was removed under vibey #189; the full
-inventory was in `.github/AUTOMATION.md` before the package was absorbed and that file was
-removed.
-Two of them have no counterpart among the root workflows: the weekly `Currency research`
-pull request and the `CodeQL` scan.
-
-### Troubleshooting
-
-- **`vibey-gh check` fails locally with "core.hooksPath is not .githooks — run `vibey-gh setup`"** —
-  run `uv run vibey-gh setup` from the repository root; it installs the pre-commit framework's
-  hooks and then the provenance hooks.
-- **A managed workflow shows as "out of date"** — it was hand-edited; revert the edit and
-  change `.vibey-gh.toml` instead, then run `vibey-gh install` again.
-- **CI is red on a fingerprint check after a `vibey-gh` upgrade** — this happened once: a
-  floating version specifier let CI silently jump from 1.2.0 to 1.16.0, which changed the
-  default fingerprint text and added a documentation contract. In the monorepo `vibey-gh`
-  is installed from the tree (`[install] self_source` in the root `.vibey-gh.toml`), never
-  from an index (vibey ADR-0037), so the version CI runs is the one in the commit.
-
-### Licence
-
-`vibey-gh` itself is MIT-licensed — see its
-[package directory](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/gh) for its own license text.
-This repository's license is below.
+This marketplace has no release pipeline of its own. It ships inside `vibey-engine`, and the
+fingerprint check, version derivation, merge train and promotion are the repository's, run by
+[`vibey-gh`](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md)
+(vibey ADR-0021, ADR-0037).
 
 ## License & attribution
 
-[MIT](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/skills/LICENSE) © 2026 The Vizius Group and Adam Matthew Steinberger.
+[MIT](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE) © 2026 The Vizius Group and Adam Matthew Steinberger.
 Contributions are accepted under the same license.
 
 vibey-skills was originally developed as `TheViziusGroup/vibe-engineering-skills` by Adam

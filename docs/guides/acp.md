@@ -14,39 +14,25 @@ description: Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini
 > to install PostgreSQL and a local search engine; optional installs take as long as their
 > downloads. A question that spends money is answered on your own computer, never by the agent.
 
-## The lesson
+## How it works
 
-Zed's agent panel was open on the Professor's screen, empty, when Daniel came in with two coffees.
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code or
+Codex session. An editor or chat client only talks to it. Behind `vibey acp` and `vibey mcp` is
+vibey's hub, which owns the projects and the queue, and a worker that runs the engines.
 
-**Daniel:** Professor, Zed already has its own agents. Why would I put vibey in that panel?
+Zed speaks the Agent Client Protocol (ACP), so vibey appears as an agent in its panel. The other
+clients speak MCP, so vibey appears as a set of tools.
 
-**Professor Feynman:** Think of a wall socket. Zed has one socket, the Agent Client Protocol,
-and any agent with the right plug can go in it. `vibey acp` is vibey's plug. Zed sends what you
-type; vibey answers.
+The first time Zed opens a session, vibey checks the computer and installs the hub and the worker
+as services that belong to you, never to the whole system. It asks before installing PostgreSQL or
+a search engine.
 
-**Daniel:** So vibey becomes the agent. Who does the work?
-
-**Professor Feynman:** The same machinery as always. Behind the plug is vibey's hub, which owns
-the projects and the queue, and a worker that runs the engines. Zed only talks.
-
-**Daniel:** And if the hub is not running?
-
-**Professor Feynman:** That is where the picture stops working. A plug does not wire the house.
-This one does, a little: the first time Zed opens a session, vibey checks the computer and
-installs the hub and the worker as services that belong to you, never to the whole system. It
-asks before installing PostgreSQL or a search engine.
-
-Daniel set his cup down and asked the question every careful person asks.
-
-**Daniel:** Can Zed approve spending money?
-
-**Professor Feynman:** No. A shop assistant may take in a delivery but cannot sign the cheque.
-The agent vibey runs as in Zed holds no `spend` permission, so a spending gate is never offered
-in the editor at all. You answer those on the host with `vibey answer`.
+The editor can never approve spending: the agent holds no `spend` permission, so a spending gate
+is answered on your own computer with `vibey answer`.
 
 ## Do it
 
-Checked on macOS with vibey-engine 0.4.0. You need vibey installed
+Checked on macOS. You need vibey installed
 ([install guide](install.md)). For the worked example you also need [Zed](https://zed.dev).
 
 ### Connect your client
@@ -55,7 +41,7 @@ Checked on macOS with vibey-engine 0.4.0. You need vibey installed
 every other setting, copies the file it changed to `<file>.vibey.bak` first, and leaves a file
 that already holds the entry as it is. `vibey connect --list` prints the ids below, and
 `--dry-run` shows the plan without writing anything. The files are the ones in
-`src/vibey/domain/host_clients.py`.
+`src/vibey/domain/engine/services/host_clients.py`.
 
 | Client | Command | What it writes | Speaks |
 |---|---|---|---|
@@ -122,17 +108,6 @@ vibey starts a project from that sentence and asks its design questions in the c
 
    You should see `zed:acp-agent` reported as present in the `llm-tooling` section.
 
-## Daniel's teach-back
-
-**Daniel:** Zed has a socket for agents, and `vibey acp` is vibey's plug for it.
-`vibey connect --client zed` writes the plug into Zed's settings, by the absolute path of my own
-`vibey`. The first session sets up my computer: it runs doctor, installs the hub and worker as
-my own services, and asks before it installs PostgreSQL or SearXNG. Zed can read, answer and
-start work, but it can never approve spending.
-
-**Professor Feynman:** All true. One correction: the worker service waits until your
-environment file names `VIBEY_PG_URL`. Until then only the hub runs.
-
 ## The details
 
 Every flag and key is in the reference: [`vibey acp`](../reference/cli.md#vibey-acp),
@@ -182,7 +157,7 @@ installed here, each surface vibey offers it:
 
 The Codex skill folder, `~/.codex/skills`, is where Codex reads user skills, but it has not been
 verified against a real Codex install. A missing surface is named with the command that fixes
-it; see [LLM tooling](../reference/cli.md#vibey-connect-llm-tooling). In Claude Code the plugin
+it; see [LLM tooling](../reference/cli.md#vibey-connect). In Claude Code the plugin
 and skill come from:
 
 ```text
@@ -278,7 +253,7 @@ Zed's command menu. Web search and page fetch are not ACP commands.
 The mode is one limit; the hub's own grant is the other. `vibey acp` runs as the hub's `agent`
 principal, whose scopes are `[hub] agent_scopes` in your own `vibey.toml`. Unset, they are
 `view`, `answer`, `run`, `acp_sessions` and `web` (`AGENT_DEFAULT_SCOPES`,
-`src/vibey/domain/hub_scope.py`). Never `spend`, `bump` or `workflows`. A repository's
+`src/vibey/domain/engine/services/hub_scope_support.py`). Never `spend`, `bump` or `workflows`. A repository's
 `vibey.toml` may only narrow the list, and `agent_scopes = []` in your own file turns agent
 access off. See [`[hub]`](../reference/configuration.md#hub).
 
@@ -351,11 +326,11 @@ everything else goes to standard error, which Zed shows in its ACP logs (`dev: o
 
 - [Say it in one sentence](say-it-in-one-sentence.md): the shortest path, from install to a
   running project.
-- [Let another LLM drive vibey](drive-from-an-llm.md): the MCP tools, scopes and refusals.
+- [Use vibey from another tool](drive-from-an-llm.md): the MCP tools, scopes and refusals.
 - [Drive a project](drive-a-project.md): every surface that can talk to a vibey project, side
   by side.
-- [Local models on Ollama](local-models-ollama.md): set up the model the worker this page
-  installs will run.
+- [Local models on Ollama](local-models-ollama.md): switch on a local engine for the worker this
+  page installs.
 
 ## Say it in one line
 

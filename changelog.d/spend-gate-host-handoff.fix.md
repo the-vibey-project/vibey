@@ -1,1 +1,0 @@
-A spend gate that vibey cannot answer from a chat client now tells the person the one place left to answer it: on the host, by running `vibey answer <gate id>`. The ACP refusal, the ledger notice, the MCP host instructions, the skills and the docs no longer point at the retired desktop and mobile apps (ADR-0108).

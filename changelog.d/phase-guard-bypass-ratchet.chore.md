@@ -1,1 +1,0 @@
-A meta test pins every call site that moves a guarded phase edge without `evaluate_transition` (BUILD to REVIEW among them, whose guard is never evaluated in production), so a new bypass fails CI and wiring one removes its entry.

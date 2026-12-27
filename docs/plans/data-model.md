@@ -25,30 +25,15 @@ description: "vibey's PostgreSQL schema as the 23 migrations build it: the proje
 > published site leaves out on purpose; it is kept current because the agent instruction
 > files point here.
 
-## The idea, in one conversation
+## The idea
 
-> The library was nearly empty. Daniel had a migration file open and was counting the
-> `CREATE` statements on his fingers.
->
-> **Daniel:** Professor, why is the ledger split into partitions? It is one list of events.
->
-> **Professor Feynman:** Think of a library's day books. One enormous book is fine until it
-> is too heavy to lift. So you keep one shelf of volumes, each holding a run of page numbers.
-> The catalogue still says "page 1,478 of project seven", and you go to the right volume.
->
-> **Daniel:** And the page number is `seq`?
->
-> **Professor Feynman:** Yes: one gapless count per project, which is why the key is
-> `(project_id, seq)` and not the event's own id. Two projects can both have a page 12.
->
-> **Daniel:** What stops someone rubbing a page out?
->
-> **Professor Feynman:** At first, a polite notice saying "please do not erase", which a
-> determined person could ignore and the librarian could take down. Since migration 0016 it
-> is a guard on every volume who refuses out loud, and the clerks are given pens that cannot
-> erase at all: the application's database role may only read and add. The picture stops in
-> one place: today every page still sits in a single default volume. The shelf is built; it
-> has not needed a second volume yet.
+vibey keeps its records in one PostgreSQL database, built by forward-only migrations. Jobs wait
+in the `job` table and workers take them with `SKIP LOCKED`. The ledger is the `event` table,
+numbered by a gapless `seq` per project and keyed on `(project_id, seq)`, so two projects can both
+have an event 12. It is partitioned by `seq` (today every row is still in the default partition).
+Triggers added in migration 0016 refuse updates and deletes, and the application's database role
+may only read and insert, so corrections are new events. An owner role could still disable a
+trigger, which is why vibey's own processes never connect as the owner.
 
 ## See it on your machine
 
@@ -72,35 +57,6 @@ description: "vibey's PostgreSQL schema as the 23 migrations build it: the proje
 
    You should see three rows: `event_announce_append` (0019), `event_append_only` and
    `event_no_truncate` (0016). Do not test the guard by trying to rewrite a real ledger.
-
-## Daniel's teach-back
-
-> **Daniel:** vibey keeps everything in one PostgreSQL database, built by 23 migrations that
-> only ever move forward. Jobs wait in the `job` table and workers take them with `SKIP
-> LOCKED`. The ledger is the `event` table, numbered by a gapless `seq` per project and keyed
-> on `(project_id, seq)`, partitioned by `seq`, and guarded by triggers so no one can change
-> or delete a row. Corrections are new events.
->
-> **Professor Feynman:** Right. One fix: "no one" means no SQL statement. The owner role could
-> still disable a trigger, which is why vibey's own processes never connect as the owner.
-
-> PostgreSQL 14+. CI exercises majors 14–18; the chart default is PostgreSQL 17.
-> All timestamps `timestamptz`. All ids `uuid` except `event.seq`
-> (gapless bigint per project) and human-facing item ids (short prefixed strings).
-> Migrations are forward-only. They run as the schema's owner: `vibey migrate` (the only
-> reader of `VIBEY_PG_MIGRATE_URL`), or `build_app()` (`src/vibey/bootstrap.py`) when the
-> application's own role may migrate (a single-DSN install); see §7 and ADR-0055.
-
-The live schema also has a Pydantic-backed SQLAlchemy projection in
-`src/vibey/infrastructure/db/orm_models.py`. It uses SQLModel and declares 14 table
-models: 13 of the tables in §3 plus `schema_migration` (§7). Four later tables have **no**
-ORM object: `triaged_ticket` (0020, read and written by `scripts/triage_queue.py`),
-`state_sync` (0022, `infrastructure/state/postgres_state_store.py`), `acp_session` and
-`acp_session_event` (0023, `infrastructure/db/acp_session_repository.py`).
-`PostgresOrm` provides async sessions. Migrations remain authoritative and the
-projection deliberately does not call `metadata.create_all()`. The existing
-asyncpg repositories continue to own operations whose correctness depends on
-PostgreSQL-specific locking, append-only rules, or transactional `NOTIFY`.
 
 ---
 

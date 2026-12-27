@@ -12,35 +12,17 @@ description: "Reference for codexloop, the autonomous OpenAI Codex session runne
 > `codexloop run plan.md`. In vibey it is one of the two paid engines; unlike claudeloop it takes
 > no capability snapshot.
 
-> [!IMPORTANT]
-> **Work in progress — not a final product:** `codexloop` and `vibey` are in active development and not a final product. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
-
 > **Now part of the vibey monorepo.** `codexloop` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`src/vibey/domain/codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/codexloop) (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
 
 [![Ships in vibey](https://img.shields.io/pypi/v/vibey-engine?label=ships%20in%20vibey)](https://pypi.org/project/vibey-engine/)
 [![Python versions](https://img.shields.io/pypi/pyversions/vibey-engine)](https://pypi.org/project/vibey-engine/)
 [![CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE)
 
 **Onion-architected, autonomous OpenAI Codex / GPT session runner and
 generated OpenAI SDK CLI** — never blocks on a human, never treats
 `insufficient_quota` as a waitable `rate_limit_exceeded` window, and resumes
 safely across usage windows.
-
-## How to read this page
-
-Daniel knew claudeloop already, and opened this page expecting to read it all again.
-
-**Daniel:** Professor, is this just claudeloop for OpenAI?
-
-**Professor Feynman:** It is the same machine with a different engine bolted in: the same states,
-the same run folder, the same promise never to wait on a person. Read the quickstart and the
-table that says how a 429 is classified. The command tables below are for looking things up.
-
-**Daniel:** And what does it not do that claudeloop does?
-
-**Professor Feynman:** It takes no capability snapshot. That is written down below, so you are not
-surprised by it later.
 
 ## What problem this solves
 
@@ -74,7 +56,7 @@ supported target.
 ```bash
 pipx install vibey-engine      # or: uv tool install vibey-engine / pip install vibey-engine
                                # the whole family; codexloop is one of its console scripts
-codexloop --version            # prints: codexloop 0.4.0 (or the version you installed)
+codexloop --version            # prints: codexloop 1.0.1 (or the version you installed)
 codexloop doctor               # reports which auth mode is active; it never guesses
 ```
 
@@ -142,7 +124,7 @@ for the full reasoning.
 
 ## Commands
 
-Every command below is in `codexloop --help` and `src/codexloop/cli/app.py`.
+Every command below is in `codexloop --help` and `src/vibey/cli/codexloop/controllers/app_support.py`.
 
 | Command | What it does |
 |---|---|
@@ -176,7 +158,7 @@ written), `130` operator stop.
 - codexloop is one of vibey's two paid engines (tier PAID). vibey prefers local engines and falls
   back to paid ones only when no local engine is eligible (vibey ADR-0038).
 - **No capability snapshot.** codexloop has no `--capabilities` flag, and vibey's codexloop
-  descriptor declares none (`src/vibey/infrastructure/engines/descriptors.py`). A BUILD run on
+  descriptor declares none (`src/vibey/infrastructure/engine/services/claudeloop_local_descriptors.py`). A BUILD run on
   codexloop therefore does not get the locked plugins, skills and MCP servers that vibey's loop
   capability bundle (ADR-0103) gives claudeloop and the local runner.
 - vibey passes `OPENAI_API_KEY` and the `CODEXLOOP_*`, `CODEX_*`, `OPENAI_*`,
@@ -200,16 +182,15 @@ Full docs (MkDocs Material sources) live in the
 
 ## Project status
 
-Pre-1.0 (0.4.0, shipped inside `vibey-engine`). What runs today: the onion core, the `codex exec`
+`codexloop` ships inside `vibey-engine` 1.0.1. What runs today: the onion core, the `codex exec`
 gateway, the layered capacity probe (exec floor, optional app-server, rollout tail), the control
 plane, the generated OpenAI REST CLI with a drift gate, the optional app-server transport with
 exec fallback, the `-v`/`-q` verbosity ladder, `--run-id`, wind-down, and capacity forecasting
 (measurement only, off by default). The milestone labels in the plan records are history.
 
-CI holds `domain`, `application`, `infrastructure` and `cli` to 100% coverage each, with branch
-coverage on, on Python 3.12, 3.13 and 3.14, on Linux and on macOS (the `tools` job in
-`.github/workflows/ci.yml`). `pytest -m system` runs a scripted agent with no OpenAI account;
-`pytest -m live` is opt-in.
+CI holds its code, with the rest of `vibey-engine`, to 100% line and branch coverage in each of the
+enforced layers (`.github/workflows/ci.yml`), on Python 3.12, 3.13 and 3.14. `pytest -m system`
+runs a scripted agent with no OpenAI account; `pytest -m live` is opt-in.
 
 | Item | Value |
 |---|---|
@@ -222,21 +203,21 @@ coverage on, on Python 3.12, 3.13 and 3.14, on Linux and on macOS (the `tools` j
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/CONTRIBUTING.md) for the
+Contributions are welcome — see [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md) for the
 gitflow branch model, Conventional Commits requirement, and how to run every
 quality gate locally.
 
 The GitHub default branch is **`develop`**. Open feature PRs into `develop`,
 not `main`. By contributing you agree that your work is licensed under the
 same MIT License as the rest of this repository, and that you will follow
-the [Code of Conduct](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/CODE_OF_CONDUCT.md).
+the [Code of Conduct](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md).
 
 Agent guidance is mirrored across:
 
-- [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/CLAUDE.md) + [`.claude/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.claude/skills/) (Claude Code)
+- [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md) + [`.claude/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.claude/skills/) (Claude Code)
 - [`.cursor/rules/`](https://github.com/the-vibey-project/vibey/tree/develop/.cursor/rules/) (Cursor)
-- [AGENTS.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/AGENTS.md) + [`.agents/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.agents/skills/) (Codex)
-- [GEMINI.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/GEMINI.md) + [`.agent/rules/`](https://github.com/the-vibey-project/vibey/tree/develop/.agent/rules/) (Antigravity)
+- [AGENTS.md](https://github.com/the-vibey-project/vibey/blob/develop/AGENTS.md) + [`.agents/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.agents/skills/) (Codex)
+- [GEMINI.md](https://github.com/the-vibey-project/vibey/blob/develop/GEMINI.md) + [`.agent/rules/`](https://github.com/the-vibey-project/vibey/tree/develop/.agent/rules/) (Antigravity)
 
 ## Getting help
 
@@ -245,9 +226,9 @@ Agent guidance is mirrored across:
 | Read the docs | [`docs/`](https://github.com/the-vibey-project/vibey/tree/develop/docs/codexloop) |
 | Ask a question | [Discussions](https://github.com/the-vibey-project/vibey/discussions) |
 | Report a bug or request a feature | [Issues](https://github.com/the-vibey-project/vibey/issues) (use the templates) |
-| Report a vulnerability | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/SECURITY.md) (private) |
+| Report a vulnerability | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md) (private) |
 
-See [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/SUPPORT.md)
+See [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md)
 for the same map.
 
 ## Security
@@ -255,7 +236,7 @@ for the same map.
 This tool runs Codex with `approval_policy=never` by design (that's what
 makes autonomous operation possible), confines it to `sandbox_mode=workspace-write`
 by default, and handles OpenAI credentials. See
-[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/SECURITY.md)
+[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)
 for the threat model and how to report a vulnerability.
 
 ## Related projects
@@ -276,20 +257,20 @@ Around them:
 
 - [vibey](https://github.com/the-vibey-project/vibey) — the queue-based conductor: INTAKE, DESIGN,
   an optional VISUAL_DESIGN stage, BUILD and REVIEW, then three opt-in deployment stages. It
-  drives five engines: `claudeloop` and `codexloop` (paid), and three local ones: `gptossloop`,
+  drives five engines: `claudeloop` and `codexloop` (paid), two local ones, `gptossloop`,
   the opt-in sovereign failover on GPT-OSS, and the opt-in `qwenloop` on Qwen (both from the local runner
   in [`src/vibey/domain/qwenloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/qwenloop)),
-  and `claudeloop-local`, claudeloop on a local profile (vibey ADR-0064). Local engines are
-  preferred first. `cursorloop` and `agyloop` were retired by vibey ADR-0078. PostgreSQL-backed.
+  and `claudeloop-local`, claudeloop on a local profile, which is paid-side and runs only when
+  declared (vibey ADR-0137). Local engines that are switched on are preferred first. `cursorloop` and `agyloop` were retired by vibey ADR-0078. PostgreSQL-backed.
   Background reading: the [vibey research paper](https://the-vibey-project.github.io/vibey/main/paper/) ([PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf)) and the vibey book ([PDF](https://the-vibey-project.github.io/vibey/main/book.pdf), [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub), [print HTML](https://the-vibey-project.github.io/vibey/main/book-print.html)).
 - [vibey-bootstrap](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap) — Azure Functions cross-cutting layer: App Config + Key Vault + App Insights bootstrap, Service Bus plumbing, scaffold CLI.
-- [vibey-skills](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/skills) — versioned Agent Skills marketplace and deterministic context-packet engine.
+- [vibey-skills](https://github.com/the-vibey-project/vibey/tree/develop/plugins) — versioned Agent Skills marketplace and deterministic context-packet engine.
 
 No Homebrew formula is published for codexloop; install it with `vibey-engine`.
 
 ## License
 
-MIT — see [LICENSE](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/codexloop/LICENSE).
+MIT — see [LICENSE](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE).
 
 ## Where next
 

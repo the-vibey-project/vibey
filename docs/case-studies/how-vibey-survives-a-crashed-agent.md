@@ -9,32 +9,7 @@ description: When an AI coding agent crashes mid-task, vibey loses no job and co
 > no job twice. Work is leased from a PostgreSQL queue, every fact is in an append-only ledger,
 > and a question for a person is a parked job, not a waiting thread. After a crash, start a
 > worker again; `vibey recover` releases a dead worker's jobs at once. A chaos test proves it on
-> every full CI run. vibey is 0.4.0 and under active development.
-
-## The lesson: the library loan
-
-The library was closing, and the librarian was walking the shelves with a trolley of returns.
-
-**Daniel:** Professor, if an AI agent crashes halfway through a task, isn't the task just lost?
-
-**Professor Feynman:** Think of a library. You do not own the book you borrow; you have it for two
-weeks. Renew it and you keep it. Disappear, and when the two weeks are up it goes back on the
-shelf for the next reader.
-
-**Daniel:** So a crashed worker is a reader who disappeared.
-
-**Professor Feynman:** Exactly. vibey lends each job to one worker at a time, for a fixed time, and
-a live worker keeps renewing. A dead one stops, the loan runs out, and the job goes back on the
-shelf.
-
-**Daniel:** What if the reader turns up late and tries to hand in the book after someone else has
-borrowed it?
-
-**Professor Feynman:** That is the gap, and the librarian closes it: a return from anyone but the
-current borrower is refused. In vibey, a worker whose lease was handed on can no longer commit
-the job. The picture stops working at the notes in the margin: a library book carries none, but
-vibey's job does. What the agent learned is in the ledger, not in the agent, so the next worker
-reads it there.
+> every full CI run.
 
 ## The problem: a session is a single point of failure
 
@@ -83,7 +58,7 @@ Workers claim jobs from a PostgreSQL queue with `SELECT … FOR UPDATE SKIP LOCK
 each job to exactly one worker without any global lock. A claim is a **lease**: it expires
 unless the worker renews it, and a live worker renews it every third of its length. The lease
 is sized to the job
-([`bootstrap.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/bootstrap.py)):
+([`bootstrap_support.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/bootstrap/engine/services/bootstrap_support.py)):
 
 | Job | Lease |
 |---|---|
@@ -115,7 +90,7 @@ copy, so any engine can pick up where any other stopped.
 and delete, and the application connects as a role that could not rewrite the ledger anyway
 ([ADR-0055](../architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md)). A
 SHA-256 hash chain over every event makes any edit visible
-([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/ledger_chain.py)).
+([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/ledger_chain.py)).
 
 When an engine winds down mid-task, for example because it ran out of credit, vibey writes the
 cycle's full ledger into the receiving worktree, writes a handoff brief for the next engine, and
@@ -140,16 +115,6 @@ runs as the first process and forwards the stop signal, so a worker being shut d
 current job instead of dying mid-write
 ([ADR-0026](../architecture/decisions/0026-tini-pid1-and-the-sigterm-latch.md)).
 
-## Daniel's teach-back
-
-**Daniel:** A worker borrows a job for a set time and keeps renewing; if it dies, the loan runs
-out and another worker takes the job, and the old one can no longer commit it. What the agent
-knew is in the ledger, so the next engine reads it there, after a check that nothing was
-dropped. And a question for me is a parked job, so no worker waits on me.
-
-**Professor Feynman:** That is it. One correction: the job may *run* twice, if a slow worker's
-loan runs out. It is only *committed* once.
-
 ## The evidence
 
 **The chaos test.**
@@ -166,10 +131,10 @@ changed only with the maintainer's sign-off.
 examples each, as a job of its own whose check is required on `develop` and `main`
 ([`ci.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/ci.yml)).
 A pull request's own run skips it when the diff touches no Python, and a skipped required check
-passes; the merge queue's run and the nightly run are full, so it runs there.
+passes; a push to `develop` or `main` and the nightly run are full, so it runs there.
 
 **Every supported database.** The database suite runs on PostgreSQL 14 to 18 in CI's full tier:
-every merge-queue run, every pull request into `main`, and every night. A pull request's own run
+every push to `develop` or `main`, every pull request into `main`, and every night. A pull request's own run
 uses the oldest and newest, 14 and 18
 ([`ci-matrices.toml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/ci-matrices.toml)).
 

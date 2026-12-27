@@ -2,11 +2,11 @@
 
 <!-- Generated from docs/agents/instructions.toml by scripts/agent_instructions.py -- edit that file, not this one. `python scripts/agent_instructions.py check` fails when they differ. -->
 
-`vibey`: a queue-based, six-phase conductor for autonomous software delivery.
-Orchestrates claudeloop and codexloop (plus the local
+`vibey`: a free and open-source AI principal software engineer, a copilot for a Claude Code or
+Codex session. It is a queue-based, six-phase conductor that orchestrates claudeloop and codexloop (plus the local
 runner's two engines: `gptossloop`, the sovereign failover on GPT-OSS 20B, and opt-in
 `qwenloop` on Qwen) via PostgreSQL queue with lossless handoff. All three runners live in
-this repository as the `claudeloop`, `codexloop` and `qwenloop` contexts of `src/vibey/`. One package, `vibey-engine`; Python 3.12+; version held below 1.0 by `[version] max_major = 0`.
+this repository as the `claudeloop`, `codexloop` and `qwenloop` contexts of `src/vibey/`. One package, `vibey-engine`; Python 3.12+; versions are 1.x (`[version] max_major = 1`).
 Context-bearing material follows the microslice contract of ADR-0075
 (`docs/context-microslices.md`). Facts only — procedures live in `.agent/rules/`
 (mirrors of `.claude/skills/`, `.cursor/rules/` and `.agents/skills/`).

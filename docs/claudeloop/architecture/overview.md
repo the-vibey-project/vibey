@@ -12,13 +12,12 @@ for the full design rationale this page distills.
 ## The four layers
 
 ```
-src/claudeloop/
-├── domain/           # innermost. pure — no I/O, no third-party imports, no async
-├── application/       # ports (Protocols) + use cases; depends only on domain
-├── infrastructure/    # adapters; the ONLY layer allowed to import anthropic /
-│                       #   claude_agent_sdk / structlog / httpx / etc.
-├── cli/                # Typer entry points
-└── bootstrap.py        # composition root — the one module allowed to see every layer
+src/vibey/
+├── domain/claudeloop/           # innermost. pure — no I/O, no third-party imports, no async
+├── application/claudeloop/      # ports (Protocols) + use cases; depends only on domain
+├── infrastructure/claudeloop/   # adapters; where anthropic, claude_agent_sdk, structlog live
+├── cli/claudeloop/              # Typer entry points
+└── bootstrap/claudeloop/        # composition root — allowed to see every layer
 ```
 
 | Layer | May import | May NOT import | Why |
@@ -31,30 +30,10 @@ src/claudeloop/
 
 ## The rule is enforced, not aspirational
 
-`import-linter` runs in CI (and in `pre-commit`) against two contracts defined
-in `pyproject.toml`:
-
-```toml
-[[tool.importlinter.contracts]]
-name = "Onion layering"
-type = "layers"
-layers = [
-    "claudeloop.cli",
-    "claudeloop.bootstrap",
-    "claudeloop.application",
-    "claudeloop.domain",
-]
-
-[[tool.importlinter.contracts]]
-name = "Infrastructure only reachable from bootstrap"
-type = "forbidden"
-source_modules = ["claudeloop.domain", "claudeloop.application"]
-forbidden_modules = ["claudeloop.infrastructure"]
-```
-
-A PR that adds `from claudeloop.infrastructure.agent import gateway` inside
-`domain/loop.py` fails CI with a specific, named contract violation — not a
-code-review nit someone might miss. See
+`import-linter` runs in CI against the contracts in the repository's `.importlinter`: the layer
+order of `vibey-engine` and the edges one context may import from another. A PR that imports an
+adapter from the domain fails CI with a named contract violation — not a code-review nit someone
+might miss. See
 [`decisions/0001-onion-architecture-with-import-linter.md`](../../architecture/decisions/claudeloop/0001-onion-architecture-with-import-linter.md)
 for why this was chosen over convention-only layering.
 
@@ -63,19 +42,19 @@ for why this was chosen over convention-only layering.
 Ask, in order:
 
 1. **Does it need to talk to the filesystem, the network, the clock, or an
-   SDK?** → `infrastructure/`, behind a port defined in `application/ports.py`.
+   SDK?** → `infrastructure/claudeloop/`, behind a port in `application/claudeloop/services/interfaces/`.
 2. **Is it a decision — a branch that determines what happens next — with no
-   I/O of its own?** → `domain/`. If you can write its test as
+   I/O of its own?** → `domain/claudeloop/`. If you can write its test as
    `assert f(some_dataclass) == SomeOtherDataclass`, it belongs here.
 3. **Is it orchestration — calling a port, then feeding the result to a domain
-   function, then calling another port?** → `application/`, as a use case or
-   inside `runner.py`.
+   function, then calling another port?** → `application/claudeloop/`, as a use case or
+   inside the autonomous runner.
 4. **Is it argument parsing or output formatting for a human at a terminal?**
-   → `cli/`.
+   → `cli/claudeloop/`.
 
 When in doubt, push logic **inward**. A `cli/` command that contains an
 `if/elif` chain deciding what a rate-limit response means is a bug waiting to
-happen — that decision belongs in `domain/classify.py`, where it can be
+happen — that decision belongs in the domain classifier, where it can be
 property-tested without spinning up a CLI process.
 
 ## Status

@@ -1,6 +1,6 @@
 # Vibey
 
-MCP server registration (`vibey mcp`) and operator workflow skill for driving the vibey six-phase autonomous delivery conductor directly from a frontier LLM chat client.
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session. This plugin registers its MCP server (`vibey mcp`) and adds the skill that tells your session how to work with it.
 
 ## Skills
 

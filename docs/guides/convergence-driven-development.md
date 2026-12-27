@@ -12,56 +12,6 @@ description: Convergence-Driven Development, vibey's delivery loop above specifi
 > no way back is abandoned. It is the rule for every change here (sub-doctrine 9.c). Reading this
 > page takes ten minutes.
 
-## The lesson: closing the distance
-
-Daniel had a green test run on his screen and a frown on his face.
-
-**Daniel:** Professor, every test passes. Isn't the feature done?
-
-**Professor Feynman:** Let me ask you about a builder. The client draws the house they want: that
-is the specification. The builder writes a checklist from the drawing, "three bedrooms, a door
-that locks": those are the tests. Now the builder ticks every box. Is the house built?
-
-**Daniel:** Only if he built it on the right plot.
-
-**Professor Feynman:** And with the right bricks, and handed over the keys. A ticked checklist on
-the wrong plot is still the wrong house. CDD is the builder walking back to the drawing, again
-and again, and asking "how far is what stands here from what was asked for?" Each visit, the
-distance should shrink.
-
-**Daniel:** How do you measure the distance?
-
-**Professor Feynman:** Count what is left: criteria not met, checks failing or missing, blockers
-and guesses not resolved, and changes in the repository that have nothing to do with the job.
-If a pass makes that list shorter, or turns a vague worry into a concrete test, it is converging.
-If it gathers facts without changing the list, it is neutral. If it makes the list longer, or wanders
-off, it is diverging.
-
-**Daniel:** Is diverging always wrong? Sometimes I have to try something to learn.
-
-**Professor Feynman:** Good, that is the gap. A short detour is allowed, if you say how big it is
-and how you will come back. A detour with no way back is not exploring; it is drift, and you throw
-it away. And never count the distance by how busy you were: not files, not tokens, not hours, and
-not how confident the model sounded. My builder picture stops working in one place: a house is
-finished once. Software that is still maintained always has a next list.
-
-## The lesson: rings around a core
-
-The next morning, over the same desk, Daniel came back with a second question.
-
-**Daniel:** You said to judge the whole project, not just the item. Why?
-
-**Professor Feynman:** Because a small thing can improve while a big thing gets worse. A story can
-pass its test while it adds a language the project never used, or breaks the release. So we look
-at four rings at once: the whole project, the current milestone, the epic, and the item.
-
-**Daniel:** Like an atom, with rings around the middle.
-
-**Professor Feynman:** That is the picture the project uses. The middle, the nucleus, is the part
-already proven to work. The rings are the open work, being pulled in. A project with open rings is
-not finished, however healthy its middle. "Only a nucleus" means one of two things: the project is
-complete, or it is dead.
-
 ## Do it
 
 Checked against this repository at develop `d91a3791e` with vibey-engine 0.4.0.
@@ -119,18 +69,8 @@ Before any BUILD work runs, vibey slices a large plan into the CDD layers
 proposed): a plan of up to 8 items is stories only; larger plans are grouped into epics, then
 phases, then projects, never more than four layers. A group runs to completion before the next
 begins, and each item's place is recorded in its job as `slice_path`
-(`src/vibey/domain/slicing.py`, used by `application/build_decompose_handler.py`).
-
-## Daniel's teach-back
-
-**Daniel:** SDD says what to build and TDD makes it checkable, but CDD keeps comparing the real
-repository with both until they agree. I measure the distance by what is left, not by how much I
-did, and I judge every pass converging, neutral or diverging. A detour needs a stated size and a
-way back. I check all four rings, project down to item, and I report unknown when I have no
-evidence.
-
-**Professor Feynman:** Exactly. One more thing to hold on to: a verdict, a marker or a confident
-final sentence is never the evidence. The test output, the diff and the remote are.
+(`src/vibey/domain/engine/services/slicing.py`, used by
+`src/vibey/application/engine/services/build_decompose_handler.py`).
 
 ## The three layers
 
@@ -319,10 +259,10 @@ the loop explicit, `run --storm`:
 - It splits the backlog into one item per bounded run, across the repositories it discovers (or
   those named with `--repo`).
 - It derives repository facts with a fixed, read-only `git ls-files -z` probe
-  (`src/vibey/cli/qwenloop/app.py`).
+  (`src/vibey/cli/qwenloop/controllers/qwenloop_app.py`).
 - It requires the seven CDD verdict fields in every item's final verdict: `criteria`, `tests`,
   `repository`, `levels`, `trajectory`, `composition` and `delivery`
-  (`src/vibey/application/qwenloop/storm.py`).
+  (`src/vibey/application/qwenloop/services/storm.py`).
 - It retries a failed item up to `--max-attempts` times (default 3, at most 10). The next item is
   not started after a failed attempt; the current item either converges or becomes a reported
   blocker.
@@ -342,8 +282,7 @@ instead of letting a fluent final sentence stand in for the missing facts.
 - [ADR-0041](../architecture/decisions/0041-software-organisms-alive-in-the-digital-realm.md), the
   organism model.
 
-vibey is a work in progress; the project announces milestones on its
-[Discord server](https://discord.gg/Qvu8aYnVS).
+The project announces milestones on its [Discord server](https://discord.gg/Qvu8aYnVS).
 
 ## When it goes wrong
 

@@ -3,10 +3,9 @@ site_name: vibey
 # is in words a stranger would use (sub-doctrine 7.d, ADR-0076). It is also the summary line
 # of docs/llms.txt, which scripts/llms_txt.py regenerates from this file.
 site_description: >-
-  vibey is a free, open-source orchestrator for AI coding agents: it interviews you until
-  the spec is sharp, builds unattended on local or paid agents, stops only for the
-  decisions that are yours, and records every step in an append-only PostgreSQL ledger,
-  so a crashed or out-of-credit agent's work is picked up again rather than lost.
+  vibey is a free and open-source AI principal software engineer: a copilot for your Claude
+  Code or Codex session that questions you until the specification is testable, builds it,
+  runs the checks, repairs what fails, and brings it back for your review.
 site_url: https://the-vibey-project.github.io/vibey/
 repo_url: https://github.com/the-vibey-project/vibey
 repo_name: the-vibey-project/vibey
@@ -67,7 +66,7 @@ nav:
       - Say it in one sentence: guides/say-it-in-one-sentence.md
       - Drive vibey from your editor or chat (ACP and MCP): guides/acp.md
       - Drive a project from anywhere: guides/drive-a-project.md
-      - Let another LLM drive vibey: guides/drive-from-an-llm.md
+      - Use vibey from another tool: guides/drive-from-an-llm.md
       - Kubernetes: guides/kubernetes.md
       - Greeter live demo: guides/greeter-live-demo.md
       - Local models on Ollama: guides/local-models-ollama.md
@@ -115,7 +114,6 @@ nav:
       - Configuration: reference/configuration.md
       - Hub API: reference/hub-api.md
       - System requirements: reference/system-requirements.md
-      - Distance from full autonomy: reference/autonomy.md
       - Host health: reference/host-health.md
       - Ledger benchmarks: reference/ledger-benchmarks.md
       - Context microslices: context-microslices.md

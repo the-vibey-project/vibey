@@ -3245,7 +3245,7 @@ exhaustion is not wired (`docs/plans/handoff-protocol.md`). The autonomy scan is
 evidence about this project's loop, not the model: only BUILD ran unattended, merges
 ran ahead of review, and its repairs merged the same way; at the 2026-10-02 11:39Z
 cutoff one of eleven stages met every threshold for running without a person
-(`docs/reference/autonomy.md`).
+(`docs/architecture/evidence/autonomy-scorecard.jsonl`).
 
 The comparison that would settle it is only outlined. Hold fixed one host and a pinned
 `gpt-oss:20b`, an item pool fixed before the run, the deadline, and a kill schedule, kills at

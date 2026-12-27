@@ -356,7 +356,7 @@ so. The list, as this version writes it:
 ### Held against the API
 
 The two lists above say what a capture reads and what it declines. They do not say whether
-the two together cover what the forge offers. `vibey_gh/data/forge-api-classes.json` does:
+the two together cover what the forge offers. `src/vibey/infrastructure/gh/data/forge-api-classes.json` does:
 for each forge, every repository-scoped group its API description publishes, mapped to the
 forge-neutral class it belongs to. Each capture compares that list with the captured and
 excluded classes, records the result as `inventory` in the manifest, and is not `complete`

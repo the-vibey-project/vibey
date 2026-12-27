@@ -1,6 +1,6 @@
 # vibey-skills
 
-Formerly **vibe-engineering-skills** — see [NOTICE.md](https://github.com/the-vibey-project/vibey-skills/blob/main/NOTICE.md).
+Formerly **vibe-engineering-skills** — see [NOTICE.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/notice.md).
 
 **153 plugins. 826 Agent Skills.** Evidence-grounded practitioner references for the parts of
 software engineering an agent is most likely to get confidently wrong: security, compliance,
@@ -35,7 +35,7 @@ assemble budgeted context packets for an agent.
     that reads `SKILL.md`.
 
 See [Installation](installation.md) for both routes in full, [Usage](usage.md) for the CLI,
-and the [Skills reference](index.md) for all 826 skills.
+and [`plugins/`](https://github.com/the-vibey-project/vibey/tree/develop/plugins) for the full text of every skill.
 
 ## What makes a skill here different
 
@@ -48,8 +48,8 @@ and the [Skills reference](index.md) for all 826 skills.
 ## License
 
 MIT, © 2026 The Vizius Group and Adam Matthew Steinberger. See
-[LICENSE](https://github.com/the-vibey-project/vibey-skills/blob/main/LICENSE) and
-[NOTICE.md](https://github.com/the-vibey-project/vibey-skills/blob/main/NOTICE.md) —
+[LICENSE](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE) and
+[NOTICE.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/notice.md) —
 the project was originally developed at The Vizius Group as `vibe-engineering-skills` and is
 republished here with their permission.
 

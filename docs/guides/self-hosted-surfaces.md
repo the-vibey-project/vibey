@@ -8,42 +8,24 @@ description: What the vibey Helm chart deploys for its 18 self-hosted operationa
 > **Bottom Line Up Front (BLUF):** A default `helm install` of `deploy/helm/vibey` deploys all 18
 > sovereign operational surfaces (issue tracker, docs, secrets, files, email, SMS, messaging,
 > configuration, cache, bus, object storage, SIEM, forge, registry, identity, logs, status,
-> monitoring) beside the worker: 26 Deployments in all. The worker runs from the start, falling
-> back to in-memory stand-ins until you paste three tokens (Plane, BookStack, Infisical). Several
-> defaults are for development only. Plan an hour, and a cluster with room for 25 services.
+> monitoring) beside the worker: 39 Deployments in all. vibey runs from the start, using
+> in-memory stand-ins until you paste three tokens (Plane, BookStack, Infisical). Several
+> defaults are for development only. Plan an hour.
 
-## The lesson
+## How it works
 
-The Professor had a cluster dashboard open, and it was a long column of green.
+A surface is an operational service vibey can use: an issue tracker, a wiki, a secrets vault, a
+mailbox, a chat room and so on. Each default is free software you host yourself, never a paid
+service.
 
-**Daniel:** Professor, I asked Helm for vibey and got twenty-six deployments. Why does a coding
-tool need a mail server and a chat server?
+By default, one small lane Deployment per wired surface (`<release>-vibey-surface-<name>`) takes
+requests from RabbitMQ and reaches that surface. The lanes hold the surface credentials; the worker
+does not. Most surfaces start with chart-made passwords. Plane, BookStack and Infisical need you to
+log in and make a token.
 
-**Professor Feynman:** Think of a workshop. The bench is where the work happens, but a workshop
-also needs a filing cabinet, a noticeboard, a post box and a lock on the door. vibey's worker is
-the bench. The surfaces are the rest of the workshop: a tracker for issues, a wiki for docs, a
-vault for secrets, a mailbox, a chat room, and so on. The rule is that each one is free software
-you host yourself, never a paid service you rent by default.
-
-**Daniel:** And they all work the moment the install finishes?
-
-**Professor Feynman:** Most of them start with passwords the chart made up. Three of them cannot:
-the tracker, the wiki and the configuration store want you to log in through their web pages and
-make a token. Until you do, the worker uses a stand-in that keeps things in memory, so it never
-refuses to start.
-
-**Daniel:** So the green column means everything is ready?
-
-**Professor Feynman:** That is the gap in the picture. Green means the pods are serving. It does
-not mean every surface is wired: the chart never registers a chat user or creates storage keys,
-and it opens the chat server to anyone who can reach it. A workshop with every cupboard installed
-can still have empty cupboards and an unlocked door. Read the "not set up for you" list before you
-trust it.
-
-**Daniel:** What would I turn off for a small trial?
-
-**Professor Feynman:** All of it, with one switch, `surfaces.enabled=false`, or one surface at a
-time. The worker runs without them.
+A green Deployment means its pods are serving, not that the surface is wired or safe. Read
+[what the chart does not set up](#what-the-chart-does-not-set-up-for-you) before you trust it.
+Turn everything off with `surfaces.enabled=false`, or one surface at a time.
 
 ## Do it
 
@@ -58,8 +40,8 @@ its place. The install steps are the [Kubernetes guide](kubernetes.md)'s; this p
    kubectl get deployments -n vibey
    ```
 
-   You should see 26 Deployments, every one `READY 1/1`: the 25 surface Deployments and
-   `vibey-vibey-worker`.
+   You should see 39 Deployments, every one `READY 1/1`: 25 surface Deployments, 11 lanes, the
+   worker, the operator and the test harness.
 
 2. Set up Plane, the issue tracker. Open its web page:
 
@@ -68,7 +50,7 @@ its place. The install steps are the [Kubernetes guide](kubernetes.md)'s; this p
    ```
 
    Browse to `http://localhost:8090`, create the workspace and project, and generate an API token
-   from your profile. Then store it where the worker reads it:
+   from your profile. Then store it where the tracker lane reads it:
 
    ```bash
    kubectl create secret generic vibey-vibey-plane-token \
@@ -77,7 +59,7 @@ its place. The install steps are the [Kubernetes guide](kubernetes.md)'s; this p
      --dry-run=client -o yaml | kubectl apply -f -
    ```
 
-   The worker reads `surfaces.plane.workspaceSlug` (`vibey`) and `surfaces.plane.projectId` from
+   The lane reads `surfaces.plane.workspaceSlug` (`vibey`) and `surfaces.plane.projectId` from
    the values, so set those to match what you created.
 
 3. Set up BookStack, the documentation surface.
@@ -114,30 +96,23 @@ its place. The install steps are the [Kubernetes guide](kubernetes.md)'s; this p
      --dry-run=client -o yaml | kubectl apply -f -
    ```
 
-5. Restart the worker so it reads the new tokens. The worker takes them as environment variables
-   when its pod starts, so a changed Secret is not seen until then.
+5. Restart the three lanes so they read the new tokens. A lane takes them as environment
+   variables when its pod starts, so a changed Secret is not seen until then.
 
    ```bash
-   kubectl rollout restart deployment/vibey-vibey-worker -n vibey
+   kubectl rollout restart -n vibey deployment/vibey-vibey-surface-tracker \
+     deployment/vibey-vibey-surface-docs deployment/vibey-vibey-surface-configuration
    ```
 
-   You should see `deployment.apps/vibey-vibey-worker restarted`.
+   You should see one `restarted` line for each.
+
+   With `surfaceLanes.transport=direct` there are no lanes and the worker holds the tokens, so
+   restart `deployment/vibey-vibey-worker` instead.
 
 The secret names and keys are the ones the worker template reads
-(`deploy/helm/vibey/templates/worker.yaml`); every one is marked optional, which is why the worker
-starts without them. These steps were read from the chart, not run against a live cluster for this
+(`deploy/helm/vibey/templates/_helpers.tpl`); every one is marked optional, which is why the pods
+start without them. These steps were read from the chart, not run against a live cluster for this
 page.
-
-## Daniel's teach-back
-
-**Daniel:** The chart puts a whole self-hosted workshop beside the worker: 18 surfaces, each free
-software, all on by default. Most start with chart-made passwords; Plane, BookStack and Infisical
-need me to log in, make a token, store it in a named Secret and restart the worker. Until then the
-worker uses in-memory stand-ins. Green pods only mean the surfaces are serving, not that every one
-is wired or safe.
-
-**Professor Feynman:** Right. And remember the unlocked door: Synapse accepts anyone's
-registration as shipped, so close it before the cluster is reachable by anyone else.
 
 ## What the chart deploys
 
@@ -148,29 +123,29 @@ With `surfaces.enabled: true` (the default), the chart provisions this topology.
                       +-------------------+
                       |   vibey worker    |
                       +---------+---------+
-                                |
+                                |  (RabbitMQ, one lane per wired surface)
        +------------------------+------------------------+
        |                        |                        |
 [Port-backed: 12]       [Chart-managed: 6]       [Shared backing: 3]
 - Plane (tracker)       - Forgejo (forge)        - PostgreSQL 17 (vibey,
 - BookStack (docs)      - Distribution (registry)  plane, infisical DBs)
-- OpenBao (secrets)     - Keycloak (identity)    - Redis (db 0 worker,
+- OpenBao (secrets)     - Keycloak (identity)    - Valkey (db 0 vibey,
 - Nextcloud (files)     - Loki (logs)              1 Plane, 2 Infisical)
 - Postfix (email)       - Uptime Kuma (status)   - MariaDB (BookStack)
 - Kannel (sms)          - Prometheus & Grafana
 - Synapse (messaging)     (monitoring)
 - Infisical (configstore)
-- Redis (cache)
+- Valkey (cache)
 - RabbitMQ (bus)
 - Garage (blob)
 - Wazuh (siem)
 ```
 
-**Port-backed** surfaces are wired into the worker through environment variables
+**Port-backed** surfaces are wired into their lanes through environment variables
 (`VIBEY_TRACKER_*`, `VIBEY_DOCS_*`, `VIBEY_SECRETS_*` and so on). When a surface's settings are
-incomplete, the worker uses an in-memory stand-in for it rather than failing to start
-(`src/vibey/bootstrap.py`). **Chart-managed** surfaces are deployed and watched, but the worker does
-not call them.
+incomplete, vibey uses an in-memory stand-in for it rather than failing to start
+(`src/vibey/infrastructure/engine/services/direct_surface_factory.py`). **Chart-managed** surfaces
+are deployed and watched, but vibey does not call them.
 
 Every surface has its own switch, `surfaces.<name>.enabled`, and `surfaces.enabled: false` turns
 all 18 off. The [Kubernetes guide](kubernetes.md) covers the install itself.
@@ -182,9 +157,9 @@ re-checks every 60 seconds. When every listed Deployment has at least one availa
 reports `Ready=True` with reason `Available`; when any drops below one, `Ready=False` with reason
 `Degraded`, naming the Deployments with no serving pods.
 
-**The operator is off by default** (`operator.enabled: false`), because it is a cluster-scoped
-controller. The 18 `VibeySurface` resources are created either way, but they have no status until
-you install with `--set operator.enabled=true`.
+**The operator is on by default** (`operator.enabled: true`) and watches the release namespace.
+With `operator.enabled=false` the 18 `VibeySurface` resources are still created, but they have no
+status.
 
 ## What the chart does not set up for you
 
@@ -194,7 +169,7 @@ live services for this page.
 - **Synapse accepts open registration.** The init container writes `enable_registration: true` and
   `enable_registration_without_verification: true` into `homeserver.yaml`
   (`templates/synapse.yaml`). Anyone who can reach Synapse can create an account. There is no
-  registration Job. The worker is handed `surfaces.synapse.adminToken` as its Matrix access token
+  registration Job. The messaging lane is handed `surfaces.synapse.adminToken` as its Matrix access token
   and `surfaces.synapse.roomId` as its room, but the chart registers no user, issues no token and
   creates no room; give those values real ones from your own Synapse. To register a user by hand,
   Synapse's own tool reads the shared secret from the config:
@@ -206,8 +181,8 @@ live services for this page.
 
 - **Garage has no layout, key or bucket.** The chart runs `/garage server` with a single-node
   `garage.toml` (`replication_factor = 1`, `db_engine = "sqlite"`). It does not assign a cluster
-  layout, it does not import the `surfaces.garage.accessKey` and `secretKey` it hands to the
-  worker, and it creates no bucket. The worker's blob adapter creates its bucket through the S3 API
+  layout, it does not import the `surfaces.garage.accessKey` and `secretKey` it hands to the blob
+  lane, and it creates no bucket. vibey's blob adapter creates its bucket through the S3 API
   on first write, which Garage refuses for a key it does not know. Use Garage's own command-line
   tool inside the pod (`kubectl exec -it deploy/vibey-vibey-garage -n vibey -- /garage ...`) to
   apply a layout, import the key and create buckets, following Garage's documentation. For
@@ -232,7 +207,7 @@ live services for this page.
 | `keda.enabled` | `false` | A KEDA `ScaledObject` that scales the worker from 0 to 4 replicas on the count of claimable jobs in PostgreSQL. Needs KEDA installed in the cluster. |
 | `backup.enabled` | `false` | A Velero `BackupStorageLocation` on the in-cluster Garage (bucket `vibey-backups`, which the chart does not create) and a daily `Schedule` at 02:00. Needs Velero installed. |
 | `edge.enabled` | `false` | Ingress and cert-manager `Certificate` resources for the surfaces with a web interface. |
-| `operator.enabled` | `false` | The kopf operator that reconciles `VibeyProject` and `VibeySurface` resources. |
+| `operator.enabled` | `true` | The kopf operator that reconciles `VibeyProject` and `VibeySurface` resources. |
 
 ## Defaults that are for development only
 
@@ -272,10 +247,10 @@ Customise `values.yaml` as follows:
 | What you see | What it means | What to do |
 |---|---|---|
 | A surface Deployment stays `0/1` on an ARM64 node | Kannel and Wazuh have AMD64-only images. | Enable emulation, use an AMD64 node pool, or disable those two surfaces. |
-| Pods stay `Pending` | The cluster cannot fit 25 surfaces. CI gives minikube 4 CPUs and 10 GiB. | Add capacity, or disable surfaces you do not need with `surfaces.<name>.enabled=false`. |
-| The worker still uses its in-memory tracker after you pasted a token | The worker read its environment before the Secret existed. | `kubectl rollout restart deployment/vibey-vibey-worker -n vibey`. |
-| `kubectl create secret` worked but the worker ignores it | The Secret name does not match the release. | Name it `<release>-vibey-plane-token` (or `-bookstack-token`, `-infisical-token`). |
-| `kubectl get vibeysurfaces -n vibey` shows no status | The operator is off by default. | Upgrade with `--set operator.enabled=true`. |
+| Pods stay `Pending` | The cluster cannot fit the 39 Deployments. CI gives minikube 4 CPUs and 10 GiB. | Add capacity, or disable surfaces you do not need with `surfaces.<name>.enabled=false`. |
+| vibey still uses its in-memory tracker after you pasted a token | The tracker lane read its environment before the Secret existed. | `kubectl rollout restart deployment/vibey-vibey-surface-tracker -n vibey`. |
+| `kubectl create secret` worked but vibey ignores it | The Secret name does not match the release. | Name it `<release>-vibey-plane-token` (or `-bookstack-token`, `-infisical-token`). |
+| `kubectl get vibeysurfaces -n vibey` shows no status | The operator was switched off. | Upgrade with `--set operator.enabled=true`. |
 | Blob writes fail with an HTTP error from Garage | Garage has no layout, or does not know the worker's key. | Apply a layout and import the key with Garage's own tool, as above. |
 
 ## Where next
@@ -290,4 +265,4 @@ Customise `values.yaml` as follows:
 ## Say it in one line
 
 vibey's Helm chart self-hosts 18 free operational surfaces beside the worker; paste three tokens,
-restart the worker, and replace the development defaults before anyone else can reach it.
+restart three lanes, and replace the development defaults before anyone else can reach it.

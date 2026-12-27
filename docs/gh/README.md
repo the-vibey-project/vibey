@@ -16,23 +16,6 @@ description: "Reference for vibey-gh, the repository delivery control plane insi
 
 > **Now part of the vibey monorepo.** `vibey-gh` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`src/vibey/infrastructure/gh`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/gh) (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
 
-## How to read this page
-
-The page was long, and Daniel said so.
-
-**Daniel:** Professor, this is twelve hundred lines. Where do I start?
-
-**Professor Feynman:** Think of a railway. You do not learn every signal before you buy a ticket.
-Read [The mental model](#the-mental-model) and the [Quick start](#quick-start) to board the
-train. The rest is the timetable and the signal book: the [Commands](#commands) table, the
-[Configuration](#configuration) block, the [Workflows](#workflows) table and the
-[Failure and recovery model](#failure-and-recovery-model). You open those when a signal is red.
-
-**Daniel:** And the AI review? Do I need to pay for it?
-
-**Professor Feynman:** Not by default. The section on review says exactly who reviews when you
-declare nothing, and what you must switch on to pay for more.
-
 ## What it is
 
 Shipping a change safely through review, merge, versioning, and release usually means
@@ -60,11 +43,9 @@ Three ideas make that safe to run unattended:
 Around that sits provenance fingerprinting, derived version bumps, comprehensive
 documentation maintenance, and post-release branch realignment — all covered below.
 
-**No dependencies.** Everything is stdlib (`dependencies = []`). This runs in every CI job of
-every repository that adopts it, so a dependency it grows is a dependency all of them grow. One
-command reaches outside it: `vibey-gh fit` imports `vibey-runners-common`'s memory probe, which
-is itself stdlib-only and ships in the same `vibey-engine` package; a bare checkout of this tenant
-needs `pip install -e ../../vibey_runners/common` for it, as CI does.
+**Standard library only.** `vibey-gh`'s own code imports nothing outside the standard library and
+`vibey` itself. It ships inside `vibey-engine`, so installing it installs that package's
+dependencies too.
 
 > **In one sentence:** install `vibey-gh` once, describe your repository in
 > `.vibey-gh.toml`, and let exact-head gates carry a change from its first push through
@@ -79,10 +60,10 @@ needs `pip install -e ../../vibey_runners/common` for it, as CI does.
 - **Installing it?** Follow [Requirements](#requirements), [Quick start](#quick-start),
   and [Adoption checklist](#adoption-checklist).
 - **Operating it?** Keep [Workflows](#workflows), [Failure and recovery model](#failure-and-recovery-model),
-  [Troubleshooting](#troubleshooting), and [.github/AUTOMATION.md](.github/AUTOMATION.md) (workflow
-  inventory, AI trust boundary, and admin recovery paths) nearby.
+  [Troubleshooting](#troubleshooting), and the [workflow reference](workflows.md)
+  nearby.
 - **Extending it?** Begin with [Architecture](#architecture),
-  [Security model](#security-model), and [CONTRIBUTING.md](CONTRIBUTING.md).
+  [Security model](#security-model), and [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ### What vibey-gh does—and does not do
 
@@ -311,19 +292,19 @@ versions, PRs, documentation, and interface parity; CLI adapters call those poli
 rendered workflows provide the privileged GitHub edge. Managed templates are the source
 of truth, and dogfood tests require this repository's installed copies to match them.
 Every decision is tied to an exact commit SHA, and stale workflow events are ignored. See
-[Architecture](docs/architecture.md), [Workflows](docs/workflows.md), and
-[Threat model](docs/threat-model.md).
+[Architecture](architecture.md), [Workflows](workflows.md), and
+[Threat model](threat-model.md).
 
 ### Forges
 
 The managed workflows are GitHub Actions, and most commands call `gh`. A forge abstraction sits
-beside them: adapters for Forgejo, GitHub, GitLab and Bitbucket (`vibey_gh/forge_*.py`),
+beside them: adapters for Forgejo, GitHub, GitLab and Bitbucket (`src/vibey/infrastructure/gh/services/*_forge.py`),
 selected by `[platform] kind`. The default kind is `forgejo`, the sovereign self-hosted forge;
 `github`, `gitlab` and `bitbucket` are declared-only. Only the calls that have moved onto the
 adapter read it today — the clean-repo survey's two forge reads (`vibey-gh tidy`) — together with
 `forge-snapshot`, which takes its own `--forge`. Every other command still runs `gh` as it always
 has, which is why a kind without an adapter is refused rather than half-honoured
-(`PlatformConfig` in `vibey_gh/config.py`).
+(`PlatformConfig` in `src/vibey/infrastructure/gh/services/platform_config.py`).
 
 ```toml
 [platform]
@@ -340,13 +321,13 @@ untrusted. They inspect or edit constrained files but never execute contributor-
 package managers, tests, builds, or scripts while write credentials are present. Ordinary
 PR CI validates resulting commits. Managed automation never sends a deletion refspec for
 `main` or `develop`, and automatic branch deletion stays disabled because `develop` is
-itself the head of production promotion PRs. See [SECURITY.md](SECURITY.md).
+itself the head of production promotion PRs. See [SECURITY.md](../../SECURITY.md).
 
 Repair and conflict publication recheck the PR's exact head immediately before committing
 and again after any non-fast-forward push rejection; a concurrent human or bot update is
 discarded as a stale no-op rather than force-pushed over, consumes no repair attempt, and
 never mutates a permanent branch from an obsolete checkout—including when `develop` or
-`main` is itself the PR head during a promotion. See [docs/security.md](docs/security.md).
+`main` is itself the PR head during a promotion. See [security.md](security.md).
 
 Issue text is contributor-controlled input to a privileged job, so issue automation is
 deliberately opt-in for outside authors and reads every issue through a bounded briefing
@@ -365,7 +346,7 @@ and contributor-controlled code is never executed by that privileged job.
 Webhook delivery IDs are claimed atomically in a persistent local state directory, so
 replay rejection survives CLI process restarts and concurrent receivers. Deployments must
 place `VIBEY_GH_WEBHOOK_STATE_DIR` on durable, access-controlled storage and retain the raw
-request bytes for HMAC verification; see [the CLI and adapter reference](docs/cli.md).
+request bytes for HMAC verification; see [the CLI and adapter reference](cli.md).
 
 The local-model review/triage fallback runs on a self-hosted runner, which GitHub itself
 warns against exposing to public-repository pull requests. It is on by default
@@ -375,7 +356,7 @@ repository that never stands a runner up never offers it work. `trusted_only` (d
 no secret, and no token capable of pushing, merging, or mutating the repository. Trusted
 steps use `gh`/`git` to assemble the diff or issue text; only the local model's own
 execution is confined to the loopback inference port, with no shell, `gh`, or network
-access of its own. See [Threat model](docs/threat-model.md) for the full boundary.
+access of its own. See [Threat model](threat-model.md) for the full boundary.
 
 ## Commands
 
@@ -463,7 +444,7 @@ rest, each with the one-line purpose its own `--help` gives:
 | `vibey-gh approver-run [--dry-run]` | Judge every open pull request and start the delegated approver for each the grant admits. |
 | `vibey-gh announce --channel C --branch B --sha SHA [--dry-run]` | Post a published docs channel's concise changelog to the Discord webhook. |
 
-Run `vibey-gh --help`, or `vibey-gh <command> --help`, and read [docs/cli.md](docs/cli.md) for
+Run `vibey-gh --help`, or `vibey-gh <command> --help`, and read [cli.md](cli.md) for
 every argument.
 
 `install` also declares `CHANGELOG.md merge=union` in `.gitattributes`. Every branch
@@ -649,8 +630,8 @@ runs `vibey-gh local-review`. A clean local verdict passes the gate under the ho
 weaker title `PR review: gate (local fallback)`; the local model never overrides an
 actual finding, and it holds no repository credentials at all. The lane's model defaults to
 `gpt-oss:20b` at `http://127.0.0.1:11434` (`[pr_automation.fallback] model`, `base_url`). See
-[`[pr_automation.fallback]`](docs/configuration.md) for every field and
-[Threat model](docs/threat-model.md) for what that self-hosted runner is and is not trusted
+[`[pr_automation.fallback]`](configuration.md) for every field and
+[Threat model](threat-model.md) for what that self-hosted runner is and is not trusted
 for.
 
 ```bash
@@ -1247,31 +1228,30 @@ semantic review result, and merge decision. Review artifacts are retained for 90
 State comments use machine-readable markers and are updated idempotently rather than
 creating an unbounded comment stream. The marker is located by pattern, not by comment
 author, so its stored attempt/heal counters are a cost control rather than an access
-control on public repositories — see [Security architecture](docs/security.md) and
-[Threat model](docs/threat-model.md).
+control on public repositories — see [Security architecture](security.md) and
+[Threat model](threat-model.md).
 
 ## Project documentation map
 
 | Need | Canonical document |
 |---|---|
 | Human overview and adoption | This README |
-| Complete CLI arguments | [docs/cli.md](docs/cli.md) |
-| Every configuration field | [docs/configuration.md](docs/configuration.md) |
-| Components and dependency direction | [docs/architecture.md](docs/architecture.md) |
-| Workflow triggers, permissions, and transitions | [docs/workflows.md](docs/workflows.md) |
-| Operating and recovering the system | [docs/operations.md](docs/operations.md) |
-| Releases and publishing channels | [docs/releases.md](docs/releases.md) |
-| Threats and privileged-job boundaries | [docs/threat-model.md](docs/threat-model.md) and [SECURITY.md](SECURITY.md) |
-| Security architecture | [docs/security.md](docs/security.md) |
-| Local development and verification | [docs/development.md](docs/development.md) and [docs/testing.md](docs/testing.md) |
-| Common failures | [docs/troubleshooting.md](docs/troubleshooting.md) |
-| Governance, support, and conduct | [docs/governance.md](docs/governance.md), [SUPPORT.md](SUPPORT.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
-| Accessibility standards | [docs/accessibility.md](docs/accessibility.md) |
-| Dependency policy | [docs/dependencies.md](docs/dependencies.md) |
-| Roadmap and priorities | [docs/roadmap.md](docs/roadmap.md) |
-| GitHub Actions workflow reference and admin recovery paths | [.github/AUTOMATION.md](.github/AUTOMATION.md) |
-| Agent instructions and skills | [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [GEMINI.md](GEMINI.md), `.cursor/`, `.agent/`, `.agents/`, and `.claude/` |
-| Architectural decisions | [docs/adr/README.md](docs/adr/README.md) |
+| Complete CLI arguments | [cli.md](cli.md) |
+| Every configuration field | [configuration.md](configuration.md) |
+| Components and dependency direction | [architecture.md](architecture.md) |
+| Workflow triggers, permissions, and transitions | [workflows.md](workflows.md) |
+| Operating and recovering the system | [operations.md](operations.md) |
+| Releases and publishing channels | [releases.md](releases.md) |
+| Threats and privileged-job boundaries | [threat-model.md](threat-model.md) and [SECURITY.md](../../SECURITY.md) |
+| Security architecture | [security.md](security.md) |
+| Local development and verification | [development.md](development.md) and [testing.md](testing.md) |
+| Common failures | [troubleshooting.md](troubleshooting.md) |
+| Governance, support, and conduct | [Governance canon](../governance/), [SUPPORT.md](../../SUPPORT.md), and [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) |
+| Accessibility standards | [accessibility.md](accessibility.md) |
+| Dependency policy | [dependencies.md](dependencies.md) |
+| Roadmap and priorities | [roadmap.md](roadmap.md) |
+| Agent instructions and skills | [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [GEMINI.md](../../GEMINI.md), `.cursor/`, `.agent/`, `.agents/`, and `.claude/` |
+| Architectural decisions | [Architecture decision records](../architecture/decisions/) |
 
 ## Troubleshooting
 
@@ -1295,15 +1275,15 @@ control on public repositories — see [Security architecture](docs/security.md)
   maintainer applies `vibey-gh:solve`; an ignored or missing trigger label, an exhausted
   budget, and a `vibey-gh:solve-blocked` label are the other stated reasons.
 
-See [docs/troubleshooting.md](docs/troubleshooting.md) and [SUPPORT.md](SUPPORT.md); include
+See [troubleshooting.md](troubleshooting.md) and [SUPPORT.md](../../SUPPORT.md); include
 the workflow URL, exact SHA, and redacted failing-step output when asking for help.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and
-[AGENTS.md](AGENTS.md). Changes must preserve the dependency-free runtime, Python 3.12,
+Read [CONTRIBUTING.md](../../CONTRIBUTING.md), [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md), and
+[AGENTS.md](../../AGENTS.md). Changes must preserve the standard-library-only runtime, Python 3.12,
 100% line and branch coverage, immutable action pins, provenance, and permanent-branch
-non-deletion guarantee. Report vulnerabilities through [SECURITY.md](SECURITY.md), not a
+non-deletion guarantee. Report vulnerabilities through [SECURITY.md](../../SECURITY.md), not a
 public issue.
 
 ### Taking the hooks without the workflows
@@ -1342,7 +1322,7 @@ not exist yet.
 
 The pin is the release `vibey-gh` is running from, so run it from one: `uvx --from
 vibey-engine==X.Y.Z vibey-gh install` renders `vibey-engine==X.Y.Z` (replace `X.Y.Z` with a
-published `vibey-engine` version, for example `0.4.0`). To pin a release other than the one you
+published `vibey-engine` version, for example `1.0.1`). To pin a release other than the one you
 are running, set `pin = "X.Y.Z"` beside `pin_version = true`; `pin` alone is refused, because it
 would pin nothing. The distribution name itself is `[install] fallback_package` (default
 `vibey-engine`), and the old `vibey` name on PyPI is retired. An editable or other source-tree
@@ -1369,9 +1349,9 @@ byte.
 
 ## Where next
 
-- [docs/configuration.md](docs/configuration.md): every configuration field and its default.
-- [docs/cli.md](docs/cli.md): every argument of every command.
-- [The sovereign review runner runbook](../../../docs/runbooks/sovereign-review-runner.md):
+- [configuration.md](configuration.md): every configuration field and its default.
+- [cli.md](cli.md): every argument of every command.
+- [The sovereign review runner runbook](../runbooks/sovereign-review-runner.md):
   standing up the self-hosted runner the default review needs.
 
 ## Say it in one line
@@ -1381,6 +1361,6 @@ default reviews with a local model instead of a paid one.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../../LICENSE).
 
 Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).

@@ -11,19 +11,12 @@ description: "vibey's security policy: what is enforced today and what is not, t
 > Each control below is marked active, active when configured, or built but not wired. Today a
 > model-driven process is isolated from your account by a git worktree only, not the OS (§1, §5).
 
-**How to read this page.**
-
-**Daniel:** Professor, this page is long. Where do I start?
-
-**Professor Feynman:** With the label on each heading. "Active" means the code runs it on
-every path. "Not yet an active runtime path" means it is built and tested and nothing calls
-it, so it protects you from nothing yet. Read §5 before anything else: it says what a
-process running as your user can still reach.
-
-**Daniel:** And the newer parts, the hub and the editors?
-
-**Professor Feynman:** §10 to §14, one surface each. Each ends with what an agent can never do
-there. The table under [Where the keys live](#where-the-keys-live) is for lookup.
+**How to read this page.** Start with the label on each heading. "Active" means the code runs it on
+every path. "Not yet an active runtime path" means it is built and tested and nothing calls it, so it
+protects you from nothing yet. Read §5 before anything else: it says what a process running as your
+user can still reach. §10 to §14 cover the hub and the editors, one surface each, and each ends with
+what an agent can never do there. The table under [Where the keys live](#where-the-keys-live) is for
+lookup.
 
 ## Overview
 
@@ -44,7 +37,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 ### 1. Worktree & Container Isolation Runtime (ADR-0008, Task 9.1)
 - **Worktree Sandboxing**: Every job and phase executes inside an isolated ephemeral git worktree branched from base or integration heads. This is the only isolation boundary active today, and it is a boundary for git history, not for the operating system: every engine session, gate command and hook runs as the worker's OS user, with that user's files, sockets and processes within reach (see §5).
 - **OCI Container Hardening — wired for loop-engine sessions, opt-in, not yet run against a real daemon**: with `[isolation] level = "container"` (copied into the project record by `vibey new`), `LoopProcessAdapter` runs each BUILD and REVIEW engine session through `EngineContainerLauncher` and `OciContainerExecutor`
-  (`src/vibey/infrastructure/container/`). The default, `worktree`, is unchanged, so **§5's same-user exposure remains the case for every project that does not opt in**. It covers the BUILD and REVIEW engine sessions and the gate commands they are judged by (build.verify's and build.integrate's gates run through the same launcher); the DESIGN and decompose sessions and the engine's `--version`/`doctor` preflight probes (run in the job image, in a throwaway empty directory); only vibey's own `git diff HEAD` stays as the worker's user. At `vm` level the sessions run in the VM but DESIGN, decompose and the preflight probes stay as the worker's user: a VM needs a linked git worktree, and those run in your own checkout or none. DESIGN and decompose mount your checkout writable, as the host did; what changes is that a link a session plants in it is never followed on the way back. `vibey doctor` has an `isolation` section that checks a real daemon: the runtime answers, both images are present, the engine binary is on the job image's `PATH`, the gate comes up on an `--internal` network and a job container cannot reach a public address. What a container session gets:
+  (`src/vibey/infrastructure/engine/services/oci_container_executor.py`). The default, `worktree`, is unchanged, so **§5's same-user exposure remains the case for every project that does not opt in**. It covers the BUILD and REVIEW engine sessions and the gate commands they are judged by (build.verify's and build.integrate's gates run through the same launcher); the DESIGN and decompose sessions and the engine's `--version`/`doctor` preflight probes (run in the job image, in a throwaway empty directory); only vibey's own `git diff HEAD` stays as the worker's user. At `vm` level the sessions run in the VM but DESIGN, decompose and the preflight probes stay as the worker's user: a VM needs a linked git worktree, and those run in your own checkout or none. DESIGN and decompose mount your checkout writable, as the host did; what changes is that a link a session plants in it is never followed on the way back. `vibey doctor` has an `isolation` section that checks a real daemon: the runtime answers, both images are present, the engine binary is on the job image's `PATH`, the gate comes up on an `--internal` network and a job container cannot reach a public address. What a container session gets:
   - **Read-Only Root Filesystem**: Containers run with `--read-only`.
   - **Dropped Capabilities**: All Linux kernel capabilities are dropped (`--cap-drop=ALL`).
   - **Privilege Escalation Prevention**: Containers run with `--security-opt=no-new-privileges:true`.
@@ -56,14 +49,14 @@ agent and its services) and ADR-0102 (local-first search), all under
   - **Files the session can write**: at container level the host reads and writes the files it exchanges with the session (events, meta, stop summary, snapshot, plan, inbox, the handoff ledger, the skills-context files) through `ContainedFiles`, which opens each path component without following symlinks, so a planted link cannot make the host read or write a host path.
   - **Credentials**: the engine's allow-listed variables are passed by name, never as values in the `docker run` argument list.
 
-- **VM Isolation (`[isolation] level = "vm"`) — implemented against a fake hypervisor, never run against a real one**: each BUILD and REVIEW engine session runs in its own Lima VM (`src/vibey/infrastructure/vm/`), with its own kernel, the worktree as its only host mount and no network but the egress gate. Before the engine starts, vibey proves inside the guest that the gate answers, that a direct connection to a public address is refused, that a public name does not resolve (a loopback stub resolver would otherwise carry data out in DNS queries) and that the session's user cannot `sudo`; a guest that fails any proof is destroyed and the run does not start. When Lima is not installed the worker refuses to start and says how to install it (vibey installs nothing). Limits: the egress gate is a host process that binds all interfaces, so the host's LAN can reach the proxy (the allow-list bounds what it reaches); Lima cannot mount a single file read-only, so the worktree's `.git` file is writable by the guest and is restored by the host only after the VM is confirmed deleted (if that cannot be confirmed, stopping the run raises and the `.git` file is removed so host `git` fails there until the instance is removed, though a guest still alive could write a new one; a host `git` call that runs *during* a session could read the rewritten file); instances left by a worker killed outright are not reaped automatically, because at start the worker cannot tell them from a live sibling's; the preflight probes and gate commands still run on the host. **What was not run:** nothing here has booted a real VM. The 100%-covered unit tests use a fake `limactl`; the one test that needs a hypervisor is skipped unless Lima is installed and `VIBEY_VM_E2E=1`, so the guest firewall, the `sudo` removal and Lima's environment forwarding are designed and syntax-checked, not demonstrated. Treat `vm` as unproven until that test has passed on your machine.
+- **VM Isolation (`[isolation] level = "vm"`) — implemented against a fake hypervisor, never run against a real one**: each BUILD and REVIEW engine session runs in its own Lima VM (`src/vibey/infrastructure/engine/services/vm_isolation.py`, `lima_runtime.py`), with its own kernel, the worktree as its only host mount and no network but the egress gate. Before the engine starts, vibey proves inside the guest that the gate answers, that a direct connection to a public address is refused, that a public name does not resolve (a loopback stub resolver would otherwise carry data out in DNS queries) and that the session's user cannot `sudo`; a guest that fails any proof is destroyed and the run does not start. When Lima is not installed the worker refuses to start and says how to install it (vibey installs nothing). Limits: the egress gate is a host process that binds all interfaces, so the host's LAN can reach the proxy (the allow-list bounds what it reaches); Lima cannot mount a single file read-only, so the worktree's `.git` file is writable by the guest and is restored by the host only after the VM is confirmed deleted (if that cannot be confirmed, stopping the run raises and the `.git` file is removed so host `git` fails there until the instance is removed, though a guest still alive could write a new one; a host `git` call that runs *during* a session could read the rewritten file); instances left by a worker killed outright are not reaped automatically, because at start the worker cannot tell them from a live sibling's; the preflight probes and gate commands still run on the host. **What was not run:** nothing here has booted a real VM. The 100%-covered unit tests use a fake `limactl`; the one test that needs a hypervisor is skipped unless Lima is installed and `VIBEY_VM_E2E=1`, so the guest firewall, the `sudo` removal and Lima's environment forwarding are designed and syntax-checked, not demonstrated. Treat `vm` as unproven until that test has passed on your machine.
 
 ### 2. Destructive-Command Prevention (Task 9.2) — implemented and unit-tested, not yet an active runtime path
-- `CommandSecurityPolicy` (`src/vibey/domain/command_guard.py`) implements the
+- `CommandSecurityPolicy` (`src/vibey/domain/engine/services/command_guard.py`) implements the
   scans described below, but nothing outside its own test file
   (`tests/domain/test_command_guard.py`) ever constructs or calls it — none of
-  the actual subprocess call sites (`infrastructure/engines/claudeloop_process.py`,
-  `infrastructure/build/gate_runner.py`, the CLI's `az` invocations, etc.)
+  the actual subprocess call sites (`infrastructure/engine/services/claudeloop_process.py`,
+  `infrastructure/engine/services/subprocess_gate_runner.py`, the CLI's `az` invocations, etc.)
   invoke `check_command` before running a command. **Do not rely on the
   controls below: autonomous engines are not currently prevented from
   executing destructive operations.**
@@ -73,11 +66,11 @@ agent and its services) and ADR-0102 (local-first search), all under
   - **Database Safety**: Blocks raw `DROP DATABASE` or `DROP TABLE` outside migration harnesses.
 
 ### 3. Scope-Bound Mutation Enforcement (Task 9.3) — implemented and unit-tested, not yet an active runtime path
-- `MutationScope` (`src/vibey/domain/scope_guard.py`) implements the checks
+- `MutationScope` (`src/vibey/domain/engine/models/scope_guard.py`) implements the checks
   described below, but nothing outside its own test file
   (`tests/domain/test_scope_guard.py`) ever constructs or calls it — the
   Phase ② (Build Implement) file-mutation path
-  (`application/build_implement_handler.py`) never invokes it. **Do not rely
+  (`application/engine/services/build_implement_handler.py`) never invokes it. **Do not rely
   on the controls below: file mutations are not currently scope-checked.**
   - Directory traversal (`../`, absolute paths escaping the worktree root)
   - Symlink escapes pointing outside the repository tree
@@ -99,12 +92,12 @@ agent and its services) and ADR-0102 (local-first search), all under
   10 framed; the measurement is recorded in
   [the triaged-delivery runbook](docs/runbooks/triaged-delivery.md)).
 - **Nowhere else.** Outside that one path, nothing constructs or calls `PromptShield` — no
-  design or build handler (`application/seed_prompt.py`,
-  `application/design_handler.py`, `application/build_implement_handler.py`,
+  design or build handler (`application/engine/services/seed_prompt.py`,
+  `application/engine/services/design_interview_handler.py`, `application/engine/services/build_implement_handler.py`,
   etc.) frames untrusted input through it. This includes the skills-context
-  packet: `infrastructure/skills_context.py`'s `VibeySkillsContextCompiler`
+  packet: `infrastructure/engine/services/vibey_skills_context_compiler.py`'s `VibeySkillsContextCompiler`
   retrieves markdown from the separately versioned `vibey-skills`
-  marketplace (a workspace member at `src/vibey/infrastructure/skills`, invoked as a
+  marketplace (its `plugins/`, read by the `vibey-skills` CLI, invoked as a
   subprocess), whose skill files are themselves third-party content, and `build_implement_handler.py` appends it
   verbatim to the BUILD prompt whenever a project's `skills_context.mode` is
   `inject` — with no `PromptShield` framing. **Do not rely on the controls
@@ -122,7 +115,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 - **What a model-driven process may see — implemented, tested, and active.** Engine sessions
   (every engine, every phase, and the `--version`/`doctor`/`--help` probes) and gate commands
   never inherit the worker's environment. Each starts from an allow-list built by
-  `ChildEnvironment` (`src/vibey/infrastructure/process/child_environment.py`):
+  `ChildEnvironment` (`src/vibey/infrastructure/engine/services/child_environment.py`):
   - **Every child**: the system basics only — `PATH` (with vibey's own venv removed), `HOME`,
     `USER`, `LOGNAME`, `SHELL`, the temp directory, locale (`LANG`, `LANGUAGE`, `LC_*`), `TZ`,
     the terminal (`TERM`, `COLORTERM`, `NO_COLOR`, `COLUMNS`, `LINES`), the CA bundle
@@ -182,7 +175,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 - **(c) vibey's own git calls — what is and is not covered.** vibey runs git on repositories an
   engine writes to from its linked worktree, so a planted hook or config entry would otherwise
   run inside vibey's git calls. `CleanGitEnvSubprocessExecutor`
-  (`src/vibey/infrastructure/git/clean_env.py`) runs every one of them (the BUILD worktree's
+  (`src/vibey/infrastructure/engine/services/clean_git_env_subprocess_executor.py`) runs every one of them (the BUILD worktree's
   `git worktree add`, the integration `git merge`, prune, config and listing calls):
   - **with the system basics only**, plus `GIT_CONFIG_NOSYSTEM=1`: no `VIBEY_*`, no `PG*`, no
     credential, and no `GIT_*` inherited from a surrounding hook;
@@ -210,7 +203,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 - All ledger and telemetry records run through redaction masks (`redact.py`) to prevent leakage of credentials, tokens, or private keys.
 
 ### 6. Webhook Payload Integrity — implemented, unit-tested, and active when configured
-- `infrastructure/notify/` implements a `NotificationService` whose webhook
+- `infrastructure/engine/services/notification_service.py` implements a `NotificationService` whose webhook
   dispatch signs payloads with HMAC-SHA256 signatures
   (`X-Vibey-Signature: sha256=...`) and validates them against URL scheme
   restrictions, and it is covered by tests. `build_app()` constructs the
@@ -366,7 +359,7 @@ gate, if a container escape is demonstrated, or if the token's scope is widened.
 ### 10. The hub (`vibey serve`, ADR-0068) — implemented, tested, and active whenever a hub runs
 
 The hub is the one HTTP surface `vibey mcp`, `vibey acp` and every other hub client reach
-(`src/vibey/cli/serve.py`, `src/vibey/infrastructure/hub/`).
+(`src/vibey/cli/engine/services/serve.py`, `src/vibey/infrastructure/engine/controllers/hub_app_factory.py`).
 
 - **Loopback unless two things say otherwise.** It binds `127.0.0.1` on port 8765 (`[hub]
   port`). Leaving loopback takes both an explicit `vibey serve --host <address>` and
@@ -384,20 +377,20 @@ The hub is the one HTTP surface `vibey mcp`, `vibey acp` and every other hub cli
   read a response. Every response carries `default-src 'none'`, no framing, no referrer,
   `nosniff` and `no-store`. A body over the limit, or sent without a length, is refused
   (413/411) before it is read. Each principal has its own rate-limit bucket, and failed
-  attempts draw from a small bucket per client address (`infrastructure/hub/app.py`).
+  attempts draw from a small bucket per client address (`infrastructure/engine/controllers/hub_app_factory.py`).
 - **Exposure is checked.** `vibey doctor`'s `hub-exposure` line fails when a running hub
   listens on an address no declaration allows, and reports `UNKNOWN` when no hub runs.
 - **What no scope reaches.** Declaring paid use, lifting or changing a budget cap, the
   database DSN, migrations, the canon and state sync are never hub actions, whoever asks
-  (`NEVER_FROM_THE_HUB` in `src/vibey/domain/hub_scope.py`). A command sent to the
+  (`NEVER_FROM_THE_HUB` in `src/vibey/domain/engine/models/hub_scope.py`). A command sent to the
   GitHub-hosted workflows through the hub (`vibey -w`, ADR-0085) that would reach one of them
   is refused there too.
 
 ### 11. Device pairing and scopes (ADR-0071) — implemented, tested, and active on a declared LAN
 
 A phone or another computer is never trusted for where it is on the network (SD-01 §2). It
-is trusted for what it holds (`src/vibey/domain/hub_pairing.py`,
-`src/vibey/infrastructure/hub/pairing.py`, `devices.py`).
+is trusted for what it holds (`src/vibey/domain/engine/services/hub_pairing_policy.py`,
+`src/vibey/infrastructure/engine/controllers/hub_pairing.py`, `device_registry.py`).
 
 - **Only the host offers a pairing.** `vibey hub pair --scope <scope>` (repeatable, at least
   one: an empty grant is refused) asks the running hub for a 6-digit code from the OS's
@@ -429,8 +422,8 @@ is trusted for what it holds (`src/vibey/domain/hub_pairing.py`,
 `vibey mcp` is a stdio MCP server a chat client launches (Claude Code, Claude Desktop, Codex,
 Cursor, VS Code, Gemini CLI). `vibey acp` is an ACP agent an editor such as Zed launches.
 Both turn what the model asks for into hub requests made as the **agent** principal, never as
-the host (`src/vibey/cli/mcp.py`, `src/vibey/infrastructure/mcp/hub_gateway.py`,
-`src/vibey/application/acp/`).
+the host (`src/vibey/cli/engine/services/mcp.py`, `src/vibey/infrastructure/engine/services/hub_gateway.py`,
+`src/vibey/application/engine/services/acp_agent.py`).
 
 - **A narrower key.** They present `<state_dir>/agent.token`, never the host's
   `<state_dir>/token`, so the hub applies `[hub] agent_scopes`. The default is `view`,
@@ -452,18 +445,17 @@ the host (`src/vibey/cli/mcp.py`, `src/vibey/infrastructure/mcp/hub_gateway.py`,
   also answers non-spending gates and starts, pauses or unwinds work. Neither mode holds
   `spend` or `web`, and a gate reaches the editor as a permission request that only a person's
   pick answers.
-- **Known gap.** The REVIEW phase's opt-in to deployment is a generic `choice` gate that the
-  hub cannot tell apart by kind, so over MCP a principal with `answer` can answer it. ACP
-  refuses it by recognising its options (`local_only`, `deploy`). The deployment gates that
-  follow need `spend`, so no infrastructure is provisioned without a person, but the opt-in
-  itself is answerable from MCP (`src/vibey/domain/hub_scope.py`, `SPEND_GATE_KINDS`).
+- **The deployment opt-in needs `spend`.** REVIEW's opt-in to deployment is a generic `choice`
+  gate, so its kind alone does not mark it. The hub reads the gate's options (`local_only`,
+  `deploy`) and requires `spend`, which the agent principal does not hold by default, so over MCP
+  or ACP it is refused (`src/vibey/domain/engine/services/hub_scope_policy.py`).
 - **Abandon is guarded by the model, not the hub.** The MCP `vibey_abandon_project` tool
   defaults to a dry run, and the server's instructions tell the model to ask you before a
   real one; the hub itself accepts a real abandon from any `run`-scoped caller.
 
 ### 13. `vibey connect` and the ACP user services — implemented, tested, and active when you run them
 
-- **`vibey connect` writes other tools' configuration files** (`src/vibey/infrastructure/mcp/host_installer.py`).
+- **`vibey connect` writes other tools' configuration files** (`src/vibey/infrastructure/engine/services/host_installer.py`).
   It registers `vibey mcp` (or, for Zed, `vibey acp`) by the absolute path of the running
   install, never a `PATH` lookup. With no `--client` it plans and writes all seven clients,
   creating their folders, so name the one you want (`--client claude_code`) and run
@@ -495,7 +487,7 @@ carry data out of the computer, so:
   and the Brave API only as its backup. The Brave key (`VIBEY_BRAVE_API_KEY` or
   `BRAVE_SEARCH_API_KEY`) is read by the hub and by the CLI; inside an engine session there is
   no key, so there `vibey search` is the local SearXNG alone.
-- **A guarded fetch** (`src/vibey/domain/web_tools.py`, `src/vibey/infrastructure/web/guarded_fetch.py`):
+- **A guarded fetch** (`src/vibey/domain/engine/services/web_tools.py`, `src/vibey/infrastructure/engine/models/guarded_fetch.py`):
   only `http` and `https`, no credentials in the URL, no private, loopback, link-local,
   metadata, carrier-grade NAT or oddly spelt address; every address a name resolves to is
   checked and the connection goes to the address checked, so DNS rebinding cannot steer it
@@ -539,7 +531,7 @@ same-user limit applies to them.
 
 ## Supported versions
 
-vibey is pre-1.0 and has no maintenance branches: a fix lands on `develop` and ships in the
+vibey has no maintenance branches: a fix lands on `develop` and ships in the
 next release promoted to `main` (`vibey-engine` on PyPI, the `vibey-v<version>` GitHub
 Release). Report against the newest release or `develop`, and say which.
 

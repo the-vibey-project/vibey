@@ -1,1 +1,0 @@
-The default engine is now the Claude Code CLI (`claudeloop`). Local engines (`gptossloop`, `qwenloop`, `claudeloop-local`) are off until switched on: `VIBEY_FEATURE_GPTOSSLOOP=1` or `[features] gptossloop = true`. `vibey work` and `vibey worker` default `--provider` to `claudeloop`, and `[engines] enabled` defaults to `["claudeloop"]`.

@@ -28,29 +28,14 @@ description: "The pure core of vibey, type by type: the phase machine, the effor
 > under `docs/plans/`, which the published site leaves out on purpose; it is kept current
 > because the agent instruction files point here.
 
-## The idea, in one conversation
+## The idea
 
-> Daniel had a printout of `phase.py` on the bench, three lines underlined in pencil.
->
-> **Daniel:** Professor, why does the domain have no database in it? Surely the phase of a
-> project lives in the database.
->
-> **Professor Feynman:** It does. But think of a referee's rule book. The book does not hold
-> the ball. It says: if these things are true, the goal stands. You can read the book on a
-> train, with no stadium anywhere near.
->
-> **Daniel:** So the domain is the rule book, and the database is the stadium.
->
-> **Professor Feynman:** Yes. `evaluate_transition` takes the state and the evidence and
-> answers "allowed" or "denied, for these reasons". Nothing else. Because it touches nothing,
-> we can throw thousands of made-up cases at it and check it never lies.
->
-> **Daniel:** What happens when a newer vibey writes a phase the older one has never heard of?
->
-> **Professor Feynman:** Good question, and the rule book has an answer: an unknown word is
-> kept, shown, and never acted on. That is `UnrecognizedPhase`, and every stored enum has a
-> twin like it. The picture stops working here: a referee can improvise, and our rule book
-> may not. If it is not written in the book, the answer is no.
+The domain is vibey's rule book: the phase machine, the effort ladder, the engines and their
+tiers, rotation, the ledger's shape and the no-loss gate, all as pure functions over frozen values.
+It touches no database, clock or network (times arrive as arguments), and a test walks its imports
+to prove it. So `evaluate_transition` takes the state and the evidence and answers allowed, or
+denied with reasons, and can be tested on any number of made-up cases. A stored value it does not
+recognise, such as a phase written by a newer vibey, is kept and shown but never acted on.
 
 ## See it on your machine
 
@@ -88,29 +73,6 @@ description: "The pure core of vibey, type by type: the phase machine, the effor
    ```text
    ValueError: 'cursorloop' is not a valid EngineId -- cursorloop was retired by ADR-0078 (#1376) and deleted with its runner; claudeloop and codexloop are the paid engines
    ```
-
-## Daniel's teach-back
-
-> **Daniel:** The domain is vibey's rule book. It holds the phase machine, the effort ladder,
-> the engines and their tiers, rotation, the ledger's shape and the no-loss gate, all as pure
-> functions over frozen values. It never touches a database, a clock or the network, and a test
-> walks its imports to prove it. A value it does not recognise is kept and never acted on.
->
-> **Professor Feynman:** Right. One small fix: "never a clock" means the domain never *reads*
-> one. Times arrive as arguments, which is why the tests can choose them.
-
-> Everything in `src/vibey/domain/`. **Stdlib, itself, and any family package
-> that is itself dependency-free** (`vibey-gh`, `vibey-skills` and
-> `vibey-runners-common` all declare `dependencies = []`); `vibey_bootstrap` is
-> forbidden by name because it carries the Azure SDK and OpenTelemetry
-> ([ADR-0017](../architecture/decisions/0017-dogfood-the-family-first.md)). No I/O, no async,
-> no clock, no network — the import rule is enforced by `import-linter`, the rest
-> by `tests/domain/test_domain_purity.py`, which walks the AST. Every value type
-> here is a frozen, slotted dataclass and every function is pure, with one
-> carve-out: the three security primitives in §19 are plain classes, and
-> `PromptShield.frame_untrusted_input` mints a random nonce with
-> `secrets.token_hex` unless the caller passes `nonce=`. This layer carries a 100%
-> branch coverage floor because it is the layer where being wrong is silent.
 
 ---
 

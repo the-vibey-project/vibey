@@ -50,7 +50,7 @@
 - Pages 404s require a successful deployment containing an `index.html` at each channel.
 - A `vibey-gh check` failure printed as `debug logging: <path>: cannot validate branch
   logging: <ExceptionType>` means that configured Python source failed to compile (a
-  syntax or encoding error), so the branch tracer in `vibey_gh/debugging.py` could not even
+  syntax or encoding error), so the branch tracer in `src/vibey/infrastructure/gh/services/branch_tracer.py` could not even
   parse it; fix the underlying syntax/encoding problem in that file.
 - A `vibey-gh check` failure printed as `debug logging: <path>:<line>: unsupported branch
   opcode <OPCODE>` means that file contains a control-flow construct whose jump target the

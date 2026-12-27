@@ -63,8 +63,8 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
-          CONFIG_DESCRIPTION: "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
-          CONFIG_TOPICS: '{"names":["ai-agents","coding-agents","agent-orchestration","autonomous-agents","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
+          CONFIG_DESCRIPTION: "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
+          CONFIG_TOPICS: '{"names":["ai-software-engineer","coding-agents","agent-orchestration","copilot","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
           CONFIG_SETTINGS: '{"has_issues":true,"has_projects":true,"has_wiki":false,"has_discussions":true,"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true,"allow_auto_merge":true,"delete_branch_on_merge":false,"web_commit_signoff_required":true,"vulnerability_alerts":true,"automated_security_fixes":true,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}'
         run: |
           set -euo pipefail
@@ -150,8 +150,8 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
           GHCR_TOKEN: ${{ github.token }}
-          CONFIG_DESCRIPTION: "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
-          CONFIG_TOPICS: '{"names":["ai-agents","coding-agents","agent-orchestration","autonomous-agents","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
+          CONFIG_DESCRIPTION: "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
+          CONFIG_TOPICS: '{"names":["ai-software-engineer","coding-agents","agent-orchestration","copilot","autonomous-software-delivery","llm","local-llm","ollama","sovereign-ai","human-in-the-loop","event-sourcing","audit-log","postgresql","job-queue","workload-identity","supply-chain-security","devsecops","claude-code","developer-tools","cli"]}'
           CONFIG_SETTINGS: '{"has_issues":true,"has_projects":true,"has_wiki":false,"has_discussions":true,"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true,"allow_auto_merge":true,"delete_branch_on_merge":false,"web_commit_signoff_required":true,"vulnerability_alerts":true,"automated_security_fixes":true,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}'
           INTEGRATION_BRANCH: develop
           RELEASE_BRANCH: main

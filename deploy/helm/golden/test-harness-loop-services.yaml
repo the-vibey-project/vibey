@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/version: "1.0.1"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: sovereignloop-router
@@ -26,7 +26,7 @@ spec:
       labels:
         app.kubernetes.io/name: vibey
         app.kubernetes.io/instance: vibey
-        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/version: "1.0.1"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: sovereignloop-router
@@ -142,7 +142,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/version: "1.0.1"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: sovereignloop-seat
@@ -162,7 +162,7 @@ spec:
       labels:
         app.kubernetes.io/name: vibey
         app.kubernetes.io/instance: vibey
-        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/version: "1.0.1"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: sovereignloop-seat

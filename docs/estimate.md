@@ -4,7 +4,7 @@ description: "The last published delivery forecast for this repository: a genera
 
 <!-- Everything above "## Current estimate" except the two "Recorded at" and "Source
 fingerprint" lines is written by hand. `vibey-gh forecast` rewrites this whole file
-(`DeliveryEstimateLedger.write_report` in src/vibey/infrastructure/gh/estimate_ledger.py), so
+(`DeliveryEstimateLedger.write_report` in src/vibey/infrastructure/gh/repositories/estimate_ledger.py), so
 this header is lost at the next refresh unless the generator learns to emit it. -->
 
 # Read the current delivery estimate, and its date
@@ -16,14 +16,10 @@ this header is lost at the next refresh unless the generator learns to emit it. 
 > it measured none of its 18 conditions, and none of its 54 earlier forecasts has been graded. For
 > today's figures, run `vibey-gh forecast --no-record --no-report` yourself.
 
-**How to read this page.**
-
-**Daniel:** Professor, which line do I read first?
-
-**Professor Feynman:** The date. Then "work units remain" and the range of active days. Then the
-three lines that say how much to trust it: `materials measured`, the `track record`, and any
-`source problem`. Here they say nothing was measured, nothing has been graded, and there was no
-billing. The JSON below is the same record in full, for a program to read.
+**How to read this page.** Check the date first, then "work units remain" and the range of active
+days. Then three lines say how much to trust it: `materials measured`, the `track record`, and any
+`source problem`. Here nothing was measured, nothing has been graded, and there was no billing.
+The JSON below is the same record in full, for a program to read.
 
 How the forecast is made, every flag, and why the published copy is stale are in
 [the delivery estimate guide](guides/delivery-estimate.md).

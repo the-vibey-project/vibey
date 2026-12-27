@@ -1,1 +1,0 @@
-- The driver hand-back test no longer depends on how fast the runner is.

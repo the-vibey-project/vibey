@@ -1,7 +1,8 @@
 # Domain model reference
 
-Every type below lives in `src/claudeloop/domain/`, has zero third-party
-imports, and is fully covered by `tests/domain/`. This page documents what
+Every type below lives in `src/vibey/domain/claudeloop/` (one module per class under `models/`
+and `services/`; the headings below name the former modules), has zero third-party
+imports, and is fully covered by `tests/domain/claudeloop/`. This page documents what
 each module contains and *why* it's shaped the way it is — for line-level API
 docs, see the mkdocstrings-generated [reference](../reference/api.md).
 
@@ -99,7 +100,7 @@ clear.
 ## `classify.py` — `TurnSignals` → `CapacityState`
 
 This is the direct, tested replacement for `extract_limit_signals()` in
-`legacy/claude_autoresume.py` (lines 276–333), which regex-matched raw
+`scripts/claudeloop/legacy/claude_autoresume.py` (lines 276–333), which regex-matched raw
 stream-json text against phrases like `"usage limit"` / `"try again later"`.
 `classify()` instead operates on typed fields the Agent SDK has already
 parsed:
@@ -116,7 +117,7 @@ rate_limit_event message`, suggesting that event is dropped on some adapter
 paths; classification must not have a single point of failure.
 
 **Ordering matters and is tested explicitly** (see
-`tests/domain/test_classify.py`):
+`tests/domain/claudeloop/test_classify.py`):
 
 1. `assistant_error == "authentication_failed"` outranks everything —
    terminal, checked first, regardless of what else the turn carried.
@@ -188,7 +189,7 @@ Behavior by state:
   constructing a `timedelta` — an unclamped `interval * factor**probe_count`
   overflows `timedelta`'s ~2.7-million-year magnitude limit well within
   realistic probe counts, which a Hypothesis property test caught during
-  development (see the property tests in `tests/domain/test_waiting.py`).
+  development (see the property tests in `tests/domain/claudeloop/test_waiting.py`).
 - **`WindowExhausted(resets_at=...)`** — probes at
   `min(resets_at + reset_grace, now + window_probe_interval)`. The
   `resets_at` bound is the expected path; the interval bound is what catches
@@ -215,7 +216,7 @@ pure functions.
 
 Ties every module above together into `RunLoopStateMachine`: a set of pure
 functions from `(RunState, event, now)` to `(RunState, Decision)`. This is
-the piece `application/runner.py` executes against real ports
+the piece the autonomous runner executes against real ports
 ports — `domain/loop.py` itself performs no I/O; it only decides what I/O
 should happen next.
 

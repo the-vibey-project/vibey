@@ -22,8 +22,8 @@ worker:
   # (ADR-0064).
   provider: scripted
   # Comma-separated engine allow-list (--engines); empty means all.
-  # gptossloop is on unless switched off (VIBEY_FEATURE_GPTOSSLOOP=0 in
-  # extraEnv); naming qwenloop needs its feature switched on
+  # Local engines are off until switched on (ADR-0064): naming gptossloop needs
+  # VIBEY_FEATURE_GPTOSSLOOP=1 in extraEnv, and qwenloop needs its feature too
   # (ollama.qwenloopFeature, or VIBEY_FEATURE_QWENLOOP in extraEnv).
   engines: ""
   # A worker without --project silently binds to whichever project was
@@ -257,7 +257,7 @@ ollama:
   # Also switch on qwenloop in the worker (VIBEY_FEATURE_QWENLOOP=1,
   # ADR-0015): the same runner as gptossloop on qwenModel, joining the local
   # tier beside it, and `worker.engines: qwenloop` is accepted. Off on
-  # shipment (ADR-0064): gptossloop, the sovereign default, needs no switch.
+  # shipment (ADR-0064), like gptossloop: VIBEY_FEATURE_GPTOSSLOOP=1 switches that one on.
   qwenloopFeature: false
   nodeSelector: {}
   tolerations: []

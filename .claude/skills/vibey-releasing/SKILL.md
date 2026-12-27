@@ -108,8 +108,8 @@ the answer is still derived from *which paths changed*.
 
 While `[version] max_major` is set in `.vibey-gh.toml`, a break that would carry the
 major past it is a **minor** instead, and the reason says "capped". This repository
-sets `max_major = 0`, so it stays pre-1.0: `0.3.0` plus a break is `0.4.0`, never
-`1.0.0`. Nothing is derived from or raised to a version above the cap: a version
+sets `max_major = 1`, so it stays on 1.x: `1.3.0` plus a break is `1.4.0`, never
+`2.0.0`. Nothing is derived from or raised to a version above the cap: a version
 already over it is refused (renumber it, or raise the cap), a staged version at or
 under it beside a released one over it is kept as a renumber, and `promote` and the
 merge train refuse a promotion that would publish a version over it. Lifting the cap

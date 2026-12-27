@@ -1,1 +1,0 @@
-A sealed ledger segment now carries a manifest (plaintext digest, the chain links around it, every record's `(seq, digest)`), stored by migration 0028, and `SegmentHashWalk` verifies a project's segments and raw tail without decompressing anything (ADR-0122 decisions 5 and 7, proposed; vibey#114). Nothing is removed and nothing is wired on.

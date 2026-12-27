@@ -9,8 +9,8 @@ description: A walk-through for a small non-profit team that builds a volunteer 
 > terminal and one computer with 24 GB of memory or more. You build a page where volunteers pick
 > a shift, on a local model that costs nothing per token, with a spending cap as a backstop. Most
 > of the setup time is a 12.1 GB model download. Afterwards you have the tool on a local branch
-> and a record of every decision you can hand to a board. vibey is 0.4.0 and under active
-> development; notices go to the [Discord server](https://discord.gg/Qvu8aYnVS).
+> and a record of every decision you can hand to a board. Notices go to the
+> [Discord server](https://discord.gg/Qvu8aYnVS).
 
 Non-profits are the fifth of the six audiences vibey names, and the one whose demo was written
 first ([ADR-0087](../../architecture/decisions/0087-the-six-audiences-in-order.md)). This page
@@ -18,32 +18,9 @@ follows one small, invented project from an empty machine to a finished build an
 can hand to someone else. The organisation is illustrative: nothing here describes a real team,
 adopter or result.
 
-**What vibey is, in one breath.** An AI coding agent writes software from plain-English
-requests. vibey manages those agents like a project manager: it asks you questions first,
-builds without you, checks the work, and writes every step to a record that can only be added
-to.
-
-## The lesson: the volunteer who never forgets
-
-The church hall smelled of coffee, and the shift rota was pinned to a corkboard, half of it
-crossed out.
-
-**Daniel:** Our charity can't afford a developer, and I can't afford to babysit an AI.
-
-**Professor Feynman:** Think of the best volunteer you ever had. She asks what you want before she
-starts, she does the work while you are out, she checks it, and she writes everything in the
-logbook so the next volunteer knows exactly where things stand.
-
-**Daniel:** And she never sends the bill to someone else?
-
-**Professor Feynman:** That is the point of running it on your own computer: the model costs
-nothing per word. If you ever let a paid helper in, a cap stops the spending and asks you first.
-
-**Daniel:** So I can just let it run.
-
-**Professor Feynman:** Mostly. The questions that are yours, what the page must do and what it must
-never show, wait for you. The picture stops working in one place: your best volunteer had
-judgement. A local model is a capable apprentice, so a person still reads what matters.
+**What vibey is, in one breath.** A free and open-source AI principal software engineer: a
+copilot for your Claude Code or Codex session. It asks you questions first, builds without you,
+checks the work, and writes every step to a record that can only be added to.
 
 ## Before you start: the honest costs
 
@@ -66,7 +43,8 @@ the two database roles they describe, because the record's protection depends on
 ```bash
 curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
 ollama pull hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE
-vibey doctor --sovereign-fit    # measures whether the model fits this machine
+export VIBEY_FEATURE_GPTOSSLOOP=1   # paid engines are the default; switch the local one on
+vibey doctor --sovereign-fit        # measures whether the model fits this machine
 ```
 
 ## 2. Start the project with a brake on it, and say what to build
@@ -159,21 +137,11 @@ machine, so the head cannot be rewritten by whoever can rewrite the database
 ([keep a tamper-evident record](../outcomes/keep-a-tamper-evident-record.md#steps)). What the
 shard leaves out, and why, is in [what gets published](../ledger-publication.md).
 
-## Daniel's teach-back
-
-**Daniel:** I set up vibey, PostgreSQL and the local model once. I start the project with a
-plain description and a cap, give the design interview our own notes, and run a worker that can
-use only the local engine. I answer the questions that are ours, accept the review, finish
-locally, and export the record for the board.
-
-**Professor Feynman:** That is the whole walk. Remember the one door: without notes, the design
-step looks things up on the web unless you shut it.
-
 ## The evidence
 
 | Claim | Where it is proved |
 |---|---|
-| The default engine is local and runs on your hardware | [ADR-0064](../../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md) |
+| The local engine runs on your hardware, once switched on | [ADR-0064](../../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md) |
 | The default model is the Heretic v2 build, 12.1 GB | [ADR-0099](../../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md) |
 | `--engines` confines the worker, and local engines are chosen first | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md) |
 | A tripped cap parks a gate instead of spending | [ADR-0024](../../architecture/decisions/0024-every-bounded-ladder-parks-with-a-grant.md) |

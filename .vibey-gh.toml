@@ -44,9 +44,9 @@ kind = "github"
 # sat at 0.6.0 through two releases because nothing managed it. `apply_version` bumps the
 # top-level `version:` only, never `cff-version:`, which is the FORMAT version.
 files         = ["pyproject.toml", "src/vibey/domain/engine/models/vibey_version.py", "CITATION.cff"]
-# Pre-1.0 until the operator says otherwise: a breaking-change marker derives a minor
-# (0.Y.0 -> 0.(Y+1).0), never 1.0.0. Delete this key to lift the cap.
-max_major     = 0
+# The line is 1.x until the operator says otherwise: a breaking-change marker derives a minor
+# (1.Y.0 -> 1.(Y+1).0), never 2.0.0. Raise or delete this key to lift the cap.
+max_major     = 1
 content_paths = [
   "src/vibey/",
   "plugins/",
@@ -317,6 +317,9 @@ self_source = "."
 # Pin every rendered template to the version that rendered it. Unpinned, a runner adopts
 # whatever is newest -- the failure mode that took vibey-skills' CI red for two days.
 pin_version = true
+# 1.0.1 is staged before it is on PyPI, so the rendered workflows keep installing the last
+# published release. Remove this key once 1.0.1 is published.
+pin = "0.4.0"
 # github-release.yml: the immutable tag and GitHub Release for every version promoted to
 # main. Releases stopped at v0.1.2 when release-please was retired (#77) and nothing took
 # over the tagging; the book and the paper are attached to each Release from here on.
@@ -361,9 +364,9 @@ union_merge_paths = []
 # browse by: the words a stranger would search for, each true of the project (sub-doctrine
 # 7.d, ADR-0076). GitHub allows twenty topics. Reconciled by repository-profile.yml after a
 # release, never set by hand.
-description = "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
+description = "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
 topics = [
-  "ai-agents", "coding-agents", "agent-orchestration", "autonomous-agents",
+  "ai-software-engineer", "coding-agents", "agent-orchestration", "copilot",
   "autonomous-software-delivery", "llm", "local-llm", "ollama", "sovereign-ai",
   "human-in-the-loop", "event-sourcing", "audit-log", "postgresql", "job-queue",
   "workload-identity", "supply-chain-security", "devsecops", "claude-code",

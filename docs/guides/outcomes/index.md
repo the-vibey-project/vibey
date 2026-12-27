@@ -8,8 +8,11 @@ description: Six short guides, each answering one question people bring to AI co
 > **Bottom Line Up Front (BLUF):** Six guides, one per question people bring to AI coding
 > agents: code that must stay on your machine, a bill nobody can explain, an auditor asking what
 > the agent did. Pick your question below; each guide answers in one sentence, then gives the
-> commands, the evidence and the limits, in under five minutes. vibey is 0.4.0, pre-1.0 and
-> under active development; notices go to the [Discord server](https://discord.gg/Qvu8aYnVS).
+> commands, the evidence and the limits, in under five minutes. Notices go to the
+> [Discord server](https://discord.gg/Qvu8aYnVS).
+
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code
+or Codex session.
 
 Need vibey first? One command installs it and its runners on macOS or Linux, fetching uv and
 Python 3.12 if they are missing:
@@ -24,27 +27,19 @@ rest, and [Downloads](../downloads.md) has the files. To drive vibey from
 Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI (over MCP) or Zed (over ACP),
 see `vibey connect` in the [ACP guide](../acp.md).
 
-## The lesson: start from the problem
+## Where to start
 
-Daniel had three browser tabs of agent frameworks open and had read none of them to the end.
-
-**Daniel:** Where do I start? There is so much to learn.
-
-**Professor Feynman:** Don't start with the tool. Start with what is bothering you. A carpenter
-does not learn every tool in the shop; he learns the one that fixes the door that sticks.
-
-**Daniel:** My door is that the code can't leave the building.
-
-**Professor Feynman:** Then read one guide, the first below, and stop. Each page answers one
-question, shows the commands, links the test or decision behind every claim, and ends with what
-vibey does not do. The picture stops working in one place: these doors share a frame. The ledger
-and the gates turn up in every guide, so the second one you read goes faster.
+Start from the problem, not the tool: read the one guide whose question is yours, run its
+commands, and follow its links when you need to believe a claim. Each ends with what vibey does
+not do, so read that before relying on it. The ledger and the gates turn up in every guide, so the
+second one goes faster.
 
 ## Use it
 
 - **[How do I run AI coding agents entirely on my own hardware?](run-agents-on-your-own-hardware.md)**
-  Run the default engine on the Heretic v2 build of GPT-OSS 20B in Ollama and allow no other;
-  the queue, the ledger and the model stay on one machine, and web search can be shut off too.
+  Switch on the local `gptossloop` engine, on the Heretic v2 build of GPT-OSS 20B in Ollama,
+  and allow no other; the queue, the ledger and the model stay on one machine, and web search can
+  be shut off too.
 - **[How do I cap what AI coding agents spend, and see where the money went?](cap-agent-spending.md)**
   Set a per-cycle dollar or turn cap with `vibey budget set`; the brake parks a gate when it
   trips, only the host or a device holding `spend` may say yes, and `vibey cost` shows each
@@ -59,9 +54,8 @@ and the gates turn up in every guide, so the second one you read goes faster.
   A REVIEW gate waits for your verdict, vibey can open a draft pull request when you declare
   `[publish]`, and vibey-gh merges only on checks that passed on the exact head commit.
 - **[Can an AI agent deploy my software without holding cloud secrets?](deploy-without-storing-secrets.md)**
-  Partly, and not yet for production: the opt-in Azure stages keep no credential and change
-  nothing until you consent, but they are not yet proven against real Azure, and no other cloud
-  is built.
+  Partly, and not yet for production: the opt-in OpenStack or Azure stages keep no credential
+  and change nothing until you consent, but no real-cloud run is proven yet.
 
 ## Assess it
 
@@ -69,14 +63,6 @@ and the gates turn up in every guide, so the second one you read goes faster.
   A checklist of the mechanisms an assessor asks about, each with its evidence, including the
   hub's scopes and the release attestations, and a plain list of what vibey does not provide.
   It is not a certification.
-
-## Daniel's teach-back
-
-**Daniel:** I pick the guide whose question is mine, read its one-sentence answer, run its
-commands, and check its links when I need to believe a claim. Every guide ends with what vibey
-does not do, so I read that part before I rely on it.
-
-**Professor Feynman:** Good. And the guides are short on purpose: five minutes, not an afternoon.
 
 ## Your question is not here?
 

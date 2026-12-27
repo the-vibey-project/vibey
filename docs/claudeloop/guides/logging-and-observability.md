@@ -70,7 +70,7 @@ JSON lines with the per-run event log.
 ## Redaction
 
 All structlog transports and the per-run events/audit sinks run payloads
-through recursive redaction (`infrastructure/redact.py`) — secret-shaped keys
+through recursive redaction (`infrastructure/claudeloop/services/redact.py`) — secret-shaped keys
 and credential-looking substrings become `***REDACTED***`. See `SECURITY.md` at the repository root.
 
 ## Separating streams

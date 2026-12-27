@@ -1,5 +1,10 @@
 # Migrating to azure-bootstrap 3.0.0
 
+> [!NOTE]
+> This guide describes the old standalone `azure-bootstrap` package. Inside `vibey-engine` the
+> import paths below no longer exist: see [Migrating to vibey-bootstrap 4](to-v4.md) and the
+> [Usage Guide](../USAGE.md#how-to-import).
+
 3.0.0 is an **additive flagship** release. Upgrading is a no-op unless you opt into
 new features.
 

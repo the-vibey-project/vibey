@@ -24,9 +24,6 @@ description: "How to contribute to vibey: one command sets up a fresh clone, and
 > registration for all seven). The install is covered step by step in
 > [docs/guides/install.md](docs/guides/install.md) and
 > [docs/guides/downloads.md](docs/guides/downloads.md).
->
-> vibey is a work in progress, not a finished product. Contributors and early testers are
-> welcome, and the [Discord server](https://discord.gg/Qvu8aYnVS) hears first when it is done.
 
 If something here is unclear, or you hit a situation it does not cover, that is a bug in
 this page: open an issue or a pull request that fixes it.
@@ -36,39 +33,23 @@ The project governs itself by written law: the
 [the Twelve Doctrines](docs/governance/doctrines.md). Every hard technical call is
 argued in a [decision record](docs/architecture/decisions/).
 
-## How a change travels: a short lesson
+## How a change travels
 
-The workshop was quiet except for a laptop fan. Daniel had cloned vibey that morning and
-had a one-word fix ready, and no idea what happened after he pressed Enter.
+1. **On your machine.** `vibey-gh setup` installs hooks. When you commit, one checks that your
+   subject follows Conventional Commits (for example `docs: fix the CLI example`) and another adds
+   a `Made-With:` trailer. When you push, the pre-push hook runs the tests your change can affect,
+   with coverage on the lines you changed, plus the import and type checks. The whole-repository
+   coverage floors run in CI.
+2. **In CI.** You open a pull request into `develop`. CI runs the gates again on a clean machine,
+   and a reviewer approves it.
+3. **The merge train.** It looks at every open pull request. If yours is green, approved and not a
+   draft, it squashes it onto `develop`, one pull request at a time, so each lands on top of the
+   ones before it. Nobody presses Merge.
+4. **Release.** Later, `vibey-gh promote` carries `develop` to `main`, and a push to `main`
+   publishes the release.
 
-**Daniel:** Professor, I want to fix one word in the docs. Why can't I just push it to `develop`?
-
-**Professor Feynman:** Think of a post office. You do not walk into the sorting room and drop
-your letter on a shelf. You stamp it, you hand it over the counter, and it goes through
-several hands before the van takes it. Each hand checks one thing.
-
-**Daniel:** So what are the hands?
-
-**Professor Feynman:** The first are on your own machine. `vibey-gh setup` installs hooks.
-When you commit, one checks that your subject reads like `docs: fix the CLI example`, and
-another stamps a `Made-With:` line on the message so the change says where it came from.
-When you push, the pre-push hook runs the tests your change can affect, with coverage on the lines
-you changed, and the import and type checks. The whole-repository floors run in CI.
-
-**Daniel:** And after the push?
-
-**Professor Feynman:** You open a pull request into `develop`. CI runs the same gates again on
-a clean machine, and a reviewer approves it. Then the merge train, a robot clerk, looks at
-every open pull request. If yours is green, approved and not a draft, it merges it
-directly, one pull request at a time, as a squash onto `develop`, once the required checks and
-the required approval are in.
-
-**Daniel:** So nobody presses Merge.
-
-**Professor Feynman:** Nobody presses Merge. Later, `vibey-gh promote` carries `develop` to
-`main`, and a push to `main` publishes the release. Here the picture stops working: a post
-office delivers each letter as it comes, but the train merges one pull request at a time,
-so each letter lands on top of the ones that went before it.
+The train merges unattended only for the owner and the project's own bots. A pull request from
+anyone else waits for a person to merge it even when it is green and approved.
 
 ## Your first hour
 
@@ -98,7 +79,7 @@ uv run vibey --version
 
 You should see `vibey-gh setup` report each step as `changed`, `unchanged` or `failed`, and
 then the version check print one line: the vibey-engine version (for example
-`vibey-engine 0.4.0`).
+`vibey-engine 1.0.1`).
 
 `vibey-gh setup` is the whole environment in one idempotent command: it checks that git, uv
 and Python 3.12+ are present, syncs the dependencies, installs the pre-commit framework's
@@ -110,7 +91,7 @@ See [Environment setup](#environment-setup) for what it does and what it will no
 
 **2. Run your first test, no database needed (1 minute).** These are the tests of the
 book exporter, one of the tools that ships inside vibey. `--no-cov` because one file on
-its own cannot meet that package's 100% coverage floor, which counts the whole package.
+its own cannot meet that layer's 100% coverage floor, which counts the whole layer.
 
 ```bash
 uv run pytest tests/infrastructure/gh/test_book.py -q --no-cov
@@ -152,8 +133,8 @@ explains what it proves.
 - a sentence in the documentation that the code contradicts — the docs are held to the
   code, and a reviewer checks it on every pull request;
 - a missing or broken example in the [CLI reference](docs/reference/cli.md);
-- a test for a branch a tenant's suite does not yet reach (see
-  [The workspace tenants](#the-workspace-tenants)).
+- a test for a branch a layer's tests do not yet reach (see
+  [One package, nine layers, eight contexts](#one-package-nine-layers-eight-contexts)).
 
 **5. Open the pull request (about 10 minutes).** The hooks went in with step 1. Branch
 from `develop`, commit with a [Conventional Commits](#conventional-commits) subject, and
@@ -171,18 +152,6 @@ until it finishes (see [When it goes wrong](#when-it-goes-wrong)). Then open the
 into `develop`. The [PR checklist](#pr-checklist) is in the template; tick what you can and
 say what you could not — a reviewer helps with the rest.
 
-### Daniel's teach-back
-
-**Daniel:** So: I clone, run `vibey-gh setup` once, and from then on the hooks check every
-commit and push on my own machine. My pull request goes into `develop`, never `main`. CI runs
-the gates again, someone approves, and the merge train merges it directly, one
-pull request at a time, as a squash. Releases are a separate
-step: `develop` is promoted to `main`.
-
-**Professor Feynman:** Exactly right, with one addition: the train merges unattended only for
-the owner and the project's own bots. Yours is green and approved and still waits for a
-person to merge it, and that is the rule working, not a fault.
-
 ## Table of contents
 
 1. [Environment setup](#environment-setup)
@@ -191,13 +160,14 @@ person to merge it, and that is the rule working, not a fault.
 4. [The changelog](#the-changelog)
 5. [Provenance](#provenance)
 6. [Quality gates](#quality-gates)
-7. [Pushing in this repository](#pushing-in-this-repository)
-8. [The workspace tenants](#the-workspace-tenants)
-9. [The onion architecture import rule](#the-onion-architecture-import-rule)
-10. [Protected tests](#protected-tests)
-11. [Agent surfaces](#agent-surfaces)
-12. [Decisions and governing rules](#decisions-and-governing-rules)
-13. [The paper and the book](#the-paper-and-the-book)
+7. [The gate ladder](#the-gate-ladder)
+8. [Pushing in this repository](#pushing-in-this-repository)
+9. [One package, nine layers, eight contexts](#one-package-nine-layers-eight-contexts)
+10. [The onion architecture import rule](#the-onion-architecture-import-rule)
+11. [Protected tests](#protected-tests)
+12. [Agent surfaces](#agent-surfaces)
+13. [Decisions and governing rules](#decisions-and-governing-rules)
+14. [The paper and the book](#the-paper-and-the-book)
 14. [PR checklist](#pr-checklist)
 15. [When it goes wrong](#when-it-goes-wrong)
 16. [Getting help](#getting-help)
@@ -363,9 +333,9 @@ provenance trailer.
 
 The version of the next release is derived from what changed (`vibey-gh version`,
 configured by `[version]` in `.vibey-gh.toml`), not from the commit types (ADR-0028). A change
-under `content_paths` makes a minor release and one under `code_paths` a patch. vibey is held
-below 1.0: `max_major = 0` turns a breaking-change marker into a minor release
-(`0.Y.0` to `0.(Y+1).0`), never `1.0.0`, until the operator deletes that key.
+under `content_paths` makes a minor release and one under `code_paths` a patch. `max_major = 1`
+turns a breaking-change marker into a minor release (`1.Y.0` to `1.(Y+1).0`), never `2.0.0`,
+until the operator raises or deletes that key.
 
 A commit made in the GitHub web UI — including an accepted Copilot autofix —
 bypasses both hooks and fails the `Provenance` check. Reword it locally before
@@ -486,7 +456,7 @@ read.
 Below `release`, a pull request whose change the affected-tests selection cannot narrow runs the
 full suite and the floors too.
 
-- `VIBEY_PREPUSH_FULL=1 git push` forces the old full pre-push locally (the whole suite, the four
+- `VIBEY_PREPUSH_FULL=1 git push` forces the old full pre-push locally (the whole suite, the eight
   floors, bandit, pip-audit).
 - Which tests a change affects comes from the affected-tests map, `.vibey/test-impact.json`, a
   gitignored cache. Build it once on a clean tree with `uv run --extra dev vibey-gh test-impact build`
@@ -609,16 +579,15 @@ uv run vibey-gh install
 ```
 domain → application → infrastructure → cli, tui
                                   ▲
-                          bootstrap.py (the sole composition root)
+                        vibey.bootstrap (the sole composition root)
 ```
 
 Dependencies point inward only, enforced by `import-linter` in CI — not by
 convention. `domain/` has no I/O, no async, no clock and no network, verified
 by an AST-walking purity test; on imports it allows the standard library and
-the dependency-free family packages (`vibey-gh`, `vibey-skills`,
-`vibey-runners-common`), never `vibey_bootstrap` (ADR-0017). New I/O goes in
-`infrastructure/` behind a `Protocol` declared in `application/interfaces/`;
-wiring happens only in `bootstrap.py`.
+`vibey.domain` only (ADR-0017, ADR-0115). New I/O goes in `infrastructure/` behind a
+`Protocol` declared in an `interfaces/` folder under `application/`; wiring happens only
+in `vibey.bootstrap`.
 
 New and changed code lives in classes, and every class has an interface beside
 it in a mirrored `interfaces/` package (`src/vibey/foo/bar.py` ↔
@@ -672,7 +641,7 @@ Article II.3). Propose one per pull request, as a draft, regenerate the index
 in the same change, and cite it from the ADR that argues it:
 
 ```bash
-(cd src/vibey/infrastructure/gh && uv run vibey-gh corpus-index && uv run vibey-gh corpus-index --check)
+uv run vibey-gh corpus-index && uv run vibey-gh corpus-index --check
 ```
 
 ## The paper and the book
@@ -711,7 +680,7 @@ copies of everything are published under `/develop/`.
 - [ ] Commits (or the squash-merge title) follow Conventional Commits
 - [ ] `uv run vibey-gh check` passes (file headers and `Made-With:` trailers)
 - [ ] `uv run pre-commit run --all-files --hook-stage pre-push` passes
-- [ ] Every line and branch you added or changed is covered (`uv run --extra dev vibey-gh cover-changed`); CI holds the four 100% branch-coverage floors at the full tier
+- [ ] Every line and branch you added or changed is covered (`uv run --extra dev vibey-gh cover-changed`); CI holds the eight 100% branch-coverage floors at the full tier
 - [ ] `uv run python scripts/source_shape.py` is silent and `uv run lint-imports` passes (the shape of ADR-0117 to ADR-0119)
 - [ ] New or changed classes are one per file, each behind the interface beside it (ADR-0117)
 - [ ] A new `VibeyError` subclass has an entry in `src/vibey/cli/engine/error_codes.toml` (a permanent code, its cause and fix), and `python scripts/error_catalog.py render` has been run; CI fails otherwise

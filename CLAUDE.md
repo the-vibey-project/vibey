@@ -2,8 +2,8 @@
 
 <!-- Generated from docs/agents/instructions.toml by scripts/agent_instructions.py -- edit that file, not this one. `python scripts/agent_instructions.py check` fails when they differ. -->
 
-`vibey`: a queue-based, six-phase conductor for autonomous software delivery.
-Built on PostgreSQL and three `*loop` autonomous session runners (claudeloop,
+`vibey`: a free and open-source AI principal software engineer, a copilot for a Claude Code or
+Codex session. It is a queue-based, six-phase conductor built on PostgreSQL and three `*loop` autonomous session runners (claudeloop,
 codexloop, and the local runner that ships as two engines:
 `gptossloop`, the sovereign failover on GPT-OSS 20B, and the opt-in `qwenloop` on
 Qwen), which live in this
@@ -12,8 +12,8 @@ an optional visual-design interstitial, plus an opt-in deployment stage set
 (`[deploy] enabled = false` by default; default target `openstack`). One package —
 `pip install vibey-engine` delivers the whole engine family, engines and tools
 included (ADR-0037, ADR-0069, ADR-0115); the apps it once shipped beside are removed from the tree (ADR-0108). Python 3.12+. The version
-is held below 1.0 by `[version] max_major = 0` in `.vibey-gh.toml`: a breaking change
-derives a minor release, never 1.0.0.
+line is 1.x: `[version] max_major = 1` in `.vibey-gh.toml` means a breaking change derives a
+minor release, never 2.0.0, until the operator raises the cap.
 
 **This file is deliberately short — it holds facts, not procedures.** Every
 "how do I..." lives in a skill below; every "why was it built this way"

@@ -388,7 +388,7 @@ class Main(MainInterface):
             "there. Needs `gh`; VIBEY_WORKFLOWS_* choose the repository, branch and wait.",
         ),
     ) -> None:
-        """vibey: a queue-based, six-phase conductor for autonomous software delivery."""
+        """vibey: your AI principal software engineer, from specification to reviewed code."""
         del version
         CliComposition.bind(ctx)
         if workflows:

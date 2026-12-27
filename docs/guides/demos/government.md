@@ -11,7 +11,7 @@ description: A walk-through for a small software team in a government's armed fo
 > own, on a local model that costs nothing per token, with web access shut. Afterwards you have
 > the tool on a local branch and an append-only record of every decision. vibey holds no
 > certification and claims none: it gives an assessor mechanisms to examine, and says plainly
-> which controls stay with you. vibey is 0.4.0 and under active development.
+> which controls stay with you.
 
 Governments, with their militaries, are the fourth of the six audiences vibey names, and the
 constitution places honouring governments directly after the standard above the standard, with
@@ -24,26 +24,9 @@ small, invented project from an empty machine to a finished build and a record y
 someone else. The unit and the tool are illustrative: nothing here describes a real organisation,
 adopter or result, and no real agency, force or contractor is named.
 
-**What vibey is, in one breath.** An AI coding agent writes software from plain-English
-requests. vibey manages those agents like a project manager: it asks you questions first, builds
-without you, checks the work, and writes every step to a record that can only be added to.
-
-## The lesson: the quartermaster's ledger
-
-The depot's equipment cage had a clipboard on a nail, and the clipboard was always out of date.
-
-**Captain Reyes:** I need a readiness log: what is serviceable, what is waiting on a part, who
-signed it off. I will not paste any of that into someone else's cloud.
-
-**Professor Feynman:** Think of a quartermaster. She asks what you need before she issues
-anything, the stores run while you are away, every issue is written in a ledger nobody may
-tear a page from, and nothing leaves the cage on her say-so alone.
-
-**Captain Reyes:** And if the stores run out?
-
-**Professor Feynman:** Then the job stops and asks you; it does not draw on a supplier you did
-not name. The picture stops working at one place: a quartermaster's judgement is trained. A
-local model is a capable apprentice, so a person still reads what matters.
+**What vibey is, in one breath.** A free and open-source AI principal software engineer: a
+copilot for your Claude Code or Codex session. It asks you questions first, builds without you,
+checks the work, and writes every step to a record that can only be added to.
 
 ## Before you start: the honest costs
 
@@ -177,16 +160,6 @@ operating-system account. What the shard leaves out, and why, is in
 [what gets published](../ledger-publication.md). The assessor's checklist, mechanism by
 mechanism, is in [take vibey into a regulated environment](../outcomes/take-vibey-into-a-regulated-environment.md).
 
-## Captain Reyes' teach-back
-
-**Captain Reyes:** I installed vibey, PostgreSQL and the local model once, and shut web access. I
-started the project with a plain description and a cap, gave the design interview our own
-material, and ran a worker that can use only the local engine. I answered the questions that are
-ours, accepted the review, finished locally, and exported the record for the inspector.
-
-**Professor Feynman:** That is the whole walk. Remember the doors: without notes the design step
-looks things up on the web unless you shut it, and a paired tool holds only the scopes you gave it.
-
 ## The evidence
 
 | Claim | Where it is proved |
@@ -215,8 +188,9 @@ looks things up on the web unless you shut it, and a paired tool holds only the 
   which separates the work, not the machine. A `container` level exists for loop-engine sessions,
   with a read-only root, dropped capabilities and an egress allow-list
   ([the `[isolation]` table](../../reference/configuration.md#isolation)), but it has not been
-  run against a real container daemon, and this demo does not use it. A `vm` level is accepted
-  in configuration and has no runtime: the worker refuses to start a project that asks for it.
+  run against a real container daemon, and this demo does not use it. A `vm` level runs sessions
+  in a Lima virtual machine; it has not been run against a real one, and the worker refuses to
+  start if Lima is not installed.
 - **A local model is not a frontier model.** [The honest ceiling](../local-models-ollama.md#the-honest-ceiling)
   says what it can carry; expect to answer more questions and fix more by hand.
 - **The reviewer is the builder.** With one local engine, the check of each finished item is

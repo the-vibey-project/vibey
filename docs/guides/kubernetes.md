@@ -6,35 +6,22 @@ description: Install vibey's worker on Kubernetes with the Helm chart, decide wh
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** `helm install vibey deploy/helm/vibey` runs vibey's worker and
-> a development PostgreSQL in a cluster, **plus all 18 sovereign surfaces by default** (Plane,
-> BookStack, Forgejo, Synapse and more: 26 Deployments). On a laptop, add
-> `--set surfaces.enabled=false` for the worker alone. You build the image yourself; none is
-> published. Engine-driven BUILD jobs need engine keys or an Ollama you enable.
+> a development PostgreSQL in a cluster, **plus all 18 sovereign surfaces by default** (39
+> Deployments). On a laptop, add `--set surfaces.enabled=false` to leave the surfaces out. The
+> chart's default image is one you build; releases also publish one to ghcr.io. BUILD jobs need
+> engine keys or an Ollama you enable.
 
-## The lesson
+## How it works
 
-Daniel had minikube open and a list of pods that would not stop growing.
+vibey is a free and open-source AI principal software engineer; this chart runs its workers in a
+cluster. A worker needs PostgreSQL, a project, and, for BUILD, an engine it can use: a paid
+engine's API key or a local model server you switch on.
 
-**Daniel:** Professor, I asked for vibey's worker. Why is my laptop running Plane, Forgejo, a
-mail server and a SIEM?
-
-**Professor Feynman:** Because you hired a removal van and ticked "the whole house". The chart
-carries the worker and its database, and it also carries every service vibey prefers to run on
-its own ground: a tracker, a wiki, a forge, chat, secrets, storage, monitoring. Eighteen of
-them. The project's rule is that the self-hosted choice is the default, so the van comes full.
-
-**Daniel:** And if I only want the bed?
-
-**Professor Feynman:** Untick the house: `surfaces.enabled=false`. Then the install is the
-worker, its worktree volume, PostgreSQL and the handful of objects that wire them together.
-
-**Daniel:** Does the worker need the surfaces to run jobs?
-
-**Professor Feynman:** To claim and run jobs it needs PostgreSQL, a project, and for BUILD an
-engine it can use: a paid engine's API key, or a local model server you switch on. Here the van
-picture stops working. A van just drops the furniture off. The chart also tells the worker where
-each surface lives, through variables such as `VIBEY_TRACKER_URL`, so the two are wired
-together when both are there. Leave the surfaces out and those variables are simply not set.
+The chart also carries the self-hosted services vibey prefers to use: tracker, wiki, forge, chat,
+secrets, storage, monitoring and more. All are on by default, and each has its own switch. With
+the surfaces on, the chart tells vibey where each one is; with them off, those settings are not
+set. The default `worker.provider` is `scripted`, a stand-in for tests, so set it to
+`gptossloop` (with Ollama on) or `claudeloop` (with its key) before you expect a real design.
 
 ## Do it
 
@@ -62,7 +49,8 @@ CI checks it by a golden render, not by installing it.
    helm install vibey deploy/helm/vibey -n vibey --create-namespace --set surfaces.enabled=false
    ```
 
-   Leave out `--set surfaces.enabled=false` to install all 18 surfaces as well.
+   Leave out `--set surfaces.enabled=false` to install all 18 surfaces as well. To use a released
+   image instead of building one, see [the published image](#1-build-the-image-into-the-clusters-daemon).
 
 4. Watch the worker wait for a project.
 
@@ -105,19 +93,6 @@ CI checks it by a golden render, not by installing it.
    Replace `PROJECT_ID` with the id from step 5 or 6. The worker log then shows a line like
    `worker started: project=demo engines=all parallelism=2 provider=scripted`.
 
-## Daniel's teach-back
-
-**Daniel:** I build the image myself and install the chart. By default the chart brings the
-worker, a development PostgreSQL and all eighteen sovereign surfaces; `surfaces.enabled=false`
-leaves just the worker and its database. The worker waits for a project instead of
-crash-looping; I create one with `vibey new` in the pod, find its id with `vibey projects`, and
-pin the worker to it with `worker.project`. BUILD needs an engine: an API key in a Secret, or
-the in-cluster Ollama.
-
-**Professor Feynman:** Correct. One addition: the default `worker.provider` is `scripted`, a
-stand-in for tests, so set it to `gptossloop` with Ollama on, or to `claudeloop` with its key,
-before you expect a real design.
-
 ## The details
 
 The decisions behind the image, chart, operator and autoscaler are
@@ -139,8 +114,8 @@ and [ADR-0043](../architecture/decisions/0043-sovereign-surfaces-install.md).
   deploys. Its worker logs `no recorded conformance for ...`, naming the engines that have none:
   correct, because an engine without a key can never pass conformance and is never selected.
   Engine-driven (BUILD) jobs therefore do not run on a default install.
-- **A binary on `PATH` is not yet a working engine.** codexloop drives an external `codex`
-  binary, which the image does not carry. claudeloop runs through the Claude CLI bundled inside
+- **A binary on `PATH` is not yet a working engine.** codexloop drives the `codex` CLI, which
+  the image carries as a pinned build but which still needs an API key. claudeloop runs through the Claude CLI bundled inside
   `claude-agent-sdk`, but `claudeloop doctor` looks for `claude` on `PATH` only, so it reports
   the CLI missing in the image. That per-runner verification is runbook
   [16](../runbooks/expansion/16-loop-runner-containers.md)'s Phase 0 and runbook
@@ -180,17 +155,19 @@ surface also has its own `enabled: true`. A default install deploys all of them:
 | 6 | SMS | Kannel, amd64 only (`kannel`) | 15 | Identity | Keycloak (`keycloak`) |
 | 7 | Messaging | Synapse (`synapse`) | 16 | Logs | Loki (`loki`) |
 | 8 | Config store | Infisical (`infisical`) | 17 | Status | Uptime Kuma (`uptimeKuma`) |
-| 9 | Cache | Redis (`redis`) | 18 | Monitoring | Prometheus and Grafana (`monitoring`) |
+| 9 | Cache | Valkey, which speaks the Redis protocol (`redis`) | 18 | Monitoring | Prometheus and Grafana (`monitoring`) |
 
 What that costs, from the chart's own values and its golden render:
 
-- **Objects.** The default render (`deploy/helm/golden/default.yaml`) has 26 Deployments, 18
-  PersistentVolumeClaims and 18 `VibeySurface` objects (a CRD in `deploy/helm/vibey/crds/`).
-  With `surfaces.enabled=false` (`golden/surfaces-off.yaml`) it is one Deployment, one
-  StatefulSet, one PVC, one Secret, one Service, one ServiceAccount and two ConfigMaps.
-- **Requests.** The surfaces' declared requests add up to about 1.7 CPU and 4 GiB of memory, and
-  their volume claims to about 82 GiB. CI gives minikube 4 CPUs and 10 GiB and waits up to 20
-  minutes for the install, then for each of 25 surface Deployments to become Available.
+- **Objects.** The default render (`deploy/helm/golden/default.yaml`) has 39 Deployments (25 for
+  the surfaces, 11 surface lanes, the worker, the operator and the test harness), one PostgreSQL
+  StatefulSet, 18 PersistentVolumeClaims and 18 `VibeySurface` objects (a CRD in
+  `deploy/helm/vibey/crds/`). With `surfaces.enabled=false` (`golden/surfaces-off.yaml`) it is 15
+  Deployments (the worker, the operator, the test harness, RabbitMQ and the 11 lanes), the
+  PostgreSQL StatefulSet and 2 PersistentVolumeClaims.
+- **Requests.** The default render's declared requests add up to about 3 CPU and 7 GiB of memory,
+  and its volume claims to about 100 GiB. CI gives minikube 4 CPUs and 10 GiB, waits up to 20
+  minutes for the install, then waits for each surface Deployment and lane to become Available.
 - **Credentials.** Several surfaces ship development passwords and keys in plain values (for
   example `surfaces.plane.secretKey`, `surfaces.forgejo.adminPassword`,
   `surfaces.bookstack.appKey`). Override every one for anything real.
@@ -213,12 +190,27 @@ The chart defaults to `image.pullPolicy: Never` and tag `vibey:dev`, because a l
 image has never been pushed anywhere and `Always` would send kubelet hunting a registry that has
 never seen it.
 
-No prebuilt image is published, not to ghcr.io and not to Docker Hub. CI's `image` job builds
-amd64 and arm64 on every push and pull request and contract-tests the amd64 build, but never
-pushes either. The only ghcr.io artifact the project publishes is the Python distribution
-(`ghcr.io/the-vibey-project/vibey/python`), a wheel and an sdist pushed with `oras`, not a
-runnable image. For any cluster other than minikube, build and push to a registry you control,
-then point the chart at it (`REGISTRY` and `TAG` are yours):
+**The published image.** Each release from `main`, starting with 1.0.1, pushes a runnable image to
+ghcr.io after the PyPI publish
+([`vibey-engine.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/vibey-engine.yml)).
+`develop` and pull requests push nothing.
+
+| Image | Tags | Platforms |
+|---|---|---|
+| `ghcr.io/the-vibey-project/vibey` | the version (`1.0.1`), `latest`, `main`, `sha-<commit>` | amd64, arm64 |
+| `ghcr.io/the-vibey-project/vibey` (Arch Linux) | `1.0.1-arch`, `latest-arch`, `main-arch`, `sha-<commit>-arch` | amd64 |
+
+The image does not include PostgreSQL or Ollama. Nothing is published to Docker Hub. To use it
+with the chart:
+
+```bash
+helm install vibey deploy/helm/vibey -n vibey --create-namespace \
+  --set image.repository=ghcr.io/the-vibey-project/vibey --set image.tag=1.0.1 \
+  --set image.pullPolicy=IfNotPresent
+```
+
+To run your own build on a cluster other than minikube, push it to a registry you control
+(`REGISTRY` and `TAG` are yours):
 
 ```bash
 docker buildx build -f deploy/docker/Dockerfile \
@@ -370,8 +362,13 @@ default, so an in-cluster worker runs stock. To match a laptop install, set:
 ```bash
 helm upgrade vibey deploy/helm/vibey -n vibey --reuse-values --set ollama.enabled=true \
   --set ollama.model=hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE \
-  --set worker.provider=gptossloop
+  --set worker.provider=gptossloop \
+  --set 'worker.extraEnv[0].name=VIBEY_FEATURE_GPTOSSLOOP' \
+  --set-string 'worker.extraEnv[0].value=1'
 ```
+
+The last two lines switch the `gptossloop` engine on for BUILD jobs; local engines are off until
+switched on.
 
 That combination is not covered by a golden render or CI. `ollama.qwenloopFeature: true` also
 switches qwenloop on, hands it `QWENLOOP_BASE_URL` and `QWENLOOP_MODEL` (`ollama.qwenModel`,
@@ -557,7 +554,7 @@ Outside Kubernetes, `vibey install --rabbitmq` installs a broker on Arch Linux a
 
 | Value | Default | Why |
 |---|---|---|
-| `image.repository` / `image.tag` | `vibey` / `dev` | local build; override for any registry |
+| `image.repository` / `image.tag` | `vibey` / `dev` | local build; override for a registry or the published image |
 | `image.pullPolicy` | `Never` | change to `IfNotPresent` once the image is in a registry |
 | `worker.terminationGracePeriodSeconds` | `7200` | ceiling for one long in-flight turn |
 | `worker.waitForProjectSeconds` | `15` | park instead of restart-looping |

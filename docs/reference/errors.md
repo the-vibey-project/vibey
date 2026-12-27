@@ -11,23 +11,9 @@ description: "Every error code vibey prints, what it means and the command that 
 > `vibey explain` works with no database. The table is generated from the same catalog
 > `vibey explain` reads, so the two always agree.
 
-> Daniel had an error on his screen and a coffee going cold beside it.
->
-> **Daniel:** Professor, do I read this whole table to find my mistake?
->
-> **Professor Feynman:** No more than you read a whole dictionary to find one word. The error
-> ends with a code. Look that code up, here or with `vibey explain`, and read two cells: what it
-> means, and what to do.
->
-> **Daniel:** And if the advice is wrong?
->
-> **Professor Feynman:** Then the catalog is wrong, and we fix the catalog, not this page. Two
-> hints are known to be out of date; they are listed below the reading guide.
-
-> [!NOTE]
-> **Work in progress:** vibey is not a finished product, and its error codes and behaviour are
-> still changing. The project announces the finished product on its
-> [Discord server](https://discord.gg/Qvu8aYnVS).
+You do not need to read the whole table: the error ends with a code, so look up that code and read
+its cause and fix. If the advice in a row is wrong, the fix belongs in the catalog, not in this
+page. Two hints are known to be out of date; they are [listed below](#two-hints-that-are-out-of-date).
 
 ## Reading an error
 
@@ -40,7 +26,7 @@ Error: unknown project 123
 (E0040: run `vibey explain E0040`)
 ```
 
-That is the exact text `src/vibey/cli/errors.py` renders for an unknown project. Some errors
+That is the exact text `src/vibey/cli/engine/services/errors.py` renders for an unknown project. Some errors
 print a one-line next step between the two lines.
 
 Then run the command it names:
@@ -82,7 +68,7 @@ Neither command opens the database, so both work for the very first error you me
 
 ## Which commands print a code
 
-A command prints a code when it runs inside `guard()` (`src/vibey/cli/errors.py`); a guarded
+A command prints a code when it runs inside `guard()` (`src/vibey/cli/engine/services/errors.py`); a guarded
 command that stops on a known error exits `3`. The
 [CLI reference](cli.md#guarded-and-unguarded-commands) lists which commands are guarded. Three
 places do not carry codes yet:

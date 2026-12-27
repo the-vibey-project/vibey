@@ -14,44 +14,25 @@ description: Start a vibey project, answer its questions, give it files, pause, 
 
 This page is for anyone with vibey installed who wants to run a project, from whichever window
 they happen to be in. To let Claude Code or another chat assistant do the driving, see
-[Let another LLM drive vibey](drive-from-an-llm.md).
+[Use vibey from another tool](drive-from-an-llm.md).
 
-**Checked** against the vibey-engine 0.4.0 source on `develop` (2026-11-24): the command help of
+**Checked** against the vibey source (2026-11-24): the command help of
 `vibey new`, `answer`, `gates`, `recover`, `retry`, `abandon`, `inputs`, `projects` and
 `hub pair`, the hub's lifecycle code, and the MCP and ACP front doors. The steps
 were not run end to end on a fresh machine here.
 
-## The lesson
+## How it works
 
-Daniel had started a project from his laptop's terminal before lunch, and now he was looking at
-it in his chat assistant and frowning.
+The terminal, a chat assistant and an editor are three ways in to the same project. Each turns
+your click or sentence into the same few actions: `vibey new` to start, `vibey answer` to reply,
+`vibey recover` to pause, `vibey retry` to resume and `vibey abandon` to unwind. The project's
+ledger records each one and who asked.
 
-**Daniel:** Professor, I started this in the terminal. If I pause it from my chat assistant, do the two of
-them fight?
+Starting is the one action that differs. A new project needs a folder, and a device or an LLM
+never names one: you say once which folder projects may be made in (`[hub] projects_root`). It
+also needs the `run` scope, the hub's permission to start or pause work.
 
-**Professor Feynman:** Think of a busy restaurant. You can order at the counter, by phone, or on
-an app. Three ways in, one kitchen. Every order ends up as the same ticket on the same rail, and
-the cook does not care how it arrived.
-
-**Daniel:** So the terminal, the chat assistant and the editor are just different counters.
-
-**Professor Feynman:** Yes. Each one turns your click or your sentence into the same few `vibey`
-commands: `vibey new` to start, `vibey answer` to reply, `vibey recover` to pause,
-`vibey retry` to resume, `vibey abandon` to unwind. And each is written down in the project's
-ledger, with who asked.
-
-**Daniel:** Then why can my phone not start a project, when the terminal can?
-
-**Professor Feynman:** Because a new order needs a table, and a project needs a folder on your
-computer. A device never names a folder; you say once, in `vibey.toml`, which folder projects may
-be made in. Until you do, the hub turns away a "start" from anyone but the terminal. Answering,
-pausing and unwinding a project that already exists need no folder, so they work at once.
-
-**Daniel:** And unwinding is throwing the order away.
-
-**Professor Feynman:** It cancels the order, yes. Here my picture stops working: a cancelled
-meal goes in the bin, but an unwound project's files stay exactly where they are on your disk.
-vibey stops working on them; it never deletes what was written.
+Unwinding cancels the work, not the files. What was written stays on your disk.
 
 ## Do it
 
@@ -111,17 +92,6 @@ The terminal path, from nothing to a project you have paused and resumed. Each c
 
 7. **Watch it** (optional): `vibey status PROJECT_ID` once, or `vibey watch PROJECT_ID` live.
 
-## Daniel's teach-back
-
-**Daniel:** Every surface is a different counter onto the same kitchen. Starting is
-`vibey new` and a worker, answering is `vibey answer`, pausing is `vibey recover --stop-workers`
-for that one project, resuming is `vibey retry --start-worker`, and unwinding is
-`vibey abandon`, which shows what it would cancel first and never deletes my files. A device or
-an LLM can do all of that except start a project, until I set `[hub] projects_root`.
-
-**Professor Feynman:** Right. And remember a device also needs the `run` scope to start or pause:
-a pairing grants nothing unless you name it.
-
 ## The details
 
 ### The same four actions on every surface
@@ -133,7 +103,7 @@ a pairing grants nothing unless you name it.
 | **Pause / resume** | `vibey recover --project ID --stop-workers` / `vibey retry ID --keep-workers --start-worker` | Ask; `vibey_pause_work` / `vibey_start_work` | `/pause`, `/start` |
 | **Unwind** | `vibey abandon ID --reason "..." --dry-run`, then without `--dry-run` | Ask; `vibey_abandon_project`, dry run first | `/abandon [ID] REASON`, then again with `--confirm` |
 
-The surface-specific guides: [Let another LLM drive vibey](drive-from-an-llm.md) for Claude Code,
+The surface-specific guides: [Use vibey from another tool](drive-from-an-llm.md) for Claude Code,
 Codex, Cursor, VS Code's own chat, Claude Desktop and Gemini CLI;
 and [Drive vibey from Zed (ACP)](acp.md).
 
@@ -231,7 +201,7 @@ is on your disk. A project already abandoned is left as it is; a finished projec
 
 ## Where next
 
-- [Let another LLM drive vibey](drive-from-an-llm.md): hand the driving to Claude Code, Codex or
+- [Use vibey from another tool](drive-from-an-llm.md): hand the driving to Claude Code, Codex or
   another chat assistant.
 - [CLI reference](../reference/cli.md): every flag of `vibey new`, `answer`, `retry`, `recover`
   and `abandon`.

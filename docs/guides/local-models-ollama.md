@@ -12,45 +12,24 @@ description: Run vibey on a model on your own computer with Ollama, from the ser
 > `VIBEY_FEATURE_GPTOSSLOOP=1`, start `vibey worker --provider gptossloop`. You need 24 GB of memory (32 GB recommended). Expect one agent at
 > a time, effort up to STANDARD, and slow first turns.
 
-## The lesson
+## How it works
 
-It was raining, and Daniel had brought his laptop to the Professor's kitchen table to ask about
-money.
+Ollama is a program that serves a model on your computer. `gptossloop` is the engine that gives
+that model tools and runs a task with it; the default build of the model is Heretic v2 of GPT-OSS
+20B.
 
-**Daniel:** Professor, the paid engines are better, and vibey starts with one. Why would I run a
-model on my own computer?
+vibey is a copilot for your Claude Code or Codex session, and by default it builds with those paid
+tools. Once you switch a local engine on, BUILD tries the local engines first and uses a paid one
+only when no local engine is eligible. If a paid run is never acceptable, name only local engines
+with `--engines`.
 
-**Professor Feynman:** Think of cooking at home against eating out. At home every meal costs you
-the groceries you already bought, nobody else sees your recipe, and you can cook at three in the
-morning. A restaurant cooks better food, faster, and sends a bill. vibey's default is the
-restaurant, the Claude Code CLI (ADR-0107). Once you switch the home kitchen on, sub-doctrine 8.a
-applies inside it: cook at home first and go out only when the home kitchen cannot make the dish.
-
-**Daniel:** And what is my kitchen, exactly?
-
-**Professor Feynman:** Ollama is the stove: a program that serves a model on your machine. The
-model is GPT-OSS 20B, and vibey's default build of it is called Heretic v2. `gptossloop` is the
-cook: the engine that gives the model tools and runs a task. When vibey picks an engine for a
-BUILD job, it looks at the local engines first, and only when none is eligible does it fall back
-to a paid one.
-
-**Daniel:** So I never pay?
-
-**Professor Feynman:** Not per token, for local work. But find the gap in the picture: a home
-cook can always walk to a restaurant, and today vibey does that without writing it in the
-ledger at that moment. If a paid run is never acceptable, you lock the door: `--engines` with
-local engines only.
-
-**Daniel:** And the food is worse.
-
-**Professor Feynman:** Smaller, slower, and honest about it. A 20B model does one task at a time
-on a 24 GB laptop and tops out at STANDARD effort. This page ends with that list, so nobody is
-surprised.
+Local work costs nothing per token. It is slower and weaker than the paid engines; see
+[the honest ceiling](#the-honest-ceiling).
 
 ## Do it
 
-Checked on macOS with vibey-engine 0.4.0. Step 6's output was run for this page; the others
-describe what the code prints.
+Checked on macOS. Step 6's output was run for this page; the others describe what the code
+prints.
 
 1. Install vibey ([install guide](install.md)) and Ollama: on a Mac, the app from
    [ollama.com/download](https://ollama.com/download), opened once; on Linux:
@@ -100,22 +79,21 @@ describe what the code prints.
    vibey loops
    ```
 
-   You should see the two loops. The first block, as it printed on the computer this page was
-   checked on, with `VIBEY_FEATURE_GPTOSSLOOP=1` set (with nothing set, every `switched on` cell
-   reads `no`):
+   You should see the two loops. The second block is the local one, as it printed with
+   `VIBEY_FEATURE_GPTOSSLOOP=1` set (with nothing set, both `switched on` cells read `no`):
 
    ```text
    sovereignloop (tier local): declared only by canon 8.b; the selector does not read a paid declaration yet, and picks a paid engine whenever no local engine is eligible
-                        gptossloop    qwenloop      claudeloop-local
-     switched on        yes           no            no
-     $ per Mtok in/out  0.00/0.00     0.00/0.00     0.00/0.00
-     model              -             -             -
-     TRIVIAL            max-turns 8   max-turns 8   profile local preset low
-     LOW                max-turns 16  max-turns 16  profile local preset low
-     STANDARD           max-turns 40  max-turns 40  profile local preset medium
-     HIGH               max-turns 64  max-turns 64  profile local preset high -> STANDARD
-     MAX                max-turns 96  max-turns 96  profile local preset high -> STANDARD
-     ULTRA              (no flags)    (no flags)    profile local preset high -> STANDARD
+                        gptossloop    qwenloop
+     switched on        yes           no
+     $ per Mtok in/out  0.00/0.00     0.00/0.00
+     model              -             -
+     TRIVIAL            max-turns 8   max-turns 8
+     LOW                max-turns 16  max-turns 16
+     STANDARD           max-turns 40  max-turns 40
+     HIGH               max-turns 64  max-turns 64
+     MAX                max-turns 96  max-turns 96
+     ULTRA              (no flags)    (no flags)
    ```
 
 7. Record conformance for the local engine, then run.
@@ -128,19 +106,6 @@ describe what the code prints.
 
    You should see the worker start with `gptossloop` as its DESIGN and DECOMPOSE provider. A
    project must exist first (`vibey new`).
-
-## Daniel's teach-back
-
-**Daniel:** Ollama serves a model on my own machine, and vibey's default is Heretic v2 of GPT-OSS
-20B. `gptossloop` is off until I switch it on. With `VIBEY_FEATURE_GPTOSSLOOP=1` and
-`--provider gptossloop`, vibey runs DESIGN and DECOMPOSE on that model and tries local engines
-first for BUILD, paying nothing per token. If no local engine is
-eligible, a paid one takes the job, so I pin `--engines` to local ones when that must never
-happen. The model is slower and weaker than a paid one: one agent at a time, effort up to
-STANDARD.
-
-**Professor Feynman:** All correct. Add one thing you did not ask about: DESIGN research no
-longer needs you to hand it files. It searches the web through your local SearXNG first.
 
 ## The details
 
@@ -168,12 +133,12 @@ local engines on, vibey:
 `vibey loops` shows the two loops (paidloop, the PAID tier and the default; sovereignloop, the
 LOCAL tier), each engine's switch, its price, what each effort becomes for it, and what it can do
 ([`vibey loops`](../reference/cli.md#vibey-loops),
-[ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md)). On the computer this
-page was checked on it also printed:
+[ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md)). `claudeloop-local` is
+listed under paidloop. The capability lines read:
 
 ```text
   gptossloop capabilities: yes files, paste_text, plugins (vibey-bundle), mcp, skills, web_search; no images, paste_images
-  claudeloop-local capabilities: yes files, paste_text, plugins (claude-plugins), mcp, skills; no web_search; unknown images, paste_images
+  claudeloop-local capabilities: yes files, paste_text, plugins (claude-plugins), mcp, skills, web_search; unknown images, paste_images
 ```
 
 ### 1. The Ollama server
@@ -207,7 +172,7 @@ default.
 ### The two sovereign builds (`heretic` and `stock`)
 
 `gptossloop` and the sovereign DESIGN and DECOMPOSE providers share one two-variant catalogue
-(`src/vibey/domain/sovereign_model.py`,
+(`src/vibey/domain/engine/services/sovereign_model.py`,
 [ADR-0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)):
 
 | Variant key | Ollama tag | Source and licence | Notes |

@@ -2,14 +2,13 @@
 name: Autonomy scorecard
 
 # How far vibey is from full autonomy is a measurement, repeated weekly, never a paragraph
-# written once (docs/reference/autonomy.md). Once a week, and by hand, the forge and the
+# written once (the record in docs/architecture/evidence/, and the paper's table). Once a week, and by hand, the forge and the
 # review canary and the queue are observed on GitHub-hosted runners, read only
 # (`scripts/autonomy_scorecard.py observe`); the queue only where a reachable read-only DSN
 # is declared as the `VIBEY_AUTONOMY_QUEUE_DSN` secret, and unknown otherwise. The publish job
 # folds what each handed over into one new line of the append-only record (`record`): a
 # source that handed nothing over keeps its last values, marked stale with their date, and
-# shows as unknown after `max_stale_days`. The page, the README's summary, the landing page
-# and the paper's table are re-rendered from that line, `check` runs, and the result lands
+# shows as unknown after `max_stale_days`. The paper's table is re-rendered from that line, `check` runs, and the result lands
 # as a pull request through the normal merge train; nothing here pushes to develop.
 on:
   schedule:
@@ -151,11 +150,8 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          python scripts/autonomy_scorecard.py record observed/*.json
-          {
-            echo "## Autonomy scorecard"
-            sed -n '/BEGIN GENERATED autonomy:summary/,/END GENERATED autonomy:summary/p' README.md
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "## Autonomy scorecard" >> "$GITHUB_STEP_SUMMARY"
+          python scripts/autonomy_scorecard.py record observed/*.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The same check CI runs: the chain holds, the verdicts follow from the figures, and
       # every generated block shows the latest line.
@@ -176,7 +172,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/architecture/evidence/autonomy-scorecard.jsonl \
-            docs/reference/autonomy.md README.md docs/index.md docs/paper.md
+            docs/paper.md
           if git diff --cached --quiet; then
             echo "the autonomy scorecard is unchanged"
             exit 0
@@ -193,5 +189,5 @@ jobs:
               --base develop \
               --head "$branch" \
               --title "chore(autonomy): refresh the autonomy scorecard" \
-              --body "Weekly measurement of how far vibey is from full autonomy (\`scripts/autonomy_scorecard.py\`): the forge and the review canary observed on a GitHub-hosted runner, the local queue on the self-hosted runner, read only. One line is appended to the append-only record, and docs/reference/autonomy.md, the README's and the landing page's summaries and the paper's table are re-rendered from it. A source that could not be read keeps its last values, marked stale with their date. Merge through the repository's normal train after the checks pass."
+              --body "Weekly measurement of how far vibey is from full autonomy (\`scripts/autonomy_scorecard.py\`): the forge and the review canary observed on a GitHub-hosted runner, the local queue on the self-hosted runner, read only. One line is appended to the append-only record, and the paper's table is re-rendered from it. A source that could not be read keeps its last values, marked stale with their date. Merge through the repository's normal train after the checks pass."
           fi

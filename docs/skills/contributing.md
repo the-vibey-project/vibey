@@ -1,9 +1,7 @@
 # Contributing
 
-The full workflow lives in
-[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey-skills/blob/main/CONTRIBUTING.md);
-repository conventions and the `SKILL.md` format are in
-[CLAUDE.md](https://github.com/the-vibey-project/vibey-skills/blob/main/CLAUDE.md).
+The full workflow lives in [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md), and repository conventions in
+[CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md).
 
 ## The short version
 
@@ -20,14 +18,12 @@ After any change:
 
 1. Bump `version` in that plugin's `.claude-plugin/plugin.json`.
 2. Mirror `version`, `description`, and `category` into `.claude-plugin/marketplace.json`.
-3. Run the validator — it is stdlib-only, so no setup is needed:
+3. Run the validator and the catalogue sync from the repository root. Both are stdlib-only:
 
    ```bash
-   python3 tools/validate_manifests.py
-   python3 tools/check_links.py
+   python3 scripts/skills/validate_manifests.py
+   python3 scripts/skills/sync_catalogue_surfaces.py --check
    ```
-
-CI runs both, plus `mkdocs build --strict`, which fails on any broken internal doc link.
 
 ## What belongs here
 
@@ -37,16 +33,12 @@ names, project codenames, resource identifiers, or findings about a private depl
 skill can only be followed by people inside one company, it belongs in that company's own
 private marketplace instead.
 
-Documentation links must be **absolute** in the root Markdown files, because PyPI renders
-`README.md` against its own project URL and relative links break there. Inside `docs/`, use
-relative links so `mkdocs build --strict` can verify them.
+Inside `docs/`, use relative links so the strict docs build can verify them.
 
 ## Building the docs
 
-```bash
-pip install -e ".[docs]"
-mkdocs serve
-```
+These pages are built with the rest of the repository's documentation. From the repository root:
 
-The [Skills reference](index.md) is generated from `plugins/**` at build time by
-`docs/gen_reference.py` — never edit those pages directly; edit the `SKILL.md` they come from.
+```bash
+properdocs build --strict
+```

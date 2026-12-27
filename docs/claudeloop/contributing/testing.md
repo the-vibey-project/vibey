@@ -4,10 +4,10 @@
 
 ```
 tests/
-├── domain/           # pure unit + Hypothesis; mirrors src/claudeloop/domain/
-├── application/      # fakes for every port (fakes.py), zero real I/O
-├── infrastructure/   # adapters (incl. scripted test agent unit tests)
-├── cli/              # Typer / man-page / api surface
+├── domain/claudeloop/          # pure unit + Hypothesis
+├── application/claudeloop/     # fakes for every port (fakes.py), zero real I/O
+├── infrastructure/claudeloop/  # adapters (incl. scripted test agent unit tests)
+├── cli/claudeloop/             # Typer / man-page / api surface
 └── live/             # opt-in: system / free / paid (see guides/live-testing.md)
     └── system/       # marker: system — real FS/git/CLI + scripted agent
 ```
@@ -29,34 +29,23 @@ Free / paid live tiers: see [`../guides/live-testing.md`](../guides/live-testing
 Run one module, with verbose failures:
 
 ```bash
-pytest tests/domain/test_classify.py -v
+pytest tests/domain/claudeloop/test_classify.py -v
 ```
 
-Coverage report (already wired into `addopts` in `pyproject.toml`):
+Coverage report:
 
 ```bash
-pytest --cov-report=term-missing
+pytest --cov=vibey --cov-branch --cov-report=term-missing
 ```
 ## Coverage gates are per-layer, not global
 
-There is deliberately **no** single `--cov-fail-under` in `pyproject.toml`.
-A single global number would either be trivially satisfied while the one
-pure, fully-controllable layer regresses, or block every commit before
-`application`/`infrastructure`/`cli` exist at all. Instead, CI runs coverage
-separately per layer:
-
-- `domain/` and `application/`: **100%** required. These
-  layers have no I/O and no third-party dependencies — there is no excuse
-  for an untested branch, and an untested branch here is the most
-  consequential kind of bug, since this is the code deciding whether an
-  unattended, potentially multi-day run keeps going, waits, or gives up.
-- `infrastructure/` and `cli/`: a lower floor, since some paths (signal
-  handlers, real SDK error translation) are inherently harder to exercise
-  without a live process. See the `# pragma: no cover` policy below.
+CI runs the suite once and then checks each enforced layer of the repository separately, each at
+**100%** branch coverage (`domain`, `application`, `infrastructure`, `cli`, `capabilities`,
+`jsonrpc`, `mcp` and `bootstrap`). See the repository's `CONTRIBUTING.md`.
 
 ## Fakes over mocks
 
-Every port in `application/ports.py` gets a **fake**
+Every port in `application/claudeloop/services/interfaces/` gets a **fake**
 implementation in test code — a real class satisfying the same `Protocol`,
 not a `unittest.mock.Mock` with stubbed return values. Two concrete reasons:
 
@@ -70,7 +59,7 @@ not a `unittest.mock.Mock` with stubbed return values. Two concrete reasons:
 
 ## `FakeClock` / `FakeSleeper` — testing a multi-day wait in microseconds
 
-`domain/waiting.py`'s policy is designed entirely around instants
+The waiting policy (`domain/claudeloop/services/waiting.py`) is designed entirely around instants
 (`next_probe_instant() -> datetime`), never durations, specifically so
 application-layer tests never call `time.sleep()` for real. The
 pattern:
@@ -90,7 +79,7 @@ This is what lets a test simulate a **seven-day rate-limit wait**, or the
 **credit-top-up scenario** (several failed probes, then success — already
 covered at the domain layer by
 `test_credit_topup_sequence_resumes_after_several_failed_probes` in
-`tests/domain/test_loop.py`), in a test that completes in milliseconds of
+`tests/domain/claudeloop/test_loop.py`), in a test that completes in milliseconds of
 real wall-clock time. `unittest.mock.patch("time.sleep")` was considered and
 rejected: a real port + fake pair is one thing to reason about, while
 patching a stdlib call is something every test file touching timing would

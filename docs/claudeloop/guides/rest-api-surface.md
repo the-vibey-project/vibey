@@ -17,7 +17,7 @@ workflows that mix both (e.g. an autonomous run that also needs to check
 
 ## How it's generated
 
-At import time, `infrastructure/api/introspect.py` walks the *class* tree
+At import time, the API registry (`infrastructure/claudeloop/controllers/registry.py`) walks the *class* tree
 under `anthropic.resources` — via the `cached_property` descriptors, not a
 live client instance, so this works with zero credentials configured. Every
 discovered method becomes a Typer command under `claudeloop api`, following

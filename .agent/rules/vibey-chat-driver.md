@@ -2,7 +2,7 @@
 
 # Driving vibey from Chat
 
-`vibey` is a queue-based, six-phase conductor for autonomous software delivery (`INTAKE → DESIGN → [VISUAL_DESIGN] → BUILD ⇄ REVIEW → optional DEPLOY`). You do not leave your chat client (Claude Code, Codex, Claude Desktop, Cursor, VS Code, Zed) to use it: `vibey mcp` exposes the hub's operator surface as Model Context Protocol (MCP) tools, `vibey acp` serves the same hub to Zed and other Agent Client Protocol (ACP) editors as an agent, and `vibey connect` registers both across your installed clients in one step.
+`vibey` is an AI principal software engineer that works beside your chat session. Underneath it is a queue-based, six-phase conductor (`INTAKE → DESIGN → [VISUAL_DESIGN] → BUILD ⇄ REVIEW → optional DEPLOY`). You do not leave your chat client (Claude Code, Codex, Claude Desktop, Cursor, VS Code, Zed) to use it: `vibey mcp` exposes the hub's operator surface as Model Context Protocol (MCP) tools, `vibey acp` serves the same hub to Zed and other Agent Client Protocol (ACP) editors as an agent, and `vibey connect` registers both across your installed clients in one step.
 
 ---
 

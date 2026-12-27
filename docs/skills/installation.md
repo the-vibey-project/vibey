@@ -20,7 +20,7 @@ The native route. Claude Code reads the marketplace manifest and manages plugins
 
 The same skills ship as a Python package with **no runtime dependencies of its own**.
 Useful when you want the skills in a harness other than Claude Code, or you would rather
-not clone. The `vibey-skills` command is one of the console scripts the `vibey`
+not clone. The `vibey-skills` command is one of the console scripts the `vibey-engine`
 distribution installs — there is no separate `vibey-skills` package any more
 (vibey ADR-0037).
 
@@ -30,17 +30,16 @@ uv tool install vibey-engine          # or: pipx install vibey-engine / pip inst
 vibey-skills install --all
 
 # ...or run it once without installing anything permanently
-uvx --from vibey vibey-skills install --all
+uvx --from vibey-engine vibey-skills install --all
 ```
 
-Requires Python 3.12 or newer, which is the common floor for `vibey` and every bundled
+Requires Python 3.12 or newer, which is the common floor for `vibey-engine` and every bundled
 library. CI tests the supported range through Python 3.14.
 
 !!! note "Upgrading from vibe-engineering-skills or from the vibey-skills package"
-    The package was renamed to `vibey-skills` in 2.0.0 and folded into `vibey` in
-    vibey 1.0.0. Uninstall whichever you have — `pip uninstall vibe-engineering-skills`
+    The package was renamed to `vibey-skills` in 2.0.0 and folded into the `vibey` distribution (now `vibey-engine`). Uninstall whichever you have — `pip uninstall vibe-engineering-skills`
     or `pip uninstall vibey-skills` (or the matching `uv tool uninstall`) — then install
-    `vibey` as above. The `vibe-skills` command still works as a deprecated alias;
+    `vibey-engine` as above. The `vibe-skills` command still works as a deprecated alias;
     `vibe-engineering-skills` (the long command) was removed. If you added the marketplace
     under an old name, re-add it as `the-vibey-project/vibey` and install plugins as
     `<plugin>@vibey`.

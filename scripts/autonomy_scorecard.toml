@@ -11,9 +11,6 @@
 # The append-only record (one JSON line per measurement, digest-chained) and the documents
 # whose GENERATED blocks it feeds.
 record = "docs/architecture/evidence/autonomy-scorecard.jsonl"
-docs_page = "docs/reference/autonomy.md"
-readme = "README.md"
-docs_index = "docs/index.md"
 paper = "docs/paper.md"
 # The forge the scorecard reads, and its integration and release branches.
 repository = "the-vibey-project/vibey"

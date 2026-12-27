@@ -12,41 +12,22 @@ description: "Reference for gptossloop and qwenloop, the local-model session run
 > 12.1 GB) and `gptossloop doctor` are all it takes before `gptossloop run plan.md` runs a plan on
 > your own machine, with no per-token bill.
 
-> [!IMPORTANT]
-> **Work in progress — not a final product:** `qwenloop`, `gptossloop`, and `vibey` are in active development and not a final product. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
-
 > **Now part of the vibey monorepo.** `qwenloop` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`src/vibey/domain/qwenloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/qwenloop) (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
 
 [![CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml)
 [![Provenance](https://github.com/the-vibey-project/vibey/actions/workflows/provenance.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/provenance.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE)
 [![Model: Apache--2.0](https://img.shields.io/badge/model-Apache--2.0-orange.svg)](https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct)
-
-## How to read this page
-
-Daniel had the page open on his phone, scrolling past table after table.
-
-**Daniel:** Professor, do I read all of this before I run anything?
-
-**Professor Feynman:** No. Think of it as the manual in a car's glove box. You read the first
-page, drive, and open it again when a light comes on. Do the quick start. Come back to the
-settings table when you want to change a default, and to "When it goes wrong" when a command
-exits with a number you do not recognise.
-
-**Daniel:** And the two names? Two programs?
-
-**Professor Feynman:** One program wearing two name badges. Each badge asks for a different
-model and reads its own settings. Everything else is the same.
 
 ## The two engines
 
-One runner, two commands (vibey ADR-0064). The code is `src/qwenloop/domain/config.py`
-(`GPTOSSLOOP`, `QWENLOOP`).
+One runner, two commands (vibey ADR-0064). The code is `src/vibey/domain/qwenloop/services/config_support.py`
+(`gptossloop()`, `qwenloop()`).
 
 | Engine | Model it asks an endpoint for | Settings it reads | Config file | In vibey |
 |---|---|---|---|---|
-| `gptossloop` | `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (GPT-OSS 20B, Heretic v2, ADR-0099) | `GPTOSSLOOP_*` | `<user config dir>/gptossloop/config.toml` | the sovereign default engine, on unless switched off |
+| `gptossloop` | `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (GPT-OSS 20B, Heretic v2, ADR-0099) | `GPTOSSLOOP_*` | `<user config dir>/gptossloop/config.toml` | the opt-in sovereign failover (`VIBEY_FEATURE_GPTOSSLOOP=1`) |
 | `qwenloop` | `qwen3:14b` (Qwen3 14B) | `QWENLOOP_*` | `<user config dir>/qwenloop/config.toml` | opt-in (`VIBEY_FEATURE_QWENLOOP=1`) |
 
 Each reads only its own settings, so naming a model for one never changes the other's. Everything
@@ -56,7 +37,7 @@ fence, and the pinned llama.cpp/vLLM profiles.
 
 - **Why Heretic v2 for gptossloop.** It is GPT-OSS 20B with its refusal direction removed, at the
   same size and memory footprint as stock. A coding agent that declines its work is a stalled
-  loop (ADR-0099, `src/vibey/domain/sovereign_model.py`). Stock `gpt-oss:20b` is still available:
+  loop (ADR-0099, `src/vibey/domain/engine/services/sovereign_model.py`). Stock `gpt-oss:20b` is still available:
   set `GPTOSSLOOP_MODEL=gpt-oss:20b`, or, through vibey, `VIBEY_SOVEREIGN_MODEL=stock`.
 - **Why Qwen3 for qwenloop.** The runner drives native tool calls, and `qwen2.5-coder:14b` on
   Ollama writes its calls out as text. Before ADR-0064 the bare `qwenloop` asked for GPT-OSS; that
@@ -85,7 +66,7 @@ That installs both commands. Check it worked:
 gptossloop --version
 ```
 
-You should see `gptossloop` followed by the version, for example `gptossloop 0.4.0`.
+You should see `gptossloop` followed by the version, for example `gptossloop 1.0.1`.
 
 In vibey, every local engine is off by default (ADR-0107): `gptossloop`, the sovereign failover, is switched on by
 `VIBEY_FEATURE_GPTOSSLOOP=1` or `[features] gptossloop = true`, and `qwenloop` by `VIBEY_FEATURE_QWENLOOP=1` or
@@ -151,7 +132,7 @@ Replace `<uuid>` with any id you choose and `<worktree>` with the git worktree t
   and `GPTOSSLOOP_MODEL` from `--ollama-model`, else `VIBEY_OLLAMA_MODEL`, else
   `VIBEY_SOVEREIGN_MODEL`, else the Heretic v2 default. `qwenloop` gets only `QWENLOOP_BASE_URL`;
   it runs the Qwen model it names itself
-  (`src/vibey/infrastructure/engines/local_engines.py`, `LocalEndpointEnvironment`).
+  (`src/vibey/infrastructure/engine/services/local_endpoint_environment.py`).
 - **Capability snapshot.** vibey hands a BUILD run its capability snapshot with
   `--capabilities PATH`: the `capabilities.json` it wrote into the run's own folder (ADR-0103).
   With it, the run reaches exactly the snapshot's MCP servers (never `~/.claude.json` or
@@ -170,7 +151,7 @@ Replace `<uuid>` with any id you choose and `<worktree>` with the git worktree t
 ## Commands
 
 Run `qwenloop --help` or `gptossloop --help` for the same list. Source:
-`src/qwenloop/cli/app.py`.
+`src/vibey/cli/qwenloop/controllers/qwenloop_app.py`.
 
 | Command | What it does |
 |---|---|
@@ -253,7 +234,7 @@ The local runner prepares verified, commit-ready work. It does not push or
 create pull requests from inside a model run; remote publication is a separate
 explicitly authorized checkpoint. A marker, verdict, generated file or large
 amount of activity is not completion evidence by itself. See the repository's
-[CDD guide](../../../docs/guides/convergence-driven-development.md), governance
+[CDD guide](../guides/convergence-driven-development.md), governance
 canon (sub-doctrine 9.c), and ADR-0039.
 
 ## Backends
@@ -270,7 +251,7 @@ changes backend during a run.
 
 ### How `auto` picks a backend
 
-`src/qwenloop/application/backend_selection.py`, in this order:
+`src/vibey/application/qwenloop/services/backend_selector.py`, in this order:
 
 1. An explicit `--backend` or config `backend` wins.
 2. A configured base URL selects `openai-compat`.
@@ -360,7 +341,7 @@ local, and never include the URL in diagnostics or committed files. `aio-pika` i
 
 ## Tools the model can call
 
-A run's model can call these 14 tools (`CODING_TOOL_NAMES`, `src/qwenloop/domain/model.py`):
+A run's model can call these 14 tools (`CODING_TOOL_NAMES`, `src/vibey/domain/qwenloop/services/model_support.py`):
 
 | Tool | What it does |
 |---|---|
@@ -441,17 +422,17 @@ the `qwenloop-verdict` result fence, and these exit codes:
 
 ## Development
 
-The CI `tools` job runs this package's own suite on Python 3.12, 3.13 and 3.14, with plain pip,
-from this directory:
+This package is part of the one `vibey-engine` project, so it uses the repository's setup and
+gates. From the repository root:
 
 ```bash
-pip install -e ../common && pip install -e ".[dev]"
-mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
-python -m pytest -q
+uv run --extra dev vibey-gh setup
+uv run mypy --strict src/vibey && uv run lint-imports
+uv run pytest tests/domain/qwenloop tests/application/qwenloop tests/infrastructure/qwenloop --no-cov
 ```
 
-`pytest` enforces 100% line and branch coverage (`--cov-fail-under=100` in `pyproject.toml`).
-Model and hardware smokes are deliberately separate from the hermetic CI suite.
+CI holds each enforced layer of the repository to 100% branch coverage. Model and hardware smokes
+are deliberately separate from the hermetic CI suite.
 
 ## Releases
 
@@ -469,12 +450,12 @@ and this package never downloads them.
 
 ## Where next
 
-- [Local models with Ollama](../../../docs/guides/local-models-ollama.md): set up Ollama and the
+- [Local models with Ollama](../guides/local-models-ollama.md): set up Ollama and the
   default model for the whole of vibey, not just this runner.
-- [ADR-0064](../../../docs/architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)
-  and [ADR-0099](../../../docs/architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md):
+- [ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)
+  and [ADR-0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md):
   why there are two engines and why the default model is Heretic v2.
-- [The CDD guide](../../../docs/guides/convergence-driven-development.md): the loop storm mode
+- [The CDD guide](../guides/convergence-driven-development.md): the loop storm mode
   follows.
 
 ## Say it in one line

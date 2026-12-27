@@ -8,20 +8,22 @@ message: >-
 title: vibey
 type: software
 abstract: >-
-  A queue-based, six-phase conductor for autonomous software delivery on top of the
-  *loop autonomous session runners: spec interview, design, build, review, and opt-in
-  deployment, with an append-only PostgreSQL ledger and a lossless engine handoff.
+  A free and open-source AI principal software engineer: a copilot for a Claude Code or
+  Codex session that takes work from a specification interview to reviewed code. It runs
+  as a queue-based, six-phase conductor with an append-only PostgreSQL ledger, a lossless
+  engine handoff and opt-in deployment.
 authors:
   - family-names: Steinberger
     given-names: Adam Matthew
     email: adam@matthewsteinberger.com
     website: https://vibewithadam.matthewsteinberger.com/
 license: MIT
-version: 0.4.0
-date-released: "2026-11-14"
+version: 1.0.1
+date-released: "2026-12-27"
 repository-code: https://github.com/the-vibey-project/vibey
 url: https://the-vibey-project.github.io/vibey/main/
 keywords:
+  - AI software engineer
   - autonomous software delivery
   - AI coding agents
   - coding agents

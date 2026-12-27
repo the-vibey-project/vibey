@@ -1,1 +1,0 @@
-- The review gate no longer reports a paid review that ran and gave no answer as "refused by the API".

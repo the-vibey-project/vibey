@@ -104,7 +104,7 @@ The failure reason names the backend's own words, and the run points you at
 `claudeloop doctor --profile NAME`. Each row was captured from the Claude Code
 CLI bundled with claude-agent-sdk, against Ollama 0.34.2 or a stub returning
 Ollama's own error bodies; the payloads are pinned in
-`tests/domain/test_classify.py`.
+`tests/domain/claudeloop/test_classify.py`.
 
 One local error *is* fixed by a clock: Ollama answers **503** when its request
 queue is full (`OLLAMA_MAX_QUEUE`). That is `WindowExhausted` with

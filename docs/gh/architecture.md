@@ -5,7 +5,7 @@ The canonical, whole-project machine-readable architecture is
 and semantic review gates; changes to modules, interfaces, workflows, security boundaries,
 or release paths must update it in the same pull request.
 
-`vibey-gh` is a dependency-free Python CLI whose configuration model feeds pure policy
+`vibey-gh` is a standard-library-only Python CLI whose configuration model feeds pure policy
 decisions, GitHub CLI adapters, installation code, and immutable workflow templates.
 Configuration lives in `.vibey-gh.toml`; templates are rendered during installation and
 their exact bytes are verified in CI. Remote mutation is isolated to explicit commands
@@ -22,7 +22,7 @@ marker-comment state, shared by all three.
 
 Other modules persist their state through its `upsert_comment`, which writes through the forge
 adapter. The GitHub adapter's own `gh` calls run on `vibey.infrastructure.gh.services.gh_transport`: the one declared seam for invoking the
-forge's command-line client (`vibey_gh/interfaces/gh_transport_interface.py`). The package
+forge's command-line client (`src/vibey/infrastructure/gh/services/interfaces/gh_transport_interface.py`). The package
 grew seven private `gh` runners that disagree about what a failure is, so the transport
 offers the three answers they give rather than a fourth — raise on failure, report success
 as a boolean, or return a problem string that keeps "could not ask" distinct from "nothing
@@ -33,7 +33,7 @@ Above the transport sits the forge adapter layer (#138), which is what will let 
 reach forges other than GitHub. `vibey.infrastructure.gh.models.forge` defines the forge-neutral nouns —
 `ChangeRequest`, `ForgeRelease`, `CheckResult`, `ProtectedRef` and the rest, recorded in
 [ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md), which is proposed and awaits the operator's
-ratification. `vibey_gh/interfaces/forge_adapter_interface.py` declares the verbs, and every
+ratification. `src/vibey/infrastructure/gh/services/interfaces/forge_adapter_interface.py` declares the verbs, and every
 verb answers `(value, problem)`, so "could not look" never reads as "nothing there".
 `vibey.infrastructure.gh.services.git_hub_forge.GitHubForge` implements them on the `gh` transport, and
 `vibey.infrastructure.gh.services.forge_selector` is the one place that reads `[platform] kind` to choose it. The

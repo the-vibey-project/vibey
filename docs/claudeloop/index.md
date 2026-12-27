@@ -31,7 +31,7 @@ the case where you top up your account's credits while it's mid-wait.
 
 ## Project status
 
-Pre-1.0. Milestones **M1–M5 are complete** (pure domain core, autonomous
+Milestones **M1–M5 are complete** (pure domain core, autonomous
 runner, resilient waiting, generated REST surface, polish). An **ops
 control plane** on top of that core provides mid-run stop/prompt/logs,
 model/effort, permissions/cwd, run-scoped resources (attachments, skills,
@@ -49,15 +49,15 @@ see [installation](getting-started/installation.md#requirements).
 
 | I want to... | Go here |
 |---|---|
-| Contribute code | [Development guide](contributing/development.md) and [CONTRIBUTING.md](https://github.com/the-vibey-project/claudeloop/blob/develop/CONTRIBUTING.md) |
-| Ask a question | [GitHub Discussions](https://github.com/the-vibey-project/claudeloop/discussions) |
-| Report a bug or request a feature | [Issues](https://github.com/the-vibey-project/claudeloop/issues) (templated; blank issues are off) |
-| Report a vulnerability | [SECURITY.md](https://github.com/the-vibey-project/claudeloop/blob/develop/SECURITY.md) |
-| Same map, shorter | [SUPPORT.md](https://github.com/the-vibey-project/claudeloop/blob/develop/SUPPORT.md) |
+| Contribute code | [Development guide](contributing/development.md) and [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md) |
+| Ask a question | [GitHub Discussions](https://github.com/the-vibey-project/vibey/discussions) |
+| Report a bug or request a feature | [Issues](https://github.com/the-vibey-project/vibey/issues) (templated; blank issues are off) |
+| Report a vulnerability | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md) |
+| Same map, shorter | [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md) |
 
 ## License
 
-MIT. See [LICENSE](https://github.com/the-vibey-project/claudeloop/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE).
 
 Participation is governed by the
-[Code of Conduct](https://github.com/the-vibey-project/claudeloop/blob/develop/CODE_OF_CONDUCT.md).
+[Code of Conduct](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md).

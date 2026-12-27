@@ -1,8 +1,5 @@
 # Getting help with vibey
 
-> [!IMPORTANT]
-> **Work in progress — not a final product:** Please note that `vibey` is an active work in progress and not yet a final product. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
-
 Please do **not** open a bug issue for a usage question. Use the channel
 that matches what you need:
 
@@ -19,7 +16,7 @@ that matches what you need:
 | Contribute code | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 This project is **macOS and Linux only**. Windows is not a supported target.
-Running vibey needs PostgreSQL and at least one `*loop` engine on PATH —
-`vibey doctor` reports what's missing.
+Running vibey needs PostgreSQL 14+, RabbitMQ (unless `VIBEY_SURFACES_TRANSPORT=direct`) and at
+least one `*loop` engine on PATH. `vibey doctor` reports what's missing.
 
 By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).

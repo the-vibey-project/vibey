@@ -7,7 +7,7 @@
 pkgname=vibey
 pkgver=0.0.0
 pkgrel=1
-pkgdesc="Queue-based conductor for autonomous software delivery"
+pkgdesc="Free and open-source AI principal software engineer"
 arch=('x86_64' 'aarch64')
 url="https://github.com/the-vibey-project/vibey"
 license=('MIT')

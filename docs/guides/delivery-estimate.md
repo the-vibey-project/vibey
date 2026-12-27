@@ -12,38 +12,14 @@ description: How `vibey-gh forecast` estimates the remaining delivery time and c
 > operator's machine, carries no billing totals, and its history read truncates at 1,000 pull
 > requests.
 
-## The lesson
+## How it works
 
-Daniel had the estimate page open and was frowning at a date.
-
-**Daniel:** Professor, this says 41 to 53 active days left. Is that a promise?
-
-**Professor Feynman:** It is a weather forecast, and a weather forecast is only worth something if
-it tells you what it measured and how often it has been right. This one is built from the shop's
-own books: how much work is still open, how much was finished, and how fast it has been finished
-on the days anyone worked.
-
-**Daniel:** So remaining work divided by speed.
-
-**Professor Feynman:** Nearly. Each open issue or pull request counts by its size label: an extra
-small is half a unit, an extra large is twelve. Then the speed is a band, the mean and the median
-of units finished per active day, so you get a range, not a single number. And the forecast
-stretches the range when the conditions are bad: a slow network, a weak machine, a missing
-permission.
-
-**Daniel:** It says `materials measured: 0/18`.
-
-**Professor Feynman:** Then it measured none of those conditions, and it says so instead of
-pretending they were perfect. An unknown stays unknown. The same goes for money: with no billing
-export, every dollar figure says `unknown`, not zero.
-
-**Daniel:** And `0 graded`?
-
-**Professor Feynman:** That is the honest part. A forecast is graded once the work it predicted
-is done. None has been graded yet, so nobody knows how good this forecaster is. Here my weather
-picture fails in a second way, too: a weather service updates itself. This page is updated only
-when a workflow runs and its pull request merges, and neither had happened since early November when this was written.
-Look at the date before you look at the number.
+Each open issue or pull request counts by its size label, from half a unit (extra small) to twelve
+(extra large). Speed is a band, the mean and median of units finished per active day, so the
+answer is a range of days, not one number. Measured poor conditions (a slow network, a weak
+machine, a missing permission) stretch the range; unmeasured ones stay unknown, as does money
+without a billing export. A forecast is graded once the work it predicted is done. The snapshot
+of 2026-10-30 had none graded, so read the date before the number.
 
 ## Do it
 
@@ -84,18 +60,6 @@ Run on 2026-11-24 in a clone of this repository with vibey-engine 0.4.0 and a lo
    ```bash
    vibey-gh forecast
    ```
-
-## Daniel's teach-back
-
-**Daniel:** The forecast counts open work by size label, measures how fast work has been finished
-per active day, and gives a range of days. It records every assumption with the number, leaves
-unmeasured conditions and missing billing as unknown, and keeps an append-only history so each
-forecast can be graded later. Today none has been graded, the published page is weeks old, and
-the published page says only whether dollars were measured, never how many.
-
-**Professor Feynman:** All correct. Add one warning: it reads at most 1,000 issues and 1,000 pull
-requests, and the repository now has more pull requests than that, so the history it reads is
-cut short without a word.
 
 ## What is estimated
 
@@ -171,9 +135,9 @@ unknown_factor = 1.0
 size_weights = { xs = 0.5, s = 1.0, m = 3.0, l = 6.0, xl = 12.0 }
 ```
 
-The code is [`vibey_gh/delivery_estimate.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/delivery_estimate.py),
-[`delivery_sources.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/delivery_sources.py)
-and [`estimate_ledger.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/estimate_ledger.py).
+The code is [`delivery_estimate.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/services/delivery_estimate.py),
+[`delivery_sources.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/services/delivery_sources.py)
+and [`estimate_ledger.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/repositories/estimate_ledger.py).
 
 ## Publishing the estimate
 
