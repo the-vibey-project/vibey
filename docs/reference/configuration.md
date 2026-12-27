@@ -2099,6 +2099,8 @@ the worker's `./vibey.toml`.
 | `index` | string | `""` | The file `vibey corpus build` wrote. Empty means `corpus/wikipedia.sqlite3` in vibey's state folder. |
 | `max_passages` | integer, 1 to 20 | `5` | At most one passage per article. |
 | `budget_chars` | integer, 500 to 64000 | `8000` | Characters of article text in one packet. |
+| `disk_headroom` | number, at least 1 | `4.0` | `corpus build` and `corpus refresh` require this many times the dump file's size to be free before writing. An estimate for a `.bz2` dump, not a measurement. |
+| `disk_reserve_bytes` | integer, 0 or more | `1073741824` | Space that must still be free after that. |
 
 ```toml
 [design.corpus]
@@ -2113,6 +2115,10 @@ curl -fLO https://dumps.wikimedia.org/simplewiki/latest/simplewiki-latest-pages-
 vibey corpus build simplewiki-latest-pages-articles.xml.bz2 --dump-date YYYY-MM-DD
 vibey corpus query "device authorization"
 ```
+
+A later dump is brought in with `vibey corpus refresh`, which records the change in the
+ledger ([CLI](cli.md#vibey-corpus)). Nothing schedules it. Recorded refreshes and packet
+latencies show in `vibey measure show --kind corpus`.
 
 Wikipedia text is under CC BY-SA 4.0: whoever quotes it must credit the page and share changes
 under the same licence, and every passage in a packet says so. Grokipedia is not supported: its

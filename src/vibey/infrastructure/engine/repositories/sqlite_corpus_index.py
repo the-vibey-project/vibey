@@ -16,6 +16,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 from typing import Final
 
@@ -23,12 +24,17 @@ from vibey.domain.engine.models.corpus_article import CorpusArticle
 from vibey.domain.engine.models.corpus_packet import CorpusPacket
 from vibey.domain.engine.models.corpus_passage import CorpusPassage
 from vibey.domain.engine.models.corpus_source import CorpusSource
+from vibey.domain.engine.models.dump_release import DumpRelease
 from vibey.domain.engine.services.corpus_catalogue import CorpusCatalogue
 from vibey.domain.engine.services.interfaces.corpus_catalogue_interface import (
     CorpusCatalogueInterface,
 )
 from vibey.infrastructure.engine.repositories.interfaces.sqlite_corpus_index_interface import (
     SqliteCorpusIndexInterface,
+)
+from vibey.infrastructure.engine.services.disk_fit_check import DiskFitCheck
+from vibey.infrastructure.engine.services.interfaces.disk_fit_check_interface import (
+    DiskFitCheckInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.mediawiki_dump_reader_interface import (
     MediawikiDumpReaderInterface,
@@ -51,26 +57,35 @@ class SqliteCorpusIndex(SqliteCorpusIndexInterface):
         *,
         catalogue: CorpusCatalogueInterface | None = None,
         reader: MediawikiDumpReaderInterface | None = None,
+        disk: DiskFitCheckInterface | None = None,
         nanoseconds: Callable[[], int] = time.perf_counter_ns,
     ) -> None:
         self._path = path
         self._catalogue = catalogue or CorpusCatalogue()
         self._reader = reader or MediawikiDumpReader()
+        self._disk = disk or DiskFitCheck()
         self._nanoseconds = nanoseconds
 
     def build(self, dump: Path, *, source: CorpusSource, dump_date: str) -> int:
-        """Replace the index with the dump's articles, atomically. Returns how many."""
+        """Replace the index with the dump's articles, atomically. Returns how many.
+
+        Refused before anything is written when the index would not fit on disk (#1609).
+        """
         terms = self._catalogue.terms(source)
         if not terms.copy_permitted:
             raise ValueError(terms.refusal)
+        self._disk.require(dump.stat().st_size, self._path)
+        digest = self.digest(dump)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         building = self._path.with_name(self._path.name + ".building")
         building.unlink(missing_ok=True)
         try:
             count = 0
             with closing(sqlite3.connect(building)) as connection, connection:
-                connection.execute("CREATE TABLE meta (source TEXT, dump_date TEXT)")
-                connection.execute("INSERT INTO meta VALUES (?, ?)", (source.value, dump_date))
+                connection.execute("CREATE TABLE meta (source TEXT, dump_date TEXT, digest TEXT)")
+                connection.execute(
+                    "INSERT INTO meta VALUES (?, ?, ?)", (source.value, dump_date, digest)
+                )
                 connection.execute(
                     "CREATE VIRTUAL TABLE passages USING fts5(article_id UNINDEXED, "
                     "revision_id UNINDEXED, revision_date UNINDEXED, url UNINDEXED, title, "
@@ -85,9 +100,37 @@ class SqliteCorpusIndex(SqliteCorpusIndexInterface):
             if not count:
                 raise ValueError(f"{dump.name} holds no article")
             os.replace(building, self._path)
+        except sqlite3.Error as error:
+            raise ValueError(f"cannot write corpus index {self._path.name}: {error}") from error
         finally:
             building.unlink(missing_ok=True)
         return count
+
+    @staticmethod
+    def digest(dump: Path) -> str:
+        """What identifies a dump file's content."""
+        with dump.open("rb") as stream:
+            return f"sha256:{hashlib.file_digest(stream, 'sha256').hexdigest()}"
+
+    def release(self, corpus: str) -> DumpRelease | None:
+        """The dump the index was built from, or None when it holds none of `corpus`."""
+        if not self._path.is_file():
+            return None
+        try:
+            with closing(
+                sqlite3.connect(f"{self._path.resolve().as_uri()}?mode=ro", uri=True)
+            ) as connection:
+                source, dump_date, digest = connection.execute(
+                    "SELECT source, dump_date, digest FROM meta"
+                ).fetchone()
+        except sqlite3.Error as error:
+            raise ValueError(f"unreadable corpus index {self._path.name}: {error}") from error
+        if source != corpus:
+            return None
+        return DumpRelease(corpus, date.fromisoformat(dump_date), digest)
+
+    def size_bytes(self) -> int:
+        return self._path.stat().st_size
 
     async def packet(self, query: str, *, max_passages: int, budget_chars: int) -> CorpusPacket:
         return await asyncio.to_thread(self._search, query, max_passages, budget_chars)

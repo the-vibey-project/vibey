@@ -26,7 +26,8 @@ condition that Grokipedia's terms allow copying.
    false. vibey has no downloader and no importer for it, and `vibey corpus build --source
    grokipedia` refuses. Only the operator changes that, after the terms have been read.
 2. **vibey downloads nothing.** A person fetches a dump; `vibey corpus build` indexes the file.
-   A declared, verified downloader with a disk-fit refusal is later work (#1609).
+   A declared, verified downloader is later work. `build` and `refresh` refuse, before writing,
+   an index that would not fit on disk (#1609).
 3. **The corpus is one SQLite FTS5 file** on the machine, built atomically from a MediaWiki XML
    export. It holds namespace-0 articles, not redirects, as plain text in passages. A dump that
    declares a DTD or entity, or does not come from a `wikipedia.org` site, is refused.
@@ -41,16 +42,22 @@ condition that Grokipedia's terms allow copying.
    permanent URL, licence and its URL, share-alike, and a one-line attribution that says the text
    was changed. The text is `UNTRUSTED` data (10.c).
 
+7. **A refresh is a command.** `vibey corpus refresh` brings the index to a newer dump file,
+   records `CorpusRefreshed` in the fleet ledger and measures itself (#1608, #1611); run again
+   it does nothing. It is not a queued job and has no cadence: how current the corpus must be,
+   and where it runs, are the operator's to decide (#226). One ledger shared by several
+   machines holds one refresh history for them all.
+
 ## Consequences
 
 Retrieval needs no network. Each attempt of a research job records its own packet. The index is
 not published or redistributed by this project; a consumer that later quotes a passage into
 anything published inherits attribution and share-alike.
 
-Not built: a downloader and disk-fit refusal (#1609), refresh from a newer dump (#1608), an
-`inject` mode, BUILD consumption, published measurements (#1611; each packet records its
-retrieval latency), and anything for Grokipedia. FTS5 build time and size at full English
-Wikipedia scale are unmeasured.
+Not built: a downloader, a queued or scheduled refresh, an `inject` mode, BUILD consumption,
+and anything for Grokipedia. No real dump has been indexed, so no size, duration or latency
+has been published. FTS5 build time and size at full English Wikipedia scale are unmeasured,
+and the disk headroom is an estimate.
 
 ## Alternatives rejected
 
