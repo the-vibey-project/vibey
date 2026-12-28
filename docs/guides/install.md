@@ -6,28 +6,19 @@ description: Install vibey with one command on macOS or Linux, set up what it ne
 
 <!-- standard-block:install:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** One command installs vibey and gets a new macOS or Linux
-> machine ready to run a first project, with a local model installed. About 15 minutes, plus the model
-> download of roughly 12 GB.
+> **Bottom Line Up Front (BLUF):** One command gets a new macOS or Linux machine ready for a first
+> project, with a local model installed. Allow about 15 minutes, plus a model download of roughly
+> 12 GB.
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --full
 > ```
 >
-> It installs `uv` and Python if you lack them, then vibey with its hub, PostgreSQL, a local
-> database, the RabbitMQ broker (Arch Linux and macOS), Ollama, the default model, and the
-> connection to your editors, and ends by running `vibey doctor`. Each step is announced first
-> and can be skipped (`VIBEY_FULL_POSTGRES=0`, `VIBEY_FULL_DATABASE=0`,
-> `VIBEY_FULL_RABBITMQ=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
-> On Linux it asks for your sudo password, and on macOS it needs Homebrew. Run it again to repair
-> an install.
->
-> **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
-> `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
-> running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
-> The default engine is your Claude Code CLI; set `VIBEY_FEATURE_GPTOSSLOOP=1` to use the local
-> model. Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is
-> missing.
+> - **Before:** install Claude Code and log in, because vibey builds with it by default. macOS also
+>   needs Homebrew.
+> - **During:** each step is named before it runs. Linux asks for your sudo password.
+> - **After:** copy the `export` lines it prints into your shell profile (`~/.zshrc` or `~/.bashrc`).
+>   On Linux other than Arch, setting up RabbitMQ is left to you.
 <!-- standard-block:install:end -->
 
 This page is for anyone putting vibey on a Mac or a Linux computer, and for anyone connecting

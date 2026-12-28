@@ -101,56 +101,44 @@ the code changes, change them here first and then everywhere.
 
 <!-- standard-block:install:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** One command installs vibey and gets a new macOS or Linux
-> machine ready to run a first project, with a local model installed. About 15 minutes, plus the model
-> download of roughly 12 GB.
+> **Bottom Line Up Front (BLUF):** One command gets a new macOS or Linux machine ready for a first
+> project, with a local model installed. Allow about 15 minutes, plus a model download of roughly
+> 12 GB.
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --full
 > ```
 >
-> It installs `uv` and Python if you lack them, then vibey with its hub, PostgreSQL, a local
-> database, the RabbitMQ broker (Arch Linux and macOS), Ollama, the default model, and the
-> connection to your editors, and ends by running `vibey doctor`. Each step is announced first
-> and can be skipped (`VIBEY_FULL_POSTGRES=0`, `VIBEY_FULL_DATABASE=0`,
-> `VIBEY_FULL_RABBITMQ=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
-> On Linux it asks for your sudo password, and on macOS it needs Homebrew. Run it again to repair
-> an install.
->
-> **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
-> `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
-> running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
-> The default engine is your Claude Code CLI; set `VIBEY_FEATURE_GPTOSSLOOP=1` to use the local
-> model. Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is
-> missing.
+> - **Before:** install Claude Code and log in, because vibey builds with it by default. macOS also
+>   needs Homebrew.
+> - **During:** each step is named before it runs. Linux asks for your sudo password.
+> - **After:** copy the `export` lines it prints into your shell profile (`~/.zshrc` or `~/.bashrc`).
+>   On Linux other than Arch, setting up RabbitMQ is left to you.
 <!-- standard-block:install:end -->
 
 ### Use vibey from your coding session
 
 <!-- standard-block:llm-driver:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code: start the
-> hub, say where projects live, connect Claude Code, and ask it. About 5 minutes after the install.
+> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code. They take
+> about 5 minutes once vibey is installed.
 >
-> 1. **Start the hub** in a terminal where `VIBEY_PG_URL` is exported (the installer printed the
->    line): `vibey hub start`
-> 2. **Say where projects live.** Add this to your own `vibey.toml` (macOS:
->    `~/Library/Application Support/vibey/vibey.toml`, Linux: `~/.config/vibey/vibey.toml`):
->    `[hub]` then `projects_root = "~/vibey-projects"`. Without it, starting a project from the
->    LLM is refused.
+> 1. **Say where projects live.** Add these lines to your own `vibey.toml`, or create it:
+>
+>    ```toml
+>    [hub]
+>    projects_root = "~/vibey-projects"
+>    ```
+>
+>    On macOS the file is `~/Library/Application Support/vibey/vibey.toml`. On Linux it is
+>    `~/.config/vibey/vibey.toml`.
+> 2. **Start the hub**, vibey's local service: `vibey hub start`. Use a new terminal, so it sees the
+>    `export` lines from the install.
 > 3. **Connect Claude Code** from the folder you will work in:
->    `vibey connect --client claude_code --yes`. It writes `./.mcp.json` there and saves the old
->    file as `.vibey.bak`. Leave out `--client` and it writes the config for every client it knows.
+>    `vibey connect --client claude_code --yes`
 > 4. **Ask.** Run `claude` in that folder, approve the `vibey` server, and type: *Use the vibey
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
->
-> Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
-> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
-> the web through the hub. The hub refuses it the gates that spend money, including the deployment
-> opt-in that asks "deploy or stay local", and its instructions say to abandon a project only after
-> you confirm. Codex, Cursor, VS Code, Claude Desktop, Gemini CLI and any ACP client such as Zed
-> work the same way through `vibey connect --client <name>` or `vibey acp`.
+>    A gate is a question that waits for your answer.
 <!-- standard-block:llm-driver:end -->
 
 ## Before you open the pull request
