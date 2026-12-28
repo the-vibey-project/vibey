@@ -1,1 +1,0 @@
-- `develop` is green again on two ratchets: the corpus index reads its `meta` row through one statement, and the service-mode BUILD test moves the queue's clock past a deferral instead of sleeping (#226, #1029).
