@@ -1,1 +1,0 @@
-- **gh:** the merge train passes the default branch to its promotion step as an environment variable, so a branch name is never pasted into a shell script. The workflow audit's baseline drops from 63 to 62. That audit had stopped CI before its tests ran, which hid 13 tests still expecting surfaces to be reached in-process; they now match the `queue` default.

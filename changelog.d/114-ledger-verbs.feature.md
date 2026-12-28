@@ -1,1 +1,0 @@
-- `vibey ledger tiers`, `archive`, `verify` and `restore`: tier status, a content-addressed archive of the sealed segments on the blob surface, hash-walk and deep verification, and a verified bit-for-bit rebuild into a file. `[ledger] archive_bucket` names the bucket. No ledger row is removed (#114).

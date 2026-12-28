@@ -1,1 +1,0 @@
-- **docs:** the documentation site can be published again. Four topic papers under `docs/` were each named `paper.pdf`, the name kept for vibey's own paper, so the release check refused the 1.0.1 site. Each now carries its own name, for example `docs/social-philosophy/paper/social-philosophy-paper.pdf`, and a test keeps the reserved names free.
