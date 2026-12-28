@@ -17,7 +17,7 @@ class HubEngineInterface(Protocol):
     def hub_engine(cls) -> HubEngineCommandInterface: ...
 
     @staticmethod
-    def status() -> None:
+    def status(as_json: bool = ...) -> None:
         """Say whether the hub runs on this computer, and where. Exit 3 when it does not."""
         ...
 

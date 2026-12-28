@@ -86,7 +86,17 @@ committed at [`docs/reference/hub-api.json`](hub-api.json) and served by a runni
 when the committed file and the code differ, so the file is always the truth.
 Every success body has a declared schema, and `tests/infrastructure/hub/test_hub_contract.py`
 calls each operation and validates the answer against it. A schema names the keys a client may
-rely on as required; a later release may add keys. The JSON does not
+rely on as required; a later release may add keys.
+
+A client generated from the document can rely on two sets of names. Each operation has an
+`operationId` that does not follow from the handler's code (`list_projects`, `answer_gate`,
+`search_ledger`, and so on), and each success body is a component under `components.schemas`
+(`ProjectList`, `GateAnswer`, `LedgerSearch`, and so on). Renaming either one breaks a generated
+client, and the contract test pins both.
+
+A program on the hub's own computer finds the hub with
+[`vibey hub status --json`](cli.md#vibey-hub): its `url` is the origin every path in the
+document is relative to. The JSON does not
 record scopes: this page does, from `src/vibey/domain/engine/models/hub_scope.py` and
 `src/vibey/infrastructure/engine/controllers/hub_app_factory.py`.
 

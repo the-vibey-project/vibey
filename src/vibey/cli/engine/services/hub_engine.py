@@ -64,9 +64,17 @@ class HubEngine(HubEngineInterface):
         return HubEngineCommand()
 
     @staticmethod
-    def status() -> None:
+    def status(
+        as_json: Annotated[
+            bool,
+            typer.Option(
+                "--json",
+                help="Print one JSON object for a program: how to reach the hub, never a token.",
+            ),
+        ] = False,
+    ) -> None:
         """Say whether the hub runs on this computer, and where. Exit 3 when it does not."""
-        HubEngine.hub_engine().status()
+        HubEngine.hub_engine().status(as_json)
 
     @staticmethod
     def start(

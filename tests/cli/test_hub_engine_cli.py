@@ -6,6 +6,7 @@ these tests are about what the commands decide: idempotent start, a stop that ne
 forces, and a stale record never read as a running hub.
 """
 
+import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from vibey.cli.engine.services.hub_engine_command import HubEngineCommand
 from vibey.cli.engine.services.interfaces.hub_engine_command_interface import (
     HubEngineCommandInterface,
 )
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.infrastructure.engine.models.serving_record import ServingRecord
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
@@ -288,8 +290,8 @@ def test_the_three_commands_are_on_vibey_hub(monkeypatch: pytest.MonkeyPatch) ->
     calls: list[tuple[str, float | None]] = []
 
     class Recorder:
-        def status(self) -> None:
-            calls.append(("status", None))
+        def status(self, as_json: bool = False) -> None:
+            calls.append(("status --json" if as_json else "status", None))
 
         def start(self, timeout: float) -> None:
             calls.append(("start", timeout))
@@ -301,7 +303,13 @@ def test_the_three_commands_are_on_vibey_hub(monkeypatch: pytest.MonkeyPatch) ->
     assert runner.invoke(Main.app, ["hub", "status"]).exit_code == 0
     assert runner.invoke(Main.app, ["hub", "start", "--timeout", "3"]).exit_code == 0
     assert runner.invoke(Main.app, ["hub", "stop"]).exit_code == 0
-    assert calls == [("status", None), ("start", 3.0), ("stop", HubEngine.DEFAULT_TIMEOUT)]
+    assert runner.invoke(Main.app, ["hub", "status", "--json"]).exit_code == 0
+    assert calls == [
+        ("status", None),
+        ("start", 3.0),
+        ("stop", HubEngine.DEFAULT_TIMEOUT),
+        ("status --json", None),
+    ]
 
 
 # -- Task 11a fix round: your own hub, and a signal only to its lock holder (M-1, M-2) ----------
@@ -608,3 +616,140 @@ def test_while_start_waits_a_live_record_of_another_pid_is_never_its_hub(
     assert "hub started" not in captured.out and "disagree" not in captured.err
     assert "did not come up within 1s (pid 9001 is still starting)" in captured.err
     assert processes.terminated == []
+
+
+# -- `vibey hub status --json`: the contract a non-Python client reads ----------------------------
+
+
+def _report(command: HubEngineCommand, capsys: pytest.CaptureFixture[str]) -> dict[str, object]:
+    """Runs `status --json` and reads stdout, which must be the one JSON object and nothing else."""
+    command.status(as_json=True)
+    report = json.loads(capsys.readouterr().out)
+    assert isinstance(report, dict)
+    return report
+
+
+def _not_running(
+    command: HubEngineCommand, capsys: pytest.CaptureFixture[str]
+) -> tuple[dict[str, object], str]:
+    assert _exit(lambda: command.status(as_json=True)) == 3
+    captured = capsys.readouterr()
+    return json.loads(captured.out), captured.err
+
+
+def test_status_json_of_a_running_hub_says_how_a_program_reaches_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    processes.hub(77)
+    store.record_serving(ServingRecord("127.0.0.1", 8765, 77))
+    assert _report(command, capsys) == {
+        "state": "running",
+        "url": "http://127.0.0.1:8765",
+        "pid": 77,
+        "api_version": "1",
+        "engine_version": VibeyVersion.CURRENT,
+        "certificate": None,
+        "agent_token_file": str(tmp_path / "state" / "agent.token"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("host", "url"),
+    [
+        ("0.0.0.0", "http://127.0.0.1:8765"),  # nosec B104 - a record
+        ("localhost", "http://127.0.0.1:8765"),
+        ("::1", "http://[::1]:8765"),
+        ("::", "http://[::1]:8765"),
+    ],
+)
+def test_status_json_gives_the_fixed_loopback_literal_never_the_recorded_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], host: str, url: str
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    processes.hub(77)
+    store.record_serving(ServingRecord(host, 8765, 77))
+    assert _report(command, capsys)["url"] == url
+
+
+@pytest.mark.parametrize("host", ["192.168.1.20", "hub.example.com", "LOCALHOST"])
+def test_status_json_of_a_record_that_is_not_loopback_has_no_url(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], host: str
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    processes.hub(77)
+    store.record_serving(ServingRecord(host, 8765, 77))
+    report = _report(command, capsys)
+    assert report["url"] is None and report["state"] == "running"
+    assert host not in json.dumps(report)
+
+
+def test_status_json_names_the_certificate_of_a_hub_that_serves_tls(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    processes.hub(77)
+    store.record_serving(ServingRecord("127.0.0.1", 8765, 77, tls=True))
+    report = _report(command, capsys)
+    assert report["url"] == "https://127.0.0.1:8765"
+    assert report["certificate"] == str(tmp_path / "state" / "hub-cert.pem")
+
+
+def test_status_json_names_the_agent_token_file_and_never_the_token(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    token = store.agent_token()
+    processes.hub(77)
+    store.record_serving(ServingRecord("127.0.0.1", 8765, 77))
+    command.status(as_json=True)
+    assert token not in capsys.readouterr().out
+
+
+def test_status_json_of_no_hub_is_stopped_exits_3_and_creates_no_token(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, *_ = _setup(tmp_path)
+    report, err = _not_running(command, capsys)
+    assert report["state"] == "stopped"
+    assert report["url"] is None and report["pid"] is None and report["certificate"] is None
+    assert report["agent_token_file"] == str(tmp_path / "state" / "agent.token")
+    assert "hub is not running" in err
+    assert not (tmp_path / "state" / "agent.token").exists()
+
+
+@pytest.mark.parametrize(
+    ("content", "said"), [(None, "stale record from pid 77"), ("[]", "unreadable")]
+)
+def test_status_json_of_a_record_it_cannot_trust_is_stopped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: str | None, said: str
+) -> None:
+    command, _, store, _ = _setup(tmp_path)
+    store.record_serving(ServingRecord("127.0.0.1", 8765, 77))
+    if content is not None:
+        (tmp_path / "state" / "serving.json").write_text(content)
+    report, err = _not_running(command, capsys)
+    assert report["state"] == "stopped" and report["url"] is None
+    assert said in err
+
+
+@pytest.mark.parametrize(("holder", "pid"), [(55, 55), (0, None)])
+def test_status_json_of_a_starting_hub_exits_3_and_gives_no_url(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], holder: int, pid: int | None
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    store.record_serving(ServingRecord("127.0.0.1", 8765, 5))  # an earlier hub's
+    processes.locked = holder
+    report, _ = _not_running(command, capsys)
+    assert report["state"] == "starting" and report["pid"] == pid and report["url"] is None
+
+
+def test_status_json_of_a_disagreeing_lock_exits_1_and_prints_no_json(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, processes, store, _ = _setup(tmp_path)
+    processes.hub(55)
+    processes.live.add(77)
+    store.record_serving(ServingRecord("127.0.0.1", 8765, 77))
+    assert _exit(lambda: command.status(as_json=True)) == 1
+    assert capsys.readouterr().out == ""

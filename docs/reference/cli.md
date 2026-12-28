@@ -1283,12 +1283,34 @@ it writes no record and exits 1 ("could not listen on ...").
 
 | Command | What it does |
 |---|---|
-| `vibey hub status` | Says whether the hub runs and where (`http://127.0.0.1:8765/api/v1 (pid N)`). Exit 3 when it does not. |
+| `vibey hub status [--json]` | Says whether the hub runs and where (`http://127.0.0.1:8765/api/v1 (pid N)`). Exit 3 when it does not. `--json` prints the object below instead. |
 | `vibey hub start [--timeout SECONDS]` | Starts the hub in the background unless one already runs (then it says so and exits 0), and waits, 15 seconds by default, until the hub has said where it listens. Exit 1 if it exits first or does not come up. Reads your own `vibey.toml` and starts the hub in your configuration folder. |
 | `vibey hub stop [--timeout SECONDS]` | Asks the running hub to stop and waits for it to go. Exit 0 when none runs. |
 | `vibey hub pair --scope SCOPE [--scope SCOPE ...] [--host ADDRESS]` | Offers a pairing of the named scopes (at least one; see the table below) and shows a QR code, the 6-digit code (valid two minutes, once), the scopes, the pairing URI and the certificate fingerprint. `--scope` is required (without it, typer's usage error, exit 2); an unknown scope prints `unknown scope: ...` and exits 2. |
 | `vibey hub devices [--host ADDRESS]` | Lists the paired devices: id, name, scopes. Never a key. |
 | `vibey hub revoke DEVICE_ID [--host ADDRESS]` | Revokes a device. It is refused from its very next request. |
+
+`vibey hub status --json` is for a program, such as a client in another language. It prints one
+JSON object on stdout, with the same keys in every state, and nothing else there; why a hub is not
+running goes to stderr. The exit codes are those of `status`: 0 when running, 3 when stopped or
+starting. A lock that disagrees with the record (exit 1) or an unreadable `vibey.toml` (exit 2)
+prints no object.
+
+```json
+{"state": "running", "url": "http://127.0.0.1:8765", "pid": 4242, "api_version": "1",
+ "engine_version": "1.1.0", "certificate": null,
+ "agent_token_file": "/path/to/state/hub/agent.token"}
+```
+
+| Key | Value |
+|---|---|
+| `state` | `running`, `starting` or `stopped`. |
+| `url` | The hub's origin, which the paths in [`hub-api.json`](hub-api.json) are relative to. The host is always a loopback address literal chosen from the record, never the name it recorded. `null` unless the hub runs and listens on this computer's loopback, so also `null` for a hub bound only to a LAN address. |
+| `pid` | The hub's process id; `null` when stopped, or starting before it has written one. |
+| `api_version` | The hub API's major version, `1`. |
+| `engine_version` | The version of the `vibey-engine` answering this command. |
+| `certificate` | The hub's certificate to trust, when it serves TLS; otherwise `null`. |
+| `agent_token_file` | Where the scoped agent token is. The token is never printed, and this command does not create the file. |
 
 `--scope` accepts any of the eight hub scopes (`HubScope` in `src/vibey/domain/engine/models/hub_scope.py`).
 `vibey hub pair --help` names only the first five; the other three are accepted all the same.
