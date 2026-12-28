@@ -228,18 +228,20 @@ def test_a_document_is_fetched_absent_or_refused(
 @pytest.mark.parametrize("forge", FORGE)
 def test_only_readable_changed_files_are_fetched(tmp_path: Path, forge: bool) -> None:
     script = _script("pr-review.yml", "review-sovereign", SOURCES)
-    listed = "src/a.py\n../escape\nsrc/../b\nhas space\n$(x)\nsrc/gone.py"
+    listed = "src/a.py\n../escape\nsrc/../b\nhas space\n$(x)\nsrc/gone.py\nsrc/logo.png"
     answers = [
         ("present-paths", 0, listed),
         ("/files", 0, listed),
         ("src/gone.py", 1, ""),
+        ("src/logo.png", 0, "a\0b"),
         ("src/a.py", 0, "a = 1"),
     ]
     calls = _run(tmp_path, script, answers, forge=forge, MAX_FILES="9", MAX_BYTES="99", EXCLUDE="")
     _asked(calls, forge=forge)
-    assert (tmp_path / "changed-files").read_text() == "src/a.py\nsrc/gone.py\n"
+    assert (tmp_path / "changed-files").read_text() == "src/a.py\nsrc/gone.py\nsrc/logo.png\n"
     assert (tmp_path / "sources" / "src" / "a.py").is_file()
     assert not (tmp_path / "sources" / "src" / "gone.py").exists()
+    assert not (tmp_path / "sources" / "src" / "logo.png").exists()
 
 
 @pytest.mark.parametrize("forge", FORGE)

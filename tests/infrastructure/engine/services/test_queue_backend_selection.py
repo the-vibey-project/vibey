@@ -13,6 +13,7 @@ from vibey.domain.engine.models.bus_config import BusConfig
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.project_config import ProjectConfig
 from vibey.domain.engine.models.queue_config import QueueConfig
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.models.queue_backend_settings import QueueBackendSettings
@@ -118,13 +119,18 @@ async def test_the_database_queue_has_nothing_to_drain() -> None:
 
 async def test_build_app_composes_the_backend_the_config_names() -> None:
     project = ProjectConfig(name="demo")
+    # The job queue is what is under test, so the surfaces stay in-process and need no broker.
+    surfaces = SurfacesConfig(transport="direct")
     rabbit = VibeyConfig(
         project=project,
+        surfaces=surfaces,
         queue=QueueConfig(backend="rabbitmq"),
         bus=BusConfig(amqp_url="amqp://h/"),
     )
 
-    async with InMemoryApp(config=VibeyConfig(project=project)).open_app() as plain:
+    async with InMemoryApp(
+        config=VibeyConfig(project=project, surfaces=surfaces)
+    ).open_app() as plain:
         assert isinstance(plain.queue_consumer, PostgresQueueConsumerControl)
     async with InMemoryApp(config=rabbit).open_app() as composed:
         assert isinstance(composed.jobs, RabbitMqJobRepository)

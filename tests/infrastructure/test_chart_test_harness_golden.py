@@ -146,7 +146,16 @@ def test_the_tests_get_their_database_only_when_both_keys_are_named() -> None:
 
 @pytest.mark.integration
 def test_it_needs_a_broker() -> None:
-    result = _render(*ON, "--set", "broker.enabled=false", "--set", "surfaces.enabled=false")
+    # `direct`, so that the surface lanes do not ask for the broker before the harness does.
+    result = _render(
+        *ON,
+        "--set",
+        "broker.enabled=false",
+        "--set",
+        "surfaces.enabled=false",
+        "--set",
+        "surfaceLanes.transport=direct",
+    )
 
     assert result.returncode != 0
     assert (

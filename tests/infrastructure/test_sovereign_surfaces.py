@@ -582,6 +582,7 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
     from vibey.domain.engine.models.secrets_config import SecretsConfig
     from vibey.domain.engine.models.siem_config import SiemConfig
     from vibey.domain.engine.models.sms_config import SmsConfig
+    from vibey.domain.engine.models.surfaces_config import SurfacesConfig
     from vibey.domain.engine.models.tracker_config import TrackerConfig
     from vibey.domain.engine.models.vibey_config import VibeyConfig
     from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
@@ -604,6 +605,7 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
         bus=BusConfig(url="http://bus:15672", username="u", password="p"),
         blob=BlobConfig(url="http://blob:3900", access_key="ak", secret_key="sk"),
         siem=SiemConfig(url="http://siem:9200"),
+        surfaces=SurfacesConfig(transport="direct"),
     )
 
     async with InMemoryApp(config=cfg).open_app() as resources:

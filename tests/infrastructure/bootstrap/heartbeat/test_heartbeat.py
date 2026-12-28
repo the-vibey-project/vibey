@@ -98,6 +98,51 @@ def test_start_consumer_watchdog_fires_after_silence(
     Dispatcher.reset_state()
 
 
+class _Ticks(threading.Event):
+    """A stop event that lets the loop tick `count` times and then stops it, with no clock."""
+
+    def __init__(self, count: int) -> None:
+        super().__init__()
+        self.left = count
+
+    def wait(self, timeout: float | None = None) -> bool:
+        self.left -= 1
+        return self.left < 0
+
+
+def _watch(ages: list[float | None], *, threshold: float) -> None:
+    """Run the watchdog for exactly one tick per age."""
+    thread = Heartbeat.start_consumer_watchdog(
+        _Ticks(len(ages)),
+        interval_seconds=1.0,
+        silence_threshold_seconds=threshold,
+        resilence_window_seconds=3600.0,
+        iteration_age=iter(ages).__next__,
+    )
+    thread.join(timeout=10.0)
+    assert not thread.is_alive()
+
+
+def test_the_watchdog_is_quiet_before_the_first_iteration_and_while_it_progresses() -> None:
+    _watch([None, 5.0], threshold=10.0)
+
+    assert Heartbeat._last_watchdog_alert_at == 0.0
+
+
+def test_the_watchdog_says_a_lasting_silence_once_per_window(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+
+    Dispatcher.reset_state()
+    with caplog.at_level("WARNING", logger="vibey.infrastructure.bootstrap.services.heartbeat"):
+        _watch([99.0, 99.0], threshold=10.0)
+    Dispatcher.reset_state()
+
+    said = [r for r in caplog.records if r.message == "SB consumer loop has not progressed"]
+    assert len(said) == 1
+
+
 def test_start_consumer_watchdog_disabled() -> None:
     from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
 

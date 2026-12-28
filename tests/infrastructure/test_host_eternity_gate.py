@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from vibey.domain.engine.models.eternity_decision import EternityDecision
 from vibey.domain.engine.models.eternity_envelope import EternityEnvelope
+from vibey.domain.engine.models.eternity_state import EternityState
+from vibey.domain.engine.models.host_reading import HostReading
+from vibey.domain.engine.services.eternity_policy import EternityPolicy
 from vibey.infrastructure.engine.services.host_eternity_gate import HostEternityGate
 from vibey.infrastructure.gh.models.pressure_reading import PressureReading
 
@@ -85,6 +89,26 @@ def test_nothing_unmeasured_is_listed_when_all_is_read(tmp_path: Path) -> None:
     gate.release(worked=False)
     host.reading = PressureReading(None, None, None, None, None, "linux")
     assert "unmeasured: free memory" in "\n".join(gate.describe())
+
+
+def test_a_policy_that_measured_everything_leaves_the_unmeasured_line_out(tmp_path: Path) -> None:
+    class _Measured(EternityPolicy):
+        def judge(
+            self,
+            state: EternityState,
+            reading: HostReading,
+            envelope: EternityEnvelope,
+            now: float,
+        ) -> EternityDecision:
+            return EternityDecision(state)
+
+    gate = HostEternityGate(
+        EternityEnvelope(), sample=_Host(), lane=tmp_path / "lane", policy=_Measured()
+    )
+
+    text = "\n".join(gate.describe())
+    assert "unmeasured" not in text
+    assert "host now: may run" in text and "lane lock: " in text
 
 
 def test_off_unless_declared_forced_or_set_in_the_environment(tmp_path: Path) -> None:
