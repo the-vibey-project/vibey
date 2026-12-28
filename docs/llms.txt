@@ -80,7 +80,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 
 ## Design
 
-- [The design system](https://the-vibey-project.github.io/vibey/main/design/): Every colour, face, size, space, radius, shadow, curve and sound cue that a vibey surface uses comes from one place: design/tokens/.
+- [The design system](https://the-vibey-project.github.io/vibey/main/design/): Every colour, face, size, space, radius, shadow, curve and sound cue on a vibey surface comes from one place: design/tokens/.
 - [Motion](https://the-vibey-project.github.io/vibey/main/design/motion/): Motion in vibey and krypton explains.
 - [The Beauty Bar](https://the-vibey-project.github.io/vibey/main/design/beauty-bar/): The checkable bar that sub-doctrine 12.k (beauty is the first measure) cites.
 
