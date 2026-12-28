@@ -79,7 +79,10 @@ vibey does the engineer's part around that agent.
 
 After that, one sentence starts a project: "use vibey to build me a mobile app for ordering pizza
 online". [Say it in one sentence](guides/say-it-in-one-sentence.md)
-shows every step and what to do when one fails. **Building uses your Claude account and has no
+shows every step and what to do when one fails, from the first question to accepting the design in a
+terminal.
+
+**Building uses your Claude account and has no
 spending cap until you set one** ([how to set it](#limits)).
 
 **What keeps the work from being slop**
@@ -139,10 +142,14 @@ handles versions, changelogs, merges and releases for repositories that adopt it
 ## Limits
 
 - vibey works beside Claude Code and Codex and drives them. It does not replace them.
-- **Spending has no cap until you set one.** Use `--max-cycle-dollars` or `--max-cycle-turns` with
-  `vibey new`, or `vibey budget set` later. vibey checks the cap before each build session, so a
-  session already running can go past it. Design and planning have their own limits
-  ([how the cap works](guides/outcomes/cap-agent-spending.md)).
+- **Spending has no cap until you set one.**
+  - In a terminal, add `--max-cycle-dollars` or `--max-cycle-turns` to `vibey new`.
+  - From chat, run `vibey budget set PROJECT_ID --max-cycle-dollars 5` before you accept the design,
+    because building starts then.
+  - The cap covers one cycle, from design to review. If you ask for changes at review, a new cycle
+    starts and the cap starts again.
+  - vibey checks the cap before each build session, so a session already running can go past it.
+    Design and planning have their own limits ([how the cap works](guides/outcomes/cap-agent-spending.md)).
 - Windows is not supported.
 - From chat, vibey can start a project only in a new folder under `projects_root`. For a repository
   you already have, use `vibey new --repo`.
@@ -176,7 +183,8 @@ Check your hardware against the
 **What stays yours**
 
 - Keep the printed `VIBEY_PG_URL` and `VIBEY_BUS_AMQP_URL` lines in your shell profile.
-- Keep `vibey surface serve --all` running.
+- Keep `vibey surface serve --all` running. It runs the helpers that vibey reaches through RabbitMQ.
+  With `VIBEY_SURFACES_TRANSPORT=direct` you do not need it.
 - Require `scram-sha-256` in PostgreSQL's `pg_hba.conf`. `vibey doctor` reminds you until you do.
 
 [The install guide](guides/install.md)
@@ -263,7 +271,10 @@ step 3 sets a spending cap.
 7. Answer as the work reaches you, in this order:
 
    ```bash
-   # The interview has seven stages. Repeat for each:
+   # The interview has seven stages. Repeat for each.
+   # Give your own answers:
+   vibey answer <gate-id> <question-id>="your answer"
+   # Or accept the suggested ones:
    vibey answer <gate-id> --defaults
    # Accept the finished specification:
    vibey design accept <project-id>
@@ -288,13 +299,13 @@ vibey worker --provider gptossloop --engines gptossloop
 
 `vibey connect` adds vibey to the tool you already use.
 
-- **Claude Code, Claude Desktop, Codex, Cursor, VS Code and Gemini CLI** connect over MCP. They get
-  19 tools.
+- **Claude Code, Claude Desktop, Codex, Cursor, VS Code and Gemini CLI** connect over MCP, a
+  standard way to give an assistant tools. They get 19 tools.
 - **Zed and other Agent Client Protocol editors** connect with `vibey acp`.
 
 You direct vibey from your session. The building runs in separate engine sessions, so yours stays
 free. Your session may look, answer, start, pause and abandon work. It may not answer a question that
-spends money. Starting work still uses your paid engine, so set a cap first.
+spends money. Building uses your paid engine, so [set a cap](#limits) before you accept the design.
 
 [Use vibey from another tool](guides/drive-from-an-llm.md)
 lists every client, every tool and what is refused.
