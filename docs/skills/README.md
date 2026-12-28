@@ -6,80 +6,116 @@ description: "Reference for vibey-skills, the Claude Code plugin marketplace and
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** vibey-skills is a marketplace of 153 Claude Code plugins
-> holding 826 Agent Skills: long, source-cited reference documents an agent loads when a task
-> matches. In Claude Code, run `/plugin marketplace add the-vibey-project/vibey`, then
-> `/plugin install <plugin>@vibey`. For any other agent, `vibey-skills install` (in
-> `vibey-engine`) copies skills into `~/.claude/skills`. vibey's own loops are given plugins from
-> this marketplace through the loop capability bundle (ADR-0103).
-
-## What it is
-
-> **Now part of the vibey monorepo.** `vibey-skills` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`plugins/`](https://github.com/the-vibey-project/vibey/tree/develop/plugins), with the CLI under `src/vibey/*/skills/` (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
-
-> **153 Claude Code plugins. 826 Agent Skills.** Long-form, source-cited practitioner
-> references. The catalogue began with the parts of software engineering an agent is most likely
-> to get confidently wrong — security, compliance, Azure, identity automation (Okta),
-> DevSecOps, AI/ML, data engineering, frontend, mobile, desktop, smart TV, game development, UI/UX design, systems programming, embedded and IoT, blockchain, quantum computing, penetration testing, architecture, quality
-> engineering, process, and technical writing — and now also covers the physical sciences and
-> engineering, business and finance, law, health, crafts, faith and family, and more: the table
-> below lists every plugin. Install as a marketplace, or from the
-> `vibey-engine` package that carries the CLI.
-
-Formerly **vibe-engineering-skills** — see [NOTICE.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/notice.md).
+> holding 826 Agent Skills. Each skill is a long, source-cited reference document that an agent
+> loads when a task matches.
+>
+> - **In Claude Code:** run `/plugin marketplace add the-vibey-project/vibey`, then
+>   `/plugin install <plugin>@vibey`.
+> - **In any other agent:** `vibey-skills install`, part of `vibey-engine`, copies skills into
+>   `~/.claude/skills`.
 
 [![Ships in vibey](https://img.shields.io/pypi/v/vibey-engine?label=ships%20in%20vibey)](https://pypi.org/project/vibey-engine/)
 [![CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE)
 
-## Why
+## What it covers
 
-"Vibe engineering" is the disciplined counterpart to vibe coding: keep the agent
-fast *and* correct. These skills are the reference layer for that.
+An agent can be confidently wrong about a subject it half knows. The catalogue began with the
+parts of software engineering where that happens most:
 
-- **Each skill is a document, not a prompt snippet.** A `SKILL.md` is a long-form,
-  source-cited reference (STRIDE → MITRE ATT&CK, NIST 800-171 control families,
-  Okta Workflows record caps, React Native New Architecture) written so a model can
-  act on it. Claude loads it automatically when a task matches the trigger description.
-- **One source of truth.** `plugins/` is the marketplace tree Claude Code reads; the
-  wheel maps that same tree in at build time. There is exactly one copy of every skill.
-- **Zero runtime dependencies of its own.** The CLI resolves nothing at run time. Skills
-  install into `~/.claude/skills`, which any harness that reads `SKILL.md` can use.
-- **Nothing overwritten.** `install` skips skill directories that already exist and
-  tells you which; `--force` is explicit.
+- **Security:** security, compliance, penetration testing and identity automation (Okta).
+- **Delivery and cloud:** Azure, DevSecOps, architecture, quality engineering and process.
+- **Data and AI:** AI/ML and data engineering.
+- **Apps and design:** frontend, mobile, desktop, smart TV, game development and UI/UX design.
+- **Low-level and emerging systems:** systems programming, embedded and IoT, blockchain and
+  quantum computing.
+- **Writing:** technical writing.
+
+It now also covers the physical sciences and engineering, business and finance, law, health,
+crafts, faith and family, and more. [The table below](#plugins) lists every plugin.
+
+### Where it lives now
+
+`vibey-skills` is part of the [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey)
+monorepo. The skills are in [`plugins/`](https://github.com/the-vibey-project/vibey/tree/develop/plugins), and the CLI is under
+`src/vibey/*/skills/` (vibey ADR-0021).
+
+It is no longer published on its own. It ships inside the
+[`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine`
+installs it (vibey ADR-0037).
+
+It was formerly called **vibe-engineering-skills**. [NOTICE.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/notice.md) records
+where it came from.
+
+## Why use it: keep the agent fast and correct
+
+"Vibe engineering" is the disciplined counterpart to vibe coding. These skills are its reference
+layer.
+
+- **Each skill is a full document.** A `SKILL.md` is a long, source-cited reference written so
+  that a model can act on it. Examples are STRIDE → MITRE ATT&CK, NIST 800-171 control families,
+  Okta Workflows record caps and React Native New Architecture.
+- **Claude loads a skill by itself.** It does so when a task matches the skill's trigger
+  description.
+- **There is one copy of every skill.** `plugins/` is the marketplace tree Claude Code reads. The
+  wheel maps that same tree in at build time.
+- **The CLI has no runtime dependencies of its own.** It resolves nothing at run time.
+- **Any harness that reads `SKILL.md` can use them.** Skills install into `~/.claude/skills`.
+- **Nothing is overwritten by default.** `install` skips skill directories that already exist and
+  tells you which. To replace them you must pass `--force`.
 
 ## Quick start
 
-**In Claude Code** — add the monorepo as a marketplace, then install the plugins you want:
+### In Claude Code
 
-```bash
-/plugin marketplace add the-vibey-project/vibey
-/plugin install security-principles@vibey
-/plugin                                    # browse everything
-```
+1. Add the monorepo as a marketplace:
 
-That one address serves every plugin in the family: these 153 and vibey-gh's four. The
-root manifest is rendered from this tree's own `.claude-plugin/marketplace.json` by
-`vibey-gh marketplace` (vibey ADR-0034), so nothing here is duplicated by hand.
+   ```text
+   /plugin marketplace add the-vibey-project/vibey
+   ```
 
-That root manifest is the only marketplace there is. `vibey-skills` is no longer a
-separate PyPI project, so the old `/plugin marketplace add the-vibey-project/vibey-skills`
-shortcut and the packaged `<plugin>@vibey-skills` route are both retired (vibey ADR-0037);
-the packaged manifest it printed now ships inside `vibey-engine` and is what the root manifest is
-rendered from.
+2. Install a plugin you want:
 
-**With the CLI instead** — same skills, any agent that reads `SKILL.md`. The
-`vibey-skills` command ships in the `vibey-engine` package:
+   ```text
+   /plugin install security-principles@vibey
+   ```
 
-```bash
-uv tool install vibey-engine                      # or: pipx install vibey-engine / pip install vibey-engine
-vibey-skills list
-vibey-skills install --all                 # copy all 826 skills into ~/.claude/skills
-vibey-skills install security-principles azure-cloud-infra
-```
+3. Browse everything:
 
-`vibey-skills` is then on your PATH (`vibe-skills` still works as a deprecated alias).
-Without installing anything permanently, `uvx --from vibey-engine vibey-skills list` does the
-same in one shot.
+   ```text
+   /plugin
+   ```
+
+That one address serves every plugin in the family: these 153 and vibey-gh's four.
+
+### With the CLI, for any other agent
+
+The `vibey-skills` command installs the same skills for any agent that reads `SKILL.md`. It ships
+in the `vibey-engine` package.
+
+1. Install the package:
+
+   ```bash
+   uv tool install vibey-engine
+   ```
+
+   `pipx install vibey-engine` and `pip install vibey-engine` work too.
+
+2. See what is there:
+
+   ```bash
+   vibey-skills list
+   ```
+
+3. Copy the plugins you want into `~/.claude/skills`:
+
+   ```bash
+   vibey-skills install security-principles azure-cloud-infra
+   ```
+
+`vibey-skills install --all` copies all 834 skills: the 826 above, and the 8 in vibey-gh's plugins.
+
+`vibey-skills list` prints each plugin with its version, category and skills:
 
 ```console
 $ vibey-skills list
@@ -97,55 +133,116 @@ agile-delivery  (0.1.0, engineering-process, 3 skills)
 …
 ```
 
-### Every `vibey-skills` command
+To run it once without installing anything permanently:
+
+```bash
+uvx --from vibey-engine vibey-skills list
+```
+
+### If you used an older address
+
+The monorepo's root manifest is now the only marketplace. `vibey-skills` is no longer a separate
+PyPI project, so two older routes are retired (vibey ADR-0037):
+
+- the `/plugin marketplace add the-vibey-project/vibey-skills` shortcut;
+- the packaged `<plugin>@vibey-skills` route.
+
+The manifests are generated, so nothing is duplicated by hand. `vibey-gh marketplace` renders the
+root `.claude-plugin/marketplace.json` from `plugins/.claude-plugin/marketplace.json` (vibey
+ADR-0034). It also renders the packaged copy that ships inside `vibey-engine`.
+
+The `vibe-skills` command still works, as a deprecated alias of `vibey-skills`.
+
+## Every `vibey-skills` command
 
 | Command | What it does |
 |---|---|
-| `list` | List plugins and their skills. |
-| `install [PLUGIN ...] [--all] [--dest DIR] [--link] [--force] [--dry-run]` | Copy skills into `~/.claude/skills` (or `--dest`). `--link` symlinks instead of copying; an existing skill directory is skipped and named unless `--force`; `--dry-run` writes nothing. |
-| `path` | Print the packaged plugins root. |
-| `marketplace` | Print the packaged marketplace folder (the one holding `.claude-plugin/`), for `/plugin marketplace add <folder>`. |
-| `index build` / `index inspect` | Build or inspect a deterministic local full-text (FTS5) index of every `SKILL.md`. |
-| `search` | Search the indexed skill sections. |
-| `packet --request R --output O --manifest M [--index I] [--budget B]` | Compile a bounded context packet for an agent. |
-| `evaluate` | Score retrieval against a gold case set. |
-| `--version` | Print the version. |
+| `list` | List plugins and their skills |
+| `install` | Copy skills into `~/.claude/skills` |
+| `path` | Print the packaged plugins root |
+| `marketplace` | Print the packaged marketplace folder |
+| `index build` / `index inspect` | Build or inspect a local search index |
+| `search` | Search the indexed skill sections |
+| `packet` | Compile a bounded context packet for an agent |
+| `evaluate` | Score retrieval against a gold case set |
+| `--version` | Print the version |
 
-The options are covered in the
-[Usage docs](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/usage.md).
+**`install [PLUGIN ...] [--all] [--dest DIR] [--link] [--force] [--dry-run]`**
 
-### How vibey's loops use this marketplace
+- `--all` installs every plugin's skills.
+- `--dest` copies into another folder.
+- `--link` symlinks instead of copying.
+- `--force` replaces skill directories that already exist. Without it, `install` skips each one
+  and names it.
+- `--dry-run` writes nothing.
 
-vibey gives its loops plugins through the loop capability bundle (ADR-0103): the person declares
-marketplaces, plugins and MCP servers in their own `vibey.toml`, the content is locked by hash,
-and nothing is fetched except on their word. The copy of this marketplace that ships inside the
-`vibey-engine` wheel is the default marketplace, named `vibey`, and the default bundle gives every
-loop the `currency-research` plugin
-(`src/vibey/capabilities/runners/models/defaults.py`). The commands are
-`vibey loops marketplace add|update|list`, `vibey loops plugin`, `vibey loops mcp`,
-`vibey loops skills list` and `vibey loops snapshots`. claudeloop and the local runner read the
-locked snapshot through `--capabilities`; codexloop does not take one.
+**`packet --request R --output O --manifest M [--index I] [--budget B]`**
 
-### Migrating from vibe-engineering-skills
+- `--request`, `--output` and `--manifest` are required.
+
+**`marketplace`** prints the folder that holds `.claude-plugin/`, for
+`/plugin marketplace add <folder>`.
+
+**`index`** works on a deterministic local full-text (FTS5) index of every `SKILL.md`.
+
+The [usage docs](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/usage.md) cover the options.
+
+## How vibey's loops use this marketplace
+
+vibey's loops are the runners that do its coding work. They get their plugins through the loop
+capability bundle (ADR-0103):
+
+- You declare marketplaces, plugins and MCP servers in your own `vibey.toml`.
+- The content is locked by hash.
+- Nothing is fetched except on your word.
+
+The `vibey-engine` wheel ships a copy of this marketplace, named `vibey`, and that copy is the
+default. The default bundle gives every loop the `currency-research` plugin
+(`src/vibey/capabilities/runners/models/defaults.py`).
+
+These commands manage the bundle:
+
+- `vibey loops marketplace add|update|list`
+- `vibey loops plugin`
+- `vibey loops mcp`
+- `vibey loops skills list`
+- `vibey loops snapshots`
+
+claudeloop and the local runner read the locked snapshot through `--capabilities`. codexloop does
+not take one.
+
+## Migrating from vibe-engineering-skills
 
 2.0.0 renames the project; the 18 plugins and 71 skills are unchanged. <!-- counts:historical -->
 
-| | 1.x (`vibe-engineering-skills`) | 2.0.0 (`vibey-skills`) |
-|---|---|---|
-| PyPI package | `pip install vibe-engineering-skills` | `pip install vibey-engine` (there is no separate `vibey-skills` project — vibey ADR-0037) |
-| Python import | `import vibe_engineering_skills` | no `vibey_skills` package; the code is under `src/vibey/*/skills/` |
-| CLI | `vibe-engineering-skills`, `vibe-skills` | `vibey-skills` (`vibe-skills` kept as a deprecated alias; the long form is gone) |
-| Marketplace | `/plugin marketplace add TheViziusGroup/vibe-engineering-skills` | `/plugin marketplace add the-vibey-project/vibey` |
-| Plugin install | `<plugin>@vibe-engineering-skills` | `<plugin>@vibey` |
-| Docs | theviziusgroup.github.io/vibe-engineering-skills | [`docs/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/docs/skills) in the vibey monorepo |
+1. Uninstall the old package with the tool that installed it:
 
-Uninstall the old package (`pip uninstall vibe-engineering-skills` / `uv tool uninstall
-vibe-engineering-skills`) and re-add the marketplace under its new name; skills already
-copied into `~/.claude/skills` need no change.
+   ```bash
+   pip uninstall vibe-engineering-skills
+   uv tool uninstall vibe-engineering-skills
+   ```
+
+2. Add the marketplace again under its new name.
+
+Skills already copied into `~/.claude/skills` need no change.
+
+| 1.x (`vibe-engineering-skills`) | 2.0.0 (`vibey-skills`) |
+|---|---|
+| `pip install vibe-engineering-skills` | `pip install vibey-engine` |
+| `import vibe_engineering_skills` | No `vibey_skills` package |
+| `vibe-engineering-skills`, `vibe-skills` | `vibey-skills` |
+| `/plugin marketplace add TheViziusGroup/vibe-engineering-skills` | `/plugin marketplace add the-vibey-project/vibey` |
+| `<plugin>@vibe-engineering-skills` | `<plugin>@vibey` |
+| theviziusgroup.github.io/vibe-engineering-skills | [`docs/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/docs/skills) in the vibey monorepo |
+
+- **Package:** there is no separate `vibey-skills` project on PyPI (vibey ADR-0037).
+- **Python import:** the code is under `src/vibey/*/skills/`.
+- **CLI:** `vibe-skills` is kept as a deprecated alias. The long form is gone.
 
 ## Plugins
 
-Generated from `plugins/*/` and `.claude-plugin/marketplace.json`; every plugin has its
+The versions, categories and skill counts below match `plugins/*/` and
+`.claude-plugin/marketplace.json`, and a test fails if a row disagrees. Every skills plugin has its
 own `README.md` with the full skill list and trigger descriptions.
 
 | Plugin | Version | Category | Skills | Covers |
@@ -312,67 +409,125 @@ Browse every skill's full text under [`plugins/`](https://github.com/the-vibey-p
 
 ## How it works
 
-```
-.claude-plugin/marketplace.json               Marketplace manifest, the entry point Claude Code reads
-plugins/<plugin>/.claude-plugin/plugin.json   Plugin manifest
-plugins/<plugin>/README.md                    Plugin overview and skill list
-plugins/<plugin>/skills/<skill>/SKILL.md      One skill: YAML frontmatter (name, trigger) and the reference
-src/vibey/{application,cli,infrastructure}/skills/   The `vibey-skills` CLI and retrieval context engine
-scripts/skills/                               Manifest validator, link checker and catalogue sync
+```text
+.claude-plugin/marketplace.json
+    Marketplace manifest, the entry point Claude Code reads
+plugins/<plugin>/.claude-plugin/plugin.json
+    Plugin manifest
+plugins/<plugin>/README.md
+    Plugin overview and skill list
+plugins/<plugin>/skills/<skill>/SKILL.md
+    One skill: YAML frontmatter (name, trigger) and the reference
+src/vibey/{application,bootstrap,cli}/skills/
+    The vibey-skills CLI and retrieval context engine
+scripts/skills/
+    Manifest validator, link checker and catalogue sync
 ```
 
-Beyond installing skills, the CLI can index them for retrieval: `vibey-skills index
-build` compiles every `SKILL.md` into a local search index, `search` queries it,
-`packet` assembles a budgeted context packet for an agent, and `evaluate` scores
-retrieval quality — see the [retrieval context
-engine](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/rag-context-engine.md)
-documentation.
+The CLI can also index the skills, so an agent can retrieve the parts a task needs:
+
+1. `vibey-skills index build` compiles every `SKILL.md` into a local search index.
+2. `search` queries it.
+3. `packet` assembles a budgeted context packet for an agent.
+4. `evaluate` scores retrieval quality.
+
+The [retrieval context engine](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/rag-context-engine.md) page explains each step.
 
 ## Docs & links
 
-- **[Documentation](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/index.md)** — [Installation](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/installation.md) · [Usage](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/usage.md) · [Plugin sources](https://github.com/the-vibey-project/vibey/tree/develop/plugins) (the skills reference is generated from them, one page per plugin and per skill)
-- **[PyPI (`vibey-engine`)](https://pypi.org/project/vibey-engine/)** · **[Releases](https://github.com/the-vibey-project/vibey/releases)** · **[Issues](https://github.com/the-vibey-project/vibey/issues)**
-- **[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md)** · **[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)** · **[CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md)** · **[CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md)** (repository conventions)
-- Claude Code docs: [Plugins](https://code.claude.com/docs/en/plugins) · [Plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces) · [Agent Skills](https://code.claude.com/docs/en/skills)
+**This project**
+
+- **[Documentation](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/index.md)**
+- [Installation](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/installation.md)
+- [Usage](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/usage.md)
+- [Plugin sources](https://github.com/the-vibey-project/vibey/tree/develop/plugins). The skills reference is generated from them, one page per plugin
+  and per skill.
+- **[PyPI (`vibey-engine`)](https://pypi.org/project/vibey-engine/)**
+- **[Releases](https://github.com/the-vibey-project/vibey/releases)**
+- **[Issues](https://github.com/the-vibey-project/vibey/issues)**
+
+**The repository**
+
+- **[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md)**
+- **[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)**
+- **[CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md)**
+- **[CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md)** (repository conventions)
+
+**Claude Code docs**
+
+- [Plugins](https://code.claude.com/docs/en/plugins)
+- [Plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces)
+- [Agent Skills](https://code.claude.com/docs/en/skills)
 
 ## Related projects
 
-Part of the same open-source family — MIT, and all shipping inside the one
-[`vibey-engine`](https://pypi.org/project/vibey-engine/) package (vibey ADR-0037):
+These belong to the same open-source family. The first three entries are MIT-licensed and ship
+inside the one [`vibey-engine`](https://pypi.org/project/vibey-engine/) package (vibey ADR-0037).
 
-- **[claudeloop](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/claudeloop)** · **[codexloop](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/codexloop)** — autonomous coding-session runners with the same contract, different vendor
-- **[vibey](https://github.com/the-vibey-project/vibey)** — six-phase queue conductor over the loop runners — background reading: the [vibey research paper](https://the-vibey-project.github.io/vibey/main/paper/) ([PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf)) and the vibey book ([PDF](https://the-vibey-project.github.io/vibey/main/book.pdf), [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub), [print HTML](https://the-vibey-project.github.io/vibey/main/book-print.html)).
-- **[vibey-bootstrap](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap)** — the Azure Functions cross-cutting layer the `vibey-bootstrap` plugin documents (formerly `azure-bootstrap`)
-- **[clippy-pet](https://github.com/adammatthewsteinberger/clippy-pet)** — the fun one
+- **[claudeloop](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/claudeloop)** and
+  **[codexloop](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/codexloop)** run coding sessions on their own. They share one
+  contract and drive different vendors.
+- **[vibey](https://github.com/the-vibey-project/vibey)** is the six-phase queue conductor over the
+  loop runners.
+- **[vibey-bootstrap](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap)** is the Azure Functions
+  cross-cutting layer that the `vibey-bootstrap` plugin documents. It was formerly
+  `azure-bootstrap`.
+- **[clippy-pet](https://github.com/adammatthewsteinberger/clippy-pet)** is the fun one, in its own
+  repository.
+
+**Background reading**
+
+- The [vibey research paper](https://the-vibey-project.github.io/vibey/main/paper/)
+  ([PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf)).
+- The vibey book ([PDF](https://the-vibey-project.github.io/vibey/main/book.pdf),
+  [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub),
+  [print HTML](https://the-vibey-project.github.io/vibey/main/book-print.html)).
 
 ## Contributing
 
-Nearly every contribution is Markdown (skill content) or JSON (manifests). To add or
-change a plugin: edit under `plugins/<name>/`, bump `version` in its `plugin.json`,
-mirror `version` / `description` / `category` into `.claude-plugin/marketplace.json`, add or update
-its row in the table above (one row per plugin, in alphabetical order), then from the repository
-root:
+Nearly every contribution is Markdown (skill content) or JSON (manifests). To add or change a
+plugin:
 
-```bash
-python3 scripts/skills/sync_catalogue_surfaces.py --write   # rewrite the counts and each row's version and skill count from the tree
-python3 scripts/skills/sync_catalogue_surfaces.py --check   # fails on any drift
-python3 scripts/skills/validate_manifests.py
-uv run pytest tests/infrastructure/skills tests/application/skills --no-cov
-```
+1. Edit under `plugins/<name>/`.
+2. Bump `version` in its `plugin.json`.
+3. Mirror `version` / `description` / `category` into `plugins/.claude-plugin/marketplace.json`.
+4. Render the root `.claude-plugin/marketplace.json` from it, from the repository root:
 
-`sync_catalogue_surfaces.py` keeps the stated plugin and skill counts on the surfaces it lists
-equal to the tree; a line marked `counts:historical` is left alone.
-`tests/infrastructure/skills/test_catalogue_counts.py` fails the build on a stale count.
+   ```bash
+   uv run vibey-gh marketplace
+   ```
 
-Branch from `develop`; pull requests need green CI. The full workflow is in
-[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md).
+5. Add or update its row in [the table above](#plugins). Keep one row per plugin, in alphabetical
+   order.
+6. Rewrite the counts from the tree:
+
+   ```bash
+   python3 scripts/skills/sync_catalogue_surfaces.py --write
+   ```
+
+7. Run the checks:
+
+   ```bash
+   python3 scripts/skills/sync_catalogue_surfaces.py --check
+   python3 scripts/skills/validate_manifests.py
+   uv run pytest tests/infrastructure/skills tests/application/skills --no-cov
+   ```
+
+`sync_catalogue_surfaces.py` keeps the plugin and skill counts true on the surfaces it lists, and
+`--check` fails on any drift there. It leaves alone a line marked `counts:historical`.
+
+This page is not one of those surfaces, so update its rows and counts by hand.
+The test `tests/infrastructure/skills/test_catalogue_counts.py` fails the build on a stale row in
+the table. It also fails on a stale count in the surfaces it reads.
+
+Branch from `develop`; pull requests need green CI.
+[CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md) has the full workflow.
 
 ## Releases
 
-This marketplace has no release pipeline of its own. It ships inside `vibey-engine`, and the
-fingerprint check, version derivation, merge train and promotion are the repository's, run by
-[`vibey-gh`](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md)
-(vibey ADR-0021, ADR-0037).
+This marketplace has no release pipeline of its own, because it ships inside `vibey-engine`. The
+fingerprint check, version derivation, merge train and promotion are the repository's.
+[`vibey-gh`](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md) runs them (vibey ADR-0021, ADR-0037).
 
 ## License & attribution
 
@@ -380,8 +535,8 @@ fingerprint check, version derivation, merge train and promotion are the reposit
 Contributions are accepted under the same license.
 
 vibey-skills was originally developed as `TheViziusGroup/vibe-engineering-skills` by Adam
-Matthew Steinberger while at The Vizius Group, and is republished here with the permission of
-The Vizius Group — see [NOTICE.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/notice.md).
+Matthew Steinberger while at The Vizius Group. It is republished here with the permission of
+The Vizius Group. [NOTICE.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/notice.md) has the full notice.
 
 ## Where next
 
