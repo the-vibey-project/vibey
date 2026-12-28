@@ -10,6 +10,7 @@ from tests.fakes.app import InMemoryResourcesFactory
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
@@ -20,6 +21,7 @@ from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
     cfg = VibeyConfig(
         project=ProjectConfig(name="demo"),
+        surfaces=SurfacesConfig(transport="direct"),
         messaging=MessagingConfig(room_id="!ops:matrix.test"),
     )
     async with BootstrapSupport.build_app(
@@ -63,6 +65,7 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
 async def test_build_app_without_a_room_sends_no_matrix_message() -> None:
     cfg = VibeyConfig(
         project=ProjectConfig(name="demo"),
+        surfaces=SurfacesConfig(transport="direct"),
     )
     async with BootstrapSupport.build_app(
         config=cfg, resources_factory=InMemoryResourcesFactory()

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.workflow_dialect import WorkflowDialect
 from vibey.infrastructure.gh.services.action import Action
@@ -132,6 +133,18 @@ def test_every_template_left_out_is_named_with_its_reason(forgejo: GhConfig) -> 
     assert (
         "conventional-commits.yml is not installed on forgejo: it still calls the gh CLI" in notices
     )
+
+
+def test_check_prints_what_the_forges_dialect_leaves_out(
+    forgejo: GhConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(forgejo.root)
+
+    Cli.main(["check"])
+
+    said = capsys.readouterr().err
+    for notice in Action.forge_notices(forgejo):
+        assert f"  notice: {notice}\n" in said
 
 
 def test_a_repository_is_told_only_about_workflows_it_declared(tmp_path: Path) -> None:

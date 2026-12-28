@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parents[2]
 UNINSTALL = REPO / "scripts" / "uninstall-krypton.sh"
 INSTALL = REPO / "scripts" / "install.sh"
 APP_ID = "io.github.the_vibey_project.krypton"
+SYSTEM_BINS = ("/usr/bin", "/bin")
 
 
 class Machine:
@@ -38,6 +39,17 @@ class Machine:
         path = (where or self.bin) / name
         path.write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.log}"\n{script}\n')
         path.chmod(0o755)
+
+    def path_without(self, name: str) -> str:
+        """This machine's PATH with the host's own `name` left out: an Arch host has a real
+        `pacman`, and the installer would find it."""
+        system = self.bin.parent / f"system-without-{name}"
+        system.mkdir()
+        for tool in (tool for directory in SYSTEM_BINS for tool in Path(directory).iterdir()):
+            link = system / tool.name
+            if tool.name != name and not link.is_symlink():
+                link.symlink_to(tool)
+        return f"{self.bin}:{system}"
 
     def environment(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         return {
@@ -536,7 +548,15 @@ def test_full_with_direct_surfaces_needs_no_broker(tmp_path: Path) -> None:
 def test_full_says_what_is_needed_where_it_cannot_install_a_broker(tmp_path: Path) -> None:
     m = full_machine(tmp_path, system="Linux")
     (m.bin / "brew").unlink()
-    done = m.run(INSTALL, "--full", env={"VIBEY_FULL_POSTGRES": "0", "VIBEY_FULL_DATABASE": "0"})
+    done = m.run(
+        INSTALL,
+        "--full",
+        env={
+            "VIBEY_FULL_POSTGRES": "0",
+            "VIBEY_FULL_DATABASE": "0",
+            "PATH": m.path_without("pacman"),
+        },
+    )
     assert done.returncode == 0, done.stderr
     assert "vibey install --rabbitmq" not in m.calls()
     assert "VIBEY_SURFACES_TRANSPORT=direct" in done.stdout.split("Still yours to do:")[1]
@@ -560,7 +580,15 @@ def test_on_macos_without_homebrew_the_ollama_step_refuses_with_the_download(
 ) -> None:
     m = full_machine(tmp_path, ollama=False)
     (m.bin / "brew").unlink()
-    done = m.run(INSTALL, "--full", env={"VIBEY_FULL_POSTGRES": "0", "VIBEY_FULL_DATABASE": "0"})
+    done = m.run(
+        INSTALL,
+        "--full",
+        env={
+            "VIBEY_FULL_POSTGRES": "0",
+            "VIBEY_FULL_DATABASE": "0",
+            "PATH": m.path_without("pacman"),
+        },
+    )
     assert done.returncode == 1
     assert "https://ollama.com/download" in done.stderr and "VIBEY_FULL_OLLAMA=0" in done.stderr
     assert "vibey install --model" not in m.calls()

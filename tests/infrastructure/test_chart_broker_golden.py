@@ -92,10 +92,10 @@ def test_bus_surface_cr_still_follows_surfaces() -> None:
     assert _bus_surfaces("surfaces-off") == []
 
 
-def test_the_worker_has_no_wait_for_rabbitmq_by_default() -> None:
+def test_the_default_worker_waits_for_the_broker_its_surface_lanes_need() -> None:
     names = [c["name"] for c in _worker("default")["initContainers"]]
 
-    assert names == ["wait-for-postgres", "migrate"]
+    assert names == ["wait-for-postgres", "wait-for-rabbitmq", "migrate"]
 
 
 def test_a_worker_on_the_broker_waits_for_it() -> None:

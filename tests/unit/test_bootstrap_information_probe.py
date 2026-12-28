@@ -13,6 +13,7 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 
 _CONFIG = Config.load_config_from_string(
     '[project]\nname = "w"\n[secrets]\nrequired = ["forge-token"]\n'
+    '[surfaces]\ntransport = "direct"\n'
 )
 
 

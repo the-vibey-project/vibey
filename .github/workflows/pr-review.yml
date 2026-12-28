@@ -705,7 +705,7 @@ jobs:
             if [ "$size" -gt "$MAX_BYTES" ]; then
               rm -f "$dest"
               echo "${path} (${size} bytes) is larger than max_source_file_bytes; not shown"
-            elif ! tr -d '\000' < "$dest" | cmp -s - "$dest"; then
+            elif [ "$(tr -d '\000' < "$dest" | wc -c)" -ne "$size" ]; then
               rm -f "$dest"
               echo "${path} is binary; not shown"
             else
@@ -2769,7 +2769,7 @@ jobs:
             if [ "$size" -gt "$MAX_BYTES" ]; then
               rm -f "$dest"
               echo "${path} (${size} bytes) is larger than max_source_file_bytes; not shown"
-            elif ! tr -d '\000' < "$dest" | cmp -s - "$dest"; then
+            elif [ "$(tr -d '\000' < "$dest" | wc -c)" -ne "$size" ]; then
               rm -f "$dest"
               echo "${path} is binary; not shown"
             else
