@@ -20,6 +20,29 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+## [1.1.0] (2026-12-28)
+
+### Features
+
+- `vibey ledger tiers`, `archive`, `verify` and `restore`: tier status, a content-addressed archive of the sealed segments on the blob surface, hash-walk and deep verification, and a verified bit-for-bit rebuild into a file. `[ledger] archive_bucket` names the bucket. No ledger row is removed (#114).
+- `vibey-gh estimate` can take a pin from the lockfile (`[estimate] locked_pins`, `pin_lock`), and
+  this repository now declares its pins and per-stage network endpoints, so software stability and
+  the three network coordinates are measured (#134). Endpoints are contacted only with `--online`.
+
+### Bug Fixes
+
+- Choosing `VIBEY_SURFACES_TRANSPORT=direct` is honoured when no configuration resolves, instead of the process refusing to start under the `queue` default (#1022).
+- **gh:** the merge train passes the default branch to its promotion step as an environment variable, so a branch name is never pasted into a shell script. The workflow audit's baseline drops from 63 to 62. That audit had stopped CI before its tests ran, which hid 13 tests still expecting surfaces to be reached in-process; they now match the `queue` default.
+- `develop` is green again on two ratchets: the corpus index reads its `meta` row through one statement, and the service-mode BUILD test moves the queue's clock past a deferral instead of sleeping (#226, #1029).
+- **`vibey --help` lists `corpus` in a panel** (`src/vibey/cli/engine/services/help_layout.py`), under "Watch and steer", instead of leaving it under an unnamed heading.
+- The local review of a pull request reads the changed files on a runner without `cmp`, such as a bare Arch Linux image. Before, it treated every file there as binary and reviewed the diff alone.
+- **docs:** the documentation site can be published again. Four topic papers under `docs/` were each named `paper.pdf`, the name kept for vibey's own paper, so the release check refused the 1.0.1 site. Each now carries its own name, for example `docs/social-philosophy/paper/social-philosophy-paper.pdf`, and a test keeps the reserved names free.
+
+### Documentation
+
+- The architecture diagram, ADR-0094, ADR-0133 and the queued send adapters no longer describe the surface lanes, `vibey surface dead-letters` or `requeue` as unbuilt or unwired, or the `queue` default as unmerged (#1037).
+- Every plugin README follows one shorter pattern: what the plugin helps with, when to use it, how to install it, and what each skill covers. Skill names are unchanged.
+
 ## [1.0.1] (2026-12-27)
 
 - **gh:** `[conversation] trigger = "@vibey-gh"` loads again instead of being refused as a repeat of the default legacy handle, and `vibey-gh check` advises naming `@vibey` (#145).
