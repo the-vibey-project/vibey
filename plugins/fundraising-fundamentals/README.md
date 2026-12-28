@@ -1,14 +1,31 @@
-# Fundraising Fundamentals Plugin
+# Fundraising Fundamentals
 
-Raising capital across the whole range, for founders, operators and non-profit leaders: what fundraising actually is, the universal structure and narrative, running a process, the capital ladder, the instruments and the dilution and cap-table mathematics behind them, term sheet economics including liquidation preference, control and governance, non-dilutive and debt options, diligence, valuation, secondaries and exits, the public markets from IPO mechanics to post-IPO raising and public debt, securities regulation, and the non-profit side from the donor pyramid and grants through capital campaigns and the overhead myth. The securities and tax material is orientation, not legal or financial advice.
+Helps you raise money, whether from investors, lenders, public markets or donors.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are a founder, operator or non-profit leader planning or running a raise. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install fundraising-fundamentals@vibey
+```
+
+## Before you rely on it
+
+The securities and tax material is orientation, not legal or financial advice.
 
 ## Skills
 
-- **fundraising-what-it-is-narrative-and-process** — What Fundraising Actually Is, the Universal Structure, the Narrative, and Running the Process (§0–§4): Routing; What Fundraising Actually Is; The Universal Structure; The Narrative; Running the Process.
-- **fundraising-instruments-dilution-terms-and-control** — Instruments, Dilution and Cap Table Math, Term Sheet Economics, and Control (§5–§9): The Capital Ladder; Instruments; ⚠️ Dilution and Cap Table Math; ⚠️ Term Sheet Economics; Control and Governance.
-- **fundraising-diligence-valuation-and-exits** — Non-Dilutive and Debt, Diligence, Valuation, and Secondaries and Exits (§10–§13): Non-Dilutive and Debt; Diligence; Valuation of Private Companies; Secondaries and Exits.
-- **fundraising-public-markets-and-securities-regulation** — Going Public, IPO Mechanics, Post-IPO Raising, Public Debt, and Securities Regulation (§14–§19): Why Go Public; IPO Mechanics; Alternatives; Post-IPO Raising; Public Debt; ⚠️ Securities Regulation.
-- **fundraising-non-profit-donors-grants-and-metrics** — The Non-Profit Revenue Model, Major Gifts, Grants, Campaigns, and Metrics (§20–§25): The Non-Profit Revenue Model; ⚠️ The Donor Pyramid and Major Gifts; Grants; Capital Campaigns; Individual and Recurring Giving; ⚠️ Metrics and the Overhead Myth.
-- **fundraising-reference** — What Moved, Anti-Patterns, Misconceptions, and Canon (§26–§32): What Moved; Anti-Patterns; Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **fundraising-what-it-is-narrative-and-process** (§0–§4): routing, what fundraising actually is, the structure every raise shares, the narrative, and running the process.
+- **fundraising-instruments-dilution-terms-and-control** (§5–§9): the capital ladder, instruments, the dilution and cap table math (who owns how much), term sheet economics including liquidation preference, and control and governance.
+- **fundraising-diligence-valuation-and-exits** (§10–§13): non-dilutive money and debt, diligence, valuing private companies, and secondaries and exits.
+- **fundraising-public-markets-and-securities-regulation** (§14–§19): why go public, IPO mechanics, the alternatives, raising after an IPO, public debt, and securities regulation.
+- **fundraising-non-profit-donors-grants-and-metrics** (§20–§25): the non-profit revenue model, the donor pyramid and major gifts, grants, capital campaigns, individual and recurring giving, and metrics with the overhead myth.
+- **fundraising-reference** (§26–§32): what moved, anti-patterns, misconceptions, key numbers, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

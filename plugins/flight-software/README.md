@@ -1,13 +1,26 @@
-# Flight Software Plugin
+# Flight Software
 
-Spacecraft flight software as an engineering discipline: what actually makes it different, architecture and the frameworks worth knowing, languages and coding standards including Rust's real status, flight processors, radiation effects in software terms, real-time discipline and RTOS choice, FDIR, time and clocks, command and telemetry, data handling and in-flight update, GNC software, verification and validation, the ground segment, onboard autonomy and AI, and the failure case studies that produced the rules.
+Explains what makes software for spacecraft different, and how to build and test it.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you design, review or study software that flies. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install flight-software@vibey
+```
 
 ## Skills
 
-- **flightsw-architecture-languages-and-standards** — What Makes It Different, Architecture, Languages, and Coding Standards (§0–§3): Routing; What Makes It Different; Architecture; Languages and Coding Standards.
-- **flightsw-processors-radiation-and-real-time** — Flight Processors, Radiation Effects, Real-Time Discipline, and RTOS (§4–§7): Flight Processors; Radiation Effects, in Software Terms; Real-Time Discipline; RTOS.
-- **flightsw-fdir-time-telemetry-and-updates** — FDIR, Time and Clocks, Command and Telemetry, and In-Flight Update (§8–§11): FDIR; Time and Clocks; Command and Telemetry; Data Handling and In-Flight Update.
-- **flightsw-gnc-verification-ground-and-autonomy** — GNC, Verification and Validation, Ground Segment, Autonomy, and Failure Cases (§12–§16): GNC Software; Verification and Validation; Ground Segment; Autonomy and Onboard AI; Failure Case Studies.
-- **flightsw-reference** — Currency, Contested Questions, Standards, and Canon (§17–§20): Currency and Contested; Books and Standards; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **flightsw-architecture-languages-and-standards** (§0–§3): routing, what makes flight software different, architecture and the frameworks worth knowing, and languages and coding standards, including Rust's real status.
+- **flightsw-processors-radiation-and-real-time** (§4–§7): flight processors, radiation effects in software terms, real-time discipline, and choosing a real-time operating system (RTOS).
+- **flightsw-fdir-time-telemetry-and-updates** (§8–§11): fault detection, isolation and recovery (FDIR), time and clocks, command and telemetry, data handling, and updates in flight.
+- **flightsw-gnc-verification-ground-and-autonomy** (§12–§16): guidance, navigation and control (GNC) software, verification and validation, the ground segment, onboard autonomy and AI, and the failures that produced the rules.
+- **flightsw-reference** (§17–§20): what is current and contested, books and standards, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

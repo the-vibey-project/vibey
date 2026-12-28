@@ -1,13 +1,26 @@
-# Aerospace Engineering Plugin
+# Aerospace Engineering
 
-Atmospheric flight engineering for technical readers: aerodynamics fundamentals and an honest account of how lift works, airfoils and wings, the drag breakdown, compressible and supersonic flow, performance, stability and control, air-breathing propulsion, structures and materials, aeroelasticity, flight controls and avionics, drones and UAS, launch vehicles, flight test and certification, and the design process.
+Explains how aircraft, drones and launch vehicles fly, and how they are built and certified. It includes an honest account of how lift works.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are a technical reader with a flight engineering question. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install aerospace-engineering@vibey
+```
 
 ## Skills
 
-- **aero-aerodynamics-airfoils-and-compressible-flow** — Aerodynamics Fundamentals, Airfoils and Wings, Drag, and Compressible Flow (§0–§4): Routing; Aerodynamics Fundamentals; Airfoils and Wings; Drag; Compressible and Supersonic Flow.
-- **aero-performance-stability-and-propulsion** — Performance, Stability and Control, and Air-Breathing Propulsion (§5–§7): Performance; Stability and Control; Air-Breathing Propulsion.
-- **aero-structures-aeroelasticity-and-avionics** — Structures and Materials, Aeroelasticity, and Flight Controls and Avionics (§8–§10): Structures and Materials; Aeroelasticity; Flight Controls and Avionics.
-- **aero-drones-launch-vehicles-flight-test-and-design** — Drones and UAS, Launch Vehicles, Flight Test and Certification, and the Design Process (§11–§14): Drones and UAS; Launch Vehicles; Flight Test and Certification; The Design Process.
-- **aero-reference** — Misconceptions, What Moved, Numbers, and Canon (§15–§20): Misconceptions; What Moved; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **aero-aerodynamics-airfoils-and-compressible-flow** (§0–§4): routing, aerodynamics fundamentals, airfoils and wings, the drag breakdown, and compressible and supersonic flow.
+- **aero-performance-stability-and-propulsion** (§5–§7): performance, stability and control, and air-breathing propulsion.
+- **aero-structures-aeroelasticity-and-avionics** (§8–§10): structures and materials, aeroelasticity, and flight controls and avionics.
+- **aero-drones-launch-vehicles-flight-test-and-design** (§11–§14): drones and uncrewed aircraft systems (UAS), launch vehicles, flight test and certification, and the design process.
+- **aero-reference** (§15–§20): misconceptions, what moved, key numbers, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

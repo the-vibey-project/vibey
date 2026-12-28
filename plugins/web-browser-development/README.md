@@ -1,13 +1,28 @@
-# Web Browser Development Plugin
+# Web Browser Development
 
-A deep technical reference for building and reasoning about web browsers: engine architecture and the multi-process model, networking, HTML parsing and the DOM, CSS and style resolution, layout, paint, and compositing, JavaScript engine integration and the event loop, the security model from the same-origin policy to site isolation and Spectre mitigations, privacy and anti-tracking, extensions, storage and media, accessibility, standards and interop, testing and telemetry, and the economics and governance of engine development.
+Helps you build web browsers, or reason about how they work.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you have a question about rendering, networking, security or web standards. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install web-browser-development@vibey
+```
 
 ## Skills
 
-- **browser-engine-architecture-and-networking** — The Engine Landscape, Process Model and Sandboxing, and Networking (§0–§3): Routing; The Engine Landscape; Process Model, IPC, and Sandboxing; Networking.
-- **browser-rendering-pipeline** — HTML Parsing and the DOM, CSS and Style, Layout, Paint, Compositing, and JavaScript Integration (§4–§7): HTML Parsing and the DOM; CSS and Style; Layout, Paint, and Compositing; JavaScript Integration.
-- **browser-security-and-privacy** — The Security Model and Privacy and Anti-Tracking (§8–§9): The Security Model; Privacy and Anti-Tracking.
-- **browser-extensions-platform-and-standards** — Extensions, Storage, Media, and Capabilities, Accessibility, Standards and Interop, Testing and Shipping (§10–§14): Extensions; Storage, Media, and Capabilities; Accessibility; Standards and Interop; Testing, Telemetry, and Shipping.
-- **browser-development-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **browser-engine-architecture-and-networking** (§0–§3): the browser engines that exist, the multi-process model with sandboxing, and networking.
+- **browser-rendering-pipeline** (§4–§7): turning HTML into the page's object model (DOM), styles, layout, paint and compositing, and how JavaScript and the event loop fit in.
+- **browser-security-and-privacy** (§8–§9): security from the same-origin policy to site isolation and Spectre defenses, plus privacy and anti-tracking.
+- **browser-extensions-platform-and-standards** (§10–§14): extensions, storage, media and device features, accessibility, standards and interoperability, testing, telemetry and shipping.
+- **browser-development-reference** (§15–§20): anti-patterns, contested questions, what is current, key works, a quick reference, and sources and method.
+
+The source also covers the economics and governance of engine development.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

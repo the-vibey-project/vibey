@@ -1,13 +1,26 @@
-# Power Engineering Plugin
+# Power Engineering
 
-Electric power systems for software engineers who have to build against them: AC power fundamentals including the real-versus-reactive distinction software people get wrong and frequency as the balance signal, generation, transmission and distribution, power system analysis, protection and relaying, SCADA, EMS and DMS, the protocols, inverters and the inertia problem, storage, markets and dispatch, writing grid software and why OT is not IT, and datacenter power.
+Helps software engineers who have to build against electric power systems.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are writing grid, energy or datacenter software. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install power-engineering@vibey
+```
 
 ## Skills
 
-- **power-ac-fundamentals-generation-and-grid** — AC Power Fundamentals, Generation, and Transmission and Distribution (§0–§3): Routing; AC Power Fundamentals; Generation; Transmission and Distribution.
-- **power-system-analysis-and-protection** — Power System Analysis and Protection and Relaying (§4–§5): Power System Analysis; Protection and Relaying.
-- **power-scada-ems-and-protocols** — SCADA, EMS and DMS, and the Protocols (§6–§7): SCADA, EMS, and DMS; Protocols.
-- **power-inverters-storage-markets-and-datacenters** — Inverters and Renewables, Storage, Markets, Grid Software, and Datacenter Power (§8–§12): Inverters, Renewables, and the Inertia Problem; Storage; Markets and Dispatch; Writing Grid Software; Datacenter Power.
-- **power-reference** — Anti-Patterns, Numbers, What Moved, and Canon (§13–§18): Anti-Patterns; Numbers; What Actually Moved; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **power-ac-fundamentals-generation-and-grid** (§0–§3): AC power, including the difference between real and reactive power that software people get wrong. Also frequency as the signal of balance, generation, transmission and distribution.
+- **power-system-analysis-and-protection** (§4–§5): analyzing the power system, and protection and relaying.
+- **power-scada-ems-and-protocols** (§6–§7): the control-room systems (SCADA, EMS and DMS) and the protocols.
+- **power-inverters-storage-markets-and-datacenters** (§8–§12): inverters, renewables and the inertia problem, storage, markets and dispatch, writing grid software, and datacenter power. It explains why operational technology (OT) is not IT.
+- **power-reference** (§13–§18): anti-patterns, key numbers, what actually moved, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

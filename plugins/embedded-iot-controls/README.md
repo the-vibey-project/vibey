@@ -1,13 +1,26 @@
-# Embedded Systems & IoT Controls Plugin
+# Embedded Systems & IoT Controls
 
-A deep technical reference for IoT and embedded control systems across the full stack: silicon and peripherals, bare-metal and RTOS firmware, embedded Linux, the languages and concurrency models that hold up under real-time constraints, the working set of firmware design patterns, industrial control and OT, control theory as practiced in firmware, connectivity from BLE to cellular and MQTT, cloud and fleet lifecycle, device security and the regulatory landscape, functional safety standards, testing and debugging, and board bring-up — including the case-study failures every embedded engineer should know.
+A deep technical reference for connected devices and control systems, from the chip to the cloud.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are writing firmware, wiring up industrial control or bringing up a new board. It is a reference to look things up in, not a tutorial.
+
+```text
+/plugin install embedded-iot-controls@vibey
+```
 
 ## Skills
 
-- **embedded-silicon-and-firmware-models** — Silicon, Peripherals, and Firmware Programming Models (§0–§2): Routing — What Kind of Problem Is This?; Silicon, Memory, and Peripherals; Firmware Programming Models.
-- **embedded-languages-realtime-and-patterns** — Languages, Real-Time Correctness, and Design Patterns (§3–§5): Languages; Concurrency, Timing, and Real-Time Correctness; Design Patterns — the working set.
-- **embedded-industrial-control-connectivity-and-cloud** — Industrial Control, Control Theory, Connectivity, and Fleet Lifecycle (§6–§9): Industrial Control and OT; Control Theory as Practiced in Firmware; Connectivity; Cloud, Fleet, and Lifecycle.
-- **embedded-security-safety-and-testing** — Security, Functional Safety, Testing, and Board Bring-Up (§10–§13): Security; Functional Safety; Testing, Verification, and Debugging; Board Bring-Up.
-- **embedded-reference** — Contested Questions, Canon, Case Studies, Currency, and Quick Reference (§14–§19): Contested Questions — present both cases, don't adjudicate; The Canon — who and what to cite; Case Studies — the failures everyone should know; Currency Snapshot; Quick Reference Cards; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **embedded-silicon-and-firmware-models** (§0–§2): sorting out what kind of problem you have, then silicon, memory, peripherals and firmware programming models. These include bare metal, an RTOS (real-time operating system) and embedded Linux.
+- **embedded-languages-realtime-and-patterns** (§3–§5): the languages and concurrency models that hold up under real-time limits, timing correctness, and the everyday firmware design patterns.
+- **embedded-industrial-control-connectivity-and-cloud** (§6–§9): industrial control and operational technology (OT), control theory as firmware uses it, connectivity from BLE to cellular and MQTT, and managing device fleets in the cloud.
+- **embedded-security-safety-and-testing** (§10–§13): device security and regulation, functional safety standards, testing and debugging, and board bring-up.
+- **embedded-reference** (§14–§19): contested questions with both cases, who and what to cite, the failures every embedded engineer should know, what is changing, quick reference cards, sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

@@ -1,13 +1,26 @@
-# Nanotechnology Plugin
+# Nanotechnology
 
-Nanotechnology for technical readers: the scaling laws and which forces actually matter as things get small, quantum confinement and tunnelling, top-down fabrication and lithography, bottom-up synthesis and self-assembly, the semiconductor process and what a node name really means, characterization methods, nanomaterials, DNA nanotechnology, nanomedicine, computational nanoscience from DFT through machine-learned interatomic potentials, and nanoparticle safety and environmental behaviour.
+Explains how things behave and are built at the scale of nanometres, for technical readers.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need to know which forces matter at small scales, or how small structures are made and measured. It is a reference to look things up in, not a course.
+
+```text
+/plugin install nanotechnology@vibey
+```
 
 ## Skills
 
-- **nano-scaling-laws-and-quantum-effects** — Scaling Laws and Quantum Effects (§0–§2): Routing; Scaling Laws; Quantum Effects.
-- **nano-fabrication-and-semiconductor-process** — Top-Down Fabrication, Self-Assembly, and the Semiconductor Process (§3–§5): Top-Down Fabrication; Bottom-Up Synthesis and Self-Assembly; Semiconductor Process.
-- **nano-characterization-materials-and-nanomedicine** — Characterization, Nanomaterials, DNA Nanotechnology, and Nanomedicine (§6–§9): Characterization; Nanomaterials; DNA Nanotechnology; Nanomedicine.
-- **nano-computational-methods-and-safety** — Computational Nanoscience and Safety (§10–§11): Computational Nanoscience; Safety and Environmental Behaviour.
-- **nano-reference** — Misconceptions, Numbers, What Moved, and Canon (§12–§17): Misconceptions; Numbers; What Actually Moved; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **nano-scaling-laws-and-quantum-effects** (§0–§2): the scaling laws and which forces matter as things get small, and quantum confinement and tunnelling.
+- **nano-fabrication-and-semiconductor-process** (§3–§5): top-down fabrication and lithography, bottom-up synthesis and self-assembly, and the semiconductor process, including what a node name really means.
+- **nano-characterization-materials-and-nanomedicine** (§6–§9): characterization (measurement) methods, nanomaterials, DNA nanotechnology and nanomedicine.
+- **nano-computational-methods-and-safety** (§10–§11): computational nanoscience, from density functional theory (DFT) to machine-learned interatomic potentials. Also nanoparticle safety and environmental behaviour.
+- **nano-reference** (§12–§17): misconceptions, numbers, what actually moved, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

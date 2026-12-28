@@ -1,67 +1,63 @@
-# Tor and Onion Networks Plugin
+# Tor and Onion Networks
 
-The Tor network in three parts: the protocol, the operated system, and what it takes to build
-on it. Cells, channels and the telescoping circuit handshake, the ntor family and the tor1 →
-CGO cell-cryptography migration, SENDME flow control and the congestion-control and Conflux
-work that followed; then the network as an operated thing — relays and flags, the nine
-directory authorities, the hourly consensus, bandwidth weights, guard pinning and path
-restrictions; then v3 onion services end to end with the hardening stack around them
-(vanguards, proof-of-work, Onionbalance), the censorship arms race of bridges and pluggable
-transports, the attack literature ordered by what actually deanonymizes people, the 2026
-software ecosystem and the alternatives, and an operations handbook of configuration and code.
+Explains how the Tor anonymity network works, how it is run, and how to build on it.
 
-One reference, split into 8 skills along its section groups so a task loads only the part it
-needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill
-are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is
-tagged by how durable it is (stable protocol fundamentals vs. versioned specifics vs. genuinely
-fast-moving censorship status), and a currency snapshot (compiled September 2026) flags what
-goes stale first — §10 above all.
+**Use it when** you are assessing what Tor protects, writing software that uses it, or running a relay, bridge or onion service. It is a reference to look things up in, not a course.
 
-Nothing here routes around the law. Relays, bridges and onion services are legal in most
-jurisdictions and abused in the same way roads are; the operations skill carries the abuse,
-notice and exit-operator obligations alongside the configuration.
+```text
+/plugin install tor-and-onion-networks@vibey
+```
+
+## Before you rely on it
+
+**Nothing here routes around the law.** Relays, bridges and onion services are legal in most jurisdictions, and abused in the same way roads are. The operations skill carries the abuse, notice and exit-operator obligations alongside the configuration.
 
 ## Skills
 
-- **tor-protocol-circuits-and-cell-cryptography** — What Tor Is and Is Not, History, the Core
-  Protocol, Circuit Cryptography, and Flow Control (§1–§5): ⚠️ What Tor deliberately does not
-  promise; History and lineage; Cells, circuits and the telescoping handshake; ⚠️ Where the TLS
-  ends; TAP → ntor → ntor-v3; ⚠️ tor1 and its CGO replacement; SENDME, congestion control and
-  Conflux.
-- **tor-network-consensus-guards-and-paths** — The Network Itself and Path Selection (§6–§7):
-  Relays and flags; ⚠️ The nine directory authorities and the consensus; Bandwidth weights;
-  Users and how they are counted; Reading the network with Relay Search, Onionoo, ExoneraTor
-  and CollecTor; ⚠️ Why guards exist; Path-selection restrictions; ⚠️ Happy families.
-- **tor-onion-services-and-hardening** — Onion Services v3 and Hardening Them (§8–§9): ⚠️ The
-  address is the key; Publishing a service and blinded descriptors; Connecting via introduction
-  and rendezvous points; ⚠️ What changed from v2; ⚠️ Guard discovery and vanguards; Proof-of-work
-  DoS defense; Onionbalance, Onionspray and EOTK; Onion-Location and Alt-Svc discovery.
-- **tor-censorship-circumvention-and-bridges** — Bridges and Pluggable Transports (§10):
-  ⚠️ Fingerprinting vs. enumeration; obfs4, Snowflake, WebTunnel, meek and Conjure; Bridge
-  distribution channels; ⚠️ The 2026 Snowflake DTLS war; Iran's 2025 stealth blackout.
-- **tor-attack-literature-and-threat-model** — What Actually Threatens Tor Users (§11): ⚠️
-  End-to-end confirmation as a design limit; ⚠️ Website fingerprinting and why no defense
-  ships by default; Guard discovery; Sybil and malicious-relay campaigns; Exit content
-  attacks; HSDir harvesting; Denial of service; ⚠️ Client-side deanonymization.
-- **tor-ecosystem-alternatives-and-governance** — The 2026 Ecosystem, the Alternatives, and the
-  Reference Shelf (§12, §14–§16): ⚠️ C tor vs. Arti; End-user platforms; Operator and developer
-  tooling; ⚠️ Tor against I2P, mixnets and VPNs; Governance and funding; Specs, proposals and
-  the foundational papers.
-- **tor-building-on-tor-software-patterns** — Building on Tor in Code (§13.1–§13.4, handbook
-  §1): The five patterns; ⚠️ `socks5h` and stream isolation; The control port and ephemeral
-  onion services; Long-lived onion services in torrc and client authorization v3;
-  Onion-Location and Alt-Svc; ⚠️ torsocks and its honest limits; Embedding Arti; Testing
-  against chutney.
-- **tor-running-relays-bridges-and-hardware** — Running Infrastructure (§13.5, handbook §2–§6):
-  Middle and guard relays; ⚠️ obfs4 and WebTunnel bridges and Snowflake proxies; ⚠️ Exit relays
-  and their prerequisites; Transparent-proxy gateways and DNS-leak prevention; Raspberry Pi,
-  travel-router and two-box builds; The SecureDrop architecture; Verification checklist;
-  ⚠️ Legal, ethical and abuse handling.
+The reference is split into 8 skills, so a task loads only the part it needs.
 
-## Provenance
+- **tor-protocol-circuits-and-cell-cryptography** (§1–§5): what Tor is and does not promise, and its history.
+  - Circuits: cells, channels, the telescoping handshake, and where the TLS ends.
+  - Cryptography: TAP, ntor and ntor-v3, and the migration from tor1 to CGO cell encryption.
+  - Flow: SENDME, congestion control and Conflux.
+- **tor-network-consensus-guards-and-paths** (§6–§7): the network as something operated, and path selection.
+  - Relays and flags, the nine directory authorities, the hourly consensus and bandwidth weights.
+  - How users are counted, and reading the network with Relay Search, Onionoo, ExoneraTor and CollecTor.
+  - Why guards exist, guard pinning, path restrictions and "happy families".
+- **tor-onion-services-and-hardening** (§8–§9): version 3 onion services end to end.
+  - The address is the key; publishing and blinded descriptors; introduction and rendezvous points; what changed from v2.
+  - Hardening: guard discovery and vanguards, proof-of-work defence, Onionbalance, Onionspray and EOTK, and Onion-Location and Alt-Svc discovery.
+- **tor-censorship-circumvention-and-bridges** (§10): the censorship arms race.
+  - Fingerprinting versus enumeration, and the obfs4, Snowflake, WebTunnel, meek and Conjure transports.
+  - How bridges are handed out, the 2026 Snowflake DTLS war, and Iran's 2025 stealth blackout.
+- **tor-attack-literature-and-threat-model** (§11): the attacks, ordered by what actually unmasks people.
+  - End-to-end confirmation as a design limit, and why no website-fingerprinting defence ships by default.
+  - Guard discovery, Sybil and malicious relays, exit content attacks, directory harvesting, denial of service and client-side unmasking.
+- **tor-ecosystem-alternatives-and-governance** (§12, §14–§16): the 2026 software ecosystem.
+  - C tor versus Arti, end-user platforms, and tools for operators and developers.
+  - Tor against I2P, mixnets and VPNs; governance and funding; specs, proposals and foundational papers.
+- **tor-building-on-tor-software-patterns** (§13.1–§13.4, §13.6, handbook §1): building on Tor in code.
+  - The five patterns, `socks5h` and stream isolation, and the control port.
+  - Onion services: ephemeral ones, and long-lived ones in `torrc` with client authorization v3.
+  - Onion-Location and Alt-Svc, torsocks and its limits, embedding Arti, and testing with `chutney`.
+  - Building your own private or custom network.
+- **tor-running-relays-bridges-and-hardware** (§13.5, handbook §2–§6): running the infrastructure.
+  - Middle and guard relays, obfs4 and WebTunnel bridges, Snowflake proxies, and exit relays with their prerequisites.
+  - Gateways and DNS-leak prevention, Raspberry Pi, travel-router and two-box builds, and the SecureDrop architecture.
+  - A verification checklist, and legal, ethical and abuse handling.
 
-Derived from two compiled references — a deep dive covering §1–§16 and an operations handbook
-covering the configuration and code — both compiled 16 September 2026. The skills here carry
-that material in full, reorganized so a task loads only the part it needs; the source documents
-are deliberately not committed under `docs/`, which is the nav-driven input to vibey's own
-published book and research paper.
+## How to read it
+
+- **Section numbers are shared by all 8 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable protocol fundamental, a detail tied to a version, or fast-moving censorship status.
+- **Compiled in September 2026.** A currency snapshot flags what goes stale first, §10 above all.
+
+## Where the text comes from
+
+The skills derive from two compiled references, both compiled 16 September 2026:
+
+- a deep dive covering §1–§16;
+- an operations handbook covering the configuration and code.
+
+The skills carry that material in full, reorganized so a task loads only the part it needs. The source documents are deliberately not committed under `docs/`. That folder feeds vibey's own published book and research paper.

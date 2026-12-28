@@ -1,14 +1,27 @@
-# Maritime Engineering and Building Ships Plugin
+# Maritime Engineering and Building Ships
 
-Naval architecture and shipbuilding from first principles to the yard: the design spiral, buoyancy and hydrostatics, stability and the metacentric height that decides whether a ship rights itself, hull form, resistance and powering, propulsion, seakeeping and manoeuvring; structure and longitudinal strength, materials and corrosion, machinery, systems and ship types; the shipyard, build planning, welding and fabrication, launch, outfitting and trials; then class, flag and IMO, safety regulation, small craft, operation and drydock, and a direct account of why ships are lost.
+Helps you understand how ships are designed, built and kept safe, from first principles to the shipyard.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you have a question about stability, hull design, construction or why ships are lost. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install maritime-engineering-and-building-ships@vibey
+```
 
 ## Skills
 
-- **ship-design-spiral-hydrostatics-stability-and-hull-form** — The Design Spiral, Buoyancy and Hydrostatics, Stability, and Hull Form (§0–§4): Routing; The Design Spiral; Buoyancy and Hydrostatics; ⚠️ Stability; Hull Form.
-- **ship-resistance-propulsion-seakeeping-and-manoeuvring** — Resistance and Powering, Propulsion, Seakeeping, and Manoeuvring (§5–§8): Resistance and Powering; Propulsion; Seakeeping; Manoeuvring.
-- **ship-structure-materials-machinery-systems-and-types** — Structure and Longitudinal Strength, Materials and Corrosion, Machinery, Ship Systems, and Ship Types (§9–§13): ⚠️ Structure and Longitudinal Strength; Materials and Corrosion; Machinery; Ship Systems; Ship Types and What Drives Them.
-- **ship-shipyard-build-welding-launch-and-naval-vessels** — The Shipyard, Planning and the Build, Welding and Fabrication, Launch, Outfitting and Trials, and Naval and Specialist Vessels (§14–§18): The Shipyard; Planning and the Build; Welding and Fabrication; Launch, Outfitting and Trials; Naval and Specialist Vessels.
-- **ship-class-flag-imo-safety-operations-and-losses** — Class, Flag and IMO, Safety Regulation, Small Craft and Boatbuilding, Operation, Drydock and End of Life, and Why Ships Are Lost (§19–§23): ⚠️ Class, Flag and IMO; Safety Regulation; Small Craft and Boatbuilding; Operation, Drydock and End of Life; ⚠️ Why Ships Are Lost.
-- **ship-reference** — What's Live, Misconceptions, Numbers, and Books (§24–§29): What's Live; Misconceptions; Numbers; Books and Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **ship-design-spiral-hydrostatics-stability-and-hull-form** (§0–§4): the looping design process (design spiral), buoyancy, stability and hull shape. It includes the metacentric height, which decides whether a ship rights itself.
+- **ship-resistance-propulsion-seakeeping-and-manoeuvring** (§5–§8): resistance and engine power, propulsion, behaviour in waves, and manoeuvring.
+- **ship-structure-materials-machinery-systems-and-types** (§9–§13): structure and strength along the length, materials and corrosion, machinery, onboard systems, and ship types.
+- **ship-shipyard-build-welding-launch-and-naval-vessels** (§14–§18): the shipyard, build planning, welding and fabrication, launch, outfitting and trials, and naval and specialist vessels.
+- **ship-class-flag-imo-safety-operations-and-losses** (§19–§23): class societies, flag states and the IMO (the UN shipping body), safety rules, small craft, operation and drydock, and a direct account of why ships are lost.
+- **ship-reference** (§24–§29): what is live, misconceptions, key numbers, books and sources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

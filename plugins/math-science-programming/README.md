@@ -1,13 +1,26 @@
-# Math and Science Programming Plugin
+# Math and Science Programming
 
-Numerical and scientific computing for engineers doing numerical work, and for scientists who ended up writing production software by accident: floating-point arithmetic and the errors it causes, conditioning and stability, the BLAS/LAPACK substrate, the tool landscape and how to choose, symbolic versus numeric computation, linear systems, ODEs and PDEs, optimization, statistics and uncertainty, high-performance and GPU computing, and the verification, validation and reproducibility practices that separate trustworthy scientific software from plausible-looking output.
+Helps you write numerical software that is correct, not merely plausible-looking.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are an engineer doing numerical work, or a scientist who ended up writing production software by accident. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install math-science-programming@vibey
+```
 
 ## Skills
 
-- **sci-floating-point-and-numerical-foundations** — Floating Point, Conditioning and Stability, and the BLAS/LAPACK Substrate (§0–§3): Routing; Floating Point; Conditioning and Stability; The Substrate: BLAS and LAPACK.
-- **sci-tooling-and-symbolic-computation** — Choosing a Tool, and Symbolic Computation (§4–§5): Choosing a Tool; Symbolic Computation.
-- **sci-linear-algebra-differential-equations-and-optimization** — Linear Algebra, Differential Equations, Optimization, and Quadrature (§6–§9): Linear Algebra; Differential Equations and Simulation; Optimization; Interpolation, Quadrature, Transforms.
-- **sci-statistics-performance-and-reproducibility** — Statistics, Performance, Testing, and Reproducibility (§10–§14): Statistics and Uncertainty; Performance and Parallelism; Data, I/O, and Units; Testing and Verification; Reproducibility.
-- **sci-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **sci-floating-point-and-numerical-foundations** (§0–§3): routing, floating-point arithmetic and its errors, conditioning and stability, and the BLAS/LAPACK libraries underneath.
+- **sci-tooling-and-symbolic-computation** (§4–§5): the tools and how to choose one, and symbolic versus numeric computation.
+- **sci-linear-algebra-differential-equations-and-optimization** (§6–§9): linear algebra, differential equations (ODEs and PDEs) and simulation, optimization, and interpolation, quadrature and transforms.
+- **sci-statistics-performance-and-reproducibility** (§10–§14): statistics and uncertainty, high-performance, parallel and GPU computing, data, I/O and units, testing and verification, and reproducibility.
+- **sci-reference** (§15–§20): anti-patterns, contested questions, what is current, the key works, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

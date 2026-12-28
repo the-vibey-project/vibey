@@ -1,13 +1,28 @@
-# Desktop Application Programming — macOS & Linux Plugin
+# Desktop Application Programming: macOS & Linux
 
-A deep technical reference for building desktop applications on macOS and Linux: platform architecture on both sides, native UI toolkits (SwiftUI, AppKit, GTK4/libadwaita, Qt6), cross-platform frameworks and their trade-offs, Wayland versus X11, application architecture and the idioms that make an app feel native (windowing, menus, documents, undo), packaging and distribution, auto-update, sandboxing and permissions, accessibility, internationalization, performance, and testing.
+Helps you build desktop apps for macOS and Linux that feel native, then package and ship them.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are choosing a toolkit, designing an app, or preparing a release. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install desktop-apps-macos-linux@vibey
+```
 
 ## Skills
 
-- **desktop-macos-platform** — macOS Platform, SwiftUI/AppKit, and Swift (§0–§3): Routing — Classify Before Answering; macOS Platform Architecture; macOS UI — SwiftUI and AppKit; Swift, Concurrency, and Persistence.
-- **desktop-linux-platform** — Linux Desktop Architecture, Toolkits, and Wayland (§4–§6): Linux Desktop Architecture; Linux UI Toolkits; Wayland and X11.
-- **desktop-cross-platform-and-architecture** — Cross-Platform Frameworks, Architecture, and Native Idioms (§7–§9): Cross-Platform Frameworks; Application Architecture and Patterns; The Desktop Idioms — what makes an app feel native.
-- **desktop-packaging-security-and-testing** — Packaging, Auto-Update, Sandboxing, and Testing (§10–§13): Packaging and Distribution; Auto-Update; Security, Sandboxing, and Privacy; Testing, Debugging, and CI.
-- **desktop-reference** — Anti-Patterns, Contested Questions, Canon, Case Studies, and Currency (§14–§20): Anti-Patterns; Contested Questions; The Canon — authorities and references; Case Studies and Hard-Won Lessons; Currency Snapshot; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **desktop-macos-platform** (§0–§3): how to classify a question, macOS platform architecture, the SwiftUI and AppKit interface toolkits, and Swift with concurrency and persistence.
+- **desktop-linux-platform** (§4–§6): Linux desktop architecture, the interface toolkits (including GTK4/libadwaita and Qt6), and Wayland versus X11.
+- **desktop-cross-platform-and-architecture** (§7–§9): cross-platform frameworks and their trade-offs, application architecture, and the habits that make an app feel native (windows, menus, documents, undo).
+- **desktop-packaging-security-and-testing** (§10–§13): packaging and distribution, auto-update, sandboxing, permissions and privacy, testing, debugging and continuous integration (CI).
+- **desktop-reference** (§14–§20): anti-patterns, contested questions, references, case studies, what is current, a quick reference, and sources and method.
+
+The source also covers accessibility, internationalization and performance.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

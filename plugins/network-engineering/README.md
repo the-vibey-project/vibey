@@ -1,8 +1,14 @@
 # Network Engineering
 
-Skills covering networking fundamentals through 2026 modern cloud-native networking.
+Helps you understand and work with networks, from first principles to 2026 cloud-native practice.
+
+**Use it when** you are learning how networking works, or designing and debugging modern cloud networks.
+
+```text
+/plugin install network-engineering@vibey
+```
 
 ## Skills
 
-- **network-fundamentals** — TCP/IP, OSI model, routing, switching, and networking from first principles
-- **network-modern-stack** — 2026 gold standards: eBPF, Cilium, AKS networking, service mesh, and observability
+- **network-fundamentals**: networking from first principles, including TCP/IP, the OSI layer model, routing and switching.
+- **network-modern-stack**: the 2026 standard practice: eBPF, Cilium, AKS (Azure Kubernetes Service) networking, service mesh and observability.

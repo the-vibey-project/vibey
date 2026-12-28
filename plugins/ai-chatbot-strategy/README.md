@@ -1,8 +1,19 @@
-# AI Chatbot Strategy Plugin
+# AI Chatbot Strategy
 
-Business-oriented guide to AI chatbots — from fundamentals through deployment and ROI.
+Helps you decide whether an AI chatbot is worth building, and how to build one. It is a business guide, from the basics through deployment and return on investment (ROI).
 
-- **ai-chatbot-fundamentals**: AI types, ML/deep learning, NLP, chatbot architecture, training data, business value cases.
-- **rag-architecture-business**: RAG explained for business — the static AI problem, vector databases, embeddings, and when RAG is the right choice.
-- **chatbot-build-and-deploy**: Custom chatbot build process — purpose definition, four functional layers, guardrails, data privacy, hallucination mitigation, five-phase deployment.
-- **chatbot-business-value**: ROI frameworks, industry case studies, organizational readiness, cost spectrum, and when (and when not) to build.
+**Use it when** you are explaining chatbots to decision-makers, justifying the cost, or planning a build.
+
+```text
+/plugin install ai-chatbot-strategy@vibey
+```
+
+## Skills
+
+- **ai-chatbot-fundamentals**: types of AI, machine learning and deep learning, natural language processing (NLP), chatbot architecture, training data, and business value cases.
+- **rag-architecture-business**: retrieval-augmented generation (RAG) explained for business. It covers why a model's knowledge stays static, vector databases, embeddings, and when RAG is the right choice.
+- **chatbot-build-and-deploy**: building a custom chatbot.
+  - Design: defining the purpose, and the four functional layers.
+  - Safety: guardrails, data privacy, and reducing made-up answers (hallucinations).
+  - Rollout: a five-phase deployment.
+- **chatbot-business-value**: ROI frameworks, industry case studies, whether your organization is ready, the range of costs, and when not to build.

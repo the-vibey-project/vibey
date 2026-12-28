@@ -1,13 +1,26 @@
-# Weather Science Plugin
+# Weather Science
 
-Atmospheric science and forecasting for technical readers: the structure of the atmosphere, radiation and the energy budget, thermodynamics and stability, moisture and clouds, the dynamical balances, the general circulation, synoptic meteorology and where mid-latitude weather comes from, thunderstorms and severe weather, tropical cyclones, the boundary layer, observation, numerical weather prediction including the underrated data-assimilation half, forecast verification, predictability limits, and machine-learning weather prediction with its live scientific dispute.
+Explains how the atmosphere works and how weather is forecast, for technical readers.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need to understand a weather process or judge a forecast or forecasting model. It is a reference to look things up in, not a course.
+
+```text
+/plugin install weather-science@vibey
+```
 
 ## Skills
 
-- **weather-atmosphere-radiation-thermodynamics-and-moisture** — The Atmosphere, Radiation and the Energy Budget, Thermodynamics, and Moisture (§0–§4): Routing; Structure of the Atmosphere; Radiation and the Energy Budget; Thermodynamics and Stability; Moisture and Clouds.
-- **weather-dynamics-circulation-and-synoptic** — The Dynamical Balances, the General Circulation, and Synoptic Meteorology (§5–§7): Dynamics — The Balances; General Circulation; Synoptic Meteorology.
-- **weather-severe-storms-cyclones-and-boundary-layer** — Thunderstorms and Severe Weather, Tropical Cyclones, and the Boundary Layer (§8–§10): Thunderstorms and Severe Weather; Tropical Cyclones; Boundary Layer and Local Effects.
-- **weather-observation-nwp-verification-and-machine-learning** — Observation, Numerical Weather Prediction, Verification, Predictability, and Machine Learning (§11–§16): Observation; Numerical Weather Prediction; Forecast Verification; Predictability and Chaos; Machine Learning Weather Prediction; Weather vs Climate.
-- **weather-reference** — Misconceptions, Numbers, and Canon (§17–§21): Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **weather-atmosphere-radiation-thermodynamics-and-moisture** (§0–§4): the structure of the atmosphere, radiation and the energy budget, thermodynamics and stability, and moisture and clouds.
+- **weather-dynamics-circulation-and-synoptic** (§5–§7): the dynamical balances, the general circulation, and synoptic (large-scale) weather, where mid-latitude weather comes from.
+- **weather-severe-storms-cyclones-and-boundary-layer** (§8–§10): thunderstorms and severe weather, tropical cyclones, and the boundary layer and local effects.
+- **weather-observation-nwp-verification-and-machine-learning** (§11–§16): observation, and numerical weather prediction, including the underrated data-assimilation half. Also forecast verification, predictability limits, weather versus climate, and machine-learning prediction with its live scientific dispute.
+- **weather-reference** (§17–§21): misconceptions, numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

@@ -1,7 +1,15 @@
-# Software Architecture Plugin
+# Software Architecture
 
-Skills for production software architecture and Azure architecture patterns.
+Helps you design production software and choose architecture patterns, including on Azure.
 
-- **software-architecture**: Modular monolith to microservices, API design, Python/Next.js/Azure stack decisions, observability, ADRs.
-- **architecture-patterns**: Azure compute, messaging, data, and AI architecture patterns with WAF guidance and resilience catalog.
-- **software-design**: The software design process — just-enough design, SOLID/DRY/KISS/YAGNI as heuristics, ADRs, C4 model, fitness functions, DDD, and evolutionary architecture.
+**Use it when** you are making architecture or design decisions.
+
+```text
+/plugin install software-architecture@vibey
+```
+
+## Skills
+
+- **software-architecture**: modular monolith versus microservices, API design, Python, Next.js and Azure stack choices, observability, and architecture decision records (ADRs).
+- **architecture-patterns**: Azure compute, messaging, data and AI patterns, with Well-Architected Framework (WAF) guidance and a catalog of resilience patterns.
+- **software-design**: the design process, with just-enough design. SOLID, DRY, KISS and YAGNI are treated as rules of thumb. Also ADRs, the C4 diagram model, automated architecture checks (fitness functions), domain-driven design (DDD) and evolutionary architecture.

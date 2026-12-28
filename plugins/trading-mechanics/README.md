@@ -1,13 +1,30 @@
-# Trading Mechanics Plugin
+# Trading Mechanics
 
-How trading actually works mechanically, written evidence-first: it opens with what the outcome literature shows about retail trading rather than burying it, then covers market microstructure, orders and execution, the asset classes, derivatives, an honest assessment of technical analysis, quantitative and factor approaches, the trading styles, real versus apparent arbitrage, forex, DeFi mechanics, risk and position sizing, costs and frictions, backtesting pitfalls, psychology and harm, and regulation and tax. This is a mechanics reference for understanding markets and building systems — it is not investment advice, and it does not offer a strategy expected to be profitable.
+Explains how trading actually works, evidence first. It opens with what research shows about how retail traders do, instead of burying it.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you want to understand markets or build trading systems. It is a reference, not a tutorial.
+
+```text
+/plugin install trading-mechanics@vibey
+```
+
+## Before you rely on it
+
+**It is not investment advice, and it does not offer a strategy expected to be profitable.**
 
 ## Skills
 
-- **trading-evidence-microstructure-and-execution** — What the Evidence Shows, Market Microstructure, and Orders and Execution (§0–§3): Routing; ⚠️ What the Evidence Actually Shows; Market Microstructure; Orders and Execution.
-- **trading-asset-classes-derivatives-and-analysis** — Asset Classes, Derivatives, Technical Analysis, and Quantitative Approaches (§4–§7): Asset Classes; Derivatives; Technical Analysis, Honestly; Quantitative and Factor Approaches.
-- **trading-styles-arbitrage-forex-and-defi** — Trading Styles, Arbitrage, Forex, and DeFi Mechanics (§8–§12): Swing Trading; Day Trading; Arbitrage — Real vs Apparent; Forex; DeFi Mechanics.
-- **trading-risk-costs-backtesting-and-psychology** — Risk and Position Sizing, Costs, Backtesting Pitfalls, Psychology and Harm, and Regulation (§13–§17): Risk and Position Sizing; Costs and Frictions; Backtesting Pitfalls; ⚠️ Psychology and Harm; Regulation and Tax.
-- **trading-reference** — Misconceptions, Numbers, and Canon (§18–§22): Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **trading-evidence-microstructure-and-execution** (§0–§3): what the evidence shows, how markets work inside (microstructure), orders and execution.
+- **trading-asset-classes-derivatives-and-analysis** (§4–§7): asset classes, derivatives, an honest look at technical analysis, and quantitative and factor approaches.
+- **trading-styles-arbitrage-forex-and-defi** (§8–§12): swing trading, day trading, real versus apparent arbitrage, forex and decentralized finance (DeFi) mechanics.
+- **trading-risk-costs-backtesting-and-psychology** (§13–§17): risk and position sizing, costs, backtesting pitfalls, psychology and harm, regulation and tax.
+- **trading-reference** (§18–§22): misconceptions, key numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

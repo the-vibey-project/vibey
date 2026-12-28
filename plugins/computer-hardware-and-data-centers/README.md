@@ -1,14 +1,27 @@
-# Computer Hardware Engineering, Custom Rigs and Data Centres Plugin
+# Computer Hardware Engineering, Custom Rigs and Data Centres
 
-Computer hardware from a single workstation up to a data hall, organised around finding where the bottleneck actually lives rather than upgrading by reflex. CPU architecture, the memory hierarchy, GPUs and accelerators, storage, interconnect, power supplies and thermals; specifying, assembling, tuning, troubleshooting and benchmarking a build honestly; then facility basics, power distribution, cooling at scale, efficiency metrics, racks, network and storage architecture, failure at scale, operations, and what AI infrastructure changes.
+Helps you find the real bottleneck before you upgrade anything, on anything from one workstation to a data hall.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you are specifying, building or troubleshooting a machine, or working out how a data centre runs. It is a reference to look things up in, not a course.
+
+```text
+/plugin install computer-hardware-and-data-centers@vibey
+```
 
 ## Skills
 
-- **hw-bottlenecks-cpu-memory-gpu-and-storage** — Where the Bottleneck Actually Lives, CPU Architecture, the Memory Hierarchy, GPUs and Accelerators, and Storage (§0–§5): Routing; Where the Bottleneck Actually Lives; CPU Architecture; ⚠️ The Memory Hierarchy; GPUs and Accelerators; Storage.
-- **hw-interconnect-power-thermals-and-networking** — Interconnect, Power Supplies, Thermals, and Networking (§6–§9): Interconnect; ⚠️ Power Supplies; ⚠️ Thermals; Networking.
-- **hw-specifying-assembly-firmware-tuning-and-benchmarking** — Specifying a Build, Assembly, Firmware and Boot, Tuning and Overclocking, Troubleshooting, and Benchmarking (§10–§15): Specifying a Build; Assembly; Firmware and Boot; Tuning and Overclocking, Honestly; ⚠️ Troubleshooting; ⚠️ Benchmarking.
-- **hw-datacentre-facility-power-cooling-and-efficiency** — Facility Basics, Power Distribution, Cooling at Scale, Efficiency Metrics, and Racks and Physical Infrastructure (§16–§20): Facility Basics; ⚠️ Power Distribution; ⚠️ Cooling at Scale; Efficiency Metrics; Racks and Physical Infrastructure.
-- **hw-datacentre-network-storage-failure-and-operations** — Network Architecture, Storage at Scale, Failure at Scale, Operations, and AI Infrastructure Specifics (§21–§25): Network Architecture; Storage at Scale; ⚠️ Failure at Scale; Operations; AI Infrastructure Specifics.
-- **hw-reference** — What's Live, Misconceptions, Numbers, and Sources (§26–§31): What's Live; Misconceptions; Numbers; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **hw-bottlenecks-cpu-memory-gpu-and-storage** (§0–§5): where the bottleneck lives, CPU architecture, the memory hierarchy, GPUs and accelerators, and storage.
+- **hw-interconnect-power-thermals-and-networking** (§6–§9): interconnect, power supplies, thermals and networking.
+- **hw-specifying-assembly-firmware-tuning-and-benchmarking** (§10–§15): specifying a build, assembly, firmware and boot, and tuning and overclocking. Also troubleshooting, and benchmarking honestly.
+- **hw-datacentre-facility-power-cooling-and-efficiency** (§16–§20): facility basics, power distribution, cooling at scale, efficiency metrics, and racks and physical infrastructure.
+- **hw-datacentre-network-storage-failure-and-operations** (§21–§25): network architecture, storage at scale, failure at scale, operations, and what AI infrastructure changes.
+- **hw-reference** (§26–§31): what is changing now, misconceptions, numbers, sources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

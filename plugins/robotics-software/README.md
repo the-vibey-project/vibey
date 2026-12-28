@@ -1,13 +1,30 @@
-# Robotics Software Plugin
+# Robotics Software
 
-Professional robotics software engineering for people building robots that operate in the physical world with real consequences: the architecture of a real robot stack, ROS 2 and the middleware layer, perception and sensor fusion, state estimation and SLAM, motion planning, control theory from PID through MPC and whole-body control, the learning layer including vision-language-action models, simulation and sim-to-real, real-time and safety-critical engineering, testing and field deployment, functional safety and the ISO 10218:2025 regime, and aerospace flight-software practice.
+Helps you write software for robots that act in the physical world, where mistakes have real consequences.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are building, testing or deploying a robot. It is a reference to look things up in, not a tutorial.
+
+```text
+/plugin install robotics-software@vibey
+```
 
 ## Skills
 
-- **robotics-stack-ros2-and-perception** — The Stack, ROS 2, Perception, and State Estimation (§0–§4): Routing; The Stack; ROS 2 and Middleware; Perception; State Estimation and SLAM.
-- **robotics-planning-control-and-manipulation** — Motion Planning, Control, and Manipulation (§5–§7): Motion Planning; Control; Manipulation.
-- **robotics-learning-simulation-and-fleets** — The Learning Layer, Simulation and Sim-to-Real, and Fleets (§8–§10): The Learning Layer; Simulation and Sim-to-Real; Multi-Robot and Fleets.
-- **robotics-safety-standards-and-deployment** — Real-Time and Safety-Critical Engineering, Testing, Standards, and Aerospace (§11–§14): Real-Time and Safety-Critical Engineering; Testing, Debugging, and Deployment; Functional Safety and Standards; Aerospace Flight Software.
-- **robotics-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **robotics-stack-ros2-and-perception** (§0–§4): the architecture of a real robot's software, ROS 2 and middleware, perception and sensor fusion, state estimation and SLAM (mapping while locating yourself).
+- **robotics-planning-control-and-manipulation** (§5–§7): motion planning, control from PID through MPC and whole-body control, and manipulation.
+- **robotics-learning-simulation-and-fleets** (§8–§10): learned models, including vision-language-action models, simulation and moving from it to real robots, and fleets of robots.
+- **robotics-safety-standards-and-deployment** (§11–§14): safety and the field.
+  - Real-time and safety-critical engineering.
+  - Testing, debugging and deployment.
+  - Functional safety and the ISO 10218:2025 rules.
+  - Aerospace flight software practice.
+- **robotics-reference** (§15–§20): anti-patterns, contested questions, what is changing, key works, a quick reference, sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

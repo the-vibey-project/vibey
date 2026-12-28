@@ -1,14 +1,31 @@
-# Food and Nutrition Science Plugin
+# Food and Nutrition Science
 
-Nutrition science together with the epistemics needed to use it — a field where the biochemistry is settled and the applied layer is genuinely contested, and where most public claims outrun the evidence. Why nutrition science is hard, confounding and study design, the measurement problem; macronutrients, vitamins, minerals and supplements; digestion, energy balance, appetite regulation and the microbiome; food composition, processing and cooking; dietary patterns and popular diets assessed; weight regulation, disordered eating and life stages; and a method for reading a nutrition claim. A technical reference, not medical or dietary advice.
+Helps you judge nutrition claims. The biochemistry is settled, but the practical advice is contested, and most public claims outrun the evidence.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you want to know what a diet or nutrition claim really rests on. It is a technical reference to look things up in, not a course.
+
+```text
+/plugin install food-and-nutrition-science@vibey
+```
+
+## Before you rely on it
+
+This is a technical reference, **not medical or dietary advice**.
 
 ## Skills
 
-- **nutrition-epistemics-study-design-and-measurement** — Why Nutrition Science Is Hard, Confounding and Study Design, and the Measurement Problem (§0–§3): Routing; ⚠️ Why Nutrition Science Is Hard; ⚠️ Confounding and Study Design; ⚠️ The Measurement Problem.
-- **nutrition-macronutrients-vitamins-minerals-and-supplements** — Protein and Amino Acids, Carbohydrates and Fibre, Fats and Lipids, Alcohol, Vitamins, Minerals, and Supplements (§4–§10): Protein and Amino Acids; Carbohydrates and Fibre; Fats and Lipids; Alcohol; Vitamins; Minerals; ⚠️ Supplements.
-- **nutrition-digestion-energy-balance-appetite-and-food-processing** — Digestion and Absorption, Energy Balance, Appetite Regulation, the Microbiome, Food Composition and Processing, Cooking, Public Health Nutrition, and Allergy (§11–§18): Digestion and Absorption; ⚠️ Energy Balance; ⚠️ Appetite Regulation; ⚠️ The Microbiome; Food Composition and Processing; Cooking and Nutrients; Public Health Nutrition; Food Allergy and Intolerance.
-- **nutrition-dietary-patterns-weight-regulation-and-life-stages** — Dietary Patterns, Popular Diets Assessed, Weight Regulation, Disordered Eating, and Life Stages (§19–§23): ⚠️ Dietary Patterns; Popular Diets, Assessed; ⚠️ Weight Regulation; ⚠️ Disordered Eating; Life Stages.
-- **nutrition-live-evidence-and-reading-a-claim** — What's Live, and Reading a Nutrition Claim (§24–§25): What's Live; ⚠️ Reading a Nutrition Claim.
-- **nutrition-reference** — Misconceptions, Numbers, and Sources (§26–§30): Misconceptions; Numbers; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **nutrition-epistemics-study-design-and-measurement** (§0–§3): why nutrition science is hard, confounding (hidden factors that mislead) and study design, and the measurement problem.
+- **nutrition-macronutrients-vitamins-minerals-and-supplements** (§4–§10): protein and amino acids, carbohydrates and fibre, fats, alcohol, vitamins, minerals and supplements.
+- **nutrition-digestion-energy-balance-appetite-and-food-processing** (§11–§18): digestion and absorption, energy balance, appetite regulation and the microbiome. Also food composition and processing, cooking, public health nutrition, and food allergy and intolerance.
+- **nutrition-dietary-patterns-weight-regulation-and-life-stages** (§19–§23): dietary patterns, popular diets assessed, weight regulation, disordered eating and life stages.
+- **nutrition-live-evidence-and-reading-a-claim** (§24–§25): what is changing now, and a method for reading a nutrition claim.
+- **nutrition-reference** (§26–§30): misconceptions, numbers, sources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

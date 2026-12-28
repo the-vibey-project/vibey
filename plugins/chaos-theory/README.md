@@ -1,13 +1,26 @@
-# Chaos Theory Plugin
+# Chaos Theory
 
-Chaos and nonlinear dynamics stated precisely, with attention to what the theory does and does not license: what chaos is and is not, the stretch-and-fold mechanism, dynamical systems and stability, bifurcations, the logistic map and Feigenbaum universality, Lyapunov exponents, strange attractors, the routes to chaos, fractals and dimension, Poincare sections, Hamiltonian chaos and KAM, detecting chaos in real data, control and synchronization, where it genuinely appears, and the numerics.
+States chaos and nonlinear dynamics precisely, including what the theory does and does not license you to claim.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you want to know whether a system is really chaotic, or to compute with one. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install chaos-theory@vibey
+```
 
 ## Skills
 
-- **chaos-foundations-dynamical-systems-and-bifurcations** — What Chaos Is, Dynamical Systems, Stability, and Bifurcations (§0–§4): Routing; What Chaos Is; Dynamical Systems; Stability and Linearization; Bifurcations.
-- **chaos-logistic-map-lyapunov-and-attractors** — The Logistic Map, Lyapunov Exponents, Strange Attractors, and Routes to Chaos (§5–§8): The Logistic Map; Lyapunov Exponents; Strange Attractors; Routes to Chaos.
-- **chaos-fractals-poincare-and-hamiltonian-chaos** — Fractals and Dimension, Poincare Sections, and Hamiltonian Chaos (§9–§11): Fractals and Dimension; Poincaré Sections and Symbolic Dynamics; Hamiltonian Chaos and KAM.
-- **chaos-detection-control-applications-and-computation** — Detecting Chaos in Real Data, Control, Applications, and Computation (§12–§15): Detecting Chaos in Real Data; Control and Synchronization; Where It Actually Appears; Computing Chaos.
-- **chaos-reference** — Misconceptions, Numbers, and Canon (§16–§20): Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **chaos-foundations-dynamical-systems-and-bifurcations** (§0–§4): routing, what chaos is and is not, the stretch-and-fold mechanism, dynamical systems, stability and linearization, and bifurcations.
+- **chaos-logistic-map-lyapunov-and-attractors** (§5–§8): the logistic map and Feigenbaum universality, Lyapunov exponents, strange attractors, and the routes to chaos.
+- **chaos-fractals-poincare-and-hamiltonian-chaos** (§9–§11): fractals and dimension, Poincaré sections and symbolic dynamics, and Hamiltonian chaos and KAM.
+- **chaos-detection-control-applications-and-computation** (§12–§15): detecting chaos in real data, control and synchronization, where chaos actually appears, and computing it.
+- **chaos-reference** (§16–§20): misconceptions, key numbers, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

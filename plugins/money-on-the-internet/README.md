@@ -1,70 +1,58 @@
-# Money on the Internet Plugin
+# Money on the Internet
 
-Five systems that move money — **Bitcoin, Ethereum, Monero, PayPal, Stripe** — positioned
-against each other and then taken one at a time: what each actually is, how to use it, and what
-"developing on it" means. Protocol mechanics and wallet engineering on the chain side; the
-payment lifecycle, fee schedules, compliance scope and API surface on the fiat side; and a
-decision guide for picking between them.
+Helps you choose between **Bitcoin, Ethereum, Monero, PayPal and Stripe**, and understand what each one is actually doing.
 
-One reference, split into 7 skills — one per system, plus a start-here and a decision guide —
-so a task loads only the part it needs.
+**Use it when** you are picking a way to move money, using one, or developing on one. It is a reference, not a tutorial.
 
-**The framing that organizes the whole set:**
+```text
+/plugin install money-on-the-internet@vibey
+```
 
-- On the crypto side, **deployed code or a held key is money in public**. There is no
-  chargeback and nobody to call. Failure modes: theft, loss, protocol risk.
-- On the fiat side, **money is data with a counterparty and a regulator**. There *is* someone
-  to call — and that someone can freeze you, reverse you, and hold 90-day reserves. Failure
-  modes: idempotency bugs, webhook mishandling, reconciliation drift, account risk.
-- Monero sits deliberately at the far end of the crypto side: fungibility and privacy bought at
-  the price of regulatory exclusion from most regulated on-ramps.
+## Before you rely on it
 
-Reference, not tutorial. Every claim carries a durability tag: **[DURABLE]** mechanics that do
-not expire (UTXO vs account models, EVM storage layout, idempotency keys,
-checks-effects-interactions), **[as of …]** claims that will (a fee schedule, a fork date, a
-client version — each with a link so you can re-verify), and **[CONTESTED]** where sources
-genuinely disagree, with both positions shown. Where a search found nothing, that is stated
-rather than padded out with plausible-sounding reconstruction. Section numbers are **per skill**,
-not shared: each chapter is a self-contained system.
-
-**This is an engineering and usage guide. It is not investment, legal, tax, or compliance
-advice** — the regulatory sections tell you what to ask your counsel, not what your obligations
-are.
+**This is an engineering and usage guide. It is not investment, legal, tax, or compliance advice.** The regulatory sections tell you what to ask your counsel, not what your obligations are.
 
 ## Skills
 
-- **money-start-here-and-the-five-systems** — How the pack was built and how to trust it; the
-  five systems positioned on what they are, native asset, who can censor or reverse, finality,
-  programmability, privacy and headline cost; learning paths by what you actually want to do.
-- **money-bitcoin** (§1–§7) — ⚠️ There are no balances, only UTXOs; protocol mechanics that
-  matter; using Bitcoin well; the Lightning Network; 2026 mining economics; developing on
-  Bitcoin; ⚠️ the v30 governance fight **[CONTESTED]**.
-- **money-ethereum** (§1–§5) — The world-computer mental model; proof of stake and the
-  two-process node **[DURABLE]**; upgrades shipped and next (heavily dated); using Ethereum;
-  ⚠️ developing on Ethereum — Solidity, Foundry, the security canon, DeFi, MEV.
-- **money-monero** (§1–§7) — What it is and the honest trade; ⚠️ the privacy stack
-  **[DURABLE]**; FCMP++ **[VERSIONED]**; the Qubic affair **[CONTESTED]**; ⚠️ access as the
-  hard part; developing on Monero; assessment.
-- **money-paypal** (§1–§6) — What it actually is; using it; ⚠️ the US fee schedule effective
-  1 Sept 2026; PYUSD and the 2026 strategy **[VERSIONED]**; developing on PayPal; PayPal vs.
-  Stripe vs. both.
-- **money-stripe** (§1–§7) — What it actually is; ⚠️ core API mechanics **[DURABLE]**;
-  integration patterns from easiest to most control; compliance reality; money-movement
-  products and pricing; the Bridge–Privy–Tempo stablecoin stack **[VERSIONED]**; the
-  regulatory backdrop.
-- **money-choosing-a-rail-and-shared-patterns** (§1–§5) — The side-by-side; decision
-  heuristics; ⚠️ the four engineering patterns that transfer everywhere; a sequenced study
-  roadmap; the canonical documentation shelf.
+The reference is split into 7 skills: one per system, plus a start-here and a decision guide.
+
+- **money-start-here-and-the-five-systems**: how the pack was built and how to trust it. It compares the five on what they are, their native asset, who can censor or reverse a payment, finality, programmability, privacy and headline cost. It also gives learning paths by goal.
+- **money-bitcoin** (§1–§7): why there are no balances, only unspent outputs (UTXOs).
+  - The protocol mechanics that matter, using Bitcoin well and the Lightning Network.
+  - 2026 mining economics, developing on Bitcoin, and the v30 governance fight **[CONTESTED]**.
+- **money-ethereum** (§1–§5): the "world computer" model, proof of stake and the two-program node **[DURABLE]**.
+  - Upgrades shipped and coming (heavily dated), and using Ethereum.
+  - Developing with Solidity and Foundry, security, decentralized finance (DeFi) and MEV.
+- **money-monero** (§1–§7): what it is and the honest trade-off.
+  - The privacy stack **[DURABLE]**, the FCMP++ upgrade **[VERSIONED]** and the Qubic affair **[CONTESTED]**.
+  - Why getting access is the hard part, developing on Monero, and an assessment.
+- **money-paypal** (§1–§6): what it is, using it, and the US fee schedule effective 1 Sept 2026. Also PayPal's dollar token PYUSD and its 2026 strategy **[VERSIONED]**, developing on it, and PayPal versus Stripe versus both.
+- **money-stripe** (§1–§7): what it is and its core API mechanics **[DURABLE]**.
+  - Integration patterns from easiest to most control, and compliance.
+  - Money-movement products and pricing.
+  - The Bridge–Privy–Tempo stablecoin stack **[VERSIONED]** and the regulatory backdrop.
+- **money-choosing-a-rail-and-shared-patterns** (§1–§5): a side-by-side view and rules of thumb. Then four engineering patterns that apply everywhere, a study plan and the key official documentation.
+
+## How to read it
+
+The two sides fail in different ways:
+
+- **Crypto: deployed code or a held key is money in public.** There is no chargeback and nobody to call. The risks are theft, loss and protocol risk.
+- **Traditional payments: money is data with a counterparty and a regulator.** There *is* someone to call, and they can freeze you, reverse you and hold 90-day reserves. The risks are duplicate payments, mishandled webhooks, records that stop matching, and account risk.
+
+Monero sits at the far end of the crypto side. It buys privacy and interchangeable coins at the price of exclusion from most regulated places to buy.
+
+Every claim carries a durability tag:
+
+- **[DURABLE]**: mechanics that do not expire, such as UTXO versus account models, EVM storage layout, idempotency keys and checks-effects-interactions.
+- **[as of …]**: claims that will change, such as a fee, a fork date or a client version. Each has a link so you can check it again.
+- **[CONTESTED]**: sources genuinely disagree, and both positions are shown.
+
+Where a search found nothing, the guide says so instead of filling the gap with a guess. Section numbers are **per skill**, not shared, because each chapter stands on its own.
 
 ## Related plugins
 
-This is a **systems** reference — what these five rails are, and how to choose between them.
-Two neighbours cover the same ground as **disciplines**:
+This one helps with "which of these should I use". For "how do I build this kind of thing", use:
 
-- `cryptocurrency-development` — blockchain engineering at the protocol and application layers,
-  independent of any one chain.
-- `ecommerce-development` — commerce and payments systems: the payment lifecycle, integration
-  engineering, PSPs and gateways, payment methods and rails.
-
-Reach for those when the question is "how do I build this kind of thing"; reach for this one
-when the question is "which of these should I use, and what is it actually doing".
+- `cryptocurrency-development`: blockchain engineering at the protocol and application layers, for any chain.
+- `ecommerce-development`: payment lifecycle, integration, payment providers and gateways, methods and rails.

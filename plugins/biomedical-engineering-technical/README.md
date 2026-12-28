@@ -1,13 +1,26 @@
-# Biomedical Engineering Plugin
+# Biomedical Engineering
 
-The technical layer of biomedical engineering: physiological signal processing and the filtering constraints specific to the domain, medical imaging modality physics and the DICOM internals that produce silent errors, clinical data structures, the technicals of clinical machine learning, bioinformatics, structural and systems biology, PK/PD and physiological modelling, biomechanics, biomaterials and tissue engineering, neural interfaces and prosthetics, lab automation, and the biostatistics that determine whether a result holds up.
+Helps you work on the technical side of biomedical engineering, from body signals and medical images to the statistics that decide whether a result holds up.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are processing clinical data or signals, or modeling biology or devices. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install biomedical-engineering-technical@vibey
+```
 
 ## Skills
 
-- **biomed-signals-and-medical-imaging** — Physiological Signal Processing and Medical Imaging (§0–§2): Routing; Physiological Signal Processing; Medical Imaging.
-- **biomed-clinical-data-ml-and-bioinformatics** — Clinical Data, Clinical ML, and Bioinformatics (§3–§5): Clinical Data Structures; Clinical ML Technicals; Bioinformatics.
-- **biomed-structural-systems-biology-and-pharmacology** — Structural Biology, Systems Biology, PK/PD, and Physiological Models (§6–§9): Structural Biology; Systems Biology; PK/PD; Physiological Models.
-- **biomed-biomechanics-devices-and-biostatistics** — Biomechanics, Biomaterials, Devices, Lab Automation, and Biostatistics (§10–§15): Biomechanics; Biomaterials; Tissue Engineering; Neural Interfaces and Prosthetics; Lab Automation and Instrumentation; Biostatistics.
-- **biomed-reference** — Misconceptions, Numbers, and Canon (§16–§20): Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **biomed-signals-and-medical-imaging** (§0–§2): processing body signals, with the filtering limits specific to them. It also covers the physics of imaging methods and the DICOM (medical image format) details that cause silent errors.
+- **biomed-clinical-data-ml-and-bioinformatics** (§3–§5): how clinical data is structured, the technical side of clinical machine learning, and bioinformatics.
+- **biomed-structural-systems-biology-and-pharmacology** (§6–§9): structural biology, systems biology, drug behaviour in the body (PK/PD), and physiological models.
+- **biomed-biomechanics-devices-and-biostatistics** (§10–§15): biomechanics, biomaterials, tissue engineering, neural interfaces and prosthetics, lab automation, and biostatistics.
+- **biomed-reference** (§16–§20): misconceptions, key numbers, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

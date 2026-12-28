@@ -1,13 +1,26 @@
-# Rocket Science Plugin
+# Rocket Science
 
-The physics and engineering mathematics of rocketry, for when you need the actual equations, the derivations behind them, or the numbers that constrain real vehicles: the rocket equation and staging optimization, nozzle thermodynamics and isentropic flow, combustion chamber physics, turbomachinery and cycle thermodynamics, regenerative cooling, propellant chemistry, orbital mechanics through patched conics and perturbations, ascent trajectory optimization, aerodynamic loads, thin-walled tank structures, guidance and control, reentry heating, and failure physics.
+The physics and engineering math of rockets: the equations, where they come from, and the numbers that limit real vehicles.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need an actual equation, its derivation, or a real-world limit. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install rocket-science@vibey
+```
 
 ## Skills
 
-- **rocket-equation-nozzles-and-combustion** — The Rocket Equation, Nozzle Thermodynamics, and the Combustion Chamber (§0–§3): Routing; The Rocket Equation; Nozzle Thermodynamics; Combustion Chamber.
-- **rocket-turbomachinery-cooling-and-propellants** — Turbomachinery and Cycles, Heat Transfer and Cooling, and Propellants (§4–§6): Turbomachinery and Cycles; Heat Transfer and Cooling; Propellants.
-- **rocket-orbital-mechanics-and-ascent** — Orbital Mechanics and the Ascent Trajectory (§7–§8): Orbital Mechanics; Ascent Trajectory.
-- **rocket-aerodynamics-structures-guidance-and-reentry** — Aerodynamics and Loads, Structures, Guidance and Control, Reentry, and Failure Physics (§9–§13): Aerodynamics and Loads; Structures; Guidance and Control; Reentry Physics; Instabilities and Failure Physics.
-- **rocket-reference** — Numbers, Misconceptions, Contested Questions, and the Open Frontier (§14–§20): Numbers; Misconceptions; Contested; What's Actually Open; Textbooks; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **rocket-equation-nozzles-and-combustion** (§0–§3): the rocket equation and staging, nozzle thermodynamics and isentropic flow, and the combustion chamber.
+- **rocket-turbomachinery-cooling-and-propellants** (§4–§6): turbomachinery and engine cycles, heat transfer and regenerative cooling, and propellant chemistry.
+- **rocket-orbital-mechanics-and-ascent** (§7–§8): orbital mechanics, including patched conics and perturbations, and optimizing the ascent.
+- **rocket-aerodynamics-structures-guidance-and-reentry** (§9–§13): aerodynamic loads, thin-walled tanks, guidance and control, reentry heating, instabilities, and failure physics.
+- **rocket-reference** (§14–§20): key numbers, misconceptions, contested questions, what is still open, textbooks, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot in the reference lists what will go out of date first.

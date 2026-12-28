@@ -1,13 +1,26 @@
-# Design Patterns Plugin
+# Design Patterns
 
-Design patterns as working knowledge: what a pattern actually is, the honest critique of the Gang of Four and which of the 23 survive in modern languages, the functional and data-oriented alternatives, architectural patterns from layered through hexagonal and DDD to microservices, distributed and resilience patterns, concurrency and messaging patterns, the emerging LLM and agentic pattern language, and — most importantly — the anti-patterns of over-application, which are the dominant failure mode in this domain.
+Helps you choose a design pattern, and notice when you should use none.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are shaping or reviewing a software design. Overusing patterns is the main way this goes wrong, so the reference gives that the most weight. It is not a tutorial.
+
+```text
+/plugin install design-patterns@vibey
+```
 
 ## Skills
 
-- **patterns-foundations-gof-and-alternatives** — What a Pattern Is, the GoF Audit, and the Alternatives (§0–§5): Routing; What a Pattern Is; The Honest Critique of GoF; The GoF Audit; Functional and Data-Oriented Alternatives; Dependency Injection and Inversion.
-- **patterns-architectural** — Architectural Patterns, Monoliths, Modules, and Microservices (§6–§7): Architectural Patterns; Monoliths, Modules, and Microservices.
-- **patterns-distributed-concurrency-and-messaging** — Distributed Data, Resilience, Concurrency, and Messaging (§8–§11): Distributed Data Patterns; Resilience Patterns; Concurrency Patterns; Integration and Messaging.
-- **patterns-llm-agentic-and-legacy-migration** — LLM and Agentic Patterns, and Migration and Legacy Patterns (§12–§13): LLM and Agentic Patterns; Migration and Legacy Patterns.
-- **patterns-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§14–§20): Anti-Patterns; Anti-Patterns Table; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **patterns-foundations-gof-and-alternatives** (§0–§5): what a pattern is, and an honest critique of the Gang of Four (GoF) book. It audits which of the 23 patterns survive in modern languages. It also covers functional and data-oriented alternatives, and dependency injection.
+- **patterns-architectural** (§6–§7): architectures from layered through hexagonal and domain-driven design (DDD) to microservices, plus monoliths and modules.
+- **patterns-distributed-concurrency-and-messaging** (§8–§11): distributed data, resilience, concurrency, integration and messaging patterns.
+- **patterns-llm-agentic-and-legacy-migration** (§12–§13): the emerging patterns for LLM and agent systems, and patterns for migrating legacy code.
+- **patterns-reference** (§14–§20): anti-patterns with a table, contested questions, what is changing, key works, a quick reference, sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.
