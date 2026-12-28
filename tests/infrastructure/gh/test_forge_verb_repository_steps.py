@@ -79,9 +79,8 @@ def _step(workflow: str, job: str, step: str) -> tuple[str, dict[str, str]]:
     rendered = Action.render_workflow(Action.WORKFLOWS / workflow, GhConfig(root=Path(".")))
     steps = yaml.safe_load(rendered)["jobs"][job]["steps"]
     (found,) = [s for s in steps if s.get("name") == step]
-    script = found["run"].replace("${{ github.event.repository.default_branch }}", "develop")
     # macOS ships a bash without `,,`, and the case of a stand-in's name does not matter.
-    script = script.replace(",,}", "}")
+    script = found["run"].replace(",,}", "}")
     declared = {
         key: str(value) for key, value in found.get("env", {}).items() if "${{" not in str(value)
     }
@@ -145,7 +144,8 @@ def test_the_train_resolves_the_pull_request_of_a_commit(tmp_path: Path, forge: 
 @pytest.mark.parametrize("forge", FORGE)
 def test_the_train_hands_merged_work_to_promotion(tmp_path: Path, forge: bool) -> None:
     script, _ = _step("merge-train.yml", "merge", "Hand merged work to promotion")
-    (dispatch,) = _run(tmp_path, script, forge=forge)
+    assert "${{" not in script  # an expression pasted into a shell script can run as code
+    (dispatch,) = _run(tmp_path, script, forge=forge, DEFAULT_BRANCH="develop")
     assert dispatch[0] == ("vibey-gh" if forge else "gh")
     assert {"promote-to-main.yml", "owner/name", "develop"} <= set(dispatch)
 

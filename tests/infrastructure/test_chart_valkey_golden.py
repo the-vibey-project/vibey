@@ -35,9 +35,10 @@ def test_the_cache_keeps_its_names_and_port(profile: str) -> None:
 
 
 @pytest.mark.parametrize("profile", PROFILES)
-def test_the_worker_cache_url_is_unchanged(profile: str) -> None:
-    worker = _named(profile, "Deployment", "vibey-vibey-worker")
-    (container,) = worker["spec"]["template"]["spec"]["containers"]
+def test_the_cache_lane_reads_the_unchanged_cache_url(profile: str) -> None:
+    # The surfaces are reached through their lanes by default, so the lane holds the address.
+    lane = _named(profile, "Deployment", "vibey-vibey-surface-cache")
+    (container,) = lane["spec"]["template"]["spec"]["containers"]
     env = {entry["name"]: entry.get("value") for entry in container["env"]}
 
     assert env["VIBEY_CACHE_URL"].startswith("redis://vibey-vibey-redis.")

@@ -51,6 +51,18 @@ def test_a_second_copy_anywhere_on_the_site_is_a_second_paper(tmp_path: Path) ->
     )
 
 
+def test_no_file_under_docs_takes_the_name_of_a_release_surface() -> None:
+    """The site is built from `docs/`, so such a file would be a second paper or book there,
+    and the first anyone would hear of it is a release whose site is not published."""
+    taken = [
+        path.relative_to(ROOT).as_posix()
+        for name in ReleaseSurfaceCheck.PAPER + ReleaseSurfaceCheck.BOOK
+        for path in (ROOT / "docs").rglob(name)
+    ]
+
+    assert taken == []
+
+
 def test_only_what_the_project_publishes_is_expected(tmp_path: Path) -> None:
     built = site(tmp_path, *BOOK)
 

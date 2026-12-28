@@ -18,6 +18,7 @@ from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.bus_config import BusConfig
 from vibey.domain.engine.models.project_config import ProjectConfig
 from vibey.domain.engine.models.supervisor import Supervisor
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.services.acp_settings import AcpSettings
 from vibey.infrastructure.engine.services.bus_dispatch_adapter import BusDispatchAdapter
@@ -42,6 +43,7 @@ def _config(mode: str) -> VibeyConfig:
     return VibeyConfig(
         project=ProjectConfig(name="demo"),
         bus=BusConfig(url="http://bus:15672", username="u", password="p", mode=mode),
+        surfaces=SurfacesConfig(transport="direct"),
     )
 
 

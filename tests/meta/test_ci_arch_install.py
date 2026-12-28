@@ -113,8 +113,9 @@ def test_every_broken_step_fails_the_proof(tmp_path: Path, fake: dict[str, str])
 
 def test_the_package_links_every_console_script_and_takes_its_version_from_the_tree() -> None:
     pkgbuild = (REPO / "deploy" / "arch" / "PKGBUILD").read_text(encoding="utf-8")
+    # makepkg sources a PKGBUILD with bash. Ubuntu's `sh` is dash, which has no arrays.
     done = subprocess.run(
-        ["sh", "-c", 'startdir="$1"; . "$1/PKGBUILD"; pkgver', "sh", str(REPO / "deploy/arch")],
+        ["bash", "-c", 'startdir="$1"; . "$1/PKGBUILD"; pkgver', "bash", str(REPO / "deploy/arch")],
         capture_output=True,
         text=True,
         check=True,

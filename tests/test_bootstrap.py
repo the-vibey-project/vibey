@@ -41,6 +41,9 @@ from vibey.bootstrap.engine.models.persistence import Persistence
 from vibey.bootstrap.engine.models.unsupported_postgres_version import UnsupportedPostgresVersion
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.harness_composition import HarnessComposition
+from vibey.bootstrap.engine.services.interfaces.connecting_job_ready_notifier_interface import (
+    ConnectingJobReadyNotifierInterface,
+)
 from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
     HarnessCompositionInterface,
 )
@@ -1099,6 +1102,20 @@ async def test_the_wakeup_opener_builds_its_notifier_through_the_injected_factor
     factory = _RecordingFactory()
     opener = JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
     opened = await opener.open()
+    assert factory.dsns == ["postgresql://u@h/db"]
+    assert factory.notifier.connected == 1
+    assert opened is factory.notifier
+
+
+async def test_the_wakeup_opener_connects_its_default_notifier_without_a_factory() -> None:
+    factory = _RecordingFactory()
+
+    class _Defaulted(JobWakeupOpener):
+        def _default_notifier(self, dsn: str) -> ConnectingJobReadyNotifierInterface:
+            return factory(dsn)
+
+    opened = await _Defaulted("postgresql://u@h/db").open()
+
     assert factory.dsns == ["postgresql://u@h/db"]
     assert factory.notifier.connected == 1
     assert opened is factory.notifier

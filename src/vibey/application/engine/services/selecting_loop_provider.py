@@ -213,7 +213,7 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
             allow_list=allow_list,
             affinity_engine=narrowed.affinity,
         )
-        policy = await self._hybrid_policy(job)
+        hybrid = await self._hybrid(job)
         excluded: dict[Loop, str] = {}
         # Each UNROUTABLE excludes one more loop, and `choose` never returns an excluded
         # one, so this ends within three turns.
@@ -222,9 +222,9 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
             if decision is None:
                 return self._nothing_can_take(weighted, excluded)
             overflow: object | None = None
-            if policy is not None:
+            if hybrid is not None:
                 decision, overflow = await self._dispatched(
-                    job, narrowed, policy, weighted, allow_list, excluded
+                    job, narrowed, hybrid, weighted, allow_list, excluded
                 )
             loop = decision.loop_id.value
             routed = await self._routing.route(self._request(job, decision), wait=self._route_wait)
@@ -236,20 +236,23 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
             if routed.status is RouteStatus.ROUTED:
                 if allow_list != self._pool:
                     decision = await self._over_the_pool(job, inputs, decision)
-                return await self._accept(job, inputs, decision, routed, policy, overflow)
+                return await self._accept(job, inputs, decision, routed, hybrid, overflow)
             excluded[decision.loop_id] = routed.reason
 
-    async def _hybrid_policy(self, job: JobRecord) -> EngineDispatchPolicy | None:
+    async def _hybrid(
+        self, job: JobRecord
+    ) -> tuple[EngineDispatchServiceInterface, EngineDispatchPolicy] | None:
+        """The dispatcher and the project's policy, or None unless it dispatches hybrid."""
         if self._dispatch is None:
             return None
         policy: EngineDispatchPolicy = await self._dispatch.policy(job.project_id)
-        return policy if policy.mode is DispatchMode.HYBRID else None
+        return (self._dispatch, policy) if policy.mode is DispatchMode.HYBRID else None
 
     async def _dispatched(
         self,
         job: JobRecord,
         inputs: SelectionInputs,
-        policy: EngineDispatchPolicy,
+        hybrid: tuple[EngineDispatchServiceInterface, EngineDispatchPolicy],
         weighted: WeightedCandidates,
         allow_list: frozenset[EngineId],
         excluded: Mapping[Loop, str],
@@ -257,8 +260,8 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         """Hybrid dispatch (ADR-0079): the one engine the dispatcher plans, across both
         loops so that paid overflow can happen, is the only candidate the route names, and
         its loop takes the job. A held job raises."""
-        assert self._dispatch is not None
-        load = await self._dispatch.load(job)
+        dispatch, policy = hybrid
+        load = await dispatch.load(job)
         by_loop = self._membership.split(weighted.candidates)
         unroutable = {c.engine_id for loop in excluded for c in by_loop[loop]}
         try:
@@ -271,7 +274,7 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
                 affinity_engine=inputs.affinity,
             )
         except SlotHeld as held:
-            retry_at = await self._dispatch.hold(job, held.hold, policy)
+            retry_at = await dispatch.hold(job, held.hold, policy)
             raise CapacityDeferred(retry_at, held.hold.detail) from held
         planned = tuple(c for c in weighted.candidates if c.engine_id == chosen.engine_id)
         loop_id = next(loop for loop, held_by in by_loop.items() if planned[0] in held_by)
@@ -317,7 +320,7 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         inputs: SelectionInputs,
         decision: LoopDecision,
         routed: RunRouted,
-        policy: EngineDispatchPolicy | None,
+        hybrid: tuple[EngineDispatchServiceInterface, EngineDispatchPolicy] | None,
         overflow: object | None,
     ) -> EngineAdapterInterface:
         engine_id = self._pooled.get(routed.engine_id or "")
@@ -327,10 +330,10 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
                 job, inputs, None, decision.candidates, outcome="no_adapter", detail=detail
             )
             raise CapacityDeferred(self._clock.now() + self._backoff, detail)
-        if overflow is not None:
+        if hybrid is not None and overflow is not None:
             # Only an engine the loop actually routed spends the day's overflow.
-            assert self._dispatch is not None and policy is not None
-            if not await self._dispatch.reserve_overflow(job, engine_id, overflow, policy):
+            dispatch, policy = hybrid
+            if not await dispatch.reserve_overflow(job, engine_id, overflow, policy):
                 raise CapacityDeferred(
                     self._clock.now() + timedelta(seconds=policy.slot_poll_seconds),
                     f"today's paid overflow cap of {policy.paid_daily_cap} was reached first",
