@@ -40,6 +40,7 @@ WITHOUT_POSTGRESQL = frozenset(
         "DeploymentConsentStoreInterface",
         "DeploymentSpecStoreInterface",
         "DesignSpecRepositoryInterface",  # spec files in the project's checkout
+        "LedgerArchiveStoreInterface",  # archived segments are objects in the blob store
         "LedgerShardStoreInterface",
         "LoopCursorStoreInterface",  # cursor files in the loop's state directory
         "QueuedConfigStoreInterface",  # carried by the configuration lane

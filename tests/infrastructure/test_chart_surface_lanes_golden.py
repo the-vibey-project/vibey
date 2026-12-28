@@ -165,7 +165,9 @@ def test_direct_mode_renders_no_lane() -> None:
     documents = _parse(result.stdout)
 
     assert _lanes(documents) == {}
-    assert _env(_worker(documents))["VIBEY_SURFACES_TRANSPORT"]["value"] == "direct"
+    worker = _worker(documents)
+    assert _env(worker)["VIBEY_SURFACES_TRANSPORT"]["value"] == "direct"
+    assert [c["name"] for c in worker["initContainers"]] == ["wait-for-postgres", "migrate"]
 
 
 def test_a_disabled_lane_is_not_rendered() -> None:

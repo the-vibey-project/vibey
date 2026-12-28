@@ -119,14 +119,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           if vibey-gh forge workflow dispatch --help >/dev/null 2>&1; then
             vibey-gh forge workflow dispatch promote-to-main.yml --repo "$REPO" \
-              --ref "${{ github.event.repository.default_branch }}"
+              --ref "$DEFAULT_BRANCH"
           else
             # bootstrap-fallback: begin
             gh workflow run promote-to-main.yml --repo "$REPO" \
-              --ref "${{ github.event.repository.default_branch }}"
+              --ref "$DEFAULT_BRANCH"
             # bootstrap-fallback: end
           fi
