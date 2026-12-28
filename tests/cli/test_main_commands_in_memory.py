@@ -282,8 +282,14 @@ def test_all_projects_serves_whichever_project_holds_the_next_job(tmp_path: Path
     ],
 )
 def test_all_projects_leaves_a_project_it_cannot_serve_queued(
-    config: dict[str, object], args: list[str], reason: str, tmp_path: Path
+    config: dict[str, object],
+    args: list[str],
+    reason: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # An operator's shell may have switched the engine on; then the worker rightly serves it.
+    monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
     app = InMemoryApp()
     _queued(app, tmp_path, config)
 
