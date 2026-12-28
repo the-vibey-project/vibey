@@ -66,7 +66,7 @@
   {
    "anchor": "9 — The vibe",
    "document": "doctrines.md",
-   "sha256": "9fa0bf2c0001d81e42adcfaa2110f20aea81a9455ff7c96a7eadef5ddedbd7a6",
+   "sha256": "b2979082120b57efcd8a124e99dcac53d7ed49b98971e3ba3ad9e21abb0f0099",
    "start_line": 530,
    "text_lines": 51
   },
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "9c68ea53f5804395c9427c1eb0fea668a7bdd2e0912f2d05aa12363b374f6c21",
+ "corpus_sha256": "d3e5b5c26705b4fac173ab1fe54da18cbf8b4abe55a88210e59b334f8492640c",
  "documents": [
   "doctrines.md",
   "constitution.md",
