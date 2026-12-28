@@ -210,7 +210,7 @@ agent and its services) and ADR-0102 (local-first search), all under
   service, and `vibey new` copies `[notifications]` from the repository's
   `vibey.toml` into the project record. Delivery remains opt-in: configure
   `[notifications] enabled = true` before relying on desktop or webhook alerts.
-  See the README's [Notifications](README.md#notifications) section.
+  See [the notification settings](docs/reference/configuration.md#notifications).
 
 ### 7. The ledger is append-only by the database (ADR-0055) — implemented, tested, and active
 - **Triggers refuse every rewrite.** Migration 0016 puts a `BEFORE UPDATE OR DELETE` row

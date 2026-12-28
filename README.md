@@ -1,580 +1,519 @@
 # AI coding agents write code fast. Shipping it well still takes an engineer
 
-A coding agent will happily start typing before anyone has said what "done" means. Then you do
-the engineering around it: pinning down the requirement, checking the result, re-explaining
-everything after a crash, restarting when one vendor's credits run out at 2 a.m.
+A coding agent starts typing before anyone has said what "done" means. The engineering is left to
+you. You pin down the requirement, check the result, and explain it all again after a crash. When
+one vendor's credits run out at 2 a.m., you start over.
 
 **vibey is a free and open-source AI principal software engineer:** a copilot for your Claude Code
-or Codex session that takes work from the first question to reviewed code, with engineering
-discipline instead of AI slop. It questions you until the specification is testable, plans the
-work, builds each piece in its own git worktree, runs the checks, repairs what fails, and brings
-the result back for your decision.
+or Codex session. It takes work from the first question to reviewed code, with engineering
+discipline instead of AI slop.
 
-**Never written code?** You can still read this. *Code* is text files of instructions computers
-run; a *coding agent* is a program that writes and edits those files from plain-English requests.
-vibey does the engineer's part around it: it asks the questions first, checks the work, and only
-interrupts you when a decision is truly yours.
+vibey asks you questions until the specification can be tested. Then it plans the work, builds each
+piece separately and runs the checks. It repairs what fails and brings the result back for your
+decision.
 
-**Start in one sentence.** Install vibey, run `vibey connect`, and tell the session you already
-use: "use vibey to build me a mobile app for ordering pizza online".
-[Say it in one sentence](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/say-it-in-one-sentence.md) shows each step, including the
-two you do in a terminal.
-
-**Who it is for**, in this order ([ADR-0087](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0087-the-six-audiences-in-order.md)):
-FOSS developers who already use Claude Code, Codex or a local model and want finished, checked
-work rather than one session at a time; freelancers and freelance clients, who need fixed-scope
-delivery with budget caps; universities and academia, who can study and cite a working design
-([the paper](https://the-vibey-project.github.io/vibey/main/paper/)); governments and their militaries, who can
-[keep a record that cannot be quietly rewritten](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/keep-a-tamper-evident-record.md)
-([demo](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/demos/government.md)); non-profit organisations and other small
-mission-driven teams, who can
-[cap what agents spend](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/cap-agent-spending.md) and
-[run them on their own hardware](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/run-agents-on-your-own-hardware.md)
-([demo](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/demos/non-profit.md)); and industry teams.
+**Never written code?** You can still read this. *Code* is a set of written instructions that a
+computer runs. A *coding agent* is a program that writes and edits code from plain-English requests.
+vibey does the engineer's part around that agent.
 
 <!-- standard-block:install:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** One command installs vibey and gets a new macOS or Linux
-> machine ready to run a first project, with a local model installed. About 15 minutes, plus the model
-> download of roughly 12 GB.
+> **Bottom Line Up Front (BLUF):** One command gets a new macOS or Linux machine ready for a first
+> project, with a local model installed. Allow about 15 minutes, plus a model download of roughly
+> 12 GB.
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --full
 > ```
 >
-> It installs `uv` and Python if you lack them, then vibey with its hub, PostgreSQL, a local
-> database, the RabbitMQ broker (Arch Linux and macOS), Ollama, the default model, and the
-> connection to your editors, and ends by running `vibey doctor`. Each step is announced first
-> and can be skipped (`VIBEY_FULL_POSTGRES=0`, `VIBEY_FULL_DATABASE=0`,
-> `VIBEY_FULL_RABBITMQ=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
-> On Linux it asks for your sudo password, and on macOS it needs Homebrew. Run it again to repair
-> an install.
->
-> **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
-> `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
-> running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
-> The default engine is your Claude Code CLI; set `VIBEY_FEATURE_GPTOSSLOOP=1` to use the local
-> model. Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is
-> missing.
+> - **Before:** install Claude Code and log in, because vibey builds with it by default. macOS also
+>   needs Homebrew.
+> - **During:** each step is named before it runs. Linux asks for your sudo password.
+> - **After:** copy the `export` lines it prints into your shell profile (`~/.zshrc` or `~/.bashrc`).
+>   On Linux other than Arch, setting up RabbitMQ is left to you.
 <!-- standard-block:install:end -->
+
+**Who it is for**
+
+- **Open-source developers** who use Claude Code, Codex or a local model and want finished, checked
+  work.
+- **Freelancers and their clients** who need fixed-scope delivery with a spending cap.
+- **Universities and academia** that want a working design to
+  [study and cite](https://the-vibey-project.github.io/vibey/main/paper/).
+- **Governments and their militaries** that need
+  [a record nobody can quietly rewrite](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/keep-a-tamper-evident-record.md)
+  ([demo](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/demos/government.md)).
+- **Non-profits and other small mission-driven teams** that want to
+  [cap what agents spend](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/cap-agent-spending.md)
+  or [run them on their own hardware](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/run-agents-on-your-own-hardware.md)
+  ([demo](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/demos/non-profit.md)).
+- **Industry teams** that want several workers on one queue, or a
+  [Kubernetes](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/kubernetes.md) setup.
 
 <!-- standard-block:llm-driver:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code: start the
-> hub, say where projects live, connect Claude Code, and ask it. About 5 minutes after the install.
+> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code. They take
+> about 5 minutes once vibey is installed.
 >
-> 1. **Start the hub** in a terminal where `VIBEY_PG_URL` is exported (the installer printed the
->    line): `vibey hub start`
-> 2. **Say where projects live.** Add this to your own `vibey.toml` (macOS:
->    `~/Library/Application Support/vibey/vibey.toml`, Linux: `~/.config/vibey/vibey.toml`):
->    `[hub]` then `projects_root = "~/vibey-projects"`. Without it, starting a project from the
->    LLM is refused.
+> 1. **Say where projects live.** Add these lines to your own `vibey.toml`, or create it:
+>
+>    ```toml
+>    [hub]
+>    projects_root = "~/vibey-projects"
+>    ```
+>
+>    On macOS the file is `~/Library/Application Support/vibey/vibey.toml`. On Linux it is
+>    `~/.config/vibey/vibey.toml`.
+> 2. **Start the hub**, vibey's local service: `vibey hub start`. Use a new terminal, so it sees the
+>    `export` lines from the install.
 > 3. **Connect Claude Code** from the folder you will work in:
->    `vibey connect --client claude_code --yes`. It writes `./.mcp.json` there and saves the old
->    file as `.vibey.bak`. Leave out `--client` and it writes the config for every client it knows.
+>    `vibey connect --client claude_code --yes`
 > 4. **Ask.** Run `claude` in that folder, approve the `vibey` server, and type: *Use the vibey
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
->
-> Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
-> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
-> the web through the hub. The hub refuses it the gates that spend money, including the deployment
-> opt-in that asks "deploy or stay local", and its instructions say to abandon a project only after
-> you confirm. Codex, Cursor, VS Code, Claude Desktop, Gemini CLI and any ACP client such as Zed
-> work the same way through `vibey connect --client <name>` or `vibey acp`.
+>    A gate is a question that waits for your answer.
 <!-- standard-block:llm-driver:end -->
 
-Each step, with what to do when it fails:
-[say it in one sentence](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/say-it-in-one-sentence.md),
-[the install guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md), and
-[use vibey from another tool](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-from-an-llm.md).
+After that, one sentence starts a project: "use vibey to build me a mobile app for ordering pizza
+online". [Say it in one sentence](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/say-it-in-one-sentence.md)
+shows every step and what to do when one fails. **Building uses your Claude account and has no
+spending cap until you set one** ([how to set it](#limits)).
 
-**What keeps the work from being slop** — each claim links to what proves it:
+**What keeps the work from being slop**
 
-- **Nothing is built until "done" is written down.** The design interview ends in a specification with testable acceptance criteria that you accept ([phase protocols](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/phase-protocols.md)).
-- **Every work item is checked by commands, not by an agent saying so.** An item whose criteria were never checked fails ([`build_verify_handler.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/application/engine/services/build_verify_handler.py)), and the checks run again after the pieces are integrated.
-- **A crash loses no job.** A [chaos test](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_chaos.py) runs 8 workers through 500 jobs, abandoning claims at random, and passes only if no job is lost or committed twice ([case study](https://github.com/the-vibey-project/vibey/blob/develop/docs/case-studies/how-vibey-survives-a-crashed-agent.md)).
-- **The record cannot be quietly rewritten.** The database refuses every update and delete to the ledger ([ADR-0055](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md)); browse a real one in the [ledger explorer](https://the-vibey-project.github.io/vibey/main/explorer/).
-- **vibey is held to the same standard.** Eight of its nine layers each need 100% branch coverage ([ADR-0023](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0023-four-layers-four-floors.md)), every hard call is argued in a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (141 ADRs), and releases publish to PyPI through trusted publishing with no stored token.
+Each claim links to its proof.
 
-**Contribute in your first hour.** Clone, `uv sync --extra dev`, run one test, make one small
-change: [the first-hour guide](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour) walks it command by command,
-from a [good first issue](https://github.com/the-vibey-project/vibey/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-to your pull request. The project governs itself by written law — start with
+- **"Done" is written down first.** Nothing is built until you accept a specification with testable
+  criteria ([phase protocols](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/phase-protocols.md)).
+- **Commands check the work.** An agent's word is not enough. An item whose criteria were never
+  checked fails ([the code](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/application/engine/services/build_verify_handler.py)).
+- **A crash loses no job.** A [chaos test](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_chaos.py)
+  runs 8 workers through 500 jobs and abandons each claim with probability 0.2. It passes only if
+  no job is lost or committed twice.
+- **The record cannot be quietly rewritten.** The database refuses every update and delete to it
+  ([ADR-0055](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md)).
+  You can [browse a real one](https://the-vibey-project.github.io/vibey/main/explorer/).
+- **vibey meets the same standard.** Eight of its nine layers need 100% branch coverage
+  ([ADR-0023](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0023-four-layers-four-floors.md)).
+  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (141 ADRs).
+
+**Want to change vibey itself?** [Your first hour](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour)
+goes from clone to pull request. The project runs on written law, starting with
 [the Constitution](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md).
 
----
-
 [![PyPI](https://img.shields.io/pypi/v/vibey-engine)](https://pypi.org/project/vibey-engine/)
-[![PyPI downloads](https://img.shields.io/pypi/dm/vibey-engine)](https://pypi.org/project/vibey-engine/)
 [![Python versions](https://img.shields.io/pypi/pyversions/vibey-engine)](https://pypi.org/project/vibey-engine/)
 [![CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE)
-[![Docs](https://img.shields.io/badge/docs-read-blue.svg)](https://the-vibey-project.github.io/vibey/main/)
-[![Research paper](https://img.shields.io/badge/paper-PDF%20%7C%20HTML-6f42c1.svg)](https://the-vibey-project.github.io/vibey/main/paper.pdf)
-[![Book](https://img.shields.io/badge/book-PDF%20%7C%20EPUB-0a7ea4.svg)](https://the-vibey-project.github.io/vibey/main/book.pdf)
-
-**Prefer to read first?** The design is a research paper — [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf) · [HTML](https://the-vibey-project.github.io/vibey/main/paper/) —
-and the whole documentation is a book — [PDF](https://the-vibey-project.github.io/vibey/main/book.pdf) · [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub) · [print](https://the-vibey-project.github.io/vibey/main/book-print.html).
-
-The project and its engine are **vibey** (sub-doctrine 9.e). Its emblem is the krypton atom:
-krypton-84, four shells.
 
 ## Contents
 
 - [What it does at each stage](#what-it-does-at-each-stage)
-- [How it keeps AI slop out](#how-it-keeps-ai-slop-out)
+- [Limits](#limits)
 - [Install](#install)
 - [Quickstart](#quickstart)
 - [Use it from your coding session](#use-it-from-your-coding-session)
-- [Limits](#limits)
-- [The shape of it](#the-shape-of-it)
 - [How it works](#how-it-works)
-- [Command reference](#command-reference)
-- [Configuration](#configuration)
-- [Notifications](#notifications)
-- [Telemetry](#telemetry)
+- [The shape of it](#the-shape-of-it)
+- [Commands and settings](#commands-and-settings)
 - [Questions people ask](#questions-people-ask)
+- [Troubleshooting and upgrading](#troubleshooting-and-upgrading)
 - [Documentation](#documentation)
-- [Troubleshooting](#troubleshooting)
-- [Upgrading](#upgrading)
-- [Formal notes](#formal-notes)
-- [Project links](#project-links)
-- [Join the community](#join-the-community)
-- [Related projects](#related-projects)
-- [License](#license)
+- [Community and license](#community-and-license)
 - [Say it in one line](#say-it-in-one-line)
 
 ## What it does at each stage
 
-| Stage | What vibey does | When |
-|---|---|---|
-| Requirements | Interviews you one question at a time, researches the web, and writes a specification with given/when/then acceptance criteria. The interview does not read your existing code. | Default |
-| Visual design | Plans and proposes visuals and waits for you to accept them. The built-in media providers are placeholders. | Opt-in |
-| Planning | Splits the specification into work items, each with the commands that verify it. | Default |
-| Implementation | Builds each item in its own git worktree, prompted with its acceptance criteria, non-goals and your house rules. | Default |
-| Verification and repair | Runs each item's commands, repairs failures on a bounded ladder, and asks you when repair is exhausted. | Default |
-| Integration | Merges the items into an integration branch for the cycle and runs the checks again. It does not merge into your main branch. | Default |
-| Review | Shows you a demo of the result and waits for you to accept it or ask for changes. | Default |
-| Pull request | Opens a draft pull request from the integration branch ([`[publish]`](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#publish)). | Opt-in |
-| Deployment | Designs, runs and reviews a deployment to OpenStack or Azure. Without `--cloud cli` it is simulated, and it does not yet build your application's image. | Opt-in |
-| Release, ticketing, documentation, maintenance | Not stages of the loop. The bundled [`vibey-gh`](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md) toolset handles versioning, changelogs, merge trains and releases for repositories that adopt it. | Separate |
+**On by default**
 
-## How it keeps AI slop out
+1. **Requirements.** vibey interviews you in seven short stages and researches the web. It writes a
+   specification with acceptance criteria. The interview does not read your existing code.
+2. **Planning.** It splits the specification into work items. Each item gets commands that verify
+   it. The planning model writes those commands, so read them: they are only as good as the plan.
+3. **Implementation.** It builds each item in its own git worktree, a separate copy of your files.
+4. **Verification and repair.** It runs each item's commands and repairs failures a limited number
+   of times. If repair runs out, it asks you. A failing item is never marked done.
+5. **Integration.** It merges the items into one integration branch and runs the checks again. It
+   never merges into your main branch.
+6. **Review.** It shows you a demo and waits for your answer: accept it or ask for changes.
 
-- **Questions before code.** The interview runs until the specification is precise, and you accept it (`vibey design accept`) before anything is built.
-- **Small, isolated pieces.** One work item, one git worktree, one set of acceptance criteria.
-- **Checks written with the plan.** Each item carries verification commands. They are written by the planning model, so read them: they are only as good as the plan.
-- **Repair, then ask.** A failing item is repaired a bounded number of times and then brought to you, never marked done.
-- **Re-checked together.** The same checks run again after integration, and the evidence is recorded on the ledger.
-- **Nothing silently lost.** When an engine runs out of credits, a handoff brief moves the work to another engine, and a deterministic gate rejects any brief that drops an open question, decision, assumption or finding ([ADR-0004](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0004-no-loss-gate-on-handoff.md)).
-- **You have the last word.** Review is a gate that waits for your recorded answer.
-- **A crash loses no job.** Jobs are held under expiring leases. A
-  [chaos test](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_chaos.py)
-  runs 8 workers through 500 jobs, abandoning each claim with probability 0.2, and passes only if no
-  job is lost or committed twice ([the case study](https://github.com/the-vibey-project/vibey/blob/develop/docs/case-studies/how-vibey-survives-a-crashed-agent.md)).
+**Only if you switch it on**
+
+- **Visual design.** It proposes visuals and waits for you to accept them. The built-in image and
+  media providers are placeholders.
+- **Pull request.** It opens a draft from the integration branch
+  ([`[publish]`](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#publish)).
+- **Deployment.** It designs, runs and reviews a deployment to OpenStack or Azure. The deployment is
+  simulated unless you pass `--cloud cli`. It does not yet build your application's image.
+
+**Separate from the loop.** [`vibey-gh`](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md)
+handles versions, changelogs, merges and releases for repositories that adopt it.
+
+## Limits
+
+- vibey works beside Claude Code and Codex and drives them. It does not replace them.
+- **Spending has no cap until you set one.** Use `--max-cycle-dollars` or `--max-cycle-turns` with
+  `vibey new`, or `vibey budget set` later. vibey checks the cap before each build session, so a
+  session already running can go past it. Design and planning have their own limits
+  ([how the cap works](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/cap-agent-spending.md)).
+- Windows is not supported.
+- From chat, vibey can start a project only in a new folder under `projects_root`. For a repository
+  you already have, use `vibey new --repo`.
+- You accept the specification in a terminal, with `vibey design accept`. Chat cannot do it.
+- From chat, vibey cannot answer questions that spend money. That includes the choice to deploy
+  ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)).
+- The full pipeline ran live on an earlier set of engines
+  ([greeter runbook](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/greeter-live-demo.md)).
+  That run has not been repeated on today's engines.
 
 ## Install
 
-The one-command install is the first block at the top of this page. Every interface, what each one
-needs, and how to install it by hand, platform by platform, is in
-[the install guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md); the files each release carries are on
-[the downloads page](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/downloads.md).
+The one-command install is at the top of this page. You can run it again to repair an install. To
+install only vibey, leave out `--full`, and `vibey doctor` will list what is missing.
 
 **What you need**
 
-- macOS or Linux. Windows is not supported.
-- **PostgreSQL 14 or newer**, which holds the job queue and the ledger. Commands read its connection string from `VIBEY_PG_URL`.
-- **RabbitMQ**, at `VIBEY_BUS_AMQP_URL`, or set `VIBEY_SURFACES_TRANSPORT=direct` to do without it.
-- **A coding engine.** By default the Claude Code CLI, installed and logged in. Codex, or a local model through Ollama, can be used too.
-- The install script fetches `uv` and Python 3.12 itself. Hardware needs are on the [system requirements](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/system-requirements.md) page.
+- macOS or Linux.
+- **PostgreSQL 14 or newer.** It holds the job queue and the record. vibey finds it through
+  `VIBEY_PG_URL`.
+- **RabbitMQ**, a message broker, at `VIBEY_BUS_AMQP_URL`. To do without it, set
+  `VIBEY_SURFACES_TRANSPORT=direct`.
+- **A coding engine.** The default is the Claude Code CLI, installed and logged in. Codex or a local
+  model also works.
 
-**One install is the whole family.** The `vibey-engine` package puts `vibey`, the four runner
-commands and the family's tools on your `PATH` together
-([ADR-0037](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0037-one-distribution-one-version.md)).
+With `--full`, the installer sets up `uv`, Python 3.12, PostgreSQL and the local model for you. It
+sets up RabbitMQ on macOS and Arch Linux; on other systems, provide one or use the setting above.
+Check your hardware against the
+[system requirements](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/system-requirements.md).
 
-### Set it up by hand
+**What stays yours**
 
-Use this path if you did not run `--full`, or if one of its steps failed. Each command is safe to
-run again; [the manual path](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#without-full-the-manual-path) explains each
-one.
+- Keep the printed `VIBEY_PG_URL` and `VIBEY_BUS_AMQP_URL` lines in your shell profile.
+- Keep `vibey surface serve --all` running.
+- Require `scram-sha-256` in PostgreSQL's `pg_hba.conf`. `vibey doctor` reminds you until you do.
 
-```bash
-uv tool install 'vibey-engine[hub]'        # vibey, with the hub that vibey serve and vibey mcp need
-vibey install --postgres                   # install and start PostgreSQL (Homebrew, pacman, apt or dnf)
-vibey install --database                   # the database, its two roles and the migrations
-vibey install --rabbitmq                   # the broker (Arch Linux and macOS)
-vibey install --model                      # optional: the local model, about 12 GB
-vibey connect --client claude_code --yes   # connect your session
-vibey doctor                               # what is still missing
-```
+[The install guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md)
+covers skipping steps, installing by hand, upgrading and removing vibey. Release files are on
+[the downloads page](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/downloads.md).
 
-Require `scram-sha-256` for every connection in `pg_hba.conf`
-([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)); `vibey doctor` says so until you do.
+### Run on a local model
 
-### Local engines, skills and plugins
+The installer downloads a local model but leaves it off. Once you switch it on, build work goes to it
+first, and a paid engine builds only when no local one can take the job. Design and planning stay on
+the paid engine unless you also pass `--provider gptossloop`.
 
-Local engines are off until you switch them on. `gptossloop` runs the Heretic v2 build of GPT-OSS
-20B on your own machine (`VIBEY_FEATURE_GPTOSSLOOP=1`); `qwenloop` runs a Qwen model the same way.
-A switched-on local engine is preferred first for BUILD, and a paid engine is then used only when
-no local one is eligible:
-[switch the local engines on](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/local-models-ollama.md#4-switch-the-local-engines-on).
+- `gptossloop` runs the Heretic v2 build of GPT-OSS 20B. Turn it on with
+  `VIBEY_FEATURE_GPTOSSLOOP=1`.
+- `qwenloop` runs a Qwen model the same way.
 
-`vibey new --skills-context-mode inject` adds budgeted context from the bundled skills library to
-the work; it is off by default
-([skills context](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#skills_context)).
+[Switch the local engines on](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/local-models-ollama.md#4-switch-the-local-engines-on)
+has the steps.
 
-The same repository is a Claude Code plugin marketplace with the 153
-skills plugins and vibey-gh's four ([ADR-0034](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0034-one-marketplace-at-the-root.md)):
+### Add skills to Claude Code
+
+This repository is also a Claude Code plugin marketplace. It holds the 153
+skills plugins and four from vibey-gh ([ADR-0034](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0034-one-marketplace-at-the-root.md)).
 
 ```text
 /plugin marketplace add the-vibey-project/vibey
 /plugin install security-principles@vibey
-/plugin                                    # browse all 157
+/plugin          # browse all 157
 ```
+
+To feed those skills into vibey's own builds, use `vibey new --skills-context-mode inject`. It is
+off by default
+([settings](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#skills_context)).
 
 ## Quickstart
 
-The shortest path is [Say it in one sentence](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/say-it-in-one-sentence.md). The steps
-below run a first project from a terminal, on the default engine. **This uses your Claude
-account**; set a cap, as step 3 does.
+This runs a first project from a terminal on the default engine. **It uses your Claude account**, so
+step 3 sets a spending cap.
 
-1. Open a new terminal, so the variables you saved are read, and check:
+1. Open a new terminal and check the install:
 
    ```bash
    vibey doctor
    ```
 
-2. Use a git repository with at least one commit:
+2. Make a git repository with one commit:
 
    ```bash
    mkdir -p ~/src/my-app && cd ~/src/my-app
-   git init -b main && git commit --allow-empty -m "chore: start my-app"
+   git init -b main
+   git commit --allow-empty -m "chore: start my-app"
    ```
 
-3. Create the project and its design interview:
+3. Create the project. This opens its design interview:
 
    ```bash
-   vibey new my-app --repo ~/src/my-app --intake "A command-line greeter that prints Hello, NAME" --max-cycle-dollars 5
+   vibey new my-app --repo ~/src/my-app \
+     --intake "A command-line greeter that prints Hello, NAME" \
+     --max-cycle-dollars 5
    ```
 
-4. Record the engine's conformance, so BUILD may select it:
+4. Test the engine and record the result, so vibey may build with it:
 
    ```bash
-   vibey doctor --conformance --record --engine claudeloop
+   vibey doctor --conformance --record \
+     --engine claudeloop
    ```
 
-5. Start a worker. It runs until something needs you:
+5. Start a worker and leave it running. It works through the queue and waits when you are needed:
 
    ```bash
    vibey worker
    ```
 
-6. In a second terminal, answer what waits on you. `vibey gates` prints each open gate with the
-   command that answers it:
+6. In a second terminal, see what is waiting for you:
 
    ```bash
    vibey gates
-   vibey answer <gate-id> --defaults            # the design interview: accept every default
-   vibey design accept <project-id>             # accept the specification
-   vibey answer <gate-id> --verdict accept      # the review
-   vibey answer <gate-id> --choice local_only   # stay local: done, without deploying
    ```
 
-To stay on your own machine instead, switch the local engine on and use
-`vibey worker --provider gptossloop --engines gptossloop`
-([local models](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/local-models-ollama.md)). To watch the work, `vibey watch` and
-`vibey llm tail`.
+   A *gate* is a question that pauses the work until you answer. Each one is printed with its id and
+   the command that answers it.
+
+7. Answer as the work reaches you, in this order:
+
+   ```bash
+   # The interview has seven stages. Repeat for each:
+   vibey answer <gate-id> --defaults
+   # Accept the finished specification:
+   vibey design accept <project-id>
+   # Accept the result at review:
+   vibey answer <gate-id> --verdict accept
+   # Skip deployment, and finish:
+   vibey answer <gate-id> --choice local_only
+   ```
+
+   `vibey projects` prints the project id. A spending cap or a failing repair can add a gate.
+
+To watch the work, run `vibey watch` or `vibey llm tail`. To build on your own machine, switch the
+local engine on, then use these two commands in steps 4 and 5:
+
+```bash
+vibey doctor --conformance --record \
+  --engine gptossloop
+vibey worker --provider gptossloop --engines gptossloop
+```
 
 ## Use it from your coding session
 
-`vibey connect` registers vibey with the tool you already use
-([ADR-0100](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
-[ADR-0101](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md)):
+`vibey connect` adds vibey to the tool you already use.
 
-| Client | How it connects |
-|---|---|
-| Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI | MCP (`vibey mcp`), 19 tools |
-| Zed and other Agent Client Protocol editors | ACP (`vibey acp`) |
+- **Claude Code, Claude Desktop, Codex, Cursor, VS Code and Gemini CLI** connect over MCP. They get
+  19 tools.
+- **Zed and other Agent Client Protocol editors** connect with `vibey acp`.
 
-You direct vibey from your session; the building itself runs in separate engine sessions, each in
-its own git worktree, so your session stays free. Every call goes through the hub as a scoped
-`agent` principal that may view, answer and run, but never spend.
-[Use vibey from another tool](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-from-an-llm.md) covers every client, the tools,
-and what is refused.
+You direct vibey from your session. The building runs in separate engine sessions, so yours stays
+free. Your session may look, answer, start, pause and abandon work. It may not answer a question that
+spends money. Starting work still uses your paid engine, so set a cap first.
 
-## Limits
+[Use vibey from another tool](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-from-an-llm.md)
+lists every client, every tool and what is refused.
 
-- It works beside Claude Code and Codex and drives them; it does not replace them.
-- From chat, vibey can only start a project in a new folder under `[hub] projects_root`. For a repository you already have, use `vibey new --repo`.
-- Accepting the specification is a terminal step (`vibey design accept`).
-- Spend is uncapped unless you set `--max-cycle-dollars` or `--max-cycle-turns`.
-- From chat, vibey cannot answer spending gates, including the "deploy or stay local" opt-in ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)).
-- The full pipeline was validated live on an earlier engine pool ([greeter runbook](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/greeter-live-demo.md)); that run has not been repeated on today's engines.
+## How it works
+
+Underneath the copilot is an orchestrator that keeps its state in PostgreSQL.
+
+1. **You ask.** Your request arrives from your session or from the `vibey` command.
+2. **vibey queues jobs.** Each job goes to one engine: `claudeloop` or `codexloop`, which are paid,
+   or a local one you switched on.
+3. **A worker takes a job on a lease.** A lease is a claim that expires unless the worker keeps
+   renewing it. If the worker dies, another one picks the job up.
+4. **The engine builds in its own worktree.** Finished items meet on an integration branch in your
+   repository.
+5. **The ledger keeps the record.** It holds the questions, answers, decisions, handoffs, costs and
+   phase changes. Rows can be added but never changed.
+6. **Questions wait for you.** A question parks its own job and leaves the worker free
+   ([ADR-0009](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0009-human-gates-are-parked-jobs.md)).
+
+The [architecture map](https://github.com/the-vibey-project/vibey/blob/develop/docs/project.mmd) shows
+every layer. The [research paper](https://the-vibey-project.github.io/vibey/main/paper/) has the
+formal treatment.
 
 ## The shape of it
 
 ```
-  DELIVERY STAGE SET
-  INTAKE → ① DESIGN ──┬─ no ───────────────→ ② BUILD ⇄ ③ REVIEW
-             ▲        │                       autonomous / interactive
-             │        └─ yes → [VISUAL DESIGN]
-             │                  interactive, media generation + confirmation
-             │                            │ visual-ready
-             │                            └──────────────→ ② BUILD
-             │
-             └─ loop-back from ② BUILD or ③ REVIEW: a finding needs clarification
+INTAKE
+  │
+① DESIGN ───── optional ────→ VISUAL DESIGN
+  │                                │
+② BUILD ←──────────────────────────┘
+  │
+③ REVIEW ───── stay local ──→ DONE
+  │
+  │  only if you opt in
+  │
+④ DEPLOY DESIGN
+  │
+⑤ DEPLOY EXECUTE
+  │
+⑥ DEPLOY REVIEW ────────────→ DONE
 
-  ③ REVIEW ── no deployment ─────────────────────────────→ DONE (local)
-       │ opt in
-       ▼
-  DEPLOYMENT STAGE SET
-  ④ DEPLOY DESIGN → ⑤ DEPLOY EXECUTE → ⑥ DEPLOY REVIEW → DONE (deployed)
-       interactive       autonomous          interactive
-             ▲                 ▲                    │
-             └─────────────────┴────────────────────┘
-                  ⑥ can also route a defect back to ①, ②, or ③
+Work can also go back:
+③ to ①         a change needs more questions
+③ to ②         every change is already clear
+⑥ to ④ or ⑤    the deployment needs work
+⑥ to ①         the application has a defect
 ```
 
-**The six phases** — ① Design · ② Build · ③ Review · ④ Deploy Design ·
-⑤ Deploy Execute · ⑥ Deploy Review. The circled numbers above are these;
-**bold** below means the phase talks to you.
+**The six phases** are ① Design, ② Build, ③ Review, ④ Deploy Design, ⑤ Deploy Execute and
+⑥ Deploy Review. In the next line, **bold** marks the phases that need you.
 
 **① Design** → ② Build → **③ Review** → **④ Deploy Design** → ⑤ Deploy Execute → **⑥ Deploy Review**
 
-Phases 1, 3, 4, and 6 talk to you. The optional Visual Design stage also talks to
-you and cannot hand work to BUILD until every planned visual is accepted or you
-explicitly waive the stage. Phases 2 and 5 run unattended, survive rate-limit
-windows and credit exhaustion, and rotate eligible engines/providers when one
-runs dry. Phase 3 asks whether to deploy; "no" is a successful local completion.
-Phase 6 accepts a successful deployment, requests changed deployment details in
-Phase 4, retries an unambiguous deployment in Phase 5, or routes an application
-defect back to the appropriate delivery phase.
+Phases 1, 3, 4, and 6 talk to you. So does the optional Visual Design stage. It holds back the build
+until you accept every planned visual or waive the stage.
 
-## How it works
+Phases 2 and 5 run unattended. Phase 2 waits out rate limits and switches engines when one runs out
+of credit. Phase 5 uses no engine, and a failure there comes to you in phase 6.
 
-Underneath the copilot is an orchestrator that keeps its state in PostgreSQL. It runs the
-six phases above, and each job goes to one engine.
+Phase 3 asks whether to deploy. Answering "no" is a successful finish.
 
-```
-  you ──► your session over MCP/ACP (through the hub) · vibey CLI
-            │ answers to gates               ▲ questions, reviews, budget parks
-            ▼                                │
-  ┌─────────────────────── vibey conductor ───────────────────────┐
-  │  six-phase machine  ·  human gates  ·  budget brake  ·  handoff │
-  └──────────┬────────────────────────────────────┬────────────────┘
-             │ claims jobs under leases            │ appends events
-             ▼                                     ▼
-   PostgreSQL job queue                 append-only ledger in PostgreSQL
-   (FOR UPDATE SKIP LOCKED)             (no update, no delete; hash-chained)
-             │
-             ▼ one engine per job
-   claudeloop · codexloop                          paid, the default
-   gptossloop · qwenloop                           local, preferred when switched on
-             │
-             ▼
-   one git worktree per work item ──► an integration branch in your repository
-```
+## Commands and settings
 
-A question for you parks its job instead of blocking a worker
-([ADR-0009](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0009-human-gates-are-parked-jobs.md)). Workers hold jobs
-under leases that expire if they die. The [architecture map](https://github.com/the-vibey-project/vibey/blob/develop/docs/project.mmd) shows every layer.
+These are the commands you meet first:
 
-| | |
-|---|---|
-| Language | Python 3.12+ |
-| Queue | PostgreSQL 14 to 18 (`FOR UPDATE SKIP LOCKED`) |
-| Engines | `claudeloop` (default) and `codexloop`; opt-in local `gptossloop` and `qwenloop`; `claudeloop-local` only when declared in `[engines].enabled` |
-| State directory | `.vibey/` |
-| Environment prefix | `VIBEY_` |
+- `vibey doctor` checks the install.
+- `vibey new` creates a project.
+- `vibey worker` does the work.
+- `vibey gates` and `vibey answer` handle what waits for you.
+- `vibey projects`, `vibey status` and `vibey watch` show progress.
+- `vibey explain <code>` explains an error code.
 
-## Command reference
+The [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/cli.md) has
+every command, flag and default.
 
-Every command, subcommand, flag and default is in the [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/cli.md),
-and `vibey explain <code>` explains any error code. The ones you meet first: `vibey doctor`,
-`vibey new`, `vibey worker`, `vibey gates`, `vibey answer`, `vibey projects`, `vibey status`,
-`vibey watch` and `vibey hub start`. `vibey -v` prints the version; verbose output is `-d`.
+**Settings are optional.** vibey reads `vibey.toml` from your own configuration folder, the current
+folder and the project. A file that is not your own can only narrow what yours allows. Not every
+table is read yet, so check
+[where each table is read](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#what-is-read-at-runtime-today).
 
-## Configuration
+**Notifications are off by default.** Turn them on to hear about new gates and phase changes by
+webhook, message, email or SMS
+([`[notifications]`](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#notifications)).
 
-`vibey.toml` is optional: with none, every default applies. vibey reads it from three places and
-never merges them: your own file in your configuration folder, which holds the powers (`[hub]`,
-`[web]`, `[loops]`, `[inputs]`, `[acp]`); this folder's `./vibey.toml`; and the project's own. A
-file that is not your own may only narrow what yours grants. Not every table is read yet, so find
-yours in [Where each table is read](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#what-is-read-at-runtime-today).
-The full schema is the [configuration reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md).
-
-## Notifications
-
-vibey can tell you when a gate opens and when a project changes phase: in the ACP chat and
-`vibey gates`, and by signed webhook, messaging, email or SMS. It is off by default; set
-`[notifications] enabled = true` in the repository's `vibey.toml`
-([keys](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#notifications)).
-
-## Telemetry
-
-Workers record job spans, queue latency, phase duration, engine selections, handoff failures and
-cost in an in-process recorder. `[telemetry.otlp]` also exports them to an OTLP collector;
-`[telemetry] enabled = false` turns recording off for a project
+**Telemetry stays in the vibey process** unless you export it to your own collector. You can also
+turn it off
 ([`[telemetry]`](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#telemetry)).
 
 ## Questions people ask
 
-### What is vibey?
-
-A free and open-source AI principal software engineer that you direct from Claude Code, Codex or
-your editor. It interviews you, writes a testable specification, plans, builds, checks, repairs
-and brings the result back for your decision. It is written in Python, MIT-licensed, and runs on
-macOS and Linux.
-
 ### Does vibey replace Claude Code or Codex?
 
-No. It works with them: your session directs it, and by default it builds with the Claude Code CLI
-or Codex ([ADR-0001](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0001-orchestrate-do-not-reimplement.md)). It adds
-what a single session does not have: a durable queue, a shared ledger, gates that wait for you,
-budget caps, and rotation between engines.
+No. Your session directs vibey, and by default vibey builds with the Claude Code CLI or Codex
+([ADR-0001](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0001-orchestrate-do-not-reimplement.md)).
+It adds what a single session lacks: a lasting queue, a shared record, questions that wait for you,
+spending caps and a switch between engines.
 
 ### What happens if an agent crashes mid-task?
 
-Its job is not lost. A worker holds each job under a lease it must keep renewing; when the worker
-dies the lease runs out and another worker picks the job up. A late commit from the dead worker is
-refused. Because every question and decision is in the ledger, the next engine starts from the
-same place ([case study](https://github.com/the-vibey-project/vibey/blob/develop/docs/case-studies/how-vibey-survives-a-crashed-agent.md)).
+Its job is not lost. The dead worker's lease runs out and another worker takes the job. If the dead
+worker comes back and tries to commit late, it is refused. The next engine reads the ledger and
+starts from the same place
+([case study](https://github.com/the-vibey-project/vibey/blob/develop/docs/case-studies/how-vibey-survives-a-crashed-agent.md)).
+
+### What happens when an engine runs out of credits?
+
+vibey writes a handoff brief and moves the work to another engine. A fixed check rejects any brief
+that drops an open question, decision, assumption or finding
+([ADR-0004](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0004-no-loss-gate-on-handoff.md)).
 
 ### Can vibey run without sending code to a cloud model?
 
 Yes, if you choose it. The default engine sends code to a cloud model. To keep every model call on
-your machine, switch the local engine on and allow only it:
+your machine, switch the local engine on and allow only that one:
 
 ```bash
-VIBEY_FEATURE_GPTOSSLOOP=1 vibey worker --provider gptossloop --engines gptossloop
+export VIBEY_FEATURE_GPTOSSLOOP=1
+vibey doctor --conformance --record \
+  --engine gptossloop
+vibey worker --provider gptossloop --engines gptossloop
 ```
 
-That is not the same as no network: design research searches the web, through a local SearXNG
-first, and records each search on the ledger
+This still uses the network, because design research searches the web. It tries a local search engine
+first and records each search on the ledger
 ([ADR-0102](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md)).
 
 ### How does vibey keep an audit trail?
 
-Questions, answers, decisions, handoffs, costs and phase changes are appended to a ledger in
-PostgreSQL. The database refuses to update or delete a ledger row, and a SHA-256 hash chain makes
-any edit detectable. `vibey ledger show` reads it, and `vibey ledger export` publishes a redacted
-projection ([what gets published](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/ledger-publication.md)).
+The database refuses to change or delete a ledger row. A SHA-256 hash chain also makes any edit
+detectable. Read the ledger with `vibey ledger show`. Publish a redacted copy with
+`vibey ledger export`
+([what gets published](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/ledger-publication.md)).
 
 ### Where does a person stay in control?
 
-At the gates: the design interview and accepting the specification, the review, both interactive
-deployment phases, a tripped budget cap, a repair that keeps failing, and publishing. `vibey gates`
-lists what is open. Nothing is deployed unless you opt in.
+At the gates. By default, vibey waits for you at these points:
 
-### How do I start contributing?
+- the design interview and the finished specification
+- the review
+- both interactive deployment phases
+- a spending cap that has been reached
+- a repair that keeps failing
+- publishing
 
-Follow [your first hour](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour): clone, install with uv, run a first
-test, make one small change, and open a pull request into `develop`. Questions are welcome on
-[Discord](https://discord.gg/Qvu8aYnVS) and in
-[Discussions](https://github.com/the-vibey-project/vibey/discussions).
+You can answer some of these ahead of time, for example with `vibey worker --auto-accept-review`. Nothing is
+deployed unless you opt in.
+
+## Troubleshooting and upgrading
+
+- **Install problems:** see [when it goes wrong](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#when-it-goes-wrong)
+  and [how to read `vibey doctor`](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#read-what-vibey-doctor-says).
+- **A project that does not move:** look for a waiting gate, an engine with no recorded test, a job
+  left behind by a crash, or a spending cap that was reached.
+  [Drive a project](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-a-project.md#when-it-goes-wrong) covers each one.
+- **Local model problems:** see [local models on Ollama](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/local-models-ollama.md#when-it-goes-wrong).
+- **An error code:** run `vibey explain E0040` with your code, or look it up in
+  [error codes](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/errors.md).
+
+To upgrade, read the [changelog](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md)
+and run the install command again. Version numbers restarted before 1.0, so 1.0.1 is newer than 4.6.0
+([upgrade notes](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#reinstall-or-upgrade)).
 
 ## Documentation
 
-| Document | What's in it |
-|---|---|
-| [Install guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md) | Install, reinstall and remove, platform by platform |
-| [Say it in one sentence](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/say-it-in-one-sentence.md) | From install to reviewed work, from your own session |
-| [Use vibey from another tool](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-from-an-llm.md) | The MCP and ACP clients: setup, tools, and what they are refused |
-| [Drive a project](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-a-project.md) | Start, watch, pause, resume and abandon |
-| [What do you want to do?](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/index.md) | Six outcome guides, each with commands, evidence and limits |
-| [Local models on Ollama](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/local-models-ollama.md) | The local engines, research, and running unattended |
-| [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/cli.md) | Every command, flag and default |
-| [Configuration reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md) | The full `vibey.toml` schema |
-| [Hub API](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/hub-api.md) | The HTTP API every editor, assistant and agent reaches |
-| [Error codes](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/errors.md) | Every error code, its cause and what to do |
-| [System requirements](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/system-requirements.md) | Hardware, software and network needs |
-| [Host health](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/host-health.md) | The machine vibey runs on, measured weekly |
-| [Host optimization](https://github.com/the-vibey-project/vibey/blob/develop/docs/runbooks/host-optimization.md) | Its memory and SSD-write budget and tuning plan |
-| [Kubernetes guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/kubernetes.md) | Container, Helm chart and autoscaling |
-| [Greeter live-demo runbook](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/greeter-live-demo.md) | A full paid run, end to end |
-| [What gets published](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/ledger-publication.md) | What `vibey ledger export` publishes and withholds |
-| [How vibey survives a crashed agent](https://github.com/the-vibey-project/vibey/blob/develop/docs/case-studies/how-vibey-survives-a-crashed-agent.md) | A case study of the lease-and-ledger design |
-| [Convergence-Driven Development](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/convergence-driven-development.md) | The development loop the project is built by |
-| [The biological philosophy](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/biological-philosophy.md) | The lens behind it, and its evidence |
-| [Research paper](https://the-vibey-project.github.io/vibey/main/paper/) · [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf) | *Ledger-Mediated Orchestration*: the ledger invariant, the no-loss gate, the capacity taxonomy and the release calculus |
-| [The book](https://the-vibey-project.github.io/vibey/main/book.pdf) · [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub) · [print HTML](https://the-vibey-project.github.io/vibey/main/book-print.html) | Every page of the documentation site, in reading order |
-| [Architecture map](https://github.com/the-vibey-project/vibey/blob/develop/docs/project.mmd) | A diagram of the layers, phases, data flow and release channels |
-| [Architecture & roadmap](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/architecture-and-roadmap.md) | The original master design (planning notes; check against the code) |
-| [Domain model](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/domain-model.md) | Value objects and invariants (planning notes) |
-| [Data model](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/data-model.md) | PostgreSQL schema and queue semantics (planning notes) |
-| [Handoff protocol](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/handoff-protocol.md) | The ledger, the envelope and the no-loss gate |
-| [Rotation & engines](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/rotation-and-engines.md) | Capabilities, effort and weighted round robin |
-| [Phase protocols](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/phase-protocols.md) | What each phase does, turn by turn |
-| [Implementation plan](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/implementation-plan.md) | The milestone breakdown |
-| [Expansion runbooks](https://github.com/the-vibey-project/vibey/tree/develop/docs/runbooks/expansion) | Plans for further work, not current features |
-| [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md) | The facts every coding agent working on vibey loads first |
-| [Decision records](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) | Why each hard call was made (141 ADRs) |
+**Start here**
 
-## Troubleshooting
+- [Say it in one sentence](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/say-it-in-one-sentence.md): from install to reviewed work
+- [Drive a project](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-a-project.md): start, watch, pause, resume and abandon
+- [What do you want to do?](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/outcomes/index.md): six guides, each for one outcome
+- [Kubernetes guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/kubernetes.md): container, Helm chart and autoscaling
 
-- **Installing, and what `vibey doctor` says**: see [the install guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#when-it-goes-wrong) and [reading `vibey doctor`](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#read-what-vibey-doctor-says).
-- **A project that does not move**: a waiting gate, an engine with no recorded conformance, jobs left `leased` after a crash, or a tripped budget cap. See [Drive a project](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-a-project.md#when-it-goes-wrong).
-- **The local model**: see [Local models on Ollama](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/local-models-ollama.md#when-it-goes-wrong).
-- **An error code**: `vibey explain E0040` ([error codes](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/errors.md)). Kubernetes has [its own section](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/kubernetes.md#troubleshooting).
+**Look things up**
 
-## Upgrading
+- [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/cli.md)
+- [Configuration reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md)
+- [Hub API](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/hub-api.md)
 
-Read the [changelog](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md) before upgrading, then run the install command again.
-[Reinstall or upgrade](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/install.md#reinstall-or-upgrade) says what else to know. The
-version line was renumbered before 1.0: releases 0.3.0 and 0.4.0 came after an earlier 4.6.0.
+**Understand the design**
 
-## Formal notes
+- [Phase protocols](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/phase-protocols.md): what each phase does, turn by turn
+- [Handoff protocol](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/handoff-protocol.md): how work moves between engines
+- [Decision records](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions): why each hard call was made
+- The research paper, *Ledger-Mediated Orchestration*: [web](https://the-vibey-project.github.io/vibey/main/paper/) or
+  [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf)
 
-Work items form a queue $Q$ in PostgreSQL; workers claim with `SELECT ... FOR UPDATE SKIP LOCKED`,
-so at most one worker holds an item at any instant. The conductor is a six-phase state machine
-$\Sigma = \langle D, B, R, D_d, D_e, D_r \rangle$ with human gates at $\{D, R, D_d, D_r\}$. Engine
-handoff re-derives session context from the ledger alone, so running out of one vendor's credits
-is a scheduling event, not a loss of state: $\text{state}(t) = f(\text{ledger}_{\leq t})$. The full
-treatment is the [research paper](https://the-vibey-project.github.io/vibey/main/paper/) ([source](https://github.com/the-vibey-project/vibey/blob/develop/docs/paper.md)).
+Everything else is on [the documentation site](https://the-vibey-project.github.io/vibey/main/). It is
+also one book: [PDF](https://the-vibey-project.github.io/vibey/main/book.pdf),
+[EPUB](https://the-vibey-project.github.io/vibey/main/book.epub) or
+[print](https://the-vibey-project.github.io/vibey/main/book-print.html).
 
-## Project links
+## Community and license
 
-| | |
-|---|---|
-| Contributing | [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md) |
-| Security policy | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md) |
-| Getting help | [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md) |
-| Code of Conduct | [CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md) |
-| Changelog | [CHANGELOG.md](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md) |
-| Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md) |
-| Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md) |
-| Community | [Discord](https://discord.gg/Qvu8aYnVS) · [Join me](https://vibewithadam.matthewsteinberger.com/join-me) |
+Questions and critiques are welcome on [Discord](https://discord.gg/Qvu8aYnVS) and in
+[Discussions](https://github.com/the-vibey-project/vibey/discussions).
 
-## Join the community
+- [Get help](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md)
+- [Report a security problem](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)
+- [Contribute](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md)
+- [Code of Conduct](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md)
+- [Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md): the rules the project is run by
 
-vibey is free and open-source software, built in the open. Come and say hello on
-[Discord](https://discord.gg/Qvu8aYnVS), and read
-[how to join me](https://vibewithadam.matthewsteinberger.com/join-me). Questions, critiques and
-pull requests are all welcome.
-
-## Related projects
-
-These live in this repository as contexts of one package (`src/vibey/<layer>/<context>/`,
-ADR-0115) and all ship inside the one `vibey-engine` distribution (ADR-0037).
-
-| Project | Source | What it is |
-|---|---|---|
-| claudeloop | [`src/vibey/domain/claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/claudeloop) | Autonomous Claude Code session runner |
-| codexloop | [`src/vibey/domain/codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/codexloop) | The same design on OpenAI Codex |
-| qwenloop (the `gptossloop` and `qwenloop` commands) | [`src/vibey/domain/qwenloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/qwenloop) | The same design on a local model over Ollama, llama.cpp or vLLM |
-| vibey-runners-common | [`src/vibey/capabilities/runners`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/capabilities/runners) | The code the runners share |
-| vibey-skills | [`plugins`](https://github.com/the-vibey-project/vibey/tree/develop/plugins) | The Agent Skills marketplace and its context packets |
-| vibey-gh | [`src/vibey/infrastructure/gh`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/gh) | Provenance, version bumps, merge train and releases |
-| vibey-bootstrap | [`src/vibey/infrastructure/bootstrap`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap) | Azure App Configuration, Key Vault and App Insights integration |
-
-## License
-
-[MIT](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE) © [Adam Matthew Steinberger](https://github.com/adammatthewsteinberger)
+[MIT](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE) ©
+[Adam Matthew Steinberger](https://github.com/adammatthewsteinberger). The emblem is the krypton atom.
 
 ## Say it in one line
 
-vibey is a free, open-source AI principal software engineer for your Claude Code or Codex
-session: it asks first, builds in isolation, checks its work and leaves the last word to you.
-
-**Your next step**: install it and tell your session what to build.
+vibey is a free, open-source AI principal software engineer for your Claude Code or Codex session: it
+asks first, builds in isolation, checks its work and leaves the last word to you.

@@ -6,28 +6,25 @@ description: Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CL
 
 <!-- standard-block:llm-driver:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code: start the
-> hub, say where projects live, connect Claude Code, and ask it. About 5 minutes after the install.
+> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code. They take
+> about 5 minutes once vibey is installed.
 >
-> 1. **Start the hub** in a terminal where `VIBEY_PG_URL` is exported (the installer printed the
->    line): `vibey hub start`
-> 2. **Say where projects live.** Add this to your own `vibey.toml` (macOS:
->    `~/Library/Application Support/vibey/vibey.toml`, Linux: `~/.config/vibey/vibey.toml`):
->    `[hub]` then `projects_root = "~/vibey-projects"`. Without it, starting a project from the
->    LLM is refused.
+> 1. **Say where projects live.** Add these lines to your own `vibey.toml`, or create it:
+>
+>    ```toml
+>    [hub]
+>    projects_root = "~/vibey-projects"
+>    ```
+>
+>    On macOS the file is `~/Library/Application Support/vibey/vibey.toml`. On Linux it is
+>    `~/.config/vibey/vibey.toml`.
+> 2. **Start the hub**, vibey's local service: `vibey hub start`. Use a new terminal, so it sees the
+>    `export` lines from the install.
 > 3. **Connect Claude Code** from the folder you will work in:
->    `vibey connect --client claude_code --yes`. It writes `./.mcp.json` there and saves the old
->    file as `.vibey.bak`. Leave out `--client` and it writes the config for every client it knows.
+>    `vibey connect --client claude_code --yes`
 > 4. **Ask.** Run `claude` in that folder, approve the `vibey` server, and type: *Use the vibey
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
->
-> Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
-> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
-> the web through the hub. The hub refuses it the gates that spend money, including the deployment
-> opt-in that asks "deploy or stay local", and its instructions say to abandon a project only after
-> you confirm. Codex, Cursor, VS Code, Claude Desktop, Gemini CLI and any ACP client such as Zed
-> work the same way through `vibey connect --client <name>` or `vibey acp`.
+>    A gate is a question that waits for your answer.
 <!-- standard-block:llm-driver:end -->
 
 **Shortest path:** [Say it in one sentence](say-it-in-one-sentence.md) takes you from the
