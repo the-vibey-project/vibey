@@ -118,6 +118,17 @@ def test_direct_after_the_flip_is_quiet_when_nothing_is_real() -> None:
     assert logger.lines == []
 
 
+def test_direct_is_quiet_while_it_is_the_default() -> None:
+    logger = RecordingLogger()
+
+    selected = _selector(
+        lanes=_Lanes(), logger=logger, direct=_with_a_tracker(), default_transport="direct"
+    ).select()
+
+    assert selected.transport == "direct"
+    assert logger.lines == []
+
+
 @pytest.mark.parametrize("url", [None, "", "   "])
 def test_queue_without_a_url_names_both_remedies(url: str | None) -> None:
     lanes = _Lanes()
