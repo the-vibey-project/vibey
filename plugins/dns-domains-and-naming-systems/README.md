@@ -1,14 +1,27 @@
-# DNS, Domain Names and Naming Systems Plugin
+# DNS, Domain Names and Naming Systems
 
-The internet's naming layer, in three parts: the protocol, the governance, and the alternatives. DNS resolution, record types, zones, delegation, glue and caching, then the security history from cache poisoning through DNSSEC to encrypted transport, plus operations and DNS as critical infrastructure; the governance and commercial structure of domain names — ICANN and the root, TLD types, the registry, registrar and registrant model, registration mechanics, WHOIS and RDAP, disputes, domain security and the aftermarket; and the blockchain naming alternatives, ENS and Handshake among them, assessed against what they actually deliver.
+Explains the internet's naming layer: how names resolve, who governs them, and what the alternatives really deliver.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you are debugging DNS, securing or buying a domain, or judging a blockchain naming system. It is a reference to look things up in, not a course.
+
+```text
+/plugin install dns-domains-and-naming-systems@vibey
+```
 
 ## Skills
 
-- **dns-namespace-resolution-records-and-zones** — What DNS Is For, the Namespace, Resolution, Record Types, Zones, Delegation and Glue, and Caching and TTL (§0–§5): Routing; What DNS Is For; The Namespace; ⚠️ Resolution; Record Types; ⚠️ Zones, Delegation and Glue.
-- **dns-attacks-dnssec-encrypted-dns-and-operations** — Attacks on DNS, DNSSEC, Encrypted DNS, Modern Extensions, Operations, and DNS as Infrastructure (§6–§12): ⚠️ Caching and TTL; ⚠️ Attacks on DNS; ⚠️ DNSSEC; ⚠️ Encrypted DNS; Modern Extensions; Operations; DNS as Infrastructure.
-- **dns-icann-tlds-registries-and-registration** — ICANN and the Root, TLD Types, the Registry / Registrar / Registrant Model, and Registration Mechanics (§13–§16): ⚠️ ICANN and the Root; TLD Types; ⚠️ The Registry / Registrar / Registrant Model; Registration Mechanics.
-- **dns-whois-disputes-domain-security-and-aftermarket** — WHOIS and RDAP, Disputes, Domain Security, and the Aftermarket (§17–§20): ⚠️ WHOIS and RDAP; Disputes; ⚠️ Domain Security; The Aftermarket.
-- **dns-blockchain-naming-alternatives-assessed** — Why Alternatives Exist, ENS, Other Systems, an Honest Assessment, and Non-DNS Namespaces (§21–§25): ⚠️ Why Alternatives Exist; ENS; Other Systems; ⚠️ Honest Assessment; Non-DNS Namespaces.
-- **dns-reference** — What's Live, Misconceptions, Numbers and Dates, and Sources (§26–§31): What's Live; Misconceptions; Numbers and Dates; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **dns-namespace-resolution-records-and-zones** (§0–§5): what DNS is for, the namespace, resolution, record types, and zones, delegation and glue.
+- **dns-attacks-dnssec-encrypted-dns-and-operations** (§6–§12): caching and TTL, then the security history from cache poisoning through DNSSEC to encrypted transport. Also modern extensions, operations and DNS as critical infrastructure.
+- **dns-icann-tlds-registries-and-registration** (§13–§16): ICANN and the root, types of top-level domain (TLD), the registry, registrar and registrant model, and how registration works.
+- **dns-whois-disputes-domain-security-and-aftermarket** (§17–§20): WHOIS and RDAP (domain ownership lookup), disputes, domain security and the resale market.
+- **dns-blockchain-naming-alternatives-assessed** (§21–§25): why alternatives exist, ENS, Handshake and other systems, an honest assessment, and non-DNS namespaces.
+- **dns-reference** (§26–§31): what is changing now, misconceptions, numbers and dates, sources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

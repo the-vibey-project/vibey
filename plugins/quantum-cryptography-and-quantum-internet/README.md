@@ -1,14 +1,27 @@
-# Quantum Cryptography, Quantum Encryption and the Quantum Internet Plugin
+# Quantum Cryptography, Quantum Encryption and the Quantum Internet
 
-Quantum cryptography and the quantum internet, starting from the distinction that most coverage gets wrong: quantum key distribution and post-quantum cryptography are two completely different things solving different problems. Qubits and measurement, the no-cloning theorem, entanglement and Bell inequalities, channels and loss; BB84, entanglement-based and continuous-variable QKD, and turning raw detections into a usable key; what unconditional security actually claims, the attacks that work on real hardware, device-independent approaches and the trusted-node problem; quantum repeaters, memory, entanglement distribution and satellite QKD; then the official position, quantum random number generation, the quantum computing threat, and how to choose.
+Starts from the distinction most coverage gets wrong. Quantum key distribution (QKD) and post-quantum cryptography are completely different things that solve different problems.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you are weighing a quantum security product or claim. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install quantum-cryptography-and-quantum-internet@vibey
+```
 
 ## Skills
 
-- **qcrypto-two-different-things-qubits-no-cloning-and-entanglement** — Two Completely Different Things, Qubits and Measurement, the No-Cloning Theorem, Entanglement and Bell Inequalities, and Quantum Channels (§0–§5): Routing; ⚠️ Two Completely Different Things; Qubits and Measurement; ⚠️ The No-Cloning Theorem; Entanglement and Bell Inequalities; Quantum Channels and Loss.
-- **qcrypto-bb84-entanglement-based-cv-qkd-and-key-distillation** — BB84, Entanglement-Based QKD, Continuous-Variable QKD, and From Raw Detections to a Usable Key (§6–§9): BB84; Entanglement-Based QKD; Continuous-Variable QKD; ⚠️ From Raw Detections to a Usable Key.
-- **qcrypto-security-claims-attacks-and-trusted-nodes** — What Unconditional Security Actually Claims, Attacks on Real QKD Systems, Closing the Device Gap, and Trusted Nodes (§10–§13): ⚠️ What "Unconditional Security" Actually Claims; ⚠️ Attacks on Real QKD Systems; Closing the Device Gap; ⚠️ Trusted Nodes.
-- **qcrypto-repeaters-memory-entanglement-distribution-and-satellite** — Quantum Repeaters, Quantum Memory, Entanglement Distribution, Satellite QKD, the Quantum Internet Roadmap, and Other Applications (§14–§19): Quantum Repeaters; Quantum Memory; Entanglement Distribution; Satellite QKD; The Quantum Internet Roadmap; Other Quantum Network Applications.
-- **qcrypto-official-position-qrng-quantum-threat-and-choosing** — The Official Position, Quantum Random Number Generation, the Quantum Computing Threat, and Choosing (§20–§23): ⚠️ The Official Position; Quantum Random Number Generation; The Quantum Computing Threat; ⚠️ Choosing.
-- **qcrypto-reference** — What's Live, Misconceptions, Numbers, and Sources (§24–§29): What's Live; Misconceptions; Numbers; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **qcrypto-two-different-things-qubits-no-cloning-and-entanglement** (§0–§5): routing, the two different things, qubits and measurement, the no-cloning theorem, entanglement and Bell inequalities, and quantum channels and loss.
+- **qcrypto-bb84-entanglement-based-cv-qkd-and-key-distillation** (§6–§9): BB84, entanglement-based QKD, continuous-variable QKD, and turning raw detections into a usable key.
+- **qcrypto-security-claims-attacks-and-trusted-nodes** (§10–§13): what "unconditional security" actually claims, attacks on real QKD systems, device-independent ways of closing the device gap, and trusted nodes.
+- **qcrypto-repeaters-memory-entanglement-distribution-and-satellite** (§14–§19): quantum repeaters and memory, entanglement distribution, satellite QKD, the quantum internet roadmap, and other network uses.
+- **qcrypto-official-position-qrng-quantum-threat-and-choosing** (§20–§23): the official position, quantum random number generation, the threat from quantum computing, and how to choose.
+- **qcrypto-reference** (§24–§29): what is live, misconceptions, key numbers, sources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

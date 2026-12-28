@@ -1,13 +1,29 @@
-# Manufacturing and Mechanical Engineering for Software Devs Plugin
+# Manufacturing and Mechanical Engineering for Software Devs
 
-Mechanical engineering and manufacturing translated for software people: stress, strain and deflection, failure theories and safety factors, fatigue, materials selection, machine elements and mechanisms, tolerances and GD&T; the manufacturing process families and what each is actually good at, design for manufacture, metrology and scale economics; CAD, CAE, PLM and the digital thread as version control for atoms; and the new-product-introduction pipeline. Plus a direct account of what transfers to software and what doesn't.
+Translates mechanical engineering and manufacturing for software people, and says plainly what carries over to software and what does not.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** your work touches physical parts, or you want to test a manufacturing analogy. It is a reference, not a course.
+
+```text
+/plugin install manufacturing-mechanical-engineering-for-software-devs@vibey
+```
 
 ## Skills
 
-- **mfg-mechanics-stress-fatigue-and-materials** — What Mechanical Engineers Actually Do, Stress, Strain and Deflection, Failure Theories and Safety Factors, Fatigue, and Materials Selection (§0–§5): Routing; ⚠️ What Mechanical Engineers Actually Do; Stress, Strain and Deflection; Failure Theories and Safety Factors; ⚠️ Fatigue; Materials Selection.
-- **mfg-machine-elements-mechanisms-and-tolerances** — Machine Elements, Mechanisms and Kinematics, and Tolerances and GD&T (§6–§8): Machine Elements; Mechanisms and Kinematics; ⚠️ Tolerances and GD&T.
-- **mfg-process-families-machining-additive-and-moulding** — The Process Families, Casting and Forming, Machining, Joining, Additive Manufacturing, Injection Moulding, Sheet Metal, and Surface Treatment (§9–§16): The Process Families; Casting and Forming; Machining; Joining; Additive Manufacturing; Injection Moulding; Sheet Metal; Surface Treatment.
-- **mfg-dfm-metrology-plm-npi-and-what-transfers** — Design for Manufacture and Assembly, Metrology and Quality, Scale Economics, CAD, CAE and Simulation, PLM, the Physical Supply Chain, New Product Introduction, and What Transfers (§17–§24): ⚠️ Design for Manufacture and Assembly; Metrology and Quality; Scale Economics; CAD, CAE and Simulation; ⚠️ PLM; Physical Supply Chain; New Product Introduction; ⚠️ What Transfers.
-- **mfg-reference** — What's Live, Misconceptions, Numbers, and Books (§25–§30): What's Live; Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **mfg-mechanics-stress-fatigue-and-materials** (§0–§5): what mechanical engineers actually do, stress, strain and deflection, failure theories and safety factors, fatigue and choosing materials.
+- **mfg-machine-elements-mechanisms-and-tolerances** (§6–§8): machine elements, mechanisms and motion, tolerances and GD&T (geometric dimensioning and tolerancing).
+- **mfg-process-families-machining-additive-and-moulding** (§9–§16): the manufacturing process families and what each is good at. These are casting and forming, machining, joining, additive manufacturing, injection moulding, sheet metal and surface treatment.
+- **mfg-dfm-metrology-plm-npi-and-what-transfers** (§17–§24): from design to shipped product.
+  - Design for manufacture and assembly, measurement, quality and scale economics.
+  - CAD, simulation and PLM (product lifecycle management), which works like version control for physical parts.
+  - The supply chain, introducing a new product, and what transfers to software.
+- **mfg-reference** (§25–§30): what is changing now, misconceptions, key numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

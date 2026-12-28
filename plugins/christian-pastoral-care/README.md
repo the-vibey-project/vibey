@@ -1,17 +1,34 @@
-# Christian Pastoral Care Plugin
+# Christian Pastoral Care
 
-Pastoral care written from inside evangelical Christian conviction, for a believer — or someone caring for one — who is working through burnout, shame or trauma and wants to bring the theology of grace together with what clinical research says about self-compassion.
+Helps a believer working through burnout, shame or trauma, or someone caring for one. It brings the theology of grace together with clinical research on self-compassion.
 
-## ⚠️ Scope
+**Use it when** you want pastoral help written from inside evangelical Christian conviction.
 
-**Pastoral and educational. Not therapy, counselling or medical advice**, and not a substitute for licensed clinical care. The reference states the theological tradition's case on that tradition's own terms and reports the clinical evidence with its strength and its gaps; §9 of the skill covers when and how to work alongside a licensed clinician, and where there is any risk of suicide or self-harm, act now: contact local emergency services or a crisis line (in the United States, call or text 988). The theology is stable; the clinical evidence (self-compassion research, religiously adapted therapy, adult neurodivergence) is young and moving, and is current as of October 2026.
+```text
+/plugin install christian-pastoral-care@vibey
+```
+
+## Before you rely on it
+
+**This is pastoral and educational. It is not therapy, counselling or medical advice**, and it does not replace licensed clinical care.
+
+**Where there is any risk of suicide or self-harm, act now.** Contact local emergency services or a crisis line. In the United States, call or text 988.
+
+§9 of the skill covers when and how to work alongside a licensed clinician.
+
+The reference states the theological tradition's case on that tradition's own terms. It reports the clinical evidence with its strength and its gaps. The theology is stable. The clinical evidence is young and moving: self-compassion research, religiously adapted therapy and adult neurodivergence. It is current as of October 2026.
 
 ## Skills
 
-- **faith-integrated-self-compassion** — Grace, Shame and Recovery (§0–§12): how to read it; the theology of grace; gospel self-grace and secular self-compassion; shame and guilt, conviction and condemnation; identity in Christ as a counter-narrative to shame; spiritual disciplines as means of grace; what the emerging theology says about neurodivergent believers; what the clinical evidence shows and where it runs out; working alongside professional care; pastoral failure modes; an optional pacing outline; a quick reference.
+- **faith-integrated-self-compassion** (§0–§12): grace, shame and recovery.
+  - Theology: how to read it, the theology of grace, and gospel self-grace beside secular self-compassion.
+  - Shame: shame and guilt, conviction and condemnation, and identity in Christ as an answer to shame.
+  - Practice: spiritual disciplines as means of grace, and what emerging theology says about neurodivergent believers.
+  - Care: what the clinical evidence shows and where it runs out, and working alongside professionals.
+  - Also pastoral failure modes, an optional pacing outline and a quick reference.
 
-## Neighbours in this marketplace
+## Related plugins
 
-- `evangelism-apologetics-and-church-planting` — ministry practice: preaching, teaching, discipleship, the spiritual disciplines and safeguarding.
-- `psychology-sociology-cultural-sciences` — clinical psychology and what actually works (§13), neurodiversity (§15), and twice-exceptional adults (§30–§42).
-- `wellbeing-purpose-and-drive` — self-criticism and self-compassion, burnout, meaning and adversity, from the secular research side.
+- `evangelism-apologetics-and-church-planting`: ministry practice, including preaching, teaching, discipleship, spiritual disciplines and safeguarding.
+- `psychology-sociology-cultural-sciences`: clinical psychology and what works (§13), neurodiversity (§15), and twice-exceptional adults (§30–§42).
+- `wellbeing-purpose-and-drive`: self-criticism and self-compassion, burnout, meaning and adversity, from the secular research side.

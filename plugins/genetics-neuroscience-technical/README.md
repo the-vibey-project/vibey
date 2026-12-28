@@ -1,13 +1,26 @@
-# Genetics and Neuroscience Plugin
+# Genetics and Neuroscience
 
-The technical layer of genetics and neuroscience treated as one connected reference: molecular genetics and the central dogma stated accurately, gene regulation and epigenetics, mutation and inheritance, population and quantitative genetics including the most misused number in biology, genome engineering and the CRISPR toolbox, delivery and screens, neuron biophysics and synapses, plasticity, neural coding, circuit architectures, neuromodulation, development and glia, and the neural engineering and stimulation methods.
+The technical layer of genetics and neuroscience, treated as one connected reference.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need an accurate account of genes, genome editing, neurons or neural engineering. It is a reference to look things up in, not a course.
+
+```text
+/plugin install genetics-neuroscience-technical@vibey
+```
 
 ## Skills
 
-- **neurogen-molecular-genetics-and-regulation** — Molecular Genetics, Gene Regulation, and Inheritance (§0–§3): Routing; Molecular Genetics; Gene Regulation and Epigenetics; Mutation, Variation, Inheritance.
-- **neurogen-population-genetics-and-genome-engineering** — Population Genetics, Genome Engineering, and Synthetic Biology (§4–§6): Population and Quantitative Genetics; Genome Engineering; Delivery, Screens, Synthetic Biology.
-- **neurogen-neuron-biophysics-plasticity-and-coding** — Neuron Biophysics, Plasticity, and Neural Coding (§7–§9): Neuron Biophysics and Synapses; Plasticity; Neural Coding.
-- **neurogen-circuits-neuromodulation-and-neural-engineering** — Circuit Architectures, Neuromodulation, and Neural Engineering (§10–§14): Circuit Architectures; Neuromodulation; Development and Glia; Neural Engineering Methods; Stimulation and Intervention.
-- **neurogen-reference** — Misconceptions, Numbers, and the Frontier (§15–§20): Misconceptions; Numbers; Frontier — What Actually Moved; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **neurogen-molecular-genetics-and-regulation** (§0–§3): the central dogma of molecular genetics stated accurately, gene regulation and epigenetics, and mutation, variation and inheritance.
+- **neurogen-population-genetics-and-genome-engineering** (§4–§6): population and quantitative genetics, including the most misused number in biology. Also genome engineering and the CRISPR toolbox, delivery, screens and synthetic biology.
+- **neurogen-neuron-biophysics-plasticity-and-coding** (§7–§9): neuron biophysics and synapses, plasticity, and neural coding.
+- **neurogen-circuits-neuromodulation-and-neural-engineering** (§10–§14): circuit architectures, neuromodulation, development and glia, neural engineering methods, and stimulation.
+- **neurogen-reference** (§15–§20): misconceptions, numbers, what actually moved at the frontier, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

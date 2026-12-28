@@ -1,13 +1,31 @@
-# Refrigeration, AC, Climate Control and Food/Water Storage Plugin
+# Refrigeration, AC, Climate Control and Food/Water Storage
 
-Everything here is one idea in different clothes: moving heat from where you don't want it to where you don't care, and doing it reliably enough that the thing being cooled stays safe. The vapour-compression cycle in practice, components and diagnosis by superheat and subcooling, refrigerant properties and safety classes, and the alternative cooling cycles; HVAC load calculation, air distribution, humidity control, ventilation and heat pumps; the cold chain from spoilage mechanisms through transport, monitoring and validation to the pharmaceutical chain; preservation without refrigeration; and water storage, treatment and distribution.
+Helps you move heat from where you don't want it to where you don't care, reliably enough that the thing being cooled stays safe. That one idea runs through every part.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you work on cooling, HVAC, the cold chain, or storing food and water. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install refrigeration-ac-climate-control-food-water@vibey
+```
 
 ## Skills
 
-- **hvacr-cycle-components-refrigerants-and-diagnosis** — The Cycle in Practice, Components, Refrigerants, Charge and Leaks, Superheat and Subcooling Diagnosis, and Other Cooling Approaches (§0–§6): Routing; The Cycle in Practice; Components; ⚠️ Refrigerants; Charge, Evacuation and Leaks; ⚠️ Diagnosis: Superheat and Subcooling; Other Cooling Approaches.
-- **hvacr-load-calculation-air-humidity-and-heat-pumps** — Load Calculation, Air Distribution, Humidity Control, Ventilation, Heat Pumps, Controls, and the Building Envelope (§7–§13): Load Calculation; Air Distribution; ⚠️ Humidity Control; Ventilation and Indoor Air Quality; Heat Pumps; Controls; Building Envelope.
-- **hvacr-cold-chain-temperature-limits-and-validation** — Why Food Spoils, the Chain as a System, Temperature Limits, Chilling and Freezing, Controlled Atmosphere, Transport, Monitoring, and Pharmaceutical Cold Chain (§14–§21): Why Food Spoils; The Chain as a System; ⚠️ Temperature Limits; Chilling and Freezing; Controlled and Modified Atmosphere; Transport Refrigeration; Monitoring and Validation; Pharmaceutical Cold Chain.
-- **hvacr-preservation-water-storage-and-treatment** — Preservation Without Refrigeration, Water Storage, and Water Treatment (§22–§24): ⚠️ Preservation Without Refrigeration; Water Storage; Water Treatment.
-- **hvacr-reference** — What's Live, Misconceptions, Numbers, and Books (§25–§30): What's Live; Misconceptions; Numbers; Books and Standards; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **hvacr-cycle-components-refrigerants-and-diagnosis** (§0–§6):
+  - The machine: routing, the vapour-compression cycle in practice, and its components.
+  - Refrigerants: their properties and safety classes, then charge, evacuation and leaks.
+  - Fault-finding by superheat and subcooling, and other cooling approaches.
+- **hvacr-load-calculation-air-humidity-and-heat-pumps** (§7–§13): HVAC load calculation, air distribution, humidity control, ventilation and indoor air quality, heat pumps, controls, and the building envelope.
+- **hvacr-cold-chain-temperature-limits-and-validation** (§14–§21):
+  - Food: why it spoils, the chain as a system, temperature limits, chilling and freezing.
+  - Keeping it cold: controlled and modified atmosphere, transport, monitoring and validation, and the pharmaceutical cold chain.
+- **hvacr-preservation-water-storage-and-treatment** (§22–§24): preservation without refrigeration, and water storage, treatment and distribution.
+- **hvacr-reference** (§25–§30): what is live, misconceptions, key numbers, books and standards, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

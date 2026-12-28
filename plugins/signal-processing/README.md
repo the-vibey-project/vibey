@@ -1,13 +1,28 @@
-# Signal Processing Plugin
+# Signal Processing
 
-Digital signal processing for engineers who need DSP working rather than a course: sampling, aliasing and quantization, the frequency domain and the FFT including the windowing and leakage traps, filter design and the FIR/IIR trade-off, convolution and correlation, multirate processing, adaptive filtering and estimation, spectral analysis, audio and speech, RF and communications, images and video as 2D signals, the fixed-point and real-time implementation layer, and the classical-versus-learned convergence now reshaping audio DSP.
+Digital signal processing (DSP) for engineers who need it working and do not want a course.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are filtering, analysing or transforming audio, radio, image or sensor signals. It is a reference to look things up in.
+
+```text
+/plugin install signal-processing@vibey
+```
 
 ## Skills
 
-- **dsp-sampling-frequency-domain-and-filters** — Sampling and Quantization, the Frequency Domain, and Filters (§0–§3): Routing; Sampling and Quantization; The Frequency Domain; Filters.
-- **dsp-convolution-multirate-and-spectral-analysis** — Convolution, Multirate, Adaptive Filtering, and Spectral Analysis (§4–§7): Convolution and Correlation; Multirate; Adaptive Filtering and Estimation; Spectral Analysis and Time-Frequency.
-- **dsp-audio-rf-and-images** — Audio and Speech, RF and Communications, and Images and Video (§8–§10): Audio and Speech; RF and Communications; Images and Video.
-- **dsp-implementation-tools-and-testing** — Implementation, Tools, Testing, and Physical Sensors (§11–§14): Implementation; Tools; Testing and Debugging DSP; Sensors and Physical Signals.
-- **dsp-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **dsp-sampling-frequency-domain-and-filters** (§0–§3): sampling, aliasing and quantization. Then the frequency domain and FFT with its windowing and leakage traps, and filter design including the FIR/IIR trade-off.
+- **dsp-convolution-multirate-and-spectral-analysis** (§4–§7): convolution and correlation, multirate processing, adaptive filtering and estimation, spectral and time-frequency analysis.
+- **dsp-audio-rf-and-images** (§8–§10): audio and speech, radio (RF) and communications, images and video as two-dimensional signals.
+- **dsp-implementation-tools-and-testing** (§11–§14): fixed-point and real-time code, tools, testing and debugging, and physical sensors.
+- **dsp-reference** (§15–§20): anti-patterns, contested questions, what is changing, key works, a quick reference, sources and method.
+
+The reference also follows how learned methods are merging with classical ones in audio.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

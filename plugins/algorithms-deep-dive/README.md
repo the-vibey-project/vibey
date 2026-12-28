@@ -1,13 +1,26 @@
-# Algorithms Deep Dive Plugin
+# Algorithms Deep Dive
 
-A practical reference for algorithms and data structures aimed at working software engineers: how to choose and reason about them, the machine model that makes asymptotic analysis lie, the core structure families and their real trade-offs, sorting and searching as libraries actually implement them, graphs, strings and dynamic programming, probabilistic and streaming structures, vector and similarity search, concurrent structures, and the measurement discipline that separates real optimization from folklore.
+Helps you choose algorithms and data structures and reason about them. It covers why textbook speed estimates can mislead on a real machine, and how to measure instead of guessing.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are a working software engineer weighing real trade-offs. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install algorithms-deep-dive@vibey
+```
 
 ## Skills
 
-- **algo-foundations-and-machine-model** — Choosing, and the Machine You Are Actually Programming (§0–§2): Routing; Choosing; The Machine You Are Actually Programming.
-- **algo-data-structures** — Arrays, Hash Tables, Trees, and Heaps (§3–§6): Arrays and Sequences; Hash Tables; Trees and Ordered Structures; Heaps and Priority Queues.
-- **algo-core-algorithms** — Sorting, Searching, Graphs, Strings, and Dynamic Programming (§7–§11): Sorting; Searching and Indexing; Graphs; Strings and Text; Dynamic Programming, Greedy, and Amortization.
-- **algo-probabilistic-concurrency-and-measurement** — Probabilistic Structures, Measurement, and Concurrency (§12–§14): Probabilistic and Streaming Structures; Measurement; Concurrent Data Structures.
-- **algo-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **algo-foundations-and-machine-model** (§0–§2): routing, how to choose, and the machine you are actually programming, which is what makes asymptotic analysis lie.
+- **algo-data-structures** (§3–§6): arrays and sequences, hash tables, trees and ordered structures, and heaps and priority queues.
+- **algo-core-algorithms** (§7–§11): sorting and searching as libraries really implement them, and indexing. Also graphs, strings and text, dynamic programming, greedy methods and amortization.
+- **algo-probabilistic-concurrency-and-measurement** (§12–§14): probabilistic and streaming structures, vector and similarity search, concurrent data structures, and the measurement discipline that separates real optimization from folklore.
+- **algo-reference** (§15–§20): anti-patterns, contested questions, what is current, the key works, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

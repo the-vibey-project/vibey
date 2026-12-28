@@ -1,15 +1,31 @@
-# Individual Social Philosophy (Plugin)
+# Individual Social Philosophy
 
-A marketplace plugin providing an end-to-end philosophical, theological, and practical system for individual social navigation.
+A philosophical, theological and practical system to help one person decide how close to let people, and how trust is earned.
 
-Political philosophy governs collective states and legal codes. Cultural philosophy examines macro-sociological norms. Individual social philosophy provides the micro-sociological principles, cognitive filters, and boundary rules for a single person living in a fallen world.
+**Use it when** you are weighing a friendship or other relationship, setting boundaries, or deciding what forgiveness does and does not restore. It reasons from Christian sources.
 
-## Structure
+```text
+/plugin install individual-social-philosophy@vibey
+```
 
-This plugin contains five modular skill slices:
+It differs from two neighbouring fields. Political philosophy governs states and legal codes. Cultural philosophy studies the norms of whole societies. This one gives a single person in a fallen world principles, filters and boundary rules.
 
-1. **`foundations-and-methodology`**: The ontological baseline of human fallenness (*homo incurvatus in se*), the Christological precedent of guarded association ([John 2:24-25](https://www.biblegateway.com/passage/?search=John+2%3A24-25&version=ESV)), and the methodological distinction between doctrine, history, culture, and social life.
-2. **`theological-and-historical-sources`**: Primary textual synthesis across Catholic deuterocanonical wisdom (Sirach), scholastic virtue ethics (Aquinas on *prudentia* and *amicitia*), monastic probation (St. Aelred of Rievaulx), Eastern Orthodox asceticism (*nepsis*, *diakrisis*, Desert Fathers), and Protestant ecclesiology (Bonhoeffer on community, C.S. Lewis on the "Inner Ring").
-3. **`concentric-spheres-and-asymmetry`**: The five-tier concentric architecture (Tiers 0 to 4), the mathematical hysteresis of trust (arithmetic accumulation coupled with geometric collapse), and the presentation spectrum (public decorum at perimeters and vulnerability at the covenantal core).
-4. **`objective-risk-calculus`**: The formal Social Risk Index ($R_s = \frac{E \cdot H \cdot C}{I \cdot A \cdot S}$), parameter definitions and scoring metrics, and the six empirical observation vectors for evaluating counterparts with objective discipline.
-5. **`operational-playbook`**: The real-world behavioral guide: peripheral entry and polite affability, St. Aelred's micro-probing protocol, the immediate revocation protocol, the Matthew 18 process, and the distinction between Christian forgiveness and earned trust.
+## Skills
+
+- **foundations-and-methodology**: the starting points.
+  - Human fallenness (*homo incurvatus in se*, humanity curved in on itself).
+  - Christ's guarded way with people ([John 2:24-25](https://www.biblegateway.com/passage/?search=John+2%3A24-25&version=ESV)).
+  - How to keep doctrine, history, culture and social life apart.
+- **theological-and-historical-sources**: a synthesis of primary texts.
+  - Sirach, a wisdom book in the Catholic canon.
+  - Aquinas on *prudentia* (prudence) and *amicitia* (friendship).
+  - St. Aelred of Rievaulx on testing a friend over time.
+  - Eastern Orthodox watchfulness and discernment (*nepsis*, *diakrisis*) and the Desert Fathers.
+  - Bonhoeffer on community and C.S. Lewis on the "Inner Ring".
+- **concentric-spheres-and-asymmetry**: five circles of closeness, Tiers 0 to 4. Trust builds by addition but collapses by multiplication. It also covers how you present yourself, from public courtesy at the edge to openness at the covenant core.
+- **objective-risk-calculus**: the Social Risk Index, $R_s = \frac{E \cdot H \cdot C}{I \cdot A \cdot S}$. It defines and scores each term, and gives six things to observe in another person with discipline.
+- **operational-playbook**: what to do in practice.
+  - Entering new circles with polite friendliness.
+  - St. Aelred's small tests of trust.
+  - Withdrawing access at once when needed.
+  - The Matthew 18 process, and why forgiveness is not the same as trust.

@@ -1,14 +1,27 @@
-# Electromagnetism and the Physics of Electricity Plugin
+# Electromagnetism and the Physics of Electricity
 
-Electromagnetism from charge to Maxwell, told as an abstraction ladder — each layer valid until its assumptions break. Electrostatics, fields and Gauss's law, potential, capacitance and dielectrics; what current actually is and where the energy actually flows; circuit analysis and the conditions under which it stops being true; AC and impedance, magnetism and induction, Maxwell's equations and electromagnetic waves, transmission lines and the relativistic origin of magnetism; conduction and band theory, semiconductors, superconductivity and plasma; plus grounding, EMC and the physics of electrical safety.
+Explains electricity from electric charge up to Maxwell's equations. It is told as a ladder of simpler and deeper models, each valid until its assumptions break.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need the physics behind a circuit, a field, a wave or an electrical hazard. It is a reference, not a course.
+
+```text
+/plugin install electromagnetism-and-electricity@vibey
+```
 
 ## Skills
 
-- **em-electrostatics-fields-potential-and-dielectrics** — The Abstraction Ladder, Charge and Coulomb's Law, Fields and Gauss's Law, Potential and Capacitance, and Dielectrics (§0–§5): Routing; The Abstraction Ladder; Charge and Coulomb's Law; Fields and Gauss's Law; Potential and Capacitance; Dielectrics.
-- **em-current-energy-flow-circuits-and-ac** — What Current Actually Is, Resistance and Ohm's Law, Where the Energy Actually Flows, Circuit Theory and Its Validity, AC and Impedance, and Power Factor (§6–§11): ⚠️ What Current Actually Is; Resistance and Ohm's Law; ⚠️ Where the Energy Actually Flows; ⚠️ Circuit Theory and Its Validity; AC and Impedance; Power, RMS and Power Factor.
-- **em-magnetism-induction-and-transformers** — Magnetic Fields, Induction, Inductance and Transformers, and Magnetic Materials (§12–§15): Magnetic Fields; Induction; Inductance and Transformers; Magnetic Materials.
-- **em-maxwell-waves-transmission-lines-and-relativity** — Maxwell's Equations, Electromagnetic Waves, Transmission Lines, and Magnetism as Relativistic Electrostatics (§16–§19): ⚠️ Maxwell's Equations; Electromagnetic Waves; Transmission Lines; ⚠️ Magnetism as Relativistic Electrostatics.
-- **em-conduction-semiconductors-grounding-and-electrical-safety** — Conduction and Band Theory, Semiconductors, Superconductivity, Plasma, Grounding, Shielding and EMC, and the Physics of Electrical Safety (§20–§25): Conduction and Band Theory; Semiconductors; Superconductivity; Plasma; Grounding, Shielding and EMC; ⚠️ The Physics of Electrical Safety.
-- **em-reference** — What's Live, Misconceptions, Numbers, and Books (§26–§31): What's Live; Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **em-electrostatics-fields-potential-and-dielectrics** (§0–§5): the ladder of models, charge and Coulomb's law, fields and Gauss's law, potential and capacitance, and dielectrics (insulators in a field).
+- **em-current-energy-flow-circuits-and-ac** (§6–§11): what current actually is, resistance and Ohm's law, and where the energy actually flows. Then circuit theory and when it stops being true, AC and impedance, and power factor.
+- **em-magnetism-induction-and-transformers** (§12–§15): magnetic fields, induction, inductance and transformers, and magnetic materials.
+- **em-maxwell-waves-transmission-lines-and-relativity** (§16–§19): Maxwell's equations, electromagnetic waves, transmission lines, and magnetism as a relativistic effect of electrostatics.
+- **em-conduction-semiconductors-grounding-and-electrical-safety** (§20–§25): conduction and band theory, semiconductors, superconductivity and plasma. Also grounding, shielding and electromagnetic compatibility (EMC), and the physics of electrical safety.
+- **em-reference** (§26–§31): what is changing now, misconceptions, key numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

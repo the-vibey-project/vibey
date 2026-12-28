@@ -1,13 +1,26 @@
-# Biology and Chemistry Foundations Plugin
+# Biology and Chemistry Foundations
 
-The chemistry and biology a technical reader actually needs, organized so the reasoning transfers rather than the facts alone: atoms and periodicity, bonding and geometry, intermolecular forces and solutions, thermodynamics, kinetics and equilibrium, redox and electrochemistry, organic chemistry and mechanism, analytical methods and spectroscopy, biomolecules and enzymes, bioenergetics and metabolism, membranes and transport, cell architecture and signalling, and evolution.
+Gives technical readers the chemistry and biology they actually need. It is organized so the reasoning carries over to new problems, not only the facts.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** a technical problem turns on chemistry or biology. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install biology-chemistry-foundations@vibey
+```
 
 ## Skills
 
-- **biochem-atoms-bonding-and-intermolecular-forces** — Atoms, Bonding, and Intermolecular Forces (§0–§3): Routing; Atoms and Periodicity; Bonding and Geometry; Intermolecular Forces, Phases, Solutions.
-- **biochem-thermodynamics-kinetics-and-equilibrium** — Thermodynamics, Kinetics, Equilibrium, and Electrochemistry (§4–§7): Thermodynamics; Kinetics; Equilibrium and Acid-Base; Redox and Electrochemistry.
-- **biochem-organic-chemistry-and-analytical-methods** — Organic Chemistry and Analytical Methods (§8–§9): Organic Chemistry; Analytical Methods and Spectroscopy.
-- **biochem-biomolecules-cells-and-evolution** — Biomolecules, Enzymes, Metabolism, Cells, and Evolution (§10–§16): Biomolecules; Enzymes; Bioenergetics and Metabolism; Membranes and Transport; Cell Architecture; Cell Cycle and Signalling; Evolution.
-- **biochem-reference** — Misconceptions, Numbers, and Canon (§17–§20): Misconceptions; Numbers; Books and Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **biochem-atoms-bonding-and-intermolecular-forces** (§0–§3): routing, atoms and periodicity, bonding and geometry, and intermolecular forces, phases and solutions.
+- **biochem-thermodynamics-kinetics-and-equilibrium** (§4–§7): thermodynamics, kinetics, equilibrium and acid-base, and redox and electrochemistry.
+- **biochem-organic-chemistry-and-analytical-methods** (§8–§9): organic chemistry and mechanism, and analytical methods and spectroscopy.
+- **biochem-biomolecules-cells-and-evolution** (§10–§16): biomolecules, enzymes, bioenergetics and metabolism, membranes and transport, cell architecture, the cell cycle and signalling, and evolution.
+- **biochem-reference** (§17–§20): misconceptions, key numbers, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

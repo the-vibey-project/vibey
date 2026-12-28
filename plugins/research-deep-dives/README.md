@@ -1,24 +1,41 @@
-# Research Deep Dives Plugin
+# Research Deep Dives
 
-Source-cited deep dives across agriculture, operating systems, cognition, civilization, politics, science, technology, storytelling, and integrated systems.
+Long, source-cited research on agriculture, operating systems, the mind, civilization, politics, science, technology, storytelling and integrated systems.
+
+**Use it when** you want broad background on one of these subjects with sources to follow.
+
+```text
+/plugin install research-deep-dives@vibey
+```
 
 ## Skills
 
-- **actual-food-production-farm-to-food-research** — Actual Food Production: From Farm to Food.
-- **agricultural-machinery-robotics-technology-research** — Agricultural Machinery, Automotive/Robotic Mechanics, and Technology.
-- **farm-building-business-preservation-research** — Farm Building, Civil Engineering, Insurance, Finance, Business, and Food Preservation.
-- **food-and-energy-production-agriculture-research** — Food and Energy Production in Agriculture.
-- **land-water-air-management-and-agriculture-research** — Land, Water, and Air Management in Agriculture.
-- **linux-ubuntu-arch-fedora-macos-internals-research** — Linux and macOS Internals: Ubuntu, Arch, Fedora, and macOS.
-- **pest-control-and-agriculture-research** — Pest Control and Agriculture: Evidence-Based Research Guide.
-- **social-cultural-agriculture-farming-research** — Personal, Interpersonal, Social, and Cultural Dimensions of Agriculture.
-- **volume-a-agriculture-and-farming-deep-dive** — Volume A — Agriculture and Farming.
-- **volume-b-linux-macos-internals-deep-dive** — Volume B — Linux and macOS Internals.
-- **volume-c-cognition-recovery-community-deep-dive** — Volume C — Cognition, Neurodevelopment, Recovery, and Community.
-- **volume-d-religion-civilization-deep-dive** — Volume D — Religion, Ancient Societies, and European Civilizations.
-- **volume-e-politics-philosophy-science-engineering-tech-deep-dive** — Volume E — Politics, Culture, Philosophy, Science, Mathematics, Engineering, and Technology.
-- **volume-f-worldbuilding-film-tv-games-deep-dive** — Volume F — Worldbuilding, Trilogies, Film, Television, Games, and Transmedia.
-- **volume-g-egpu-linux-macos-deep-dive** — Volume G — eGPUs, Linux/macOS Compatibility, and GPU Systems.
-- **volume-h-integrated-systems-synthesis** — Volume H — Integrated Systems Synthesis.
-- **weather-management-cloud-seeding-agriculture-research** — Weather Management, Cloud Seeding, and Agriculture.
-- **worldbuilding-trilogies-and-transmedia-research** — Worldbuilding, Trilogies, and Transmedia Storytelling.
+### Agriculture
+
+- **actual-food-production-farm-to-food-research**: how food gets from farm to plate.
+- **agricultural-machinery-robotics-technology-research**: farm machinery, automotive and robotic mechanics, and technology.
+- **farm-building-business-preservation-research**: farm building, civil engineering, insurance, finance, business and food preservation.
+- **food-and-energy-production-agriculture-research**: producing food and energy on farms.
+- **land-water-air-management-and-agriculture-research**: managing land, water and air.
+- **pest-control-and-agriculture-research**: an evidence-based guide to pest control.
+- **social-cultural-agriculture-farming-research**: the personal, social and cultural sides of farming.
+- **weather-management-cloud-seeding-agriculture-research**: weather management and cloud seeding.
+
+### Operating systems
+
+- **linux-ubuntu-arch-fedora-macos-internals-research**: the internals of Ubuntu, Arch, Fedora and macOS.
+
+### Storytelling
+
+- **worldbuilding-trilogies-and-transmedia-research**: building story worlds, trilogies and stories told across media.
+
+### Volumes
+
+- **volume-a-agriculture-and-farming-deep-dive**: agriculture and farming.
+- **volume-b-linux-macos-internals-deep-dive**: Linux and macOS internals.
+- **volume-c-cognition-recovery-community-deep-dive**: cognition, neurodevelopment, recovery and community.
+- **volume-d-religion-civilization-deep-dive**: religion, ancient societies and European civilizations.
+- **volume-e-politics-philosophy-science-engineering-tech-deep-dive**: politics, culture, philosophy, science, mathematics, engineering and technology.
+- **volume-f-worldbuilding-film-tv-games-deep-dive**: worldbuilding, trilogies, film, television, games and transmedia.
+- **volume-g-egpu-linux-macos-deep-dive**: external graphics cards (eGPUs), Linux and macOS compatibility and GPU systems.
+- **volume-h-integrated-systems-synthesis**: how the subjects fit together as systems.

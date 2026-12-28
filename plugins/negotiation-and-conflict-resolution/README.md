@@ -1,14 +1,32 @@
-# Negotiation and Conflict Resolution Plugin
+# Negotiation and Conflict Resolution
 
-Negotiation from first principles, then conflict resolution proper. Distributive versus integrative bargaining, BATNA, reservation value and the zone of possible agreement, interests versus positions, preparation, anchoring, concessions, value creation and the negotiator's dilemma; the psychology layer of bias, emotion, fairness, trust and reputation; hard tactics and how to handle them, plus the multiparty, agency, cultural, power-asymmetric and remote complications; and then conflict analysis and escalation, mediation, the ADR spectrum, facilitation, workplace conflict, reconciliation and the ethics of all of it.
+Helps you prepare a negotiation and work through a conflict.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you are about to negotiate, facing hard tactics or trying to settle a dispute. It is a reference to look things up in.
+
+```text
+/plugin install negotiation-and-conflict-resolution@vibey
+```
 
 ## Skills
 
-- **negot-framings-batna-zopa-interests-and-preparation** — Two Framings, Distributive and Integrative, BATNA, Reservation Value and ZOPA, Interests, Positions and Issues, and Preparation (§0–§5): Routing; Two Framings; Distributive and Integrative; ⚠️ BATNA, Reservation Value and ZOPA; ⚠️ Interests, Positions and Issues; Preparation.
-- **negot-anchoring-concessions-value-creation-and-closing** — First Offers and Anchoring, Concessions, Creating Value, the Negotiator's Dilemma, and Closing and Commitment (§6–§10): ⚠️ First Offers and Anchoring; Concessions; Creating Value; ⚠️ The Negotiator's Dilemma; Closing and Commitment.
-- **negot-biases-emotion-fairness-and-trust** — Biases, Emotion, Fairness and Standards, and Trust and Reputation (§11–§14): ⚠️ Biases; Emotion; ⚠️ Fairness and Standards; Trust and Reputation.
-- **negot-hard-tactics-multiparty-culture-power-and-remote** — Hard Tactics and Responses, Multiparty Negotiation, Agents, Teams and Mandate, Culture, Power Asymmetry, and Written and Remote (§15–§20): ⚠️ Hard Tactics and Responses; Multiparty Negotiation; Agents, Teams and Mandate; Culture; ⚠️ Power Asymmetry; Written and Remote.
-- **negot-conflict-analysis-mediation-adr-workplace-and-ethics** — Conflict Analysis and Escalation, Mediation, the Dispute Resolution Spectrum, Facilitation and Dialogue, Workplace and Interpersonal Conflict, Reconciliation, and Ethics (§21–§27): ⚠️ Conflict Analysis and Escalation; Mediation; ⚠️ The Dispute Resolution Spectrum; Facilitation and Dialogue; ⚠️ Workplace and Interpersonal Conflict; Reconciliation; ⚠️ Ethics.
-- **negot-reference** — What's Live, Misconceptions, Concepts, and Sources (§28–§33): What's Live; Misconceptions; Concepts; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **negot-framings-batna-zopa-interests-and-preparation** (§0–§5): splitting value versus growing it, and preparing.
+  - BATNA (your best option without a deal), your walk-away value, and the zone where a deal is possible (ZOPA).
+  - Interests, positions and issues.
+- **negot-anchoring-concessions-value-creation-and-closing** (§6–§10): first offers and anchoring, concessions, creating value, the negotiator's dilemma, closing and commitment.
+- **negot-biases-emotion-fairness-and-trust** (§11–§14): biases, emotion, fairness and standards, trust and reputation.
+- **negot-hard-tactics-multiparty-culture-power-and-remote** (§15–§20): hard tactics and responses, several parties, agents, teams and mandates, culture, unequal power, and negotiating in writing or remotely.
+- **negot-conflict-analysis-mediation-adr-workplace-and-ethics** (§21–§27): resolving conflict.
+  - Analysing a conflict and how it escalates.
+  - Mediation, other dispute resolution (ADR), facilitation and dialogue.
+  - Workplace and personal conflict, reconciliation and ethics.
+- **negot-reference** (§28–§33): what is changing now, misconceptions, concepts, sources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

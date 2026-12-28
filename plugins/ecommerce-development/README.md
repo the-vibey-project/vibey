@@ -1,12 +1,38 @@
-# eCommerce and Payments Development Plugin
+# eCommerce and Payments Development
 
-A deep technical reference for building commerce and payments systems: system architecture, the payment domain model from authorization through capture, settlement, and refunds, payment integration engineering (idempotency, webhooks, reconciliation, state machines), PSPs and gateways, payment methods and rails, SCA and 3-D Secure, authorization rates and decline handling, fraud and chargebacks, PCI DSS scope and the SAQ A trap, subscriptions and billing, marketplaces and payouts, tax and cross-border, the platform layer from Shopify to headless and custom builds, catalog, cart, and checkout conversion, and the emerging agentic commerce protocols. It is an engineering document, not legal, tax, or financial advice.
+Helps you build online stores and payment systems, from the first authorization to settlement and refunds.
 
-One reference, split into 4 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you design a checkout, integrate a payment provider or run billing. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install ecommerce-development@vibey
+```
+
+## Before you rely on it
+
+This is an engineering document, not legal, tax or financial advice.
 
 ## Skills
 
-- **ecommerce-payments-architecture-and-integration** — Architecture, Payment Lifecycle, Integration Engineering, and PSPs (§0–§4): Routing; Architecture; The Payment Lifecycle; Integration Engineering; PSPs and the Platform Layer.
-- **ecommerce-payment-methods-sca-fraud-and-pci** — Payment Methods, SCA and 3-D Secure, Fraud, and PCI DSS (§5–§8): Payment Methods and Rails; SCA, 3-D Secure, and Authorization Rates; Fraud and Disputes; PCI DSS and Security.
-- **ecommerce-billing-tax-platforms-and-checkout** — Subscriptions, Marketplaces, Tax, Platforms, Checkout, and Agentic Commerce (§9–§14): Subscriptions and Billing; Marketplaces and Multi-Party Payments; Tax and Cross-Border; The Platform Layer; Catalog, Cart, and Checkout; Agentic Commerce.
-- **ecommerce-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 4 skills, so a task loads only the part it needs.
+
+- **ecommerce-payments-architecture-and-integration** (§0–§4):
+  - Basics: routing, system architecture, and the payment lifecycle (authorization, capture, settlement, refunds).
+  - Integration: idempotency, webhooks, reconciliation and state machines.
+  - Providers: payment service providers (PSPs), gateways and the platform layer.
+- **ecommerce-payment-methods-sca-fraud-and-pci** (§5–§8):
+  - Paying: payment methods and rails, strong customer authentication (SCA) and 3-D Secure.
+  - Losses: authorization rates, decline handling, fraud and chargebacks.
+  - Card security: PCI DSS scope and the SAQ A trap.
+- **ecommerce-billing-tax-platforms-and-checkout** (§9–§14):
+  - Money: subscriptions and billing, marketplaces and payouts, tax and cross-border sales.
+  - Store: platforms from Shopify to headless and custom builds, then catalog, cart and checkout conversion.
+  - New: agentic commerce protocols, where software agents buy.
+- **ecommerce-reference** (§15–§20): anti-patterns, contested questions, what is current, the key works, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 4 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

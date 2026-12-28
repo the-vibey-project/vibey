@@ -1,62 +1,66 @@
-# Engines, Generators, and Fuel Sources Plugin
+# Engines, Generators, and Fuel Sources
 
-Heat engines, the generators they turn, and the fuels that feed them — the physics that bounds
-every one of them, the cycles that chase that bound, and what you would actually build.
+Helps you choose, build or repair a specific engine or generator, and pick its fuel. It covers the physics that limits them all, the cycles that chase that limit, and what you would actually build.
 
-One reference, split into 7 skills, so a task loads only the part it needs.
+**Use it when** the question is which cycle, which fuel, what efficiency to expect, what to build and what will hurt you. It is a reference to look things up in. It does not teach the subject from the start.
 
-**The single idea that organizes the whole set:**
+```text
+/plugin install engines-generators-and-fuels@vibey
+```
+
+## Before you rely on it
+
+This pack describes machines that kill people.
+
+- Boiler explosions were the leading industrial killer of the 19th century.
+- Every engine produces carbon monoxide, which is colourless and odourless.
+- Generator output is mains voltage.
+- Steam at 10 bar is invisible at the leak point and causes instantaneous third-degree burns.
+
+**Never cap or bypass a safety valve. Never run an engine indoors. Never backfeed a generator through a wall outlet.**
+
+§21, in `engines-safety-and-reference`, carries the full set of warnings and prevention rules. The build sections repeat the ones that bear on them.
+
+None of this is a substitute for a boiler designed to code, a certified relief valve, a qualified inspection, or an electrician.
+
+## The one idea behind it
 
 > Every improvement to every engine cycle is the same idea in different clothes: move heat addition
 > to a **higher** average temperature, or heat rejection to a **lower** one. Superheating, reheating,
 > regeneration, intercooling, combined cycles, higher compression ratios — all of them serve that one
 > goal. There is no other lever.
 
-That is the Carnot ceiling, `η = 1 − T_C/T_H`, restated as engineering practice. It is also why the
-binding constraint on engine efficiency is usually a **materials** problem — finding metals that
-survive a higher T_H — rather than a thermodynamics one.
+This is the Carnot ceiling, `η = 1 − T_C/T_H`, restated as engineering practice. The ceiling is the best efficiency any heat engine can reach between two temperatures.
 
-Reference, not tutorial. The laws, cycles and equations here are durable: they do not expire.
-Efficiency figures for *current* plant and practice do drift, and are marked where they appear.
+So the limit on engine efficiency is usually a **materials** problem, not a thermodynamics one. The task is finding metals that survive a higher T_H, the hot-side temperature.
 
-## The skills
+## Skills
 
-| Skill | Sections | Covers |
-|---|---|---|
-| `engines-thermodynamics-and-the-carnot-ceiling` | §1–§3 | The four laws, the steady-flow energy equation and why enthalpy exists, entropy as energy unavailability, the Carnot ceiling, and working-fluid phase behaviour |
-| `engines-rankine-steam-engines-and-turbines` | §4–§6 | The Rankine cycle and its five improvements, reciprocating engines (cut-off, compounding, uniflow), turbines (impulse vs reaction, Euler, specific speed), and practical builds from model to 10 kW |
-| `engines-otto-diesel-brayton-stirling-and-combined-cycles` | §7–§11 | Otto and knock, Diesel and its aftertreatment, Brayton and the back-work ratio, Stirling, and the combined cycle |
-| `engines-generators-and-house-power` | §12–§14 | Faraday to back-EMF, the four generator types, AC vs DC, and sizing / building / switching a house power system |
-| `engines-fuels-and-combustion` | §15–§17 | Every fuel with its energy density and matching engine, the non-combustion sources, HHV vs LHV, and combustion chemistry |
-| `engines-rebuilding-engines-materials-and-tolerances` | §18–§20 | Engine anatomy, the five-step rebuild, ECU fuel trims, forced induction, materials, manufacturing processes and tolerance thinking |
-| `engines-safety-and-reference` | §21–§23 | The six things that kill, the glossary, and the books that actually teach this |
+The reference is split into 7 skills, so a task loads only the part it needs.
 
-Section numbers are **shared across the set**: a reference written as `§N → skill` points into that
-sibling skill.
+- **engines-thermodynamics-and-the-carnot-ceiling** (§1–§3): the four laws, the steady-flow energy equation and why enthalpy exists, entropy as unavailable energy, the Carnot ceiling, and how working fluids change phase.
+- **engines-rankine-steam-engines-and-turbines** (§4–§6):
+  - The Rankine (steam) cycle and its five improvements.
+  - Reciprocating engines (cut-off, compounding, uniflow) and turbines (impulse versus reaction, Euler, specific speed).
+  - Practical builds from model size to 10 kW.
+- **engines-otto-diesel-brayton-stirling-and-combined-cycles** (§7–§11): Otto and knock, Diesel and its exhaust aftertreatment, Brayton and the back-work ratio, Stirling, and the combined cycle.
+- **engines-generators-and-house-power** (§12–§14): from Faraday to back-EMF, the four generator types, AC versus DC, and sizing, building and switching a house power system.
+- **engines-fuels-and-combustion** (§15–§17): every fuel with its energy density and matching engine, sources that don't burn anything, higher and lower heating values (HHV and LHV), and combustion chemistry.
+- **engines-rebuilding-engines-materials-and-tolerances** (§18–§20): engine anatomy, the five-step rebuild, engine computer (ECU) fuel trims, forced induction, materials, manufacturing processes and tolerance thinking.
+- **engines-safety-and-reference** (§21–§23): the six things that kill, the glossary, and the books that actually teach this.
 
-## Safety
+## How to read it
 
-This pack describes machines that kill people. Boiler explosions were the leading industrial killer
-of the 19th century; carbon monoxide is colourless and odourless and is produced by every engine;
-generator output is mains voltage; steam at 10 bar is invisible at the leak point and causes
-instantaneous third-degree burns.
+- **Section numbers are shared across the set.** `§N → skill` means section N, in that skill.
+- **The physics does not expire.** The laws, cycles and equations here are durable.
+- **Efficiency figures drift.** Figures for current plant and practice are marked where they appear.
 
-`engines-safety-and-reference` (§21) carries the full set of warnings and prevention rules, and the
-build sections repeat the ones that bear on them. **Never cap or bypass a safety valve. Never run an
-engine indoors. Never backfeed a generator through a wall outlet.** None of this is a substitute for
-a boiler designed to code, a certified relief valve, a qualified inspection, or an electrician.
+## Related plugins
 
-## Neighbours in this marketplace
+These plugins treat neighbouring ground as whole disciplines. This pack goes engine by engine.
 
-Several plugins cover adjacent ground as **disciplines** rather than as this pack's
-engine-by-engine walk:
-
-- `thermodynamics-fluid-mechanics` — the academic treatment of cycles, heat transfer and flow
-- `power-engineering` — the grid side: generation at scale, protection, SCADA and markets
-- `electrical-engineering` and `electromagnetism-and-electricity` — the machine and field theory
-  under §12
-- `manufacturing-mechanical-engineering-for-software-devs` — process families and DFM under §20
-- `automotive-software` — the electronic and network side of the vehicle, where §19 stops
-
-Use this pack when the question is about **a specific engine, generator or fuel**: which cycle, which
-fuel, what efficiency to expect, what to build, and what will hurt you.
+- `thermodynamics-fluid-mechanics`: the academic treatment of cycles, heat transfer and flow.
+- `power-engineering`: the grid side, with generation at scale, protection, SCADA and markets.
+- `electrical-engineering` and `electromagnetism-and-electricity`: the machine and field theory under §12.
+- `manufacturing-mechanical-engineering-for-software-devs`: process families and design for manufacture under §20.
+- `automotive-software`: the electronic and network side of the vehicle, where §19 stops.

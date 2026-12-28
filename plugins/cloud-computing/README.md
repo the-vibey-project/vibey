@@ -1,13 +1,26 @@
-# Cloud Computing Plugin
+# Cloud Computing
 
-Cloud fundamentals and production practice for software engineers: the service and deployment models and what they actually cost, the provider landscape and how to choose, the core primitives, architecture and the Well-Architected trade-offs, resilience and the hard lessons of the 2025 outages, cost engineering and FinOps, security and shared responsibility, sovereignty under the EU Data Act, operations and observability, migration, multi-cloud and lock-in, sustainability, and AI-workload economics.
+Helps software engineers understand the cloud and run real systems on it: what the options cost, how to design for failure, and how to avoid lock-in.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are choosing a cloud model or provider, designing for resilience, or cutting a bill. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install cloud-computing@vibey
+```
 
 ## Skills
 
-- **cloud-models-providers-and-primitives** — Models, the Provider Landscape, and the Primitives (§0–§3): Routing; Models; The Provider Landscape; The Primitives.
-- **cloud-architecture-and-resilience** — Architecture, Containers and Serverless, and Resilience (§4–§6): Architecture; Containers, Kubernetes, and Serverless; Resilience — and the 2025 Lessons.
-- **cloud-cost-security-and-operations** — Cost Engineering, Security, and Operations (§7–§9): Cost Engineering and FinOps; Security and Shared Responsibility; Operations and Observability.
-- **cloud-migration-sovereignty-and-ai-workloads** — Migration, Sovereignty, Multi-Cloud, AI Workloads, and Sustainability (§10–§14): Migration; Sovereignty, the EU Data Act, and Egress; Multi-Cloud and Lock-In; AI Workloads; Sustainability.
-- **cloud-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **cloud-models-providers-and-primitives** (§0–§3): the service and deployment models and what they actually cost, the providers and how to choose, and the basic building blocks.
+- **cloud-architecture-and-resilience** (§4–§6): architecture and the Well-Architected trade-offs, containers, Kubernetes and serverless, and resilience with the hard lessons of the 2025 outages.
+- **cloud-cost-security-and-operations** (§7–§9): cost engineering and FinOps (managing cloud spend), security and shared responsibility, operations and observability.
+- **cloud-migration-sovereignty-and-ai-workloads** (§10–§14): migration, sovereignty under the EU Data Act, egress fees, multi-cloud and lock-in, the economics of AI workloads, and sustainability.
+- **cloud-reference** (§15–§20): anti-patterns, contested questions, what is current, key works, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

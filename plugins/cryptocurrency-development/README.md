@@ -1,12 +1,34 @@
-# Cryptocurrency and Blockchain Development Plugin
+# Cryptocurrency and Blockchain Development
 
-A deep technical reference for blockchain and cryptocurrency engineering at both layers. Protocol development covers consensus, execution and consensus clients, EVM internals, state and storage, hard forks and the EIP process, L2 and rollup architecture, and node operation. Application development covers Solidity and Vyper, the EVM execution model and gas, token standards, proxies and upgradeability, oracles, DeFi primitives, MEV, account abstraction, testing with Foundry and Hardhat, fuzzing and formal verification, auditing, deployment and key management, and indexing and frontend integration. It is an engineering document, not investment advice.
+Helps you engineer blockchain systems at both layers: the chain itself and the applications on it.
 
-One reference, split into 4 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you work on a blockchain protocol or write smart contracts. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install cryptocurrency-development@vibey
+```
+
+## Before you rely on it
+
+This is an engineering document, not investment advice.
 
 ## Skills
 
-- **blockchain-protocol-layer** — Protocol Layer, Clients, Upgrades, L2s, and Cross-Chain (§0–§3 and §11–§12): Routing; The Protocol Layer; Nodes and Clients; Protocol Upgrades and the EIP Process; Layer 2 and Building a Chain; Cross-Chain.
-- **blockchain-smart-contract-development** — EVM, Solidity, Contract Architecture, Standards, and DeFi (§4–§8): The EVM; Solidity and the Contract Languages; Contract Architecture; Standards; DeFi Primitives and MEV.
-- **blockchain-security-testing-and-ops** — Testing, Security, Deployment, and Operations (§9–§10 and §13): Testing; Security; Deployment and Operations.
-- **blockchain-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§14–§19): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 4 skills, so a task loads only the part it needs.
+
+- **blockchain-protocol-layer** (§0–§3 and §11–§12): routing and the protocol layer.
+  - Nodes: consensus and execution clients, state and storage, and node operation.
+  - Change and scale: hard forks and the EIP (upgrade proposal) process, layer 2 and rollups, building a chain, and cross-chain.
+- **blockchain-smart-contract-development** (§4–§8): the EVM (Ethereum Virtual Machine) and gas, Solidity and Vyper, contract architecture with proxies and upgrades, token standards, oracles, DeFi primitives, MEV, and account abstraction.
+- **blockchain-security-testing-and-ops** (§9–§10 and §13):
+  - Testing with Foundry and Hardhat, fuzzing and formal verification.
+  - Security and auditing.
+  - Deployment, key management, indexing and frontend integration, and operations.
+- **blockchain-reference** (§14–§19): anti-patterns, contested questions, what is current, the key works, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 4 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

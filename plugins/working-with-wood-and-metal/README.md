@@ -1,13 +1,29 @@
-# Working with Wood and Metal Plugin
+# Working with Wood and Metal
 
-Shop craft in wood and metal, organised around what changes when the material changes: reading and selecting stock, layout, hand and power tools, sharpening, joinery, glue-ups and finishing; then metal cutting, filing, drilling and tapping, manual machining, the welding processes, brazing, forming, forging and heat treatment; plus fits and measurement, shop setup, dust and fume control, and the safety practices that actually prevent injuries — kept alongside the operations they apply to rather than filed away at the end.
+Teaches you what changes in the shop when the material changes from wood to metal. Safety practices sit next to the operations they apply to, not at the end.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are setting up a shop or working through a job in either material. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install working-with-wood-and-metal@vibey
+```
 
 ## Skills
 
-- **shop-materials-safety-reading-wood-and-stock** — The Two Materials Compared, Shop Safety, Reading Wood, and Stock Selection and Preparation (§0–§4): Routing; The Two Materials Compared; ⚠️ Shop Safety; Reading Wood; Stock Selection and Preparation.
-- **shop-woodworking-tools-sharpening-joinery-and-finishing** — Layout and Marking, Hand Tools, Sharpening, Machines, the Table Saw, Joinery Technique, Glue-Ups, and Wood Finishing (§5–§12): Layout and Marking; Hand Tools; ⚠️ Sharpening; Machines; ⚠️ The Table Saw; Joinery Technique; Glue-Ups; Wood Finishing.
-- **shop-metalwork-cutting-drilling-and-machining** — Metal in the Shop, What Changes When You Work Metal, Marking Out, Cutting Metal, Drilling and Tapping, and Manual Machining (§13–§18): Metal in the Shop; What Changes When You Work Metal; Marking Out; Cutting Metal; Drilling and Tapping; Manual Machining.
-- **shop-welding-forging-heat-treatment-and-shop-setup** — Welding Processes, Brazing and Soldering, Forming and Forging, Heat Treatment, Metal Finishing, Fasteners and Fits, Measurement, and Shop Setup with Dust and Fume Control (§19–§26): ⚠️ Welding Processes; Brazing and Soldering; Forming and Forging; Heat Treatment; Metal Finishing; Fasteners and Fits; Measurement; Shop Setup, Dust and Fume.
-- **shop-reference** — What's Live, Misconceptions, Numbers, and Resources (§27–§32): What's Live; Misconceptions; Numbers; Learning and Resources; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **shop-materials-safety-reading-wood-and-stock** (§0–§4): routing, wood and metal compared, shop safety, reading wood, and choosing and preparing stock.
+- **shop-woodworking-tools-sharpening-joinery-and-finishing** (§5–§12): layout and marking, hand tools, sharpening, machines including the table saw, joinery, glue-ups, and wood finishing.
+- **shop-metalwork-cutting-drilling-and-machining** (§13–§18): metal in the shop and what changes when you work it, marking out, cutting and filing, drilling and tapping, and manual machining.
+- **shop-welding-forging-heat-treatment-and-shop-setup** (§19–§26):
+  - Joining and shaping: welding, brazing and soldering, forming, forging and heat treatment.
+  - Finishing the job: metal finishing, fasteners and fits, and measurement.
+  - The shop: setup, and dust and fume control.
+- **shop-reference** (§27–§32): what is live, misconceptions, key numbers, learning resources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

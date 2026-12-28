@@ -1,13 +1,28 @@
-# Music Theory Fundamentals Plugin
+# Music Theory Fundamentals
 
-Music theory built up from the physics rather than asserted as rules: it opens by separating acoustic fact, perceptual finding and stylistic convention — three different kinds of claim routinely presented as one — then covers the harmonic series, psychoacoustics, tuning and temperament, pitch and notation, scales and modes, rhythm and meter, timbre, chords and functional harmony, cadence, modulation, counterpoint and form, the analytical methods, melody, jazz and popular harmony, non-Western systems, twentieth-century practice, and music and meaning.
+Helps you understand music theory from the physics up, so you know which "rules" are facts and which are style.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are asking why something sounds or works as it does. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install music-theory-fundamentals@vibey
+```
+
+It begins by separating three kinds of claim that are often presented as one: acoustic fact, findings about perception, and stylistic convention.
 
 ## Skills
 
-- **music-claims-harmonic-series-psychoacoustics-and-tuning** — Three Kinds of Claim, the Harmonic Series, Psychoacoustics, and Tuning (§0–§4): Routing; ⚠️ Three Layers, Three Kinds of Claim; The Harmonic Series; Psychoacoustics; Tuning and Temperament.
-- **music-pitch-scales-rhythm-timbre-and-chords** — Pitch and Notation, Scales and Modes, Rhythm and Meter, Timbre, and Chords (§5–§9): Pitch, Intervals, Notation; Scales and Modes; Rhythm and Meter; Timbre; Chords.
-- **music-functional-harmony-counterpoint-and-form** — Functional Harmony, Cadence and Phrase, Modulation, Counterpoint, and Form (§10–§14): Functional Harmony; Cadence and Phrase; Modulation and Chromaticism; Counterpoint; Form.
-- **music-analysis-jazz-popular-non-western-and-meaning** — Analytical Methods, Melody, Jazz, Popular Music, Non-Western Systems, and Meaning (§15–§21): Analytical Methods; Melody; Jazz Harmony; Popular Music; Non-Western Systems; Twentieth Century and After; Music and Meaning.
-- **music-reference** — What's Live, Misconceptions, and Canon (§22–§26): What's Live; Misconceptions; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **music-claims-harmonic-series-psychoacoustics-and-tuning** (§0–§4): the three kinds of claim, the harmonic series, how we hear (psychoacoustics), and tuning and temperament.
+- **music-pitch-scales-rhythm-timbre-and-chords** (§5–§9): pitch, intervals and notation, scales and modes, rhythm and meter, timbre (tone colour) and chords.
+- **music-functional-harmony-counterpoint-and-form** (§10–§14): functional harmony, cadence and phrase, modulation and chromaticism, counterpoint and form.
+- **music-analysis-jazz-popular-non-western-and-meaning** (§15–§21): methods of analysis, melody, jazz and popular harmony, non-Western systems, the twentieth century and after, and music and meaning.
+- **music-reference** (§22–§26): what is live, misconceptions, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

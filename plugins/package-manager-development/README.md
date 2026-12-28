@@ -1,13 +1,26 @@
-# Package Manager Development Plugin
+# Package Manager Development
 
-A deep technical reference for building and reasoning about package managers and registries: the anatomy of a package manager (manifest, resolver, lockfile, fetcher, linker, cache), version schemes and constraint syntax, dependency resolution algorithms, lockfile design and reproducibility, installation layouts, registry architecture and APIs, publishing and authentication, supply-chain attacks and defenses, caching and performance, monorepos and workspaces, lifecycle scripts, deprecation and yanking, governance, and a cross-ecosystem comparison of npm, pip/uv, Cargo, Go modules, Maven, NuGet, apt/dnf, Nix, and others.
+Helps you build or reason about package managers and the registries they download from. It covers each part: manifest, resolver, lockfile, fetcher, linker and cache.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are designing dependency resolution, lockfiles, publishing or supply-chain defences. It is a deep technical reference, not a course.
+
+```text
+/plugin install package-manager-development@vibey
+```
 
 ## Skills
 
-- **package-manager-versioning-and-resolution** — Versions, Manifests, Dependency Resolution, and Lockfiles (§0–§4): Routing; Versions and Constraints; The Manifest; Dependency Resolution — the hard part; Lockfiles.
-- **package-manager-registries-and-installation** — Registry Design, Cache, Layout, and Linking, Publishing and Authentication (§5–§7): Registry Design; Cache, Layout, and Linking; Publishing and Authentication.
-- **package-manager-supply-chain-and-workspaces** — Supply-Chain Security, Lifecycle Scripts, and Workspaces (§8–§10): Supply-Chain Security; Lifecycle Scripts and Building; Workspaces, Monorepos, and Overrides.
-- **package-manager-ux-ecosystems-and-governance** — Performance, UX, the Ecosystem Comparison, and Governance (§11–§14): Performance; UX; The Ecosystem Comparison; Governance and Sustainability.
-- **package-manager-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **package-manager-versioning-and-resolution** (§0–§4): version schemes and constraints, the manifest, dependency resolution algorithms, and lockfile design and reproducibility.
+- **package-manager-registries-and-installation** (§5–§7): registry design and APIs, the cache, installation layout and linking, and publishing and authentication.
+- **package-manager-supply-chain-and-workspaces** (§8–§10): supply-chain attacks and defences, lifecycle scripts and building, and workspaces, monorepos and overrides.
+- **package-manager-ux-ecosystems-and-governance** (§11–§14): performance, user experience, governance and sustainability, and deprecation and yanking. It compares npm, pip/uv, Cargo, Go modules, Maven, NuGet, apt/dnf, Nix and others.
+- **package-manager-reference** (§15–§20): anti-patterns, contested questions, a currency snapshot, the core reading, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

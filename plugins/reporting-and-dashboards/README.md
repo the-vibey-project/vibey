@@ -1,13 +1,26 @@
-# Reporting and Dashboards Plugin
+# Reporting and Dashboards
 
-Building reporting and dashboards that give correct answers: the architecture, dimensional modelling, the aggregation traps that silently produce wrong numbers, metric definition pitfalls, the semantic layer, time handling, query performance, caching and freshness, dashboard design and chart selection, alerting, access control, embedded analytics, and how to test analytics — plus an evidence-based read on the semantic layer market and natural-language querying.
+Helps you build reports and dashboards that give correct answers.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are modelling data, defining metrics, designing dashboards or chasing a wrong number. It is a reference, not a tutorial.
+
+```text
+/plugin install reporting-and-dashboards@vibey
+```
 
 ## Skills
 
-- **reporting-architecture-modelling-and-aggregation-traps** — The Architecture, Dimensional Modelling, the Aggregation Traps, and Metric Definitions (§0–§4): Routing; The Architecture; Dimensional Modelling; ⚠️ The Aggregation Traps; Metric Definition Pitfalls.
-- **reporting-semantic-layer-time-and-performance** — The Semantic Layer, Time Handling, Query Performance, and Caching (§5–§8): The Semantic Layer; ⚠️ Time Handling; Query Performance; Caching and Freshness.
-- **reporting-dashboard-design-charts-and-alerting** — Dashboard Design, Chart Selection, and Alerting (§9–§11): Dashboard Design; Chart Selection; Alerting.
-- **reporting-access-control-embedded-and-testing** — Access Control, Embedded Analytics, and Testing Analytics (§12–§14): Access Control; Embedded Analytics; Testing Analytics.
-- **reporting-reference** — Misconceptions, What Moved, Numbers, and Canon (§15–§20): Misconceptions; What Moved; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **reporting-architecture-modelling-and-aggregation-traps** (§0–§4): the architecture, dimensional modelling, the aggregation traps that silently give wrong numbers, and pitfalls in defining metrics.
+- **reporting-semantic-layer-time-and-performance** (§5–§8): the semantic layer (one shared definition of each metric) and an evidence-based view of its market and of asking data questions in plain language. Also time handling, query speed, caching and freshness.
+- **reporting-dashboard-design-charts-and-alerting** (§9–§11): dashboard design, choosing charts and alerting.
+- **reporting-access-control-embedded-and-testing** (§12–§14): access control, analytics embedded in a product, and testing analytics.
+- **reporting-reference** (§15–§20): misconceptions, what moved, key numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

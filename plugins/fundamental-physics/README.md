@@ -1,13 +1,26 @@
-# Fundamental Physics Plugin
+# Fundamental Physics
 
-Quantum mechanics, quantum field theory, the Standard Model, general relativity and astrophysics/cosmology as a single connected reference — the actual equations, what they mean, and an honest account of what is settled versus open. Covers the postulates and formalism of QM, path integrals and renormalization, the gauge structure and particle content of the Standard Model, relativity and the Einstein field equations, black holes and their thermodynamics, gravitational waves, FLRW cosmology and ΛCDM, stellar structure, compact objects, the measurement problem, and why GR and QFT do not fit together.
+Connects quantum theory, relativity and cosmology in one reference. It gives the actual equations, what they mean, and what is settled and what is still open.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need an equation or the honest status of a physics question. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install fundamental-physics@vibey
+```
 
 ## Skills
 
-- **physics-quantum-mechanics-and-field-theory** — Quantum Mechanics, Solved Systems, and Quantum Field Theory (§0–§3): Routing; Quantum Mechanics: Formalism; Solved Systems and Structure; Quantum Field Theory.
-- **physics-relativity-black-holes-and-gravitational-waves** — Relativity, Black Holes, and Gravitational Waves (§4–§6): Relativity; Black Holes; Gravitational Waves.
-- **physics-cosmology-and-astrophysics** — Cosmology, Stars, Compact Objects, and Structure (§7–§10): Cosmology; Stellar Astrophysics; Compact Objects; Galaxies, Dark Matter, Structure.
-- **physics-measurement-problem-and-quantum-gravity** — The Measurement Problem and Why QM and GR Do Not Fit (§11–§12): The Measurement Problem; Why QM and GR Don't Fit.
-- **physics-reference** — Numbers, Misconceptions, Contested Questions, and the Open Frontier (§13–§20): Numbers; Misconceptions; Contested: Interpretation; Contested: Physics; What's Actually Open; Textbooks; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **physics-quantum-mechanics-and-field-theory** (§0–§3): routing, the postulates and formalism of quantum mechanics (QM), solved systems, and quantum field theory (QFT). The last includes path integrals, renormalization, and the Standard Model's gauge structure and particles.
+- **physics-relativity-black-holes-and-gravitational-waves** (§4–§6): relativity and the Einstein field equations, black holes and their thermodynamics, and gravitational waves.
+- **physics-cosmology-and-astrophysics** (§7–§10): FLRW cosmology and ΛCDM, stellar structure, compact objects, and galaxies, dark matter and structure.
+- **physics-measurement-problem-and-quantum-gravity** (§11–§12): the measurement problem, and why general relativity (GR) and QFT do not fit together.
+- **physics-reference** (§13–§20): key numbers, misconceptions, contested questions of interpretation and of physics, what is open, textbooks, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

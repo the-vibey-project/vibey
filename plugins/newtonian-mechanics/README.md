@@ -1,13 +1,26 @@
-# Newtonian Mechanics Plugin
+# Newtonian Mechanics
 
-Classical mechanics for people who have to compute with it: kinematics, Newton's laws stated precisely and the misconceptions they generate, free-body diagrams, the forces, work and energy and why conservation laws run deeper than the laws themselves, momentum and collisions, rotation, rigid bodies and gyroscopes, oscillations and resonance, central forces and orbits, non-inertial frames, Lagrangian and Hamiltonian mechanics, fluids in brief, chaos and the limits of prediction, and numerical integration including why symplectic methods matter.
+Helps you compute with classical mechanics, the physics of forces and motion.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are writing a simulation or solving a motion problem. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install newtonian-mechanics@vibey
+```
 
 ## Skills
 
-- **mech-kinematics-newtons-laws-and-forces** — Kinematics, Newton's Laws, and the Forces (§0–§3): Routing; Kinematics; Newton's Laws; The Forces.
-- **mech-energy-momentum-and-collisions** — Work, Energy, Power, Momentum, and Collisions (§4–§5): Work, Energy, Power; Momentum and Collisions.
-- **mech-rotation-rigid-bodies-and-oscillations** — Rotation, Rigid Bodies and Gyroscopes, and Oscillations (§6–§8): Rotation; Rigid Bodies and Gyroscopes; Oscillations and Resonance.
-- **mech-orbits-frames-analytical-mechanics-and-simulation** — Orbits, Non-Inertial Frames, Lagrangian and Hamiltonian Mechanics, Chaos, and Integration (§9–§14): Central Forces and Orbits; Non-Inertial Frames; Lagrangian and Hamiltonian Mechanics; Fluids and Continuous Media — briefly; Chaos and the Limits of Prediction; Numerical Integration.
-- **mech-reference** — Misconceptions, Numbers, Formulas, and Canon (§15–§19): Misconceptions — the consolidated list; Numbers and Formulas; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **mech-kinematics-newtons-laws-and-forces** (§0–§3): describing motion, Newton's laws stated precisely with the misconceptions they cause, free-body diagrams and the forces.
+- **mech-energy-momentum-and-collisions** (§4–§5): work, energy and power, why conservation laws run deeper than the laws themselves, momentum and collisions.
+- **mech-rotation-rigid-bodies-and-oscillations** (§6–§8): rotation, rigid bodies and gyroscopes, oscillations and resonance.
+- **mech-orbits-frames-analytical-mechanics-and-simulation** (§9–§14): orbits, accelerating reference frames, Lagrangian and Hamiltonian mechanics, fluids in brief, chaos and the limits of prediction, and numerical integration. It explains why symplectic methods matter.
+- **mech-reference** (§15–§19): misconceptions in one list, numbers and formulas, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

@@ -1,13 +1,28 @@
-# Editors, IDEs and Extension Development Plugin
+# Editors, IDEs and Extension Development
 
-Text editors and IDE engineering, organised around the insight that reframes the editor wars: the important layer stopped being the editor and became the protocols. Choosing an editor honestly, nano, vim and Neovim's modal model, Emacs; VS Code's multi-process architecture, configuration and remote development; LSP, DAP and Tree-sitter; VS Code extension development end to end including webviews and language servers; and the internals of building an editor — text buffer data structures, rendering, incremental parsing, indexing and performance.
+Helps you choose a text editor, extend one, or build one. Its main idea is that the important layer is no longer the editor but the protocols behind it.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are picking an editor, writing a VS Code extension or working on editor internals. It is a reference, not a tutorial.
+
+```text
+/plugin install editors-ide-extension-development@vibey
+```
 
 ## Skills
 
-- **editor-choosing-vim-neovim-and-emacs** — Choosing an Editor, nano, Vim's Actual Model, Configuring Vim and Neovim, and Emacs (§0–§5): Routing; Choosing, Honestly; nano; ⚠️ Vim's Actual Model; Configuring Vim and Neovim; Emacs.
-- **editor-vscode-architecture-and-the-protocol-layer** — VS Code Architecture, Configuration and Workspaces, Remote Development, LSP, DAP, and Tree-sitter (§6–§11): Architecture; Configuration and Workspaces; Remote Development; ⚠️ LSP; DAP; Tree-sitter.
-- **editor-vscode-extension-development** — Anatomy of a VS Code Extension, Contribution Points, API Surfaces, Webviews, Writing a Language Server, and Publishing (§12–§17): ⚠️ Anatomy of a VS Code Extension; Contribution Points and Activation; API Surfaces; Webviews; Writing a Language Server; Testing and Publishing.
-- **editor-internals-buffers-rendering-and-performance** — Text Buffer Data Structures, Rendering, Indexing, the JetBrains Platform, Terminal UI, and Editor Performance (§18–§23): ⚠️ Text Buffer Data Structures; Rendering; Indexing and Code Intelligence; The JetBrains Platform; Terminal UI Programming; Editor Performance.
-- **editor-reference** — What's Live, Anti-Patterns, Misconceptions, Numbers, and Resources (§24–§30): What's Live; Anti-Patterns; Misconceptions; Numbers; Resources; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **editor-choosing-vim-neovim-and-emacs** (§0–§5): choosing honestly, nano, Vim's modal model, configuring Vim and Neovim, and Emacs.
+- **editor-vscode-architecture-and-the-protocol-layer** (§6–§11): VS Code's multi-process architecture.
+  - Configuration, workspaces and remote development.
+  - The protocols and parser: LSP (Language Server Protocol), DAP (Debug Adapter Protocol) and Tree-sitter.
+- **editor-vscode-extension-development** (§12–§17): VS Code extensions from end to end. It covers their anatomy, contribution points and activation, the APIs, webviews, writing a language server, testing and publishing.
+- **editor-internals-buffers-rendering-and-performance** (§18–§23): text buffer data structures, rendering, incremental parsing and indexing, the JetBrains platform, terminal interfaces and performance.
+- **editor-reference** (§24–§30): what is changing now, anti-patterns, misconceptions, key numbers, resources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.
