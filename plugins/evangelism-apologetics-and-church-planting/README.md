@@ -1,98 +1,93 @@
-# Evangelism, Apologetics and Church Planting Plugin
+# Evangelism, Apologetics and Church Planting
 
-Sharing the faith, defending it, preaching it, teaching it, and planting the community that
-carries it — practical enough to actually go out and do it.
+Helps you share the Christian faith, defend it, preach it, teach it, and plant a community that carries it. It aims to be practical enough to go out and do.
 
-One reference, split into 10 skills, so a task loads only the part it needs.
+**Use it when** you are doing this work and want a reference written from inside Christian conviction.
 
-**The thesis the reference opens on**, and every other part of it follows from this one sentence:
+```text
+/plugin install evangelism-apologetics-and-church-planting@vibey
+```
+
+## Before you rely on it
+
+This is a practitioner reference written from inside Christian conviction, and it says so. Know these things before you open it.
+
+### The arguments for God are contested philosophy
+
+§6 presents four arguments as the source presents them. A column then names the objection each one faces. That column is flagged as coming from the wider literature, not from the source.
+
+- **Cosmological:** the causal principle may not transfer to the beginning of time itself.
+- **Teleological:** fine-tuning's probability claim needs a measure that may not normalise, and the multiverse exchange is unsettled.
+- **Moral:** secular moral realism denies the argument's first premise.
+- **Ontological:** the possibility premise is the whole disagreement.
+
+The source says the case is **cumulative rather than demonstrative**, and that no single argument carries the weight alone. The pack keeps that framing.
+
+§7 argues for the resurrection from a few accepted facts (the minimal-facts approach). It is **one specific apologetic method, given with the criticisms it actually faces**. The source names no critic, and the pack adds no name. The table of other explanations is given as the source has it, not strengthened.
+
+### The empirical claims have no numbers
+
+These are real claims about real research:
+
+- the persuasion findings in §1
+- the curse of knowledge in §13
+- learning as a change in long-term memory in §18
+- onboarding as the limit on growth in §21
+
+The source supplies no studies, sample sizes or figures. The pack states them as tendencies and invents nothing. If you need a figure, you need a citation this reference does not have.
+
+### Some of it is law
+
+§21 covers safeguarding. For any community involving children or vulnerable adults, duties, reporting thresholds and mandatory-reporter rules are **set by the law where you are**. This is a formal obligation. Leaders and community feeling do not get to decide it.
+
+The reference tells you that you must have an answer before you need it. Your jurisdiction, insurer or denomination gives you the answer.
+
+### Ethics governs the rest
+
+**§5, the ethics of evangelistic influence,** governs the rest of the set. Its disclosure test applies to the sermon aimed at a decision in §12. It applies to the altar call in §5, which neither the source nor the pack rules for or against.
+
+## The two sentences behind it
+
+The reference opens on this, and every other part follows from it:
 
 > Evangelism is the communication of the gospel message with the intent to invite someone to follow
 > Jesus Christ. It is both a privilege and a responsibility, and **it is also a communication task**
 > — which means the evidence on what actually persuades, what builds trust, and what constitutes
 > ethical influence applies directly.
 
-The ethics half has a matching one, and it is the sentence the whole of §5 is the working-out of:
+The ethics half has a matching sentence, and all of §5 works it out:
 
 > Evangelism that bypasses a person's reasoning to produce a decision is manipulation, not
 > persuasion, and it produces decisions that do not last.
 
-## The skills
+## Skills
 
-| Skill | Sections | Covers |
-|---|---|---|
-| `ministry-evangelism-persuasion-and-listening` | §1–§2 | What the persuasion evidence actually supports, trust as competence/reliability/care, the levels and techniques of listening, earning the right to be heard, and recognising when spiritual questions arise |
-| `ministry-evangelism-methods-and-presentations` | §3–§4 | Six evangelistic approaches compared on strengths and limitations, why no single method is sufficient, and the four common gospel presentations with what each one costs |
-| `ministry-evangelism-ethics` | §5 | The disclosure test, the structural line between persuasion, manipulation and coercion, power asymmetry and exploited states, and the hard cases including altar calls |
-| `ministry-apologetics-arguments-for-god` | §6 | What apologetics is and is not, why the case is cumulative rather than demonstrative, and the cosmological, teleological, moral and ontological arguments with the objections each actually faces |
-| `ministry-apologetics-resurrection-and-scripture` | §7–§8 | The minimal-facts approach and the criticisms it actually faces, the five alternative explanations tabulated with their problems, and the manuscript, dating and internal-evidence case for the New Testament |
-| `ministry-apologetics-evil-objections-and-worldview` | §9–§11 | The logical and evidential problems of evil with the theodicies and their limits, four common objections answered, the three apologetic methods compared, and finding the objection behind the stated one |
-| `ministry-preaching` | §12–§15 | The five-part sermon structure and four patterns that work, expository method and the curse of knowledge, voice, pace and speech anxiety, and the six-day preparation rhythm ending in the one-sentence test |
-| `ministry-teaching-and-discipleship` | §16–§18 | Facilitating and questioning a small group including wait time and deciding how you will decide, the four-stage discipleship process with fading guidance, the spiritual disciplines, and what the learning evidence supports and does not |
-| `ministry-church-planting` | §19–§22 | Six planting models compared, the five phases from assessment to post-launch, onboarding as the growth constraint, norms, volunteer burnout as a structural problem, conflict and safeguarding, and the founder-to-team transition |
-| `ministry-reference` | §23–§24 | The sixteen terms of art the reference defines, each pointed at the section that explains it in context, and the books grouped by part |
+The reference is split into 10 skills, so a task loads only the part it needs.
 
-Section numbers are **shared across the set**: a reference written as `§N → skill` points into that
-sibling skill.
+- **ministry-evangelism-persuasion-and-listening** (§1–§2): what the persuasion evidence supports, and trust as competence, reliability and care. Also levels of listening, earning the right to be heard, and noticing when spiritual questions arise.
+- **ministry-evangelism-methods-and-presentations** (§3–§4): six approaches to evangelism compared, why no single method is enough, and four common gospel presentations with what each one costs.
+- **ministry-evangelism-ethics** (§5): the disclosure test, the line between persuasion, manipulation and coercion, power imbalance and exploited states, and hard cases including altar calls.
+- **ministry-apologetics-arguments-for-god** (§6): what apologetics (defending the faith) is and is not, why the case is cumulative, and the four arguments with the objections each faces.
+- **ministry-apologetics-resurrection-and-scripture** (§7–§8): the minimal-facts approach and its criticisms, five other explanations with their problems, and the manuscript, dating and internal evidence for the New Testament.
+- **ministry-apologetics-evil-objections-and-worldview** (§9–§11): the problems of evil, the answers to them (theodicies) and their limits, and four common objections. Also three methods of apologetics, and finding the objection behind the stated one.
+- **ministry-preaching** (§12–§15): a five-part sermon structure and four patterns that work, expository method, the curse of knowledge, voice, pace and speech anxiety. It ends with a six-day preparation rhythm and a one-sentence test.
+- **ministry-teaching-and-discipleship** (§16–§18): leading a small group, including wait time and deciding how you will decide. Also four stages of discipleship with fading guidance, spiritual disciplines, and what learning research supports.
+- **ministry-church-planting** (§19–§22): six planting models compared, five phases from assessment to after launch, and onboarding. Also norms, volunteer burnout as a structural problem, conflict, safeguarding, and moving from founder to team.
+- **ministry-reference** (§23–§24): the sixteen terms the reference defines, each pointing to the section that explains it, and books grouped by part.
 
-## ⚠️ What this reference is and is not
+## How to read it
 
-This is **a practitioner reference written from inside Christian conviction**, and it does not
-pretend otherwise. Three things follow that a reader should have before they open it.
+- **Section numbers are shared by all 10 skills.** `§N → skill` means section N, in that skill.
 
-**The arguments for God are contested philosophy, not settled results.** §6 presents the
-cosmological, teleological, moral and ontological arguments the way the source presents them, and
-then names, in a column flagged as coming from the wider literature rather than from the source, the
-objection each one actually faces — the causal principle may not transfer to the beginning of time
-itself, fine-tuning's probability claim needs a measure that may not normalise and the multiverse
-exchange is unsettled, secular moral realism denies the moral argument's first premise, and the
-ontological argument's possibility premise is the whole disagreement. The source's own framing is
-that the case is **cumulative rather than demonstrative** and that no single
-argument carries the weight alone; the pack keeps that framing rather than upgrading it. §7's
-minimal-facts resurrection argument is likewise **one specific apologetic method, given with the
-criticisms it actually faces** — the source names no critic and the pack supplies no name it was not
-given — and its table of alternative explanations is reproduced as given, not strengthened.
+## Related plugins
 
-**The empirical claims are unquantified.** The persuasion findings in §1, the curse of knowledge in
-§13, learning as a change in long-term memory in §18 and onboarding as the growth constraint in §21
-are real claims about real literatures, and the source supplies no studies, no sample sizes and no
-numbers. The pack states them as the tendencies they are and invents nothing to fill the gap — where
-you need a figure, you need a citation this reference does not have.
+These cover the same human ground as secular fields. This plugin covers it as ministry, and points to them without repeating them.
 
-**Some of this is law, not judgement.** §21's safeguarding material says out loud that the duties,
-reporting thresholds and mandatory-reporter rules for any community involving children or vulnerable
-adults are **set by the law where you are** — a formal obligation, not a matter of leadership
-discretion or community feeling. This tells you the question exists and that you must have answered
-it before you need it; your jurisdiction, insurer or denomination tells you the answer.
-
-One thing the pack does carry as load-bearing rather than as an appendix: **§5, the ethics of
-evangelistic influence**. The disclosure test there governs everything else in the set, including
-the sermon aimed at a decision in §12 and the altar call in §5 itself — which the source does not
-rule for or against, and neither does this pack.
-
-## Neighbours in this marketplace
-
-Three plugins cover the same human ground as **secular disciplines**; this one covers it as
-**ministry**, and cross-references rather than duplicates them:
-
-- `speaking-influence-and-community` — the closest neighbour by far. Public speaking, listening,
-  rapport, what actually persuades, the ethics of influence, facilitation, organizing, volunteers
-  and burnout, and community conflict, treated as a craft with an evidence base and with the famous
-  claims that failed to replicate flagged as such. Where that pack tags each claim's durability and
-  carries a dated currency snapshot, this one is faithful to a single source document and says so
-  when the source declines to quantify something. Read it for the evidence behind §1, §14 and §21.
-- `family-and-community-building` — family and community research with its evidence quality
-  attached: social capital, networks and belonging, third places, congregations and voluntary
-  associations, community organizing, collective efficacy, and whether a program actually works.
-  That is the research literature underneath §21's onboarding, norms and volunteer sections.
-- `writing-craft` — prose mechanics, technical prose, narrative structure, white papers and legal
-  briefs. §12–§15 is writing for the ear and for a listener who cannot re-read; that pack is writing
-  for a reader who can.
-
-Two more sit one step further out and are worth knowing about:
-
-- `pedagogy-and-the-study-of-learning` — the learning science §18 gestures at, with the reliability
-  gradient made explicit: spacing, retrieval and interleaving as among the most robust effects in
-  psychology, and the zombie ideas in the same textbooks that were never findings at all.
-- `negotiation-and-conflict-resolution` — interests versus positions, mediation and the ADR
-  spectrum, behind §21's conflict material.
+- `speaking-influence-and-community` is the closest.
+  - It covers speaking, listening, persuasion and its ethics, facilitation, organizing, volunteers, burnout and community conflict.
+  - It tags how durable each claim is and flags famous claims that failed to replicate. This pack stays faithful to one source document.
+  - Read it for the evidence behind §1, §14 and §21.
+- `family-and-community-building`: research on social capital, networks, belonging, congregations, community organizing and whether programs work. It sits under §21's onboarding, norms and volunteer material.
+- `writing-craft`: prose, technical prose, stories, white papers and legal briefs. §12–§15 is writing for listeners who cannot re-read, while that pack is for readers who can.
+- `pedagogy-and-the-study-of-learning`: the learning science behind §18, with how reliable each finding is. It covers spacing, retrieval and interleaving, and the zombie ideas that were never findings.
+- `negotiation-and-conflict-resolution`: interests versus positions and mediation, behind §21's conflict material.

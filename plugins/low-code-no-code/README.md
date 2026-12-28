@@ -1,13 +1,26 @@
-# Low-Code / No-Code Plugin
+# Low-Code / No-Code
 
-Low-code and no-code platforms across the whole spectrum — block-based education tools, workflow automation, integration and iPaaS, data pipelines and ETL, app builders, RPA, and the AI app-generation wave now reshaping the category. Written for engineers and technical leaders who have to evaluate, govern, integrate with, or replace these tools: what they genuinely do well, the governance and escape-hatch problems that bite later, licensing traps, the security evidence, and the honest question of when to write code instead.
+Helps you judge tools that build software with little or no code: what they do well, what bites later, and when to write code instead.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are an engineer or technical leader who must evaluate, govern, integrate with or replace such a tool. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install low-code-no-code@vibey
+```
 
 ## Skills
 
-- **lowcode-landscape-automation-and-ai-generation** — The Taxonomy, Education Tools, Workflow Automation, and AI App Generation (§0–§4): Routing; The Taxonomy; Education and Block-Based Tools; Workflow Automation; AI App Generation — The Disruption.
-- **lowcode-integration-data-and-app-builders** — Integration and iPaaS, Data Pipelines, App Builders, and RPA (§5–§8): Integration and iPaaS; Data Pipelines and ETL; App Builders; RPA.
-- **lowcode-adoption-governance-and-security** — When to Use It, Governance, Licensing, and Security (§9–§12): When to Use — and When Not To; Governance and Shadow IT; Licensing and Cost Traps; Security.
-- **lowcode-lock-in-and-engineering-practice** — Escape Hatches and Lock-In, and Engineering Practice (§13–§14): Escape Hatches and Lock-In; Engineering Practice Inside Low-Code.
-- **lowcode-reference** — Anti-Patterns, Contested Questions, Currency, and Resources (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; Resources; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **lowcode-landscape-automation-and-ai-generation** (§0–§4): routing, the types of tool, block-based education tools, workflow automation, and the AI app-generation wave now reshaping the field.
+- **lowcode-integration-data-and-app-builders** (§5–§8): integration platforms (iPaaS), data pipelines and ETL, app builders, and robotic process automation (RPA).
+- **lowcode-adoption-governance-and-security** (§9–§12): when to use these tools and when not to, governance and shadow IT, licensing and cost traps, and the security evidence.
+- **lowcode-lock-in-and-engineering-practice** (§13–§14): escape hatches and lock-in, and engineering practice inside low-code.
+- **lowcode-reference** (§15–§20): anti-patterns, contested questions, what is current, resources, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

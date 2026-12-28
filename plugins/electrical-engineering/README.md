@@ -1,13 +1,26 @@
-# Electrical Engineering Plugin
+# Electrical Engineering
 
-Practical electrical engineering for people who have to make real hardware work: circuit fundamentals, real component behaviour and parasitics, DC and AC analysis, filters, semiconductors, op-amps, digital logic and interfacing, power and regulators, signal integrity and grounding, EMC and EMI, PCB design, test equipment and how not to lie to yourself with an oscilloscope, datasheets and part selection, electrical safety, and a hardware debugging method.
+Practical electrical engineering for people who have to make real hardware work.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are designing, measuring or debugging a circuit or board. It is a reference to look things up in, not a course.
+
+```text
+/plugin install electrical-engineering@vibey
+```
 
 ## Skills
 
-- **ee-fundamentals-components-and-circuit-analysis** — Fundamentals, Real Components, and DC and AC Analysis (§0–§4): Routing; Fundamentals; Real Components; DC Analysis; AC, Impedance, Filters.
-- **ee-semiconductors-op-amps-logic-and-power** — Semiconductors, Op-Amps, Digital Interfacing, and Power (§5–§8): Semiconductors; Op-Amps; Digital Logic and Interfacing; Power.
-- **ee-signal-integrity-emc-and-pcb-design** — Signal Integrity, Grounding, EMC, and PCB Design (§9–§11): Signal Integrity and Grounding; EMC and EMI; PCB Design.
-- **ee-test-selection-safety-and-debugging** — Test Equipment, Part Selection, Safety, and Debugging (§12–§15): Test Equipment; Datasheets and Selection; Safety; Debugging Hardware.
-- **ee-reference** — Anti-Patterns, Numbers, and Canon (§16–§20): Anti-Patterns; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **ee-fundamentals-components-and-circuit-analysis** (§0–§4): fundamentals, how real components behave (including parasitics, their unwanted side effects), DC and AC analysis, and filters.
+- **ee-semiconductors-op-amps-logic-and-power** (§5–§8): semiconductors, op-amps, digital logic and interfacing, and power and regulators.
+- **ee-signal-integrity-emc-and-pcb-design** (§9–§11): signal integrity and grounding, electromagnetic compatibility and interference (EMC and EMI), and circuit board (PCB) design.
+- **ee-test-selection-safety-and-debugging** (§12–§15): test equipment and how not to fool yourself with an oscilloscope, datasheets and part selection, electrical safety, and debugging hardware.
+- **ee-reference** (§16–§20): anti-patterns, numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

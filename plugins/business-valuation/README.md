@@ -1,27 +1,71 @@
-# Business Valuation Plugin
+# Business Valuation
 
-Company and non-profit valuation, market research, buying and selling: standards, premises and levels of value, the income, market and asset approaches, who values and by what standards, and the size-segmented deal market with its documents; researching deal markets and multiples and how each indicator misleads; valuing a private company (normalized earnings, a regression of multiples, WACC and DCF, the asset approach, discounts and the EV-to-equity bridge); the buyer and seller playbooks, including deal structure, financing and taxes; deep diligence, fraud, venture-backed startups, public companies, 409A, ESOP and disputes; and non-profits treated as their own problem, with no owners and no equity price: transactions, IRC 4958, Form 990 and ratio analysis, stress tests and impact measurement.
+Helps you work out what a company or non-profit is worth, and buy or sell one with your eyes open.
 
-One reference, split into 9 skills along its section groups so a task loads only the part it needs. Section numbers (§0–§43) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Dated material (rates, equity risk premium, deal multiples, SBA rules, tax rules, giving data) is current to October 6, 2026 and quarantined in a few sections so the durable method does not rot; claims resting on a single or commercially motivated source are marked ⚠️. Companion to the `home-valuation` and `car-valuation` plugins. Educational and procedural, not investment, legal, tax, accounting or valuation-opinion advice.
+**Use it when** you are valuing, buying or selling a business, studying a deal market, or facing a non-profit merger or sale. It is a reference to look things up in.
+
+```text
+/plugin install business-valuation@vibey
+```
+
+## Before you rely on it
+
+It is educational and procedural. It is **not** investment, legal, tax, accounting or valuation-opinion advice.
+
+Every default percentage in the toolkit is a placeholder.
 
 ## Skills
 
-| Skill | Sections | Use it for |
-|---|---|---|
-| `bizval-concepts-standards-and-market-structure` | §0–§4 | Standards/levels of value, approaches, who values, size-segmented deal market, deal documents; non-profit frame |
-| `bizval-market-analysis-and-timing` | §5–§9 | Research funnel, indicators and their pitfalls, drivers (rates!), regimes, **Oct 2026 snapshot** |
-| `bizval-valuing-a-private-company` | §10–§15 | Normalizing earnings, multiples regression, WACC/DCF, discounts, EV→equity, **verified worked examples** |
-| `bizval-buyer-playbook` | §16–§20 | Affordability, sourcing, LOI/structure, SBA and other financing, LBO sensitivity, diligence, closing |
-| `bizval-seller-playbook` | §21–§25 | Readiness, pricing, advisors/process, LOI comparison (PV), asset vs stock, QSBS, alternatives |
-| `bizval-diligence-startups-public-and-disputes` | §26–§30 | Deep diligence, fraud, startups, public-company basics, 409A/ESOP/ASC, disputes |
-| `bizval-nonprofit-valuation-and-transactions` | §31–§34 | No-owner frame, merger/affiliation/dissolution/for-profit sale, FMV, §4958, diligence |
-| `bizval-nonprofit-financial-health-and-impact` | §35–§38 | Sector snapshot, Form 990/audit reading, ratios and stress test, SROI, evaluators, playbooks |
-| `bizval-reference` | §39–§43 | Misconceptions, **what moved (Oct 6, 2026)**, canon/data sources, formulas, method/confidence |
+The reference is split into 9 skills, so a task loads only the part it needs.
 
-## Toolkit
+- **bizval-concepts-standards-and-market-structure** (§0–§4): the basics.
+  - Standards, premises and levels of value.
+  - The income, market and asset approaches.
+  - Who values businesses and by what standards.
+  - The deal market by company size, its documents, and the non-profit frame.
+- **bizval-market-analysis-and-timing** (§5–§9): how to research deal markets and multiples, how each indicator misleads, what drives prices (rates above all), market regimes, and an October 2026 snapshot.
+- **bizval-valuing-a-private-company** (§10–§15): valuing one private company, with verified worked examples.
+  - Normalizing earnings (removing one-off and owner-specific items).
+  - A regression of multiples, WACC (cost of capital) and DCF (discounted cash flow).
+  - The asset approach, discounts, and the bridge from enterprise value to equity.
+- **bizval-buyer-playbook** (§16–§20): what you can afford, finding targets, and the letter of intent (LOI) and deal structure. Also SBA and other financing, taxes, leveraged buyout (LBO) sensitivity, diligence and closing.
+- **bizval-seller-playbook** (§21–§25): getting ready, pricing, advisors and process, comparing offers by present value (PV), asset versus stock sales, QSBS (qualified small business stock), and alternatives to selling.
+- **bizval-diligence-startups-public-and-disputes** (§26–§30): deep diligence and fraud, venture-backed startups, public-company basics, 409A, ESOP and ASC matters, and disputes.
+- **bizval-nonprofit-valuation-and-transactions** (§31–§34): non-profits have no owners and no equity price, so they get their own treatment.
+  - Merger, affiliation, dissolution and sale to a for-profit.
+  - Fair market value (FMV), IRC §4958 and diligence.
+- **bizval-nonprofit-financial-health-and-impact** (§35–§38): a sector snapshot, reading Form 990 and audits, ratios and stress tests, social return on investment (SROI), evaluators and playbooks.
+- **bizval-reference** (§39–§43): misconceptions, what moved as of October 6, 2026, the key works and data sources, formulas, and the method with its confidence levels.
 
-`scripts/bizval.py` needs only `numpy` and `pandas`. From this plugin's directory, `python3 scripts/test_bizval.py` runs verified examples on synthetic data with known truth (e.g., a multiples regression recovers the true drivers: 1.7% median EV error vs 16.4% for a median multiple and 12.1% for a size-band median; DCF identity checks; deal PV; SBA debt capacity; LBO sensitivity; asset-vs-stock and QSBS arithmetic; startup and non-profit calculations).
+## Run the toolkit
 
-## Refresh policy
+`scripts/bizval.py` needs only `numpy` and `pandas`. From this plugin's directory, run its verified examples:
 
-Method is stable. Update **§40 of `bizval-reference` first** (rates, Kroll ERP/risk-free, BizBuySell/GF Data, SBA SOP, tax rules, Giving USA, non-profit stress data), then §9.3, §28.2 and §35. Items marked ⚠️ single-source should be verified before reuse. Every default percentage in the toolkit is a placeholder.
+```bash
+python3 scripts/test_bizval.py
+```
+
+The examples use synthetic data, so the true answer is known. In one of them, a multiples regression recovers the true drivers of price. Its median error in enterprise value is 1.7%. A median multiple gives 16.4%, and a size-band median gives 12.1%.
+
+The script also checks DCF identities, the present value of deals, SBA debt capacity, LBO sensitivity, asset-versus-stock and QSBS arithmetic, and startup and non-profit calculations.
+
+## How to read it
+
+- **Section numbers (§0–§43) are shared by all the skills.** `§N → skill` means section N, in that skill.
+- **Dated figures are kept in a few sections**, so the lasting method does not go stale with them. They cover rates, equity risk premium, deal multiples, SBA rules, tax rules and giving data.
+- **Current to October 6, 2026.**
+- **⚠️ marks a claim** that rests on a single or commercially motivated source.
+
+## Keep it current
+
+The method is stable. When you refresh it, update in this order:
+
+1. §40 of `bizval-reference` first: rates, Kroll ERP and risk-free rate, BizBuySell and GF Data, SBA SOP, tax rules, Giving USA, and non-profit stress data.
+2. Then §9.3, §28.2 and §35.
+
+Check any item marked ⚠️ single-source before you reuse it.
+
+## Related plugins
+
+- `home-valuation`
+- `car-valuation`

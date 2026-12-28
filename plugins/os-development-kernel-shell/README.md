@@ -1,13 +1,27 @@
-# OS Development — Linux Kernel and Shell Plugin
+# OS Development: Linux Kernel and Shell
 
-A deep technical reference for operating system development on Linux: kernel architecture (processes, scheduling, memory, VFS, block, networking, interrupts, locking), writing kernel code in C and Rust, module and driver development, eBPF and sched_ext, syscalls and the userspace ABI, boot and init, containers and cgroups, the kernel development process, debugging and tracing, security and hardening — plus the shell layer, from POSIX sh through bash, zsh, fish, and nushell, with the semantics, traps, and defensive-scripting patterns that keep a script from destroying someone's data.
+Helps you work on Linux from inside the kernel up to shell scripts, including the traps that can destroy someone's data.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are writing kernel code, tracing a system problem or writing shell scripts. It is a deep technical reference, not a course.
+
+```text
+/plugin install os-development-kernel-shell@vibey
+```
 
 ## Skills
 
-- **linux-kernel-architecture-and-code** — Kernel Architecture, Writing Kernel Code, and Kernel Concurrency (§0–§3): Routing; Kernel Architecture; Writing Kernel Code; Concurrency in the Kernel.
-- **linux-syscalls-ebpf-boot-and-init** — Syscalls and the ABI, eBPF and sched_ext, Boot, Init, cgroups, and Containers (§4–§7): Syscalls and the Userspace ABI; eBPF and sched_ext; Boot; Init, cgroups, and Containers.
-- **linux-shell-scripting-and-userland** — Shell Semantics, Choosing a Shell, Defensive Scripting, and the Userland (§8–§11): Shell Semantics — the part that causes the bugs; Choosing a Shell; Defensive Shell Scripting; The Userland.
-- **linux-kernel-debugging-process-and-hardening** — Debugging and Observability, the Kernel Development Process, and Hardening (§12–§14): Debugging and Observability; The Kernel Development Process; Security and Hardening.
-- **linux-kernel-shell-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **linux-kernel-architecture-and-code** (§0–§3): kernel architecture, writing kernel code in C and Rust, module and driver development, and concurrency.
+  - Architecture covers processes, scheduling, memory, the virtual file system (VFS), block, networking, interrupts and locking.
+- **linux-syscalls-ebpf-boot-and-init** (§4–§7): system calls and the userspace ABI, eBPF and sched_ext, and boot, init, cgroups and containers.
+- **linux-shell-scripting-and-userland** (§8–§11): the shell semantics that cause the bugs, choosing a shell, defensive scripting and the userland tools. Shells covered run from POSIX sh through bash, zsh, fish and nushell.
+- **linux-kernel-debugging-process-and-hardening** (§12–§14): debugging and tracing, the kernel development process, and security hardening.
+- **linux-kernel-shell-reference** (§15–§20): anti-patterns, contested questions, a currency snapshot, the core reading, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

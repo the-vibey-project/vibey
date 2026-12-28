@@ -1,13 +1,26 @@
-# Nuclear Physics Plugin
+# Nuclear Physics
 
-Nuclear physics and nuclear engineering for technical readers: nuclear structure and the binding energy curve, radioactive decay, reactions and cross sections, radiation and dose, fission physics, reactor physics including why delayed neutrons make reactors controllable at all, reactor types, the fuel cycle and waste, reactor safety, fusion physics and both confinement approaches, an honest account of why fusion is hard to engineer, and detection and measurement.
+Nuclear physics and nuclear engineering for technical readers, from the atomic nucleus to reactors and fusion.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need to understand radiation, reactors, fuel and waste, or why fusion is hard. It is a reference to look things up in, not a course.
+
+```text
+/plugin install nuclear-physics@vibey
+```
 
 ## Skills
 
-- **nuclear-structure-decay-reactions-and-dose** — Nuclear Structure, Radioactive Decay, Reactions and Cross Sections, and Dose (§0–§4): Routing; Nuclear Structure; Radioactive Decay; Reactions and Cross Sections; Radiation and Dose.
-- **nuclear-fission-reactor-physics-and-reactor-types** — Fission Physics, Reactor Physics, and Reactor Types (§5–§7): Fission Physics; Reactor Physics; Reactor Types.
-- **nuclear-fuel-cycle-waste-and-safety** — The Fuel Cycle, Waste, and Reactor Safety (§8–§9): Fuel Cycle and Waste; Reactor Safety.
-- **nuclear-fusion-confinement-and-detection** — Fusion Physics, Magnetic and Inertial Confinement, and Detection (§10–§14): Fusion Physics; Magnetic Confinement; Inertial Confinement; Why Fusion Is Hard to Engineer; Detection and Measurement.
-- **nuclear-reference** — Misconceptions, What Moved, Numbers, and Canon (§15–§21): Misconceptions; What Moved; Scope Note; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **nuclear-structure-decay-reactions-and-dose** (§0–§4): nuclear structure and the binding energy curve, radioactive decay, reactions and cross sections, and radiation and dose.
+- **nuclear-fission-reactor-physics-and-reactor-types** (§5–§7): fission physics, reactor physics (including why delayed neutrons make reactors controllable at all) and reactor types.
+- **nuclear-fuel-cycle-waste-and-safety** (§8–§9): the fuel cycle, waste and reactor safety.
+- **nuclear-fusion-confinement-and-detection** (§10–§14): fusion physics, magnetic and inertial confinement, why fusion is hard to engineer, and detection and measurement.
+- **nuclear-reference** (§15–§21): misconceptions, what moved, a scope note, numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

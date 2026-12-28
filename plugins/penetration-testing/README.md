@@ -1,12 +1,31 @@
-# Penetration Testing Plugin
+# Penetration Testing
 
-A professional reference for **authorized** offensive security work, written for in-house security teams, consultancies, and bug-bounty participants operating inside a published scope — and the people who hire and manage them. It is a methodology, process, and professional-practice reference: the parts practitioners actually get wrong — authorization, scoping, method, evidence, and communication — not exploitation recipes, working exploit code, or defensive-evasion techniques. Documented, informed authorization for a defined scope and window is the prerequisite for everything in it.
+Helps you run **authorized** security testing well: permission, scope, method, evidence and reporting.
 
-One reference, split into 4 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (settled practice vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you do security testing in-house, at a consultancy or in a bug bounty with a published scope. It also suits people who hire or manage testers. It is a reference, not a tutorial.
+
+```text
+/plugin install penetration-testing@vibey
+```
+
+## Before you rely on it
+
+**Documented, informed authorization for a defined scope and time window comes first.** Everything here depends on it.
+
+It covers method and professional practice, the parts practitioners actually get wrong. It does **not** give exploitation recipes, working exploit code or techniques for evading defences.
 
 ## Skills
 
-- **pentest-authorization-scoping-and-methodology** — Authorization and Law, Engagement Types and Scoping, and Methodology (§0–§3): Routing; Authorization and Law; Engagement Types and Scoping; Methodology.
-- **pentest-technical-domains** — Reconnaissance and Testing Across Web, Network, Active Directory, Cloud, and Other Domains (§4–§9): Reconnaissance and Attack Surface; Web Application Testing; Network and Infrastructure; Active Directory and Identity; Cloud; Other Domains.
-- **pentest-red-team-ai-and-reporting** — Social Engineering, Red/Purple Teaming, Post-Exploitation, AI Systems, and Reporting (§10–§13): Social Engineering and Physical; Red Teaming, Purple Teaming, Post-Exploitation; AI Systems; Reporting.
-- **pentest-disclosure-career-and-reference** — Disclosure and Career, Anti-Patterns, Contested Questions, Currency, and Canon (§14–§20): Disclosure, Career, and Certification; Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 4 skills, so a task loads only the part it needs.
+
+- **pentest-authorization-scoping-and-methodology** (§0–§3): authorization and law, types of engagement, scoping and methodology.
+- **pentest-technical-domains** (§4–§9): reconnaissance and attack surface, web applications, networks and infrastructure, Active Directory and identity, cloud and other areas.
+- **pentest-red-team-ai-and-reporting** (§10–§13): social engineering and physical testing, red and purple teaming, post-exploitation, AI systems and reporting.
+- **pentest-disclosure-career-and-reference** (§14–§20): disclosure, career and certification, anti-patterns, contested questions, what is changing, key works, a quick reference, sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 4 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is settled practice, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

@@ -1,14 +1,27 @@
-# Medicine Design Software Development Plugin
+# Medicine Design Software Development
 
-Building software for drug discovery, with an honest account of where computation actually helps: the pipeline and its attrition, molecular representation and cheminformatics, data sources and their quality problems, and the splitting and leakage failures that make most reported results optimistic; protein structure, structure prediction, docking, molecular dynamics and free energy methods; QSAR, ADMET prediction, generative models, active learning and the benchmarks and validation that separate real signal from leaderboard performance; then pipeline engineering, compute, reproducibility, and the regulated-software context of GxP, computer system validation and software as a medical device.
+Helps you build software for drug discovery, with an honest account of where computation actually helps.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are building or judging a drug discovery model or pipeline. It is a reference to look things up in, not a course.
+
+```text
+/plugin install medicine-design-software-development@vibey
+```
 
 ## Skills
 
-- **drugdev-pipeline-targets-and-drug-likeness** — The Pipeline and Where Software Helps, Targets and Modalities, and What Makes a Molecule a Drug (§0–§3): Routing; ⚠️ The Pipeline and Where Software Helps; Targets and Modalities; ⚠️ What Makes a Molecule a Drug.
-- **drugdev-representation-cheminformatics-data-quality-and-leakage** — Molecular Representation, Cheminformatics Toolkits, Data Sources and Their Quality, and Splitting and Leakage (§4–§7): Molecular Representation; Cheminformatics Toolkits; ⚠️ Data Sources and Their Quality; ⚠️ Splitting and Leakage.
-- **drugdev-protein-structure-docking-and-molecular-dynamics** — Protein Structure, Structure Prediction, Docking, Molecular Dynamics, and Free Energy Methods (§8–§12): Protein Structure; ⚠️ Structure Prediction; ⚠️ Docking; Molecular Dynamics; Free Energy Methods.
-- **drugdev-qsar-admet-generative-models-and-validation** — QSAR and Property Prediction, ADMET Prediction, Generative Models, Active Learning and the DMTA Loop, Benchmarks, and Validation That Means Something (§13–§18): QSAR and Property Prediction; ADMET Prediction; Generative Models; Active Learning and the DMTA Loop; ⚠️ Benchmarks; ⚠️ Validation That Means Something.
-- **drugdev-pipeline-engineering-compute-and-regulated-software** — Pipeline Engineering, Compute, Reproducibility, GxP and Validation, and Software as a Medical Device (§19–§23): Pipeline Engineering; Compute; Reproducibility; ⚠️ GxP, Validation and the Regulated Context; Software as a Medical Device.
-- **drugdev-reference** — What's Live, Misconceptions, Numbers, and Tools (§24–§29): What's Live; Misconceptions; Numbers; Tools and Resources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **drugdev-pipeline-targets-and-drug-likeness** (§0–§3): the pipeline and how many candidates drop out, where software helps, targets and modalities, and what makes a molecule a drug.
+- **drugdev-representation-cheminformatics-data-quality-and-leakage** (§4–§7): representing molecules, cheminformatics toolkits, and data sources and their quality. Also the splitting and leakage failures that make most reported results optimistic.
+- **drugdev-protein-structure-docking-and-molecular-dynamics** (§8–§12): protein structure, structure prediction, docking, molecular dynamics and free energy methods.
+- **drugdev-qsar-admet-generative-models-and-validation** (§13–§18): predicting a molecule's activity (QSAR) and its behaviour in the body (ADMET), and generative models. Also active learning, and the benchmarks and validation that separate real signal from leaderboard scores.
+- **drugdev-pipeline-engineering-compute-and-regulated-software** (§19–§23): pipeline engineering, compute and reproducibility. Also regulated software: GxP quality rules, computer system validation and software as a medical device.
+- **drugdev-reference** (§24–§29): what is changing now, misconceptions, numbers, tools and resources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

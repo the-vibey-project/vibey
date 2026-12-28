@@ -1,12 +1,29 @@
-# Smart TV App Development Plugin
+# Smart TV App Development
 
-A deep technical reference for building applications on connected-TV platforms: the platform landscape and each platform's programming model, the 10-foot UI and focus-driven navigation, remote-control input, video playback and adaptive streaming, DRM, performance and memory discipline on constrained hardware, lifecycle and deep linking, monetization and CTV advertising, certification and store submission, cross-platform strategy, testing on real devices, analytics and quality of experience, and accessibility, privacy, and regulation.
+A deep technical reference for building apps on connected TVs.
 
-One reference, split into 4 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are building, shipping or debugging a TV app. It is a reference to look things up in, not a tutorial.
+
+```text
+/plugin install smart-tv-app-development@vibey
+```
 
 ## Skills
 
-- **smart-tv-platforms-and-10-foot-ui** — The Platform Landscape, the 10-Foot UI, and Focus and Input (§0–§3): Routing; The Platform Landscape; The 10-Foot UI; Focus and Input.
-- **smart-tv-playback-drm-and-performance** — Video Playback, DRM, Performance and Memory, and Lifecycle (§4–§7): Video Playback; DRM; Performance and Memory; Lifecycle, Deep Linking, and Discovery.
-- **smart-tv-monetization-certification-and-operations** — Monetization, CTV Advertising, Certification, Testing, Analytics, and Cross-Platform (§8–§14): Monetization; CTV Advertising; Certification and Submission; Testing; Analytics and QoE; Cross-Platform Strategy; Accessibility, Privacy, and Regulation.
-- **smart-tv-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 4 skills, so a task loads only the part it needs.
+
+- **smart-tv-platforms-and-10-foot-ui** (§0–§3): the platforms and how each is programmed, screens read from across the room (the "10-foot UI"), moving focus around, and remote control input.
+- **smart-tv-playback-drm-and-performance** (§4–§7): video playback and adaptive streaming, DRM (copy protection), speed and memory on weak hardware, app lifecycle, deep links and discovery.
+- **smart-tv-monetization-certification-and-operations** (§8–§14): business and operations.
+  - Making money, including connected TV (CTV) advertising.
+  - Certification and store submission.
+  - Testing on real devices, analytics and viewing quality.
+  - Cross-platform strategy, accessibility, privacy and regulation.
+- **smart-tv-reference** (§15–§20): anti-patterns, contested questions, what is changing, key works, a quick reference, sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 4 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

@@ -1,13 +1,26 @@
-# Media Engineering Plugin
+# Media Engineering
 
-Music, audio, video, TV, film and podcast engineering for software engineers building, debugging, or making architectural decisions about media systems: the fundamentals of digital media, containers and codecs as engineering choices, audio and video production, colour and timecode, loudness standards, transcoding and ABR packaging, streaming delivery including Media over QUIC, DRM, captions and accessibility, podcast infrastructure and dynamic ad insertion, metadata and rights identifiers, and the AI generation layer with its live licensing fight.
+Helps software engineers build and debug systems for music, audio, video, TV, film and podcasts.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are building a media system or making architectural decisions about one. It is a reference to look things up in, not a course.
+
+```text
+/plugin install media-engineering@vibey
+```
 
 ## Skills
 
-- **media-fundamentals-containers-and-codecs** — Fundamentals, Containers and Muxing, and Codecs (§0–§3): Routing; Fundamentals; Containers and Muxing; Codecs.
-- **media-production-and-loudness** — Audio Production, Video Production, and Loudness (§4–§6): Audio Production; Video Production; Loudness.
-- **media-transcoding-streaming-and-drm** — Transcoding and Packaging, Streaming Delivery, and DRM (§7–§9): Transcoding and Packaging; Streaming Delivery; DRM.
-- **media-captions-podcasts-rights-and-qc** — Captions, Podcast Infrastructure, Rights, AI Generation, and QC (§10–§14): Captions and Accessibility; Podcast Infrastructure; Metadata, Identifiers, and Rights; AI Generation and the Licensing Fight; Testing and QC.
-- **media-reference** — Anti-Patterns, Contested Questions, Currency, and Canon (§15–§20): Anti-Patterns; Contested Questions; Currency Snapshot; The Canon; Quick Reference; Sources and Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **media-fundamentals-containers-and-codecs** (§0–§3): digital media fundamentals, containers and muxing, and codecs as engineering choices.
+- **media-production-and-loudness** (§4–§6): audio production, video production (including colour and timecode) and loudness standards.
+- **media-transcoding-streaming-and-drm** (§7–§9): transcoding and adaptive-bitrate (ABR) packaging, streaming delivery including Media over QUIC, and digital rights management (DRM).
+- **media-captions-podcasts-rights-and-qc** (§10–§14): captions and accessibility, and podcast infrastructure with dynamic ad insertion. Also metadata and rights identifiers, AI generation and its live licensing fight, and testing and quality control.
+- **media-reference** (§15–§20): anti-patterns, contested questions, a currency snapshot, the core reading, a quick reference, and sources and method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

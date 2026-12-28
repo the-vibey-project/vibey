@@ -1,13 +1,26 @@
-# Civil and Industrial Engineering for Software Devs Plugin
+# Civil and Industrial Engineering for Software Devs
 
-Civil and industrial engineering translated for people who build software and keep hearing they should be more like “real engineers” — loads and load paths, factors of safety, materials, foundations and soil, codes and licensure, failure analysis, construction sequencing and infrastructure; then queueing theory and Little's Law, the Theory of Constraints, lean and the Toyota Production System, Six Sigma and statistical process control, work measurement, human factors, reliability and safety engineering. Plus a direct account of what actually transfers to software and what doesn't.
+Translates civil and industrial engineering for people who build software and keep hearing they should be more like "real engineers". It says plainly what carries over to software and what does not.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you want to test an analogy to another engineering field, or borrow one of its methods. It is a reference to look things up in, not a course.
+
+```text
+/plugin install civil-industrial-engineering-for-software-devs@vibey
+```
 
 ## Skills
 
-- **civil-loads-safety-factors-materials-and-foundations** — Why the Comparison Keeps Coming Up, Loads, Factors of Safety, Materials, and Foundations (§0–§5): Routing; ⚠️ Why This Comparison Keeps Coming Up; Loads and Structure; ⚠️ Factor of Safety; Materials; Foundations and Soil.
-- **civil-codes-licensure-failure-analysis-and-construction** — Codes and Standards, Licensure and Liability, Failure Analysis, Construction Sequencing, and Infrastructure (§6–§10): ⚠️ Codes and Standards; ⚠️ Licensure and Liability; ⚠️ Failure Analysis; Construction Sequencing; Infrastructure Systems.
-- **civil-industrial-engineering-queueing-toc-and-lean** — What Industrial Engineering Is, Queueing Theory, Theory of Constraints, Lean, and Six Sigma (§11–§16): What Industrial Engineering Actually Is; ⚠️ Queueing Theory and Little's Law; Theory of Constraints; ⚠️ Lean and the Toyota Production System; Six Sigma and Statistical Process Control; Work Measurement and Standard Work.
-- **civil-reliability-safety-and-what-transfers-to-software** — Scheduling and Inventory, Human Factors, Reliability, Safety Engineering, and What Transfers to Software (§17–§22): Scheduling, Inventory and Supply Chain; Human Factors and Ergonomics; Reliability Engineering; ⚠️ Safety Engineering; ⚠️ What Transfers Well; ⚠️ What Doesn't Transfer.
-- **civil-reference** — What's Live, Misconceptions, Numbers, and Books (§23–§28): What's Live; Misconceptions; Numbers; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **civil-loads-safety-factors-materials-and-foundations** (§0–§5): why the comparison keeps coming up, loads and load paths, factors of safety, materials, and foundations and soil.
+- **civil-codes-licensure-failure-analysis-and-construction** (§6–§10): codes and standards, licensure and liability, failure analysis, construction sequencing and infrastructure.
+- **civil-industrial-engineering-queueing-toc-and-lean** (§11–§16): what industrial engineering is, queueing theory and Little's Law, and the Theory of Constraints. Also lean and the Toyota Production System, Six Sigma and statistical process control, and work measurement.
+- **civil-reliability-safety-and-what-transfers-to-software** (§17–§22): scheduling, inventory and supply chain, human factors, reliability and safety engineering. Then what transfers well to software, and what does not.
+- **civil-reference** (§23–§28): what is changing now, misconceptions, numbers, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

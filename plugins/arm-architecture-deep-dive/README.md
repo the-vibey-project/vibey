@@ -1,14 +1,29 @@
-# ARM: A Deep Dive Plugin
+# ARM: A Deep Dive
 
-ARM in depth, from the licensing business that shapes the product families through to porting real software onto it. What "ARM" actually names, the licensing model, and the ISA generations; AArch64 register and instruction design, exception levels, the weak memory model, translation regimes, the vector extensions and atomics; the security architecture — TrustZone, pointer authentication, BTI, MTE and CCA; system architecture with GIC, AMBA, boot, firmware and virtualization; Cortex-M and embedded; and the practical business of toolchains, ABIs, porting from x86 and performance analysis.
+Explains ARM from the licensing business behind its processor families to porting real software onto it.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you design for, port to or tune software on ARM. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install arm-architecture-deep-dive@vibey
+```
 
 ## Skills
 
-- **arm-what-arm-is-licensing-families-and-isa-generations** — What "ARM" Actually Names, the Licensing Model, Product Families, and ISA Generations (§0–§4): Routing; What "ARM" Actually Names; ⚠️ The Licensing Model; Product Families; ISA Generations.
-- **arm-aarch64-exception-levels-memory-model-and-mmu** — AArch64, Instruction Set Characteristics, Exception Levels, the Memory Model, and MMU and Translation (§5–§9): ⚠️ AArch64; Instruction Set Characteristics; ⚠️ Exception Levels; ⚠️ The Memory Model; MMU and Translation.
-- **arm-vectors-atomics-numerics-and-security-architecture** — Vector Extensions, Atomics and Synchronization, Floating Point and Numerics, TrustZone, Pointer Authentication, BTI and MTE, and CCA (§10–§15): ⚠️ Vector Extensions; Atomics and Synchronization; Floating Point and Numerics; ⚠️ TrustZone; ⚠️ Pointer Authentication, BTI and MTE; CCA and Realms.
-- **arm-system-architecture-boot-and-virtualization** — big.LITTLE and DynamIQ, Interrupts and Timers, Interconnect, Boot and Firmware on ARM, and Virtualization (§16–§20): big.LITTLE and DynamIQ; Interrupts and Timers; Interconnect; ⚠️ Boot and Firmware on ARM; Virtualization.
-- **arm-cortex-m-toolchain-porting-and-performance** — Cortex-M and Embedded, Toolchain and ABI, Porting from x86, Performance Analysis, and the Competitive Landscape (§21–§25): ⚠️ Cortex-M and Embedded; Toolchain and ABI; ⚠️ Porting from x86; Performance Analysis on ARM; The Competitive Landscape.
-- **arm-reference** — What's Live, Misconceptions, Numbers, and Sources (§26–§31): What's Live; Misconceptions; Numbers; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **arm-what-arm-is-licensing-families-and-isa-generations** (§0–§4): routing, what "ARM" actually names, the licensing model, product families, and the generations of the instruction set architecture (ISA).
+- **arm-aarch64-exception-levels-memory-model-and-mmu** (§5–§9): AArch64 registers and instruction design, exception levels, the weak memory model, and address translation (the MMU).
+- **arm-vectors-atomics-numerics-and-security-architecture** (§10–§15):
+  - Computing: vector extensions, atomics and synchronization, floating point and numerics.
+  - Security: TrustZone, pointer authentication, BTI, MTE, and CCA and Realms.
+- **arm-system-architecture-boot-and-virtualization** (§16–§20): big.LITTLE and DynamIQ, interrupts and timers (including GIC), interconnect (including AMBA), boot and firmware, and virtualization.
+- **arm-cortex-m-toolchain-porting-and-performance** (§21–§25): Cortex-M and embedded, toolchains and ABIs (binary interfaces), porting from x86, performance analysis, and the competition.
+- **arm-reference** (§26–§31): what is live, misconceptions, key numbers, sources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.

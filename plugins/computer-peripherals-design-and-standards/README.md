@@ -1,14 +1,30 @@
-# Computer Peripherals: Design, Building, Standards and Programming Plugin
+# Computer Peripherals: Design, Building, Standards and Programming
 
-Computer peripherals from the protocol down to the board: the peripheral stack, USB architecture, USB-C and Power Delivery, Thunderbolt and alternate modes, wireless peripherals and embedded buses; HID and the device classes — keyboards, mice, displays, audio, printers, storage, controllers and haptics; then designing a custom peripheral end to end with firmware, PCB and mechanical design, enumeration and debugging, driver and OS integration, and latency measurement; plus compliance and certification, accessibility, and peripheral security.
+Helps you understand, design and program computer peripherals, from the protocol down to the circuit board.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you are building or debugging a keyboard, mouse, display, audio device or other peripheral. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install computer-peripherals-design-and-standards@vibey
+```
 
 ## Skills
 
-- **periph-stack-usb-thunderbolt-and-wireless** — The Peripheral Stack, USB Architecture, USB-C and Power Delivery, Thunderbolt and Alternate Modes, and Wireless Peripherals (§0–§5): Routing; The Peripheral Stack; ⚠️ USB Architecture; ⚠️ USB-C and Power Delivery; Thunderbolt and Alternate Modes; Wireless Peripherals.
-- **periph-buses-pcie-hid-keyboards-mice-and-displays** — Embedded Buses, PCIe Peripherals, HID, Keyboards, Mice and Pointing Devices, and Displays (§6–§11): Embedded Buses; PCIe Peripherals; ⚠️ HID; ⚠️ Keyboards; Mice and Pointing Devices; Displays.
-- **periph-audio-printers-storage-controllers-and-haptics** — Audio Interfaces, Printers and Scanners, Storage, Capture and Everything Else, and Controllers and Haptics (§12–§15): Audio Interfaces; Printers and Scanners; Storage, Capture and Everything Else; Controllers and Haptics.
-- **periph-designing-firmware-pcb-and-debugging** — Designing a Custom Peripheral, Firmware, PCB and Mechanical Design, Enumeration and Debugging, Drivers and OS Integration, and Measuring Latency (§16–§21): Designing a Custom Peripheral; Firmware; PCB and Mechanical Design; ⚠️ Enumeration and Debugging; Drivers and OS Integration; ⚠️ Measuring Latency.
-- **periph-compliance-accessibility-and-security** — Compliance and Certification, Accessibility, and Peripheral Security (§22–§24): Compliance and Certification; Accessibility; ⚠️ Peripheral Security.
-- **periph-reference** — What's Live, Misconceptions, Numbers, and Sources (§25–§30): What's Live; Misconceptions; Numbers; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **periph-stack-usb-thunderbolt-and-wireless** (§0–§5): the layers of a peripheral, USB architecture, USB-C and Power Delivery, Thunderbolt and alternate modes, and wireless peripherals.
+- **periph-buses-pcie-hid-keyboards-mice-and-displays** (§6–§11): embedded buses, PCIe peripherals, HID (the standard for input devices), keyboards, mice and pointing devices, and displays.
+- **periph-audio-printers-storage-controllers-and-haptics** (§12–§15): audio interfaces, printers and scanners, storage, capture and other devices, controllers, and haptics (touch feedback).
+- **periph-designing-firmware-pcb-and-debugging** (§16–§21): designing a custom peripheral from end to end.
+  - Build: firmware, circuit board and mechanical design.
+  - Bring-up: enumeration (how the computer detects a device) and debugging.
+  - Finish: driver and operating system integration, and measuring latency.
+- **periph-compliance-accessibility-and-security** (§22–§24): compliance and certification, accessibility, and peripheral security.
+- **periph-reference** (§25–§30): what is live, misconceptions, key numbers, sources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

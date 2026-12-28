@@ -1,13 +1,33 @@
-# How Cars Work — and How Mechanics Do Their Jobs Plugin
+# How Cars Work and How Mechanics Do Their Jobs
 
-Two references in one, deliberately: the machine, and the job. The machine — the four-stroke cycle, air, fuel and spark, engine management and closed-loop control, cooling and lubrication, emissions aftertreatment, transmissions and driveline, suspension, steering, brakes and tyres, the 12V system, CAN networks and ADAS, EV and hybrid architecture and high-voltage safety. Then the job most explanations skip, and where the actual expertise lives — diagnostic method, OBD-II and scan data, the tool ladder, the common misdiagnoses, maintenance intervals and the economics of a shop.
+Explains the machine and the job of fixing it. Most explanations skip the job, and that is where the real expertise is.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you want to understand a car system or work out why a car has a fault. It is a reference, not a course.
+
+```text
+/plugin install how-cars-work-and-how-mechanics-work@vibey
+```
 
 ## Skills
 
-- **car-engine-cycle-fuel-ignition-management-and-emissions** — The Four-Stroke Cycle, Engine Anatomy, Air, Fuel, Ignition and Knock, Engine Management, Cooling, Emissions, and Diesel (§0–§9): Routing; The Four-Stroke Cycle; Engine Anatomy; The Air Path; Fuel and Injection; ⚠️ Ignition and Knock; ⚠️ Engine Management and Closed-Loop Control; Cooling and Lubrication; ⚠️ Emissions Aftertreatment; Diesel Specifics.
-- **car-transmissions-driveline-suspension-steering-brakes-and-tyres** — Transmissions, Driveline and Differentials, Suspension, Steering and Alignment, Brakes, and Tyres (§10–§15): Transmissions; Driveline and Differentials; Suspension; Steering and Alignment; Brakes; ⚠️ Tyres.
-- **car-electrical-networks-adas-ev-and-high-voltage-safety** — The 12V System, Vehicle Networks, ADAS, Air Conditioning, EV Architecture, Batteries, High-Voltage Safety, Hybrids, and Corrosion (§16–§24): The 12V System; ⚠️ Vehicle Networks; ⚠️ ADAS; Air Conditioning; EV Architecture; Batteries and Degradation; ⚠️ High-Voltage Safety; Hybrids; Body and Corrosion.
-- **car-diagnostic-method-obd-tools-and-shop-economics** — Diagnostic Method, OBD-II and Scan Data, Tools, Common Misdiagnoses, and Maintenance and Shop Economics (§25–§29): ⚠️ Diagnostic Method; ⚠️ OBD-II and Scan Data; Tools; ⚠️ Common Misdiagnoses; Maintenance and Shop Economics.
-- **car-reference** — What's Live, Misconceptions, Numbers, and Books (§30–§35): What's Live; Misconceptions; Numbers; Books and Resources; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **car-engine-cycle-fuel-ignition-management-and-emissions** (§0–§9): the engine.
+  - The four-stroke cycle and engine anatomy.
+  - Air, fuel, spark and knock.
+  - Engine management and closed-loop control.
+  - Cooling, lubrication, emissions treatment and diesel.
+- **car-transmissions-driveline-suspension-steering-brakes-and-tyres** (§10–§15): transmissions, driveline and differentials, suspension, steering and alignment, brakes and tyres.
+- **car-electrical-networks-adas-ev-and-high-voltage-safety** (§16–§24): electrics and electric drive.
+  - The 12V system, CAN and other vehicle networks, and driver assistance (ADAS).
+  - Air conditioning, body and corrosion.
+  - Electric and hybrid cars, batteries and high-voltage safety.
+- **car-diagnostic-method-obd-tools-and-shop-economics** (§25–§29): diagnostic method, OBD-II and scan tool data, the tool ladder, common misdiagnoses, maintenance intervals and the economics of a shop.
+- **car-reference** (§30–§35): what is changing now, misconceptions, key numbers, books and resources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

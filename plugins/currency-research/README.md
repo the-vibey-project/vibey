@@ -1,16 +1,22 @@
 # Currency Research
 
-Skills for the scheduled audit that keeps this marketplace's dated claims honest — checking
-whether new developments in a field warrant changing what a reference says, and packaging the
-result as a reviewable pull request.
+Helps keep dated claims honest. It checks whether something new in a field should change what a reference says, and turns the result into a pull request someone can review.
 
-Used by the `Currency research` workflow, which runs weekly over a rotating slice of the
-marketplace. The skills are general enough to apply to any evidence-grounded knowledge base,
-not just this one.
+**Use it when** you are auditing documents, skills or a knowledge base for stale facts. It applies to any knowledge base grounded in evidence, not just this marketplace.
+
+```text
+/plugin install currency-research@vibey
+```
 
 ## Skills
 
-- **research-currency-audit-method** — The durability tiers, what counts as a finding, the decision procedure, scoping a run, and why the default answer is no change
-- **research-search-and-source-quality** — Constructing searches, source tiers, dating a claim, recording provenance, and the fabrication failure mode
-- **research-editing-a-reference-skill** — SKILL.md anatomy, shared section numbering, the cross-reference annotation rule and the cross-document citations that must stay bare, byte discipline, and the manifests that mirror an edit
-- **research-weekly-pull-request** — Branch and commit conventions, the PR body that lets a reviewer check sources without redoing the research, the no-change outcome, and the scope limits an unattended run must respect
+- **research-currency-audit-method**: how long different claims last, what counts as a finding, and how to decide. Also how to scope a run, and why the default answer is no change.
+- **research-search-and-source-quality**: building searches, ranking sources, dating a claim, recording where it came from, and how sources get fabricated.
+- **research-editing-a-reference-skill**: the layout of a `SKILL.md` file, shared section numbers, and which cross-references to annotate or leave bare. Also byte discipline and the manifests that must mirror an edit.
+- **research-weekly-pull-request**: branch and commit conventions, a pull request body a reviewer can check quickly, and the no-change outcome. Also the limits an unattended run must respect.
+
+## Where it is used
+
+vibey's default research plugin is this one.
+
+The skills were written for a weekly scheduled audit of a rotating slice of the marketplace. This repository has no `Currency research` workflow today.

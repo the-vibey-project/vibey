@@ -1,13 +1,28 @@
-# Making Fabric, Clothing and Furniture — and Caring for Them Plugin
+# Making Fabric, Clothing and Furniture, and Caring for Them
 
-Four crafts unified by one principle: the material's behaviour determines everything downstream. Fibre decides yarn, which decides fabric, which decides what garment is possible and how it must be washed; wood species and grain decide joinery, which decides what survives a winter of dry indoor air. Fibre properties, spinning, weaving, knitting, dyeing and finishing; pattern drafting, grain, seams and garment construction; wood movement, joinery, finishing and upholstery; and the chemistry and mechanics of laundering, stain removal, drying, storage, mending and pest control.
+Helps you make cloth, clothes and furniture, and look after them. One idea ties the four crafts together: how the material behaves decides everything after it.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are sewing, weaving, woodworking, upholstering or removing a stain. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install making-fabric-clothing-furniture-laundering@vibey
+```
+
+The fibre decides the yarn, which decides the fabric. The fabric decides which garment is possible and how to wash it. Likewise, wood species and grain decide the joints, and the joints decide what survives a winter of dry indoor air.
 
 ## Skills
 
-- **making-fibres-yarn-weaving-knitting-and-dyeing** — Fibres, Yarn and Spinning, Weaving, Knitting, Nonwovens, Dyeing and Finishing, and Fabric Properties (§0–§7): Routing; ⚠️ Fibres; Yarn and Spinning; Weaving; Knitting; Nonwovens and Felt; Dyeing and Finishing; Fabric Properties.
-- **making-garment-drafting-seams-and-construction** — Grain, Pattern Drafting and Ease, Cutting and Layout, Seams and Stitches, Construction Order, Fitting, Machines, and Hand Sewing (§8–§15): ⚠️ Grain; Pattern Drafting and Ease; Cutting and Layout; Seams and Stitches; Construction Order; Fitting; Machines, Needles and Thread; Hand Sewing.
-- **making-woodworking-joinery-finishing-and-upholstery** — Wood Movement, Joinery, Adhesives and Fasteners, Wood Finishing, Upholstery, and Seating and Frames (§16–§21): ⚠️ Wood Movement; Joinery; Adhesives and Fasteners; Wood Finishing; Upholstery; Seating and Frames.
-- **making-laundering-stain-removal-care-and-mending** — How Laundering Actually Works, Fibre-Specific Care, Stain Removal, Drying, Ironing and Storage, and Mending and Pests (§22–§26): ⚠️ How Laundering Actually Works; Fibre-Specific Care; Stain Removal; Drying, Ironing and Storage; Mending and Pests.
-- **making-reference** — What's Live, Misconceptions, Numbers, and Books (§27–§32): What's Live; Misconceptions; Numbers; Books and Resources; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **making-fibres-yarn-weaving-knitting-and-dyeing** (§0–§7): fibres, spinning, weaving, knitting, felt and other nonwovens, dyeing and finishing, and fabric properties.
+- **making-garment-drafting-seams-and-construction** (§8–§15): grain (thread direction), pattern drafting and ease, cutting, seams and stitches, construction order, fitting, machines and hand sewing.
+- **making-woodworking-joinery-finishing-and-upholstery** (§16–§21): how wood moves, joints, glues and fasteners, finishing, upholstery, and seating and frames.
+- **making-laundering-stain-removal-care-and-mending** (§22–§26): how washing actually works, care for each fibre, stain removal, drying, ironing and storage, mending and pests.
+- **making-reference** (§27–§32): what is live, misconceptions, key numbers, books and resources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

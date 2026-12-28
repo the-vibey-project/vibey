@@ -1,33 +1,36 @@
-# Okta API Reference Plugin
+# Okta API Reference
 
-A reference for the **Okta API surface** across the core Workforce/Customer Identity platform and
-the separate Identity Governance (OIG) product, plus the current MCP (Model Context Protocol)
-server ecosystem for both. Distilled from vendor documentation and public package/repository
-metadata as of a mid-2026 snapshot — API surfaces, SDK versions, and MCP tool inventories all change
-continuously, so treat specific version numbers and tool lists as a starting point to verify against
-`developer.okta.com`, PyPI, and the relevant GitHub repositories, not a permanent source of truth.
+Helps you call Okta's APIs correctly: what you can do, how to authenticate, and what is not covered. It also surveys the MCP servers (tool servers for AI assistants) for Okta.
 
-- **okta-core-management-api**: The core Okta REST API (`/api/v1/...`) — base URL/domain patterns,
-  SSWS API tokens vs. OAuth 2.0 scoped tokens and Private Key JWT, the representative resource
-  surface (Users, Groups, Apps, Policies, Auth Servers, System Log, etc.), cursor pagination and
-  rate-limit headers, the System Log polling pattern, and the official `okta` PyPI package —
-  its Pydantic-based v3.x architecture, Management-API-only coverage, and known gaps (no Authn
-  flows, no Governance endpoints, don't confuse it with the stale `okta-sdk-python` fork).
-- **okta-iga-governance-api**: The Identity Governance API (`/governance/api/v1` and `/v2`) —
-  OAuth-only auth with `okta.governance.*` scopes, the full governance resource surface (campaigns,
-  access requests, entitlements, bundles, risk rules, security access reviews, etc.), subscription
-  and feature-flag gating, why there is no official Python SDK for this surface, and the two
-  practical alternatives (raw HTTP with your own OAuth exchange, or the Okta Terraform Provider
-  v6.1.0+).
-- **okta-mcp-server-landscape**: The state of MCP servers for Okta automation — the official
-  `okta/okta-mcp-server` (tools, auth, beta status, zero governance coverage), third-party
-  alternatives for core IAM (Tako MCP, kapilduraphe, indranilokg, StackOne), and the single
-  narrow, unreviewed, single-author third-party project that targets IGA workflows
-  (`ashwinramn/okta-mcp-em-python`) — plus the threshold signals that would change this landscape.
+**Use it when** you are automating Okta users, apps or governance from code.
 
-## Scope
+```text
+/plugin install okta-api-reference@vibey
+```
 
-This plugin is about the **Okta API/SDK/MCP surface itself** — what's callable, how to authenticate,
-what's covered and what isn't. It intentionally does not cover the Okta Workflows low-code
-automation product's own quirks and limits (see the separate `okta-workflows` plugin for that), and
-it does not cover any specific internal tooling or platform built on top of these APIs.
+## Before you rely on it
+
+**This is a mid-2026 snapshot.** It was distilled from vendor documentation and public package and repository data. API surfaces, SDK versions and MCP tool lists change all the time.
+
+Verify versions and tool lists against `developer.okta.com`, PyPI and the relevant GitHub repositories.
+
+## Skills
+
+- **okta-core-management-api**: the core Okta REST API (`/api/v1/...`) for workforce and customer identity.
+  - Access: base URL and domain patterns, SSWS API tokens, OAuth 2.0 scoped tokens and Private Key JWT.
+  - Use: the main resources (Users, Groups, Apps, Policies, Auth Servers, System Log and more), cursor pagination, rate-limit headers and System Log polling.
+  - Python: the official `okta` PyPI package and its Pydantic-based v3.x design.
+  - Gaps: it covers only the Management API, with no Authn flows and no Governance endpoints. Do not confuse it with the stale `okta-sdk-python` fork.
+- **okta-iga-governance-api**: the separate Identity Governance (OIG) API (`/governance/api/v1` and `/v2`).
+  - Access: OAuth only, with `okta.governance.*` scopes, gated by subscription and feature flags.
+  - Resources: campaigns, access requests, entitlements, bundles, risk rules, security access reviews and more.
+  - Python: there is no official SDK. Use raw HTTP with your own OAuth exchange, or the Okta Terraform Provider v6.1.0+.
+- **okta-mcp-server-landscape**: the state of MCP servers for Okta automation.
+  - Official: `okta/okta-mcp-server` (tools, auth, beta status), with no governance coverage.
+  - Third party, core identity: Tako MCP, kapilduraphe, indranilokg and StackOne.
+  - Third party, governance: one narrow, unreviewed, single-author project, `ashwinramn/okta-mcp-em-python`.
+  - The signals that would change this picture.
+
+## What it leaves out
+
+The plugin does not cover the quirks and limits of Okta Workflows, the low-code automation product. See the `okta-workflows` plugin for that. It also covers no internal tooling built on these APIs.

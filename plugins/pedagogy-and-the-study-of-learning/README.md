@@ -1,13 +1,28 @@
-# Pedagogy and the Study of Learning and Teaching Plugin
+# Pedagogy and the Study of Learning and Teaching
 
-How learning works and how teaching is studied, in a field with an unusually wide gap between what is well established and what is widely believed and practised — some findings here are among the most robust in psychology, others in the same textbooks failed replication entirely, and a third group were never research findings at all. The reliability gradient, memory and cognitive load, the robust effects of spacing, retrieval and interleaving, motivation and metacognition; explicit instruction and the discovery debate, worked examples, questioning, feedback, assessment and curriculum sequencing; reading and mathematics instruction, differentiation and educational technology; and how to read education research critically, including effect sizes and the zombie ideas that refuse to die.
+Helps you tell what is well established about learning from what is only widely believed.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are designing teaching or judging an education claim. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install pedagogy-and-the-study-of-learning@vibey
+```
+
+The gap is unusually wide in this field. Some findings are among the most robust in psychology. Others in the same textbooks failed replication entirely, and a third group were never research findings at all.
 
 ## Skills
 
-- **pedagogy-reliability-memory-cognitive-load-and-robust-effects** — The Reliability Gradient, Memory Architecture, Cognitive Load, the Robust Effects, Prior Knowledge, Motivation, and Metacognition (§0–§7): Routing; ⚠️ The Reliability Gradient; Memory Architecture; ⚠️ Cognitive Load Theory; ⚠️ The Robust Effects; Prior Knowledge, Schemas and Expertise; Motivation; ⚠️ Metacognition and the Illusion of Fluency.
-- **pedagogy-explicit-instruction-worked-examples-and-feedback** — Explicit Instruction Versus Discovery, Worked Examples, Explaining and Modelling, Questioning, Feedback, and Assessment (§8–§13): ⚠️ Explicit Instruction vs Discovery; Worked Examples and Fading; Explaining and Modelling; Questioning and Checking Understanding; Feedback; Assessment.
-- **pedagogy-subject-instruction-curriculum-and-classroom-practice** — Reading Instruction, Mathematics Instruction, Curriculum and Sequencing, Classroom Practice, Differentiation, Higher Education, Adult Learning, and Educational Technology (§14–§21): ⚠️ Reading Instruction; Mathematics Instruction; Curriculum and Sequencing; Classroom Practice; ⚠️ Differentiation; Higher Education; Adult and Workplace Learning; Educational Technology.
-- **pedagogy-reading-research-and-zombie-ideas** — Reading Education Research, Zombie Ideas, and Teacher Expertise (§22–§24): ⚠️ Reading Education Research; ⚠️ Zombie Ideas; Teacher Expertise.
-- **pedagogy-reference** — What's Live, Misconceptions, Numbers, and Books (§25–§30): What's Live; Misconceptions; Numbers; Books and Sources; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **pedagogy-reliability-memory-cognitive-load-and-robust-effects** (§0–§7): how reliable each finding is, memory and cognitive load (mental effort), the robust effects of spacing, retrieval practice and interleaving (mixing topics), prior knowledge, motivation and metacognition.
+- **pedagogy-explicit-instruction-worked-examples-and-feedback** (§8–§13): explicit instruction versus discovery learning, worked examples, explaining and modelling, questioning, feedback and assessment.
+- **pedagogy-subject-instruction-curriculum-and-classroom-practice** (§14–§21): reading and mathematics, curriculum order, classroom practice, differentiation, higher education, adult and workplace learning, and educational technology.
+- **pedagogy-reading-research-and-zombie-ideas** (§22–§24): reading education research critically, including effect sizes, the zombie ideas that refuse to die, and teacher expertise.
+- **pedagogy-reference** (§25–§30): what is live, misconceptions, key numbers, books and sources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

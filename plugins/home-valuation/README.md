@@ -1,25 +1,48 @@
-# Home Valuation Plugin
+# Home Valuation
 
-Home valuation and market research for buying and selling a house: what "value" means and who produces each opinion of it (appraisal, CMA, BPO, AVM, tax assessment), the three approaches, the NAR-settlement-era rules and the UAD 3.6 appraisal change; researching a housing market from macro to street, with each indicator's exact definition and the ways it misleads; valuing one specific house with comparable sales, an adjustment grid, a time adjustment and a regression cross-check, and reading AVM error honestly; the buyer and seller playbooks; and diligence, climate and insurance risk, the income approach for rentals and flips, specialty valuations, fraud and fair housing.
+Helps you work out what a house is worth when you are buying or selling it, and research the local market.
 
-One reference, split into 7 skills along its section groups so a task loads only the part it needs. Section numbers (§0–§35) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Dated material (rates, loan limits, market statistics, litigation status) is current to October 6, 2026 and quarantined in a few sections so the durable method does not rot; claims resting on a single or commercially motivated source are marked ⚠️. Companion to the `car-valuation` and `business-valuation` plugins. An explanatory and procedural reference, not appraisal, legal, tax, lending or investment advice.
+**Use it when** you are pricing an offer or a listing, checking an online estimate, or vetting a property.
+
+```text
+/plugin install home-valuation@vibey
+```
+
+## Before you rely on it
+
+**This is not appraisal, legal, tax, lending or investment advice.** It explains concepts and procedures.
+
+**Dated facts are current to October 6, 2026.** These include rates, loan limits, market statistics and the status of litigation. They are kept in a few sections, so the method does not go stale with them.
+
+**Watch for ⚠️.** It marks claims that rest on a single source or a commercially motivated one. Verify them before reusing them.
 
 ## Skills
 
-| Skill | Sections | Use it for |
-|---|---|---|
-| `homeval-concepts-methods-and-market-structure` | §0–§4 | What "value" means, the three approaches, who produces value opinions, NAR-settlement-era rules, UAD 3.6 |
-| `homeval-market-analysis-and-timing` | §5–§9 | Funnel procedure, indicator definitions and how each lies, rate/insurance effects, regimes, Oct 2026 snapshot |
-| `homeval-comps-adjustments-and-avms` | §10–§15 | Comp selection, adjustment grid, time adjustment, regression, AVM error, **verified worked example** |
-| `homeval-buyer-playbook` | §16–§20 | Budget from payment, agent agreement, offer ladder, 30-day timeline, rent vs buy |
-| `homeval-seller-playbook` | §21–§25 | Net sheet, pricing by regime, prep ROI, offers, taxes, special situations |
-| `homeval-diligence-risk-and-investment` | §26–§30 | Diligence, insurance/climate, income approach, specialty valuation, fraud |
-| `homeval-reference` | §31–§35 | Misconceptions, **what moved (Oct 6, 2026)**, canon/data sources, formulas, method/confidence |
+The reference is split into 7 skills, so a task loads only the part it needs.
 
-## Toolkit
+- **homeval-concepts-methods-and-market-structure** (§0–§4): what "value" means and the three ways to estimate it. Also who gives opinions of value: appraisal, agent's market analysis, broker opinion, automated model and tax assessment. It covers the rules after the NAR settlement and UAD 3.6 (the appraisal change).
+- **homeval-market-analysis-and-timing** (§5–§9): studying a market from the whole economy down to one street. It defines each indicator and how it misleads, plus rate and insurance effects, market conditions, and an Oct 2026 snapshot.
+- **homeval-comps-adjustments-and-avms** (§10–§15): choosing comparable sales, an adjustment grid, an adjustment for time, a regression cross-check, automated model (AVM) error, and a **verified worked example**.
+- **homeval-buyer-playbook** (§16–§20): a budget worked back from the payment, the agent agreement, an offer ladder, a 30-day timeline, and renting versus buying.
+- **homeval-seller-playbook** (§21–§25): a net sheet, pricing for the market, the return on preparation work, offers, taxes and special situations.
+- **homeval-diligence-risk-and-investment** (§26–§30): checks before buying, insurance and climate risk, valuing rentals and flips by income, specialty valuations, fraud and fair housing.
+- **homeval-reference** (§31–§35): misconceptions, **what moved (Oct 6, 2026)**, key data sources, formulas, and the method with its confidence.
 
-`scripts/homeval.py` needs only `numpy` and `pandas`. From this plugin's directory, `python3 scripts/test_homeval.py` runs a synthetic market with a known true price and asserts the tools recover it (comps +0.38%, regression -1.54%, triangulated -0.39%).
+## Run the toolkit
 
-## Refresh policy
+`scripts/homeval.py` needs only `numpy` and `pandas`. From this plugin's directory, run the test:
 
-Method is stable. Update **§32 of `homeval-reference` first** (rates, NAR/Redfin stats, UAD dates, loan limits, litigation status), then §4.5 and §9.3. Items marked ⚠️ single-source should be verified before reuse.
+```bash
+python3 scripts/test_homeval.py
+```
+
+It builds a synthetic market with a known true price and checks that the tools recover it. The errors are +0.38% from comparable sales, -1.54% from regression and -0.39% combined.
+
+## How to read it
+
+- **Section numbers §0–§35 are shared by all 7 skills.** `§N → skill` means section N, in that skill.
+- **The method is stable, but the numbers move.** Update **§32 of `homeval-reference` first**: rates, NAR and Redfin statistics, UAD dates, loan limits and litigation status. Then update §4.5 and §9.3.
+
+## Related plugins
+
+`car-valuation` and `business-valuation` are companions to this one.

@@ -1,14 +1,27 @@
-# Banking, SWIFT and Payment Networks Plugin
+# Banking, SWIFT and Payment Networks
 
-How money actually moves, with the pieces people routinely conflate kept carefully apart. What a payment is, what a bank is and how deposits are created, central bank reserves and settlement, the payment system taxonomy, clearing, netting and settlement risk, and correspondent banking; SWIFT as a messaging network rather than a payment rail, the MT to ISO 20022 migration, gpi, and the governance and sanctions layer; Ripple, XRP and the XRP Ledger with the distinctions kept straight and an honest assessment; then instant payments, stablecoins, CBDCs and tokenized deposits, plus compliance, security and the economics of remittances.
+Explains how money actually moves. It keeps apart the things people often mix up, such as sending a payment message and moving the money.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you build or reason about payments, banking rails, SWIFT, XRP or stablecoins. It is a reference to look things up in, not a course.
+
+```text
+/plugin install banking-swift-and-payment-networks@vibey
+```
 
 ## Skills
 
-- **banking-payments-banks-reserves-and-settlement** — What a Payment Actually Is, What a Bank Is, Central Banks and Reserves, the Payment System Taxonomy, and Clearing, Netting and Settlement Risk (§0–§5): Routing; What a Payment Actually Is; ⚠️ What a Bank Is; Central Banks and Reserves; The Payment System Taxonomy; ⚠️ Clearing, Netting and Settlement Risk.
-- **banking-correspondent-swift-iso20022-and-governance** — Correspondent Banking, What SWIFT Actually Is, Message Formats from MT to ISO 20022, gpi and Tracking, Governance and Sanctions, and Alternatives (§6–§11): ⚠️ Correspondent Banking; ⚠️ What SWIFT Actually Is; ⚠️ Message Formats: MT to ISO 20022; gpi and Tracking; ⚠️ Governance, Sanctions and Geopolitics; Alternatives and Parallel Systems.
-- **banking-ripple-xrp-ledger-and-honest-assessment** — Ripple Versus XRP Versus the XRP Ledger, XRP Ledger Mechanics, Ripple's Products, Legal Status, and an Honest Assessment (§12–§16): ⚠️ Ripple versus XRP versus the XRP Ledger; XRP Ledger Mechanics; Ripple's Products; Legal Status; ⚠️ An Honest Assessment.
-- **banking-instant-payments-stablecoins-cbdcs-and-tokenization** — Instant Payment Systems, Stablecoins, CBDCs, and Tokenized Deposits and Wholesale Settlement (§17–§20): Instant Payment Systems; ⚠️ Stablecoins; CBDCs; Tokenized Deposits and Wholesale Settlement.
-- **banking-compliance-security-and-remittance-costs** — Compliance, Security, and Costs and Remittances (§21–§23): ⚠️ Compliance; ⚠️ Security; ⚠️ Costs and Remittances.
-- **banking-reference** — What's Live, Misconceptions, Numbers and Dates, and Sources (§24–§29): What's Live; Misconceptions; Numbers and Dates; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **banking-payments-banks-reserves-and-settlement** (§0–§5): what a payment is, what a bank is, and how deposits are created. It covers central bank reserves and the types of payment system. It also covers clearing, netting and settlement risk.
+- **banking-correspondent-swift-iso20022-and-governance** (§6–§11): correspondent banking (banks holding accounts with each other) and SWIFT, which is a messaging network and not a payment rail. It covers the MT to ISO 20022 message migration, gpi tracking, governance, sanctions and alternative systems.
+- **banking-ripple-xrp-ledger-and-honest-assessment** (§12–§16): Ripple, XRP and the XRP Ledger, kept distinct. It covers how the ledger works, Ripple's products, legal status and an honest assessment.
+- **banking-instant-payments-stablecoins-cbdcs-and-tokenization** (§17–§20): instant payment systems, stablecoins, central bank digital currencies (CBDCs), tokenized deposits and wholesale settlement.
+- **banking-compliance-security-and-remittance-costs** (§21–§23): compliance, security, and the economics and costs of sending money abroad.
+- **banking-reference** (§24–§29): what is changing now, misconceptions, numbers and dates, sources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

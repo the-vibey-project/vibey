@@ -1,13 +1,30 @@
-# Economics, Accounting and Tax Plugin
+# Economics, Accounting and Tax
 
-Economics, accounting and tax for technical readers who have to read a financial statement or an economic claim critically: how economics knows what it claims and how strong that evidence is, microeconomics and market structure, market failure, macroeconomics, money, fiscal policy, trade and growth, behavioural findings; double-entry, the three statements, accrual accounting and revenue recognition, the judgement-heavy areas, ratio analysis, GAAP versus IFRS and audit; and a deliberately general tax layer on book-tax differences, deferred tax and entity choice.
+Helps technical readers judge a financial statement or an economic claim critically.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you need to know what a number means or how strong the evidence behind a claim is. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install economics-accounting-tax@vibey
+```
+
+## Before you rely on it
+
+**The tax material is orientation, not tax advice.** It is deliberately general. It covers book-tax differences, deferred tax and the choice of business entity.
 
 ## Skills
 
-- **econ-methodology-and-microeconomics** — How Economics Knows What It Claims, Microeconomics, Market Structure, and Market Failure (§0–§4): Routing; ⚠️ How Economics Knows What It Claims; Microeconomics; Firms and Market Structure; Market Failure.
-- **econ-macroeconomics-money-and-behavioural** — Macroeconomics, Money and Monetary Policy, Fiscal Policy, Trade, and Behavioural Findings (§5–§9): Macroeconomics; Money and Monetary Policy; Fiscal Policy and Debt; Trade and Growth; Behavioural Findings.
-- **econ-accounting-statements-accrual-and-ratios** — Double-Entry, the Three Statements, Accrual Accounting, and Ratio Analysis (§10–§14): Double-Entry; The Three Statements; Accrual Accounting and Revenue Recognition; The Judgement-Heavy Areas; Ratio Analysis.
-- **econ-gaap-ifrs-audit-and-tax** — GAAP versus IFRS, Audit and Controls, and Tax (§15–§19): GAAP vs IFRS; Audit and Controls; ⚠️ Tax Fundamentals and Why This Section Is Deliberately General; Book-Tax Differences and Deferred Tax; Entity Choice.
-- **econ-reference** — Misconceptions, What Moved, and Canon (§20–§24): Misconceptions; What Moved; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **econ-methodology-and-microeconomics** (§0–§4): how economics knows what it claims and how strong that evidence is, then microeconomics, market structure and market failure.
+- **econ-macroeconomics-money-and-behavioural** (§5–§9): macroeconomics, money and monetary policy, government budgets and debt, trade and growth, and findings about behaviour.
+- **econ-accounting-statements-accrual-and-ratios** (§10–§14): double-entry bookkeeping, the three financial statements, accrual accounting and when revenue counts, the areas that rest on judgement, and ratio analysis.
+- **econ-gaap-ifrs-audit-and-tax** (§15–§19): the two main accounting rule sets (GAAP and IFRS), audit and controls, and tax.
+- **econ-reference** (§20–§24): misconceptions, what moved, books, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

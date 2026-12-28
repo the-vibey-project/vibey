@@ -1,14 +1,27 @@
-# Wireless Technologies: RF, Standards, Building and Programming Plugin
+# Wireless Technologies: RF, Standards, Building and Programming
 
-Wireless for engineers who have to pick a radio, integrate it and ship it. Why wireless is hard, propagation and the link budget, modulation and multiple access, antennas, and the spectrum and regulatory constraints; the standards themselves — Wi-Fi, Bluetooth and BLE programming, NFC and RFID, Thread, Zigbee and Matter, LoRa and LPWAN, cellular IoT and UWB — and how to choose between them; then antenna integration, certification, low-power design, provisioning and onboarding, and RF debugging from the software side; plus wireless security, coexistence, and positioning and sensing.
+Helps engineers pick a radio, fit it into a product and ship it. RF means radio frequency.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you are choosing a wireless standard or debugging a radio link. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install wireless-technologies-and-rf-engineering@vibey
+```
 
 ## Skills
 
-- **wireless-propagation-link-budget-modulation-antennas-spectrum** — Why Wireless Is Hard, Propagation and the Link Budget, Modulation and Multiple Access, Antennas, and Spectrum and Regulation (§0–§5): Routing; Why Wireless Is Hard; ⚠️ Propagation and the Link Budget; Modulation and Multiple Access; ⚠️ Antennas; ⚠️ Spectrum and Regulation.
-- **wireless-wifi-bluetooth-ble-nfc-and-rfid** — Wi-Fi, Wi-Fi in Practice, Bluetooth, BLE Programming, and NFC and RFID (§6–§10): Wi-Fi; Wi-Fi in Practice; ⚠️ Bluetooth; ⚠️ BLE Programming; ⚠️ NFC and RFID.
-- **wireless-thread-matter-lora-cellular-uwb-and-choosing** — Thread, Zigbee and Matter, LoRa and LPWAN, Cellular and Cellular IoT, UWB, Other Technologies, and Choosing a Radio (§11–§16): Thread, Zigbee and Matter; LoRa and LPWAN; Cellular and Cellular IoT; UWB; Other Technologies Worth Knowing; Choosing a Radio.
-- **wireless-antenna-integration-certification-low-power-debugging** — Antenna Integration, Certification, Low-Power Design, Provisioning and Onboarding, and RF Debugging (§17–§21): ⚠️ Antenna Integration; ⚠️ Certification; Low-Power Design; Provisioning and Onboarding; ⚠️ RF Debugging.
-- **wireless-security-coexistence-and-positioning** — Wireless Security, Coexistence, and Positioning and Sensing (§22–§24): ⚠️ Wireless Security; ⚠️ Coexistence; Positioning and Sensing.
-- **wireless-reference** — What's Live, Misconceptions, Numbers, and Sources (§25–§30): What's Live; Misconceptions; Numbers; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **wireless-propagation-link-budget-modulation-antennas-spectrum** (§0–§5): why wireless is hard, how signals travel and the link budget (signal gains and losses), modulation and sharing the channel, antennas, and spectrum rules.
+- **wireless-wifi-bluetooth-ble-nfc-and-rfid** (§6–§10): Wi-Fi in theory and practice, Bluetooth, programming Bluetooth Low Energy (BLE), and NFC and RFID.
+- **wireless-thread-matter-lora-cellular-uwb-and-choosing** (§11–§16): Thread, Zigbee and Matter, LoRa and other long-range low-power networks, cellular and cellular IoT, ultra-wideband (UWB), other technologies, and choosing a radio.
+- **wireless-antenna-integration-certification-low-power-debugging** (§17–§21): antenna integration, certification, low-power design, setting up new devices, and radio debugging from the software side.
+- **wireless-security-coexistence-and-positioning** (§22–§24): wireless security, radios sharing space, and positioning and sensing.
+- **wireless-reference** (§25–§30): what is live, misconceptions, key numbers, sources, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A currency snapshot lists what will go out of date first.

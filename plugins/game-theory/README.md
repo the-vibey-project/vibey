@@ -1,13 +1,26 @@
-# Game Theory Plugin
+# Game Theory
 
-Game theory as an analytical tool, with explicit attention to what it assumes and where it breaks: the framework and what rationality actually requires, representations, dominance, Nash equilibrium and its common misreadings, the classic games, zero-sum and minimax, sequential and repeated games, incomplete information, bargaining, cooperative theory, mechanism design and auctions, matching markets, evolutionary game theory, the empirical failures, and the computational side.
+Helps you analyse situations where your best move depends on what others do, and shows where that analysis breaks.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are reasoning about strategy, bargaining, auctions or incentives. It is a reference, not a course.
+
+```text
+/plugin install game-theory@vibey
+```
 
 ## Skills
 
-- **gametheory-framework-nash-and-classic-games** — The Framework, Representations, Dominance, Nash Equilibrium, and the Classic Games (§0–§5): Routing; The Framework; Representations; Dominance; Nash Equilibrium; The Classic Games.
-- **gametheory-zero-sum-sequential-repeated-and-information** — Zero-Sum and Minimax, Sequential, Repeated, and Incomplete-Information Games (§6–§9): Zero-Sum and Minimax; Sequential Games; Repeated Games; Incomplete Information.
-- **gametheory-bargaining-cooperative-mechanism-design-and-matching** — Bargaining, Cooperative Theory, Mechanism Design and Auctions, and Matching Markets (§10–§13): Bargaining; Cooperative Game Theory; Mechanism Design and Auctions; Matching Markets.
-- **gametheory-evolutionary-empirical-limits-and-computation** — Evolutionary Game Theory, Empirical Failures, and Computation (§14–§16): Evolutionary Game Theory; Where the Theory Fails Empirically; Computational Game Theory.
-- **gametheory-reference** — Misconceptions, Formulas, and Canon (§17–§21): Misconceptions; Formulas and Facts; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **gametheory-framework-nash-and-classic-games** (§0–§5): the framework and what rationality actually requires, ways to represent a game, dominance, Nash equilibrium with its common misreadings, and the classic games.
+- **gametheory-zero-sum-sequential-repeated-and-information** (§6–§9): zero-sum games and minimax, sequential games, repeated games and incomplete information.
+- **gametheory-bargaining-cooperative-mechanism-design-and-matching** (§10–§13): bargaining, cooperative game theory, mechanism design (designing the rules of a game) and auctions, and matching markets.
+- **gametheory-evolutionary-empirical-limits-and-computation** (§14–§16): evolutionary game theory, where the theory fails in real data, and computation.
+- **gametheory-reference** (§17–§21): misconceptions, formulas and facts, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

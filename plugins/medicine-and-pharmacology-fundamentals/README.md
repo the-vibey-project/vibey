@@ -1,14 +1,31 @@
-# Fundamentals of Medicine and Pharmacology Plugin
+# Fundamentals of Medicine and Pharmacology
 
-The conceptual foundations of clinical medicine and pharmacology, written to be understood rather than memorised. Homeostasis and pathophysiology, clinical reasoning, and the Bayesian logic that makes diagnostic test results mean something quite different from what people assume; pharmacokinetics, pharmacodynamics, dose-response, interactions and inter-individual variability; a survey of the major drug classes; and the system layer — evidence-based medicine, trial methodology and its pathologies, drug development and regulation, patient safety, screening and overdiagnosis, and clinical ethics. A technical reference for understanding the field, not medical advice and not a guide to treating anyone.
+Explains the concepts behind clinical medicine and drugs, so you understand them instead of memorising them.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you want to understand how diagnosis, drugs or clinical evidence work. It is a technical reference to look things up in, not a course.
+
+```text
+/plugin install medicine-and-pharmacology-fundamentals@vibey
+```
+
+## Before you rely on it
+
+This is for understanding the field. It is **not medical advice and not a guide to treating anyone**.
 
 ## Skills
 
-- **med-reading-the-field-physiology-and-clinical-reasoning** — How to Read This Field, Homeostasis and Physiological Organization, Drug Targets, Pathophysiology, Clinical Reasoning, and Diagnostic Testing (§0–§6): Routing; How to Read This Field; Homeostasis and Physiological Organization; Drug Targets; Pathophysiology; ⚠️ Clinical Reasoning; ⚠️ Diagnostic Testing.
-- **med-pharmacokinetics-pharmacodynamics-and-interactions** — Pharmacokinetics, Pharmacodynamics, Dose-Response and the Therapeutic Window, Drug Interactions, Variability Between People, and Adverse Effects (§7–§12): ⚠️ Pharmacokinetics; ⚠️ Pharmacodynamics; ⚠️ Dose-Response and the Therapeutic Window; ⚠️ Drug Interactions; Variability Between People; Adverse Effects.
-- **med-drug-classes-cardiovascular-anti-infective-and-analgesia** — Cardiovascular, Anti-infectives, and Analgesia (§13–§15): Cardiovascular; ⚠️ Anti-infectives; ⚠️ Analgesia.
-- **med-drug-classes-neuro-endocrine-immunology-and-oncology** — Neurological and Psychiatric, Endocrine and Metabolic, Immunology and Biologics, and Oncology (§16–§19): Neurological and Psychiatric; Endocrine and Metabolic; Immunology and Biologics; Oncology.
-- **med-evidence-trials-safety-screening-and-ethics** — Evidence-Based Medicine, Trial Methodology and Its Pathologies, Drug Development and Regulation, Patient Safety, Screening, Public Health Versus Clinical Medicine, and Ethics (§20–§26): ⚠️ Evidence-Based Medicine; ⚠️ Trial Methodology and Its Pathologies; Drug Development and Regulation; ⚠️ Patient Safety; ⚠️ Screening; ⚠️ Public Health versus Clinical Medicine; Ethics.
-- **med-reference** — What's Live, Misconceptions, Numbers and Concepts, and Sources (§27–§32): What's Live; Misconceptions; Numbers and Concepts; Sources; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **med-reading-the-field-physiology-and-clinical-reasoning** (§0–§6): how to read the field, homeostasis (how the body keeps itself stable), drug targets and pathophysiology (how disease disrupts the body). Also clinical reasoning and diagnostic testing, including the Bayesian logic that changes what a test result means.
+- **med-pharmacokinetics-pharmacodynamics-and-interactions** (§7–§12): what the body does to a drug (pharmacokinetics) and what the drug does to the body (pharmacodynamics). Also dose-response and the therapeutic window, interactions, variation between people and adverse effects.
+- **med-drug-classes-cardiovascular-anti-infective-and-analgesia** (§13–§15): heart and circulation drugs, anti-infectives, and pain relief.
+- **med-drug-classes-neuro-endocrine-immunology-and-oncology** (§16–§19): neurological and psychiatric, endocrine and metabolic, immunology and biologics, and cancer drugs.
+- **med-evidence-trials-safety-screening-and-ethics** (§20–§26): evidence-based medicine, trial methods and their pathologies, and drug development and regulation. Also patient safety, screening and overdiagnosis, public health versus clinical medicine, and ethics.
+- **med-reference** (§27–§32): what is changing now, misconceptions, numbers and concepts, sources, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

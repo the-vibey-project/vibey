@@ -1,13 +1,30 @@
-# Business, Marketing, Sales and Law Plugin
+# Business, Marketing, Sales and Law
 
-The commercial disciplines a technical founder or engineering leader actually runs into, with explicit attention to what the evidence supports: business models and unit economics, strategy, operations and financing; marketing fundamentals, what the advertising evidence actually shows, brand, measurement and attribution, and channels; the sales process, qualification, negotiation and sales management; and a deliberately scoped commercial-law layer on contracts, IP, employment, privacy, consumer protection and disputes. The legal sections are an orientation to the questions worth putting to counsel, not legal advice.
+Covers the commercial questions a technical founder or engineering leader runs into, and says what the evidence supports.
 
-One reference, split into 5 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (verified August 2026) flags what goes stale first.
+**Use it when** you are weighing a business model, a marketing claim, a sales deal or a legal risk. It is a reference to look things up in, not a course.
+
+```text
+/plugin install business-marketing-sales-law@vibey
+```
+
+## Before you rely on it
+
+The legal sections are deliberately narrow. They orient you to the questions worth putting to a lawyer, and they are **not legal advice**.
 
 ## Skills
 
-- **biz-models-strategy-operations-and-financing** — Business Models and Unit Economics, Strategy, Operations, and Financing (§0–§4): Routing; Business Models and Unit Economics; Strategy; Operations and Organization; Financing.
-- **biz-marketing-evidence-brand-and-attribution** — Marketing Fundamentals, the Evidence, Brand and Advertising, Attribution, and Channels (§5–§9): Fundamentals; ⚠️ What the Evidence Actually Shows; Brand and Advertising; ⚠️ Measurement and Attribution; Channels.
-- **biz-sales-process-qualification-and-negotiation** — The Sales Process, Qualification, Negotiation, and Sales Management (§10–§13): The Sales Process; Qualification; Negotiation; Sales Management.
-- **biz-legal-contracts-ip-employment-and-privacy** — Commercial Law — Contracts, IP, Employment, Privacy, and Disputes (§14–§21): ⚠️ Scope: What This Section Is and Isn't; How Legal Risk Actually Materializes; Contracts; Intellectual Property; Employment; Privacy and Data; Consumer Protection and Marketing Law; Disputes.
-- **biz-reference** — What Moved, Misconceptions, and Canon (§22–§26): What Moved; Misconceptions; Books; Quick Reference; Method.
+The reference is split into 5 skills, so a task loads only the part it needs.
+
+- **biz-models-strategy-operations-and-financing** (§0–§4): business models and unit economics, strategy, operations and organization, and financing.
+- **biz-marketing-evidence-brand-and-attribution** (§5–§9): marketing fundamentals, what the advertising evidence shows, brand, measurement and attribution, and channels.
+- **biz-sales-process-qualification-and-negotiation** (§10–§13): the sales process, qualification, negotiation and sales management.
+- **biz-legal-contracts-ip-employment-and-privacy** (§14–§21): the scope of the legal layer and how legal risk actually arises. Then contracts, intellectual property, employment, privacy and data, consumer protection and marketing law, and disputes.
+- **biz-reference** (§22–§26): what moved, misconceptions, books, a quick reference and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 5 skills.** A pointer written §N → `skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot lists what will go out of date first.

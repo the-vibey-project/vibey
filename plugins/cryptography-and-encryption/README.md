@@ -1,14 +1,27 @@
-# Cryptography and Encryption Plugin
+# Cryptography and Encryption
 
-Cryptography for people who have to choose and use it correctly, starting from what it does and does not solve. Threat models, randomness, hash functions and MACs; symmetric encryption, AEAD, public key cryptography, key exchange and forward secrecy, and digital signatures; password storage and KDFs, TLS, PKI and certificates, end-to-end encrypted messaging and disk encryption; then the implementation failure modes that break otherwise sound designs, key management, crypto agility, advanced constructions, blockchain cryptography, and the law and policy layer.
+Helps you choose cryptography and use it correctly. It starts from what cryptography does and does not solve.
 
-One reference, split into 6 skills along its section groups so a task loads only the part it needs. Section numbers (§N) are shared across the set and cross-references into a sibling skill are written as §N → `skill`. Reference, not tutorial: sections are independent, every claim is tagged by how durable it is (stable fundamentals vs. versioned specifics vs. genuinely contested questions), and a currency snapshot (checked August 2026) flags what goes stale first.
+**Use it when** you have to pick an algorithm or protocol, or check how one is used. It is a reference to look things up in. It does not teach the subject from the start.
+
+```text
+/plugin install cryptography-and-encryption@vibey
+```
 
 ## Skills
 
-- **crypto-what-it-solves-threat-models-randomness-hashes-and-macs** — What Cryptography Does and Doesn't Solve, Threat Models, Randomness, Hash Functions, and MACs (§0–§5): Routing; ⚠️ What Cryptography Does and Doesn't Solve; Threat Models; ⚠️ Randomness; Hash Functions; MACs.
-- **crypto-symmetric-aead-public-key-and-signatures** — Symmetric Encryption, AEAD, Public Key Cryptography, Key Exchange and Forward Secrecy, and Digital Signatures (§6–§10): Symmetric Encryption; ⚠️ AEAD; Public Key Cryptography; Key Exchange and Forward Secrecy; Digital Signatures.
-- **crypto-passwords-tls-pki-messaging-and-disk-encryption** — Password Storage and KDFs, TLS, PKI and Certificates, End-to-End Encrypted Messaging, Disk and File Encryption, and Other Protocols (§11–§16): ⚠️ Password Storage and KDFs; TLS; PKI and Certificates; End-to-End Encrypted Messaging; Disk and File Encryption; Other Protocols.
-- **crypto-implementation-failures-key-management-and-agility** — Implementation Failure Modes, Key Management, and Crypto Agility (§17–§19): ⚠️ Implementation Failure Modes; ⚠️ Key Management; Crypto Agility.
-- **crypto-advanced-constructions-blockchain-and-policy** — Advanced Constructions, Blockchain Cryptography, and Law and Policy (§20–§22): Advanced Constructions; Blockchain Cryptography; Law and Policy.
-- **crypto-reference** — What's Live, Misconceptions, Numbers, and Books (§23–§28): What's Live; Misconceptions; Numbers; Books and References; Quick Reference; Method.
+The reference is split into 6 skills, so a task loads only the part it needs.
+
+- **crypto-what-it-solves-threat-models-randomness-hashes-and-macs** (§0–§5): routing, what cryptography does and does not solve, threat models, randomness, hash functions, and message authentication codes (MACs).
+- **crypto-symmetric-aead-public-key-and-signatures** (§6–§10): symmetric encryption, authenticated encryption (AEAD), public key cryptography, key exchange and forward secrecy, and digital signatures.
+- **crypto-passwords-tls-pki-messaging-and-disk-encryption** (§11–§16): password storage and key derivation functions (KDFs), TLS, certificates and PKI, end-to-end encrypted messaging, disk and file encryption, and other protocols.
+- **crypto-implementation-failures-key-management-and-agility** (§17–§19): the implementation mistakes that break sound designs, key management, and crypto agility (being able to swap algorithms).
+- **crypto-advanced-constructions-blockchain-and-policy** (§20–§22): advanced constructions, blockchain cryptography, and law and policy.
+- **crypto-reference** (§23–§28): what is live, misconceptions, key numbers, books and references, a quick reference, and the method.
+
+## How to read it
+
+- **Section numbers are shared by all 6 skills.** `§N → skill` means section N, in that skill.
+- **Sections stand alone.** Read only the one you need.
+- **Every claim is tagged by how long it will hold.** It is a stable fundamental, a detail tied to a version, or a contested question.
+- **Checked in August 2026.** A snapshot flags what will go out of date first.
