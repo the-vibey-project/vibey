@@ -6,8 +6,8 @@
 > `design/tokens/` and run `python3 scripts/design/generate.py`. The docs sites and the paper
 > read the files it generates.
 
-When each surface keeps its own colours, the copies drift apart. So every colour, face, size,
-space, radius, shadow, curve and sound cue comes from one place: `design/tokens/`.
+Every colour, face, size, space, radius, shadow, curve and sound cue on a vibey surface comes
+from one place: `design/tokens/`. When each surface keeps its own colours, the copies drift apart.
 
 The docs sites, the paper and the surfaces that remain read generated forms of those tokens. They
 add no colour of their own. The decision is
