@@ -1807,11 +1807,15 @@ jobs:
           eval $(minikube docker-env)
           docker build -f deploy/docker/Dockerfile -t vibey:dev .
 
+      # The node has 4 CPUs to reserve, and with the chart's defaults KEDA's last pod does not
+      # fit. This step and the two upgrades below ask for less per lane: `--set` on an upgrade
+      # starts again from the chart's defaults, so each one has to say it.
       - name: helm install
         run: |
           helm install vibey deploy/helm/vibey \
             -n vibey --create-namespace --wait --timeout 20m \
-            --set surfaceLanes.transport=queue
+            --set surfaceLanes.transport=queue \
+            --set surfaceLanes.resources.requests.cpu=10m
 
       # Every sovereign operational surface deployed by the chart must become
       # Available. A degraded or crash-looping surface is a broken install.
@@ -2050,8 +2054,12 @@ jobs:
         # contract is about: a worker Available under KEDA, and the ScaledObject Ready.
         run: |
           helm repo add kedacore https://kedacore.github.io/charts
-          helm install keda kedacore/keda -n keda --create-namespace --wait --timeout 5m
+          helm install keda kedacore/keda -n keda --create-namespace --wait --timeout 5m \
+            --set resources.operator.requests.cpu=10m \
+            --set resources.metricServer.requests.cpu=10m \
+            --set resources.webhooks.requests.cpu=10m
           helm upgrade vibey deploy/helm/vibey -n vibey \
+            --set surfaceLanes.resources.requests.cpu=10m \
             --set keda.enabled=true --timeout 5m
           kubectl wait --for=condition=available deployment/vibey-vibey-worker \
             -n vibey --timeout=5m
@@ -2072,6 +2080,7 @@ jobs:
       - name: Contract - a worker drains promptly on SIGTERM
         run: |
           helm upgrade vibey deploy/helm/vibey -n vibey \
+            --set surfaceLanes.resources.requests.cpu=10m \
             --set keda.enabled=false --wait --timeout 5m
           pod=$(kubectl get pods -n vibey -l app.kubernetes.io/component=worker \
             -o custom-columns=NAME:.metadata.name,DEL:.metadata.deletionTimestamp --no-headers \
@@ -2126,6 +2135,8 @@ jobs:
             echo "--- logs: surface lane $lane ---"
             kubectl logs -n vibey -l "app.kubernetes.io/component=surface-$lane" --tail=50 || true
           done
+          kubectl describe pods -n keda || true
+          kubectl describe nodes || true
           kubectl logs -n keda deployment/keda-operator --tail=50 || true
           kubectl get vibeysurfaces -n vibey -o wide || true
           kubectl logs -n vibey deployment/vibey-vibey-operator --tail=200 || true
