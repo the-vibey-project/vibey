@@ -8,8 +8,9 @@
   Linux only, and optional TTS falls back to `say` / `espeak`. POSIX paths
   and permission-bypass operation are assumed throughout. Windows-only bug
   reports will be closed unless someone is volunteering to own a port.
-- A way to authenticate with Claude: sign in to Claude Code, or set `ANTHROPIC_API_KEY` or
-  `ANTHROPIC_AUTH_TOKEN`. The Claude CLI comes bundled with `claude-agent-sdk`, so a separate
+- A way to authenticate with Claude: sign in to Claude Code. To bill an API key instead, set
+  `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` and pass `--allow-api-key` to `claudeloop run`;
+  without that flag a run ignores both. The Claude CLI comes bundled with `claude-agent-sdk`, so a separate
   install is not needed. A local backend profile needs no Anthropic account.
 
 ## From PyPI
