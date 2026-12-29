@@ -2474,6 +2474,14 @@ jobs:
       - name: C and C++ programs drive a hub through it
         working-directory: clients/c
         run: cargo test --locked
+      - name: No known vulnerability in either lockfile
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: clients/c
+        run: |
+          set -euo pipefail
+          cargo install --locked --version 0.23.0 cargo-audit
+          cargo audit
+          cargo audit --file generator/Cargo.lock
       - name: Build the archive and the recipes that name it
         run: |
           set -euo pipefail
