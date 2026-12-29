@@ -1034,11 +1034,13 @@ def test_a_minimum_under_one_is_refused(minimum):
 
 def test_the_report_reads_the_wall_clock_without_one(tmp_path):
     stamp = "%Y-%m-%dT%H:%M:%SZ"
-    before = time.strftime(stamp, time.gmtime())
+    # `time.time()`, the clock the report reads. A bare `time.gmtime()` reads a coarser one on
+    # Linux, which can still show the second before (2026-12-29).
+    before = time.strftime(stamp, time.gmtime(time.time()))
 
     read_at = ReviewTimings().report([tmp_path]).read_at
 
-    assert before <= read_at <= time.strftime(stamp, time.gmtime())
+    assert before <= read_at <= time.strftime(stamp, time.gmtime(time.time()))
 
 
 def test_every_class_stands_behind_its_interface():
