@@ -170,3 +170,20 @@ def test_a_hub_that_would_not_start_says_why(
         gateway.call(CALL)
 
     assert "E0060" in str(raised.value) and "E0099" not in str(raised.value)
+
+
+@pytest.mark.parametrize("logged", [None, "started, then nothing coded\n"])
+def test_a_hub_that_logged_no_reason_is_reported_without_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged: str | None
+) -> None:
+    def start() -> bool:
+        if logged is not None:
+            (tmp_path / "state" / "hub.log").write_text(logged)
+        return False
+
+    gateway, _, _, _ = _setup(tmp_path, monkeypatch, starter=start)
+
+    with pytest.raises(HubGatewayError, match="no hub is running") as raised:
+        gateway.call(CALL)
+
+    assert "The hub said" not in str(raised.value)
