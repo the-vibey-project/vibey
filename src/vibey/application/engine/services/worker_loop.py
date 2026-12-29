@@ -223,6 +223,11 @@ class WorkerLoop(WorkerLoopInterface):
                 try:
                     with self._scope.bound(job):
                         outcome = await self._handler.handle(job)
+                except asyncio.CancelledError:
+                    # Stopped, not failed: hand the job back now instead of leaving it
+                    # leased until the lease expires.
+                    await self._release(job)
+                    raise
                 except CapacityDeferred as exc:
                     outcome = Defer(
                         exc.retry_at,
@@ -250,6 +255,18 @@ class WorkerLoop(WorkerLoopInterface):
         self._record_phase_duration(job, started_at)
 
         await self._settle(job, outcome)
+
+    async def _release(self, job: JobRecord) -> None:
+        """Releases a cancelled job's lease without consuming an attempt. A database that
+        cannot be reached leaves the lease to expire, as before."""
+        with contextlib.suppress(Exception):
+            released = await self._jobs.defer(
+                job.id,
+                owner=self._owner,
+                retry_at=datetime.now(UTC),
+                error={"class": FailureClass.VIBEY.value, "detail": "the worker was stopped"},
+            )
+            self._landed(released, event="job.release_rejected", job=job)
 
     async def _settle(self, job: JobRecord, outcome: Queue.Outcome) -> None:
         if isinstance(outcome, Success):

@@ -692,11 +692,12 @@ class BootstrapSupport(BootstrapSupportInterface):
         )
 
     _KIND_LEASES: Mapping[str, timedelta] = {
-        # Engine-driven jobs run for hours; control-plane jobs for minutes.
+        # Engine-driven jobs run for hours, renewing their lease as they go, so the lease
+        # only has to outlast a missed heartbeat or two; control-plane jobs take minutes.
         # Everything unlisted gets a 2-minute lease (still >> the heartbeat
         # interval of lease/3, so a healthy worker never loses one).
-        "build.implement": timedelta(hours=2),
-        "build.verify": timedelta(hours=2),
+        "build.implement": timedelta(minutes=30),
+        "build.verify": timedelta(minutes=30),
         "build.decompose": timedelta(minutes=15),
         "build.plan": timedelta(minutes=15),
         "build.integrate": timedelta(minutes=15),
