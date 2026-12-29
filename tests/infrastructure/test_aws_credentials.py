@@ -151,8 +151,11 @@ async def test_unavailable_credentials_start_no_process(tmp_path: Path) -> None:
 async def test_a_cancelled_call_takes_its_child_with_it(tmp_path: Path) -> None:
     started = tmp_path / "pid"
     executor = AwsCredentialedExecutor(AwsCredentialSource(await _store(id="i", key="k")))
+    # More than the pipe and the stream buffer hold, so the pid is written only once
+    # `execute` is reading. A cancel before that is asyncio's to clean up, not the executor's.
     script = (
-        "import os, pathlib, time; "
+        "import os, pathlib, sys, time; "
+        "sys.stdout.write('x' * 2**20); sys.stdout.flush(); "
         f"pathlib.Path({str(started)!r}).write_text(str(os.getpid())); time.sleep(60)"
     )
     call = asyncio.create_task(executor.execute((sys.executable, "-c", script)))
