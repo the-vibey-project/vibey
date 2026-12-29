@@ -1,6 +1,7 @@
 """The compiled release archive: building from source would need a Rust toolchain."""
 
 import os
+from typing import Any
 
 from conan import ConanFile
 from conan.errors import ConanInvalidConfiguration
@@ -15,25 +16,27 @@ class VibeyEngineConan(ConanFile):
     url = homepage
     license = "MIT"
     package_type = "library"
-    settings = "os", "arch"
-    options = {"shared": [True, False]}
+    # Conan replaces both with objects before it calls the recipe.
+    settings: Any = "os", "arch"
+    options: Any = {"shared": [True, False]}
     default_options = {"shared": True}
 
-    def _source(self):
+    def _source(self) -> dict[str, str] | None:
         system = {"Macos": "macos", "Linux": "linux"}.get(str(self.settings.os))
         arch = {"armv8": "arm64", "x86_64": "x86_64"}.get(str(self.settings.arch))
-        return self.conan_data["sources"][self.version].get(f"{system}-{arch}")
+        archives: dict[str, Any] = self.conan_data["sources"][self.version]
+        return archives.get(f"{system}-{arch}")
 
-    def validate(self):
+    def validate(self) -> None:
         if self._source() is None:
             raise ConanInvalidConfiguration(
                 f"no archive for {self.settings.os} on {self.settings.arch}"
             )
 
-    def build(self):
-        get(self, **self._source(), strip_root=True)
+    def build(self) -> None:
+        get(self, **(self._source() or {}), strip_root=True)
 
-    def package(self):
+    def package(self) -> None:
         copy(self, "LICENSE", self.build_folder, os.path.join(self.package_folder, "licenses"))
         copy(self, "include/*", self.build_folder, self.package_folder)
         patterns = ("libvibey*.dylib", "libvibey.so*") if self.options.shared else ("libvibey.a",)
@@ -45,7 +48,7 @@ class VibeyEngineConan(ConanFile):
                 os.path.join(self.package_folder, "lib"),
             )
 
-    def package_info(self):
+    def package_info(self) -> None:
         self.cpp_info.set_property("cmake_file_name", "vibey")
         self.cpp_info.set_property("cmake_target_name", "vibey::vibey")
         self.cpp_info.set_property("pkg_config_name", "vibey")
