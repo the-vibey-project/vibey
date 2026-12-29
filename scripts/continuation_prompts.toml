@@ -65,6 +65,7 @@ gather = [
 covers = [
   "ci.yml", "branch-health.yml", "ruleset-drift.yml", "repository-profile.yml",
   "documentation-deep-scan.yml", "self-healer.yml", "pin-freshness.yml", "api-drift.yml",
+  "runner-shortage.yml",
   "vibey-quality-gates", "claudeloop-quality-gates", "claudeloop-testing", "codexloop-testing",
 ]
 
@@ -248,7 +249,7 @@ workflow = ".github/workflows/continuation-prompts.yml"
 # a job anywhere `cpu_runners` does not name.
 hosted_cpu_only = [
   "continuation-prompts.yml", "chat.yml", "self-healer.yml", "backlog-killer.yml",
-  "docs-updater.yml", "vibey-remote.yml", "vibey-state-write.yml",
+  "docs-updater.yml", "vibey-remote.yml", "vibey-state-write.yml", "runner-shortage.yml",
 ]
 cpu_runners = ["ubuntu-latest", "ubuntu-24.04", "ubuntu-24.04-arm", "ubuntu-22.04"]
 # The lanes that must fire every day on their own, and run by hand: `check` fails if one
