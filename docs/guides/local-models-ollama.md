@@ -120,10 +120,9 @@ backend profile. The first two are opt-in switches; `claudeloop-local` is paid-s
 [ADR-0107](../architecture/decisions/0107-claude-code-cli-is-the-default-engine.md)). With its
 local engines on, vibey:
 
-- **prefers local engines first for BUILD.** Selection runs smooth weighted round-robin within
-  the LOCAL tier (`gptossloop`, plus `qwenloop` when switched on) and falls
-  back to the paid engines only when no local engine is eligible
-  ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md));
+- **builds on a local engine only when you name it.** The paid engine is chosen first; name a
+  local one with `--engines gptossloop` or `[engines].enabled`, or let a declared failover reach
+  it ([ADR-0143](../architecture/decisions/0143-claude-first-local-engines-by-name.md));
 - **runs DESIGN and DECOMPOSE on the local model** when `--provider gptossloop` is given; with no
   `--provider` they run on `claudeloop` (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`, recorded in the ledger as
   `gptossloop`);

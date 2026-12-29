@@ -112,6 +112,7 @@ EVERY_KIND: list[tuple[str, tuple[str, ...], str | None, str]] = [
     ("visual_asset_review", (), None, "--raw '<json>'"),
     ("repair_not_converging", (), None, "--raw '{}'"),
     ("foreign_branch", (), None, "--raw '{}'"),
+    ("no_usable_engine", (), None, "--raw '{}'"),
     ("handoff_gate_failed", (), None, "--raw '<json>'"),
     ("failover_gate_failed", (), None, "--raw '<json>'"),
     ("handback_gate_failed", (), None, "--raw '<json>'"),

@@ -23,9 +23,9 @@ declared-only (ADR-0137, sub-doctrine 8.b): it has no switch and joins only when
 nothing. `VIBEY_FEATURE_CLAUDELOOP_LOCAL` / `[features] claudeloop_local` are ignored, with one
 warning.
 The default engine is `claudeloop`, the Claude Code CLI (ADR-0107), and no local engine is on
-by default. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: selection runs
-SWRR within the LOCAL tier and falls back to PAID only when no local engine is
-eligible. gptossloop's model is also the sovereign DESIGN/DECOMPOSE provider
+by default. The paid tier is chosen first: a local engine
+takes work only when `--engines` or `[engines].enabled` names it, or a declared failover does
+(ADR-0143). gptossloop's model is also the sovereign DESIGN/DECOMPOSE provider
 (`gptossloop_design.py`, `gptossloop_decompose.py`, ADR-0027), selected by
 `--provider gptossloop` (`--provider qwenloop` is read as gptossloop); with no
 `--provider`, DESIGN and DECOMPOSE run on `claudeloop`. The runners' source lives in this
@@ -111,8 +111,9 @@ Engine choice for engine-driven BUILD jobs goes through
 `SelectingEngineProvider → application/engine_selector.py::EngineSelector`
 (SWRR over `domain/rotation.py`), wired in the `bootstrap/` layer. The selector builds a
 candidate per eligible engine and `domain/rotation.py::preferred_tier` offers SWRR
-only the first tier in `TIER_PREFERENCE` (LOCAL, PAID) holding a candidate that
+only the first tier in `TIER_PREFERENCE` (PAID, LOCAL) holding a candidate that
 can win. The provider passes its pool (adapters ∩ `--engines`) as the allow-list,
+leaving out a switched-on local engine nobody named (only a failover reaches it),
 and refreshes every enabled local engine's health from its `doctor` before each
 selection. Selection requires populated `engine_health` rows, so an engine with
 no recorded conformance is never selected.

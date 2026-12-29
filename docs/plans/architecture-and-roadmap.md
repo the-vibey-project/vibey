@@ -1042,16 +1042,14 @@ An engine is eligible when: installed, authenticated (`doctor` passed within TTL
 circuit not `open`, capability requirements met, and per-phase allow-list permits
 it.
 
-**Local tier, preferred first** ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md),
-amending [ADR-0015](../architecture/decisions/0015-qwenloop-standby.md)'s standby rule). `gptossloop` and
-`qwenloop` are local, zero-dollar engines, each behind its
-`[features]` key or `VIBEY_FEATURE_*` switch (`claudeloop-local` is paid-side and declared-only, ADR-0137): both are off unless switched on, and `gptossloop` is the failover target
-([ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)). When enabled they are
-preferred: `EngineSelector` runs SWRR within the LOCAL tier and a paid engine is
-selected only when no local engine is eligible. In code: each descriptor carries a
-`tier: EngineTier` (`LOCAL` or `PAID`), `TIER_PREFERENCE = (LOCAL, PAID)` in
-`domain/engine.py` fixes the order, and `domain/rotation.py::preferred_tier()` picks the
-first tier with an eligible candidate. The two tiers are also the family's two loops,
+**Local tier, by name** ([ADR-0143](../architecture/decisions/0143-claude-first-local-engines-by-name.md),
+superseding ADR-0038's order). `gptossloop` and `qwenloop` are local, zero-dollar engines, each
+behind its `[features]` key or `VIBEY_FEATURE_*` switch (`claudeloop-local` is paid-side and
+declared-only, ADR-0137). A switch makes one available; it takes work only when `--engines` or
+`[engines].enabled` names it, or a declared failover does
+([ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)). In code:
+`TIER_PREFERENCE = (PAID, LOCAL)` fixes the order and `domain/rotation.py::preferred_tier()`
+picks the first tier with an eligible candidate. The two tiers are also the family's two loops,
 `sovereignloop` and `paidloop` (`Loop`, `LOOP_BY_TIER`, `DEFAULT_LOOP = paidloop`;
 sub-doctrine 8.c), which `vibey loops` reports. Separately, DESIGN and DECOMPOSE run
 on `claudeloop` unless `--provider gptossloop` selects the local model (ADR-0107); the local provider

@@ -362,9 +362,8 @@ class EngineTier(StrEnum):
     PAID = "paid"     # runs on a vendor's account
 
 
-TIER_PREFERENCE: tuple[EngineTier, ...] = (EngineTier.LOCAL, EngineTier.PAID)
-# 8.a: a local engine that is switched on is preferred first (ADR-0038); none is on by
-# default (ADR-0107).
+TIER_PREFERENCE: tuple[EngineTier, ...] = (EngineTier.PAID, EngineTier.LOCAL)
+# ADR-0143: the paid tier first; a local engine only when named or by declared failover.
 
 
 class Loop(StrEnum):            # the family's two loops, exactly two (8.c)
@@ -374,8 +373,7 @@ class Loop(StrEnum):            # the family's two loops, exactly two (8.c)
 
 LOOP_BY_TIER: Mapping[EngineTier, Loop]   # LOCAL -> sovereignloop, PAID -> paidloop
 DEFAULT_LOOP = Loop.PAIDLOOP   # the Claude Code CLI (claudeloop), ADR-0107
-# States the canon. The selector does not read a paid declaration yet: it prefers
-# the local tier and falls back to paid whenever no local engine is eligible.
+# The selector follows TIER_PREFERENCE (ADR-0143).
 PAID_DEFAULT_ENGINE = EngineId.CLAUDELOOP
 # The canon's paid default (8.b). The selector does not act on it yet: within the
 # paid tier it rotates by weight.

@@ -3578,7 +3578,13 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         project_id=project.project_id,
                         adapters=adapters,
                     )
-                    ineligible = preflight_report.ineligible_engines
+                    # A local engine's health is re-read at every selection, so the
+                    # warning would not be true of it.
+                    ineligible = [
+                        e
+                        for e in preflight_report.ineligible_engines
+                        if e not in local.enabled_engines
+                    ]
                     if ineligible:
                         names = ", ".join(sorted(e.value for e in ineligible))
                         typer.echo(

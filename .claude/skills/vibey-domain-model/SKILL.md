@@ -175,7 +175,7 @@ for engine-driven BUILD jobs, through `SelectingEngineProvider` in `bootstrap.py
 Candidates come from `engine_health` rows, so an engine without a recorded
 `vibey doctor --conformance --record` pass is never eligible. A local engine joins
 only while its switch is on — gptossloop and qwenloop, each only when switched on
-— and is preferred first (ADR-0038, ADR-0064). `claudeloop-local` is not a local
+— and takes work only when named or by declared failover (ADR-0143, ADR-0064). `claudeloop-local` is not a local
 engine: it is a declared-only paid adapter (ADR-0137).
 
 See ADR-0005 (smooth weighted round robin), ADR-0007 (rotate at boundaries),

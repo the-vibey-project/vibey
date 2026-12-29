@@ -428,7 +428,7 @@ It drives five engines:
 - `claudeloop-local`, claudeloop on a local profile. It is paid-side and runs only when declared
   (vibey ADR-0137).
 
-Local engines that are switched on are preferred first. `cursorloop` and `agyloop` were retired by
+A local engine takes work only when named (vibey ADR-0143). `cursorloop` and `agyloop` were retired by
 vibey ADR-0078.
 
 Background reading:

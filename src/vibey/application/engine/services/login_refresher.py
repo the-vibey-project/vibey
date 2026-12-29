@@ -49,6 +49,12 @@ class LoginRefresher(LoginRefresherInterface):
         self._preflight_timeout = preflight_timeout
         self._checked_at: dict[tuple[UUID, EngineId], datetime] = {}
 
+    def forget(self, project_id: UUID) -> None:
+        """Drops the project's throttle, so the next selection checks again: a person has
+        just been asked to fix a login, and their answer must not wait out the interval."""
+        for key in [key for key in self._checked_at if key[0] == project_id]:
+            del self._checked_at[key]
+
     async def refresh(self, project_id: UUID) -> None:
         now = self._clock.now()
         for record in await self._health.list_for_project(project_id):

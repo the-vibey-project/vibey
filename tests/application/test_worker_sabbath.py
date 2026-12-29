@@ -7,10 +7,12 @@ from typing import Any
 from uuid import uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.worker_loop import WorkerLoop
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.services.job import Job
 from vibey.domain.gh.services.rest_window import RestWindow
 
 PROJECT_ID = uuid4()
@@ -80,3 +82,23 @@ async def test_a_resting_worker_claims_nothing_and_resumes_after_the_window() ->
     assert record is not None and record.state is JobState.SUCCEEDED
     assert await loop.run_once(PROJECT_ID) is False
     assert len(log.events) == 2
+
+
+class _NothingCanTakeIt:
+    async def handle(self, job: Any) -> Queue.Outcome:
+        raise NoUsableEngine("claudeloop: its login check failed")
+
+
+async def test_a_job_no_engine_can_take_parks_at_a_gate_with_the_reason() -> None:
+    job = make_job(PROJECT_ID)
+    jobs = FakeJobRepository([job])
+    gates = FakeHumanGateRepository()
+    loop = WorkerLoop(jobs=jobs, gates=gates, handler=_NothingCanTakeIt(), owner="w1")
+
+    assert await loop.run_once(PROJECT_ID) is True
+
+    (gate,) = await gates.open_for_project(PROJECT_ID)
+    assert gate.kind == Job.NO_USABLE_ENGINE_GATE_KIND
+    assert "its login check failed" in gate.prompt
+    record = await jobs.get(job.id)
+    assert record is not None and record.state is JobState.AWAITING_HUMAN
