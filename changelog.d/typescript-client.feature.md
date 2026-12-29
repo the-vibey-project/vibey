@@ -1,0 +1,1 @@
+- An npm package, `vibey-engine`, in `clients/typescript/`: the `vibey` command and a typed client of the hub for Node, with no engine logic of its own. It is not published yet (ADR-0142).

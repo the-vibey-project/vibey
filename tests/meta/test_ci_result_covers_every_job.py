@@ -127,6 +127,8 @@ GATED_BY_LINT = {
     "installer-smoke-arch",
     "installer-smoke-macos",
     "arch-install",
+    "client-typescript",
+    "client-typescript-clean-machine",
     "tests-arch",
     "gates-arch",
     "tests-macos",

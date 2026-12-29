@@ -1,0 +1,7 @@
+[
+  { "name": "running", "exit": 0, "status": { "state": "running", "url": "http://127.0.0.1:8765", "api_version": "1" }, "ok": true },
+  { "name": "stopped", "exit": 3, "status": { "state": "stopped", "url": null, "api_version": "1" }, "ok": false },
+  { "name": "starting", "exit": 3, "status": { "state": "starting", "url": null, "api_version": "1" }, "ok": false },
+  { "name": "lan only", "exit": 0, "status": { "state": "running", "url": null, "api_version": "1" }, "ok": false },
+  { "name": "another api", "exit": 0, "status": { "state": "running", "url": "http://127.0.0.1:8765", "api_version": "2" }, "ok": false }
+]

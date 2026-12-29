@@ -2,6 +2,8 @@
 """The hub's scope policy: deny by default, one scope per action, and nothing reserved."""
 
 import itertools
+import json
+from pathlib import Path
 
 import pytest
 
@@ -80,6 +82,17 @@ def test_the_deployment_opt_in_spends_whatever_its_kind_because_its_options_say_
         is HubAction.ANSWER_GATE
     )
     assert HubScopeSupport.hub_scopes().action_for_gate("choice", ()) is HubAction.ANSWER_GATE
+
+
+def test_the_rule_the_clients_copy_is_the_rule_the_hub_applies() -> None:
+    """The npm and Rust clients test their own copy of this rule against the same file."""
+    cases = json.loads(
+        (Path(__file__).parents[2] / "clients/shared/cases/spending-gates.json").read_text("utf-8")
+    )
+    assert cases
+    for case in cases:
+        action = HubScopeSupport.hub_scopes().action_for_gate(case["kind"], tuple(case["options"]))
+        assert (action is HubAction.ANSWER_SPEND_GATE) is case["spends"], case
 
 
 def test_no_scope_and_no_action_can_reach_what_is_reserved() -> None:
