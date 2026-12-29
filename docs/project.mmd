@@ -338,6 +338,8 @@ flowchart TB
         SourcePush(["git push: develop or main"]) --> ReleaseWF["Release workflow (vibey-engine.yml)<br/>vibey-gh owns versioning; release-please retired"]
         Promote --> SourcePush
         MergeTrain --> SourcePush
+        TsClient["clients/typescript — the vibey-engine npm package (ADR-0142), not published yet<br/>bin vibey: finds the engine, or installs it with uv after asking (clients/shared/uv.toml pins uv) ·<br/>library Vibey: a typed client of the hub's /api/v1, types generated from docs/reference/hub-api.json ·<br/>holds no engine logic and never answers a spending gate"]
+        CIWF -->|"client-typescript (types, build, tests, contract drift) ·<br/>client-typescript-clean-machine (Node only, no Python or uv)"| TsClient
         ReleaseWF --> BuildDist["build wheel + sdist<br/>one package: vibey-engine, every context<br/>and every console script (ADR-0037)"]
         BuildDist -->|develop| TestPyPI["TestPyPI<br/>vibey-engine, dev-versioned<br/>(+ verify-testpypi)"]
         BuildDist -->|main| PyPI["PyPI<br/>vibey-engine, OIDC trusted publishing (ADR-0069)"]
@@ -360,6 +362,7 @@ flowchart TB
     CIWF --> ToolBootstrap
     CIWF --> Runners
     CIWF -->|image + cluster-smoke| DockerImg
+    TsClient -->|"vibey hub status --json, then HTTP /api/v1 with the agent token"| HubLayer
     Provenance -->|vibey-gh check --ci| ToolGh
     ReleaseSurfaces -->|"vibey-gh book · paper"| ToolGh
     Bootstrap0 -.-> MergeTrain
