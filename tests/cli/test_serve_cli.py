@@ -177,6 +177,9 @@ def test_the_committed_openapi_document_is_what_serve_prints() -> None:
     )
     document = json.loads(printed.stdout)
     assert document["openapi"] == "3.1.0" and document["info"]["version"] == "1"
+    # A client generator reads these two: a stable operation name, and a named body.
+    assert document["paths"]["/health/live"]["get"]["operationId"] == "health_live"
+    assert "Health" in document["components"]["schemas"]
 
 
 def test_an_undeclared_lan_address_is_refused_before_anything_opens(tmp_path: Path) -> None:

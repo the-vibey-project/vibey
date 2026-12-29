@@ -68,6 +68,7 @@ from vibey.infrastructure.engine.controllers.lane_scanner import LaneScanner
 from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
+from vibey.infrastructure.engine.models.hub_response_schemas import HubResponseSchemas
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.models.lane_engine import LaneEngine
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
@@ -86,6 +87,48 @@ HOST = "127.0.0.1:8765"
 AUTH = {"authorization": f"Bearer {TOKEN}", "host": HOST}
 SESSION = "66666666-6666-4666-8666-666666666666"
 RUN_KEY = b"k" * 32
+
+
+OPERATION_IDS = {
+    ("get", "/health/live"): "health_live",
+    ("get", "/health/ready"): "health_ready",
+    ("get", "/api/metrics"): "get_metrics",
+    ("get", "/api/v1/projects"): "list_projects",
+    ("post", "/api/v1/projects"): "create_project",
+    ("get", "/api/v1/projects/{project_id}/status"): "get_project_status",
+    ("get", "/api/v1/digest"): "get_digest",
+    ("get", "/api/v1/gates"): "list_gates",
+    ("post", "/api/v1/gates/{gate_id}/answer"): "answer_gate",
+    ("get", "/api/v1/projects/{project_id}/budget"): "get_budget",
+    ("get", "/api/v1/projects/{project_id}/queue"): "list_queue",
+    ("post", "/api/v1/projects/{project_id}/queue/{job_id}/bump"): "bump_job",
+    ("post", "/api/v1/projects/{project_id}/work/start"): "start_work",
+    ("post", "/api/v1/projects/{project_id}/work/pause"): "pause_work",
+    ("post", "/api/v1/projects/{project_id}/abandon"): "abandon_project",
+    ("get", "/api/v1/projects/{project_id}/ledger"): "search_ledger",
+    ("get", "/api/v1/projects/{project_id}/ledger/after"): "read_ledger_after",
+    ("get", "/api/v1/loops"): "list_loops",
+    ("get", "/api/v1/lanes"): "list_lanes",
+    ("get", "/api/v1/lanes/tail"): "tail_lane",
+    ("get", "/api/v1/doctor"): "run_doctor",
+    ("post", "/api/v1/chat/messages"): "send_chat_message",
+    ("post", "/api/v1/workflows/runs"): "start_workflow_run",
+    ("get", "/api/v1/workflows/runs/{request_id}"): "get_workflow_run",
+    ("post", "/api/v1/acp/sessions"): "create_acp_session",
+    ("get", "/api/v1/acp/sessions"): "list_acp_sessions",
+    ("post", "/api/v1/acp/sessions/{session_id}/events"): "append_acp_session_event",
+    ("get", "/api/v1/acp/sessions/{session_id}"): "get_acp_session",
+    ("get", "/api/v1/acp/sessions/{session_id}/events"): "list_acp_session_events",
+    ("post", "/api/v1/projects/{project_id}/inputs"): "add_input",
+    ("get", "/api/v1/projects/{project_id}/inputs"): "list_inputs",
+    ("post", "/api/v1/web/search"): "search_web",
+    ("post", "/api/v1/web/fetch"): "fetch_web_page",
+    ("post", "/api/v1/pairing/offers"): "create_pairing_offer",
+    ("post", "/api/v1/pairing/claim"): "claim_pairing",
+    ("get", "/api/v1/devices"): "list_devices",
+    ("delete", "/api/v1/devices/{device_id}"): "revoke_device",
+}
+"""The names a generated client is built from. Changing one breaks that client."""
 
 
 class Store:
@@ -550,3 +593,36 @@ def test_the_app_registers_exactly_the_documented_operations(tmp_path: Path) -> 
     }
     assert registered == set(OPERATIONS)
     assert set(OPERATIONS) == set(_requests(Store(tmp_path), tmp_path, "r"))
+
+
+def test_every_operation_keeps_its_stable_id() -> None:
+    declared = {(m, p): DOCUMENT["paths"][p][m]["operationId"] for m, p in OPERATIONS}
+    assert declared == OPERATION_IDS
+    assert len(set(declared.values())) == len(declared)
+
+
+def test_every_success_body_is_a_named_component() -> None:
+    components = DOCUMENT["components"]["schemas"]
+    for name, schema in HubResponseSchemas.NAMED.items():
+        assert components[name] == schema, name
+    used = set()
+    for method, path in OPERATIONS:
+        for status, response in DOCUMENT["paths"][path][method]["responses"].items():
+            if status.startswith("2"):
+                schema = response["content"]["application/json"]["schema"]
+                assert set(schema) == {"$ref"}, (method, path, schema)
+                used.add(schema["$ref"].removeprefix("#/components/schemas/"))
+    assert used == set(HubResponseSchemas.NAMED)
+
+
+def test_naming_a_response_never_hides_a_request_body(tmp_path: Path) -> None:
+    app, _, _ = _hub(tmp_path)
+    requests = {
+        ref["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[-1]
+        for path in app.openapi()["paths"].values()
+        for operation in path.values()
+        if (ref := operation.get("requestBody"))
+    }
+    assert requests and not requests & set(HubResponseSchemas.NAMED)
+    # Asked for twice, the document is the same one.
+    assert app.openapi() == app.openapi()
