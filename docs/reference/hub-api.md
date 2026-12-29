@@ -88,6 +88,10 @@ Every success body has a declared schema, and `tests/infrastructure/hub/test_hub
 calls each operation and validates the answer against it. A schema names the keys a client may
 rely on as required; a later release may add keys.
 
+Ready-made clients exist for [TypeScript](../guides/use-from-typescript.md), [Rust](../guides/use-from-rust.md)
+and [C and C++](../guides/use-from-c-and-cpp.md); their tests fail when an operation here is neither covered
+nor declared left out.
+
 A client generated from the document can rely on two sets of names. Each operation has an
 `operationId` that does not follow from the handler's code (`list_projects`, `answer_gate`,
 `search_ledger`, and so on), and each success body is a component under `components.schemas`

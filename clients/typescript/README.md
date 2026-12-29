@@ -29,6 +29,8 @@ If uv is missing too, it downloads one pinned uv release and checks its SHA-256 
 
 ## The library
 
+[The guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-typescript.md) goes step by step, and lists the answer each gate takes.
+
 ```ts
 import { SpendNeedsHost, Vibey } from "vibey-engine";
 
@@ -36,8 +38,9 @@ const vibey = await Vibey.connect({ startHub: true });
 const project = await vibey.projects.create({ name: "greeter", intake: "A CLI that greets." });
 
 for (const gate of await project.gates()) {
+  if (gate.summary.kind !== "question") continue; // a review or a choice takes another answer
   try {
-    await gate.answer({ choice: "yes" });
+    await gate.answer({ accept_defaults: true });
   } catch (error) {
     if (!(error instanceof SpendNeedsHost)) throw error;
     console.log(`Run this on the computer: ${error.command}`);
