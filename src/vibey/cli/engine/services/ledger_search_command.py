@@ -40,7 +40,7 @@ class LedgerSearchCommand(LedgerSearchCommandInterface):
         kinds: EventKindResolverInterface = LedgerQuery.event_kinds(),
         bounds: TimeBoundParserInterface | None = None,
         presenter: LedgerSearchPresenterInterface | None = None,
-        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.reading,
     ) -> None:
         from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
 

@@ -1,0 +1,1 @@
+- Commands that only read the database, such as `vibey projects`, no longer need an AMQP URL.

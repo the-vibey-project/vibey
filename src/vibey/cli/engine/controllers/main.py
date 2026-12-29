@@ -1743,7 +1743,7 @@ kept under this name for the same reason as `_database_security_section`."""
         from vibey.tui.engine.controllers.dashboard import Dashboard
 
         async def get_status() -> None:
-            async with CliComposition.current().open_app() as resources:
+            async with CliComposition.current().open_reader() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1940,7 +1940,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 typer.echo(note, err=True)
 
         async def show_events() -> None:
-            async with CliComposition.current().open_app() as resources:
+            async with CliComposition.current().open_reader() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()

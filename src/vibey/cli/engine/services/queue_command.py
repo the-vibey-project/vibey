@@ -22,14 +22,15 @@ class QueueCommand(QueueCommandInterface):
         self,
         *,
         presenter: QueuePresenterInterface | None = None,
-        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] | None = None,
     ) -> None:
         from vibey.cli.engine.services.queue_support import QueueSupport
 
         if presenter is None:
             presenter = QueueSupport.queue_presenter()
         self._presenter = presenter
-        self._open_app = open_app
+        self._open_app = open_app or CliComposition.composed
+        self._open_reader = open_app or CliComposition.reading
 
     async def bump(
         self, job_id: UUID, *, project_id: UUID | None, source: str | None, as_json: bool
@@ -48,7 +49,7 @@ class QueueCommand(QueueCommandInterface):
         self._print_change(change, as_json=as_json)
 
     async def list(self, project_id: UUID | None, *, as_json: bool) -> None:
-        async with self._open_app() as resources:
+        async with self._open_reader() as resources:
             target = await self._project(resources, project_id)
             entries = await resources.queue_priority.queue(target)
         if as_json:

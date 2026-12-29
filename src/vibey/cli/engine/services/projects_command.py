@@ -21,7 +21,7 @@ class ProjectsCommand(ProjectsCommandInterface):
         self,
         *,
         presenter: ProjectsPresenterInterface | None = None,
-        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.reading,
     ) -> None:
         from vibey.cli.engine.services.projects import Projects
 

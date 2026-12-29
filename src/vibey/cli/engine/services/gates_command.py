@@ -20,7 +20,7 @@ class GatesCommand(GatesCommandInterface):
         self,
         *,
         presenter: GatesPresenterInterface | None = None,
-        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.reading,
     ) -> None:
         from vibey.cli.engine.services.gates import Gates
 
