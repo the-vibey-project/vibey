@@ -43,7 +43,13 @@ kind = "github"
 # managers read it directly, so it is the most visible number the project has -- and it
 # sat at 0.6.0 through two releases because nothing managed it. `apply_version` bumps the
 # top-level `version:` only, never `cff-version:`, which is the FORMAT version.
-files         = ["pyproject.toml", "src/vibey/domain/engine/models/vibey_version.py", "CITATION.cff"]
+# The clients carry the engine's version, in their manifests and their lockfiles (ADR-0142).
+files         = [
+  "pyproject.toml", "src/vibey/domain/engine/models/vibey_version.py", "CITATION.cff",
+  "clients/typescript/package.json", "clients/typescript/package-lock.json",
+  "clients/rust/Cargo.toml", "clients/rust/Cargo.lock",
+  "clients/c/Cargo.toml", "clients/c/Cargo.lock",
+]
 # The line is 1.x until the operator says otherwise: a breaking-change marker derives a minor
 # (1.Y.0 -> 1.(Y+1).0), never 2.0.0. Raise or delete this key to lift the cap.
 max_major     = 1
@@ -53,9 +59,13 @@ content_paths = [
   "packaging/marketplace.packaged.json",
   "docs/stylesheets/",
   "docs/javascripts/",
+  # What a client package ships. Not its manifest: the release commit itself writes that.
+  "clients/shared/uv.toml",
+  "clients/typescript/src/",
+  "clients/rust/src/",
+  "clients/c/src/",
+  "clients/c/include/",
 ]
-# `clients/` was listed here while the krypton clients shipped binaries with every release; they
-# were retired (ADR-0108), so a change there is no longer releasable content.
 code_paths    = ["src/vibey/", "pyproject.toml"]
 # Files that embed the version and are re-derived in the release commit itself. The
 # continuation prompts' state blocks name the version they were rendered at, and 4.1.0's
@@ -89,7 +99,7 @@ feature = [
 integration = [
   "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
   "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
-  "arch-gates", "macos-gates",
+  "arch-gates", "macos-gates", "client-typescript", "client-rust", "client-c",
 ]
 release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
 
@@ -206,6 +216,18 @@ ci = ["ci.yml:docs:Build the site, strictly"]
 
 [gates.check.container-image]
 ci = ["ci.yml:image:Build amd64", "ci.yml:image-arm64:Build arm64"]
+
+[gates.check.client-typescript]
+local = [["npm", "--prefix", "clients/typescript", "test"]]
+ci = ["ci.yml:client-typescript", "ci.yml:client-typescript-clean-machine"]
+
+[gates.check.client-rust]
+local = [["cargo", "test", "--locked", "--manifest-path", "clients/rust/Cargo.toml"]]
+ci = ["ci.yml:client-rust", "ci.yml:client-rust-clean-machine"]
+
+[gates.check.client-c]
+local = [["cargo", "test", "--locked", "--manifest-path", "clients/c/Cargo.toml"]]
+ci = ["ci.yml:client-c"]
 
 [gates.check.chart]
 ci = ["ci.yml:chart:Chart - lint and render every profile against its golden"]

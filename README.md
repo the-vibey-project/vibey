@@ -97,7 +97,7 @@ Each claim links to its proof.
   You can [browse a real one](https://the-vibey-project.github.io/vibey/main/explorer/).
 - **vibey meets the same standard.** Eight of its nine layers need 100% branch coverage
   ([ADR-0023](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0023-four-layers-four-floors.md)).
-  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (141 ADRs).
+  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (142 ADRs).
 
 **Want to change vibey itself?** [Your first hour](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour)
 goes from clone to pull request. The project runs on written law, starting with
@@ -321,6 +321,13 @@ spends money. Building uses your paid engine, so [set a cap](#limits) before you
 
 [Use vibey from another tool](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-from-an-llm.md)
 lists every client, every tool and what is refused.
+
+### Build on it from your own program
+
+You do not need to write Python. A client library starts projects, answers questions and follows progress
+from [TypeScript or JavaScript](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-typescript.md), [Rust](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-rust.md), or
+[C and C++](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-c-and-cpp.md). Each has the same permissions as your chat session, so it cannot
+spend money either. They are not on npm or crates.io yet: each guide builds from a clone.
 
 ## How it works
 

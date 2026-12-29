@@ -15,11 +15,14 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 ## Guides
 
 - [Install, copy, reinstall, uninstall](https://the-vibey-project.github.io/vibey/main/guides/install/): Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, read what vibey doctor reports, and reinstall, copy or remove it, including an earlier krypton install.
-- [Downloads](https://the-vibey-project.github.io/vibey/main/guides/downloads/): The ready-built files attached to every vibey release (the Python wheel and source distribution), how to check a download, what is signed, and how to install it.
+- [Downloads](https://the-vibey-project.github.io/vibey/main/guides/downloads/): The ready-built files attached to every vibey release (the Python distributions, and the C and C++ client from its first release on), how to check a download, what is signed, and how to install it.
 - [Say it in one sentence](https://the-vibey-project.github.io/vibey/main/guides/say-it-in-one-sentence/): Install vibey, connect it to the chat or editor agent you already use, say one sentence such as "use vibey to build me a mobile app for ordering pizza online", and follow what happens until the work is reviewed.
 - [Drive vibey from your editor or chat (ACP and MCP)](https://the-vibey-project.github.io/vibey/main/guides/acp/): Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed to vibey with one command each, say what you want built in one sentence, and fix it when vibey does not appear.
 - [Drive a project from anywhere](https://the-vibey-project.github.io/vibey/main/guides/drive-a-project/): Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM or Zed.
 - [Use vibey from another tool](https://the-vibey-project.github.io/vibey/main/guides/drive-from-an-llm/): Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI or Zed the main driver of vibey, see exactly what it may and may not do, and fix it when the tools do not appear.
+- [Use vibey from TypeScript or JavaScript](https://the-vibey-project.github.io/vibey/main/guides/use-from-typescript/): Start vibey projects, answer their questions and follow their progress from a TypeScript or JavaScript program on Node, with no Python to write.
+- [Use vibey from Rust](https://the-vibey-project.github.io/vibey/main/guides/use-from-rust/): Start vibey projects, answer their questions and follow their progress from a Rust program or desktop application, with no Python to write.
+- [Use vibey from C or C++](https://the-vibey-project.github.io/vibey/main/guides/use-from-c-and-cpp/): Start vibey projects, answer their questions and follow their progress from a C or C++ program, through CMake, pkg-config, vcpkg or Conan.
 - [Kubernetes](https://the-vibey-project.github.io/vibey/main/guides/kubernetes/): Install vibey's worker on Kubernetes with the Helm chart, decide whether to bring the eighteen sovereign surfaces along, create a project, and autoscale on claimable work with KEDA.
 - [Greeter live demo](https://the-vibey-project.github.io/vibey/main/guides/greeter-live-demo/): Drive one small project, a command-line greeter, through DESIGN, BUILD, REVIEW and a local finish on real engines, and force one engine to hand its work to another without losing anything.
 - [Local models on Ollama](https://the-vibey-project.github.io/vibey/main/guides/local-models-ollama/): Run vibey on a model on your own computer with Ollama, from the server settings and the two GPT-OSS builds to the local engines, unattended runs, web research and the honest limits.
@@ -227,6 +230,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0139 — A run request names a profile the loop service declares](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0139-a-run-request-names-a-profile-the-loop-service-declares/)
 - [0140 — The test harness runs once per machine](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0140-the-test-harness-runs-once-per-machine-and-answers-a-repeat-from-its-record/)
 - [0141 — DESIGN reads a local encyclopaedia, in shadow first](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0141-design-reads-a-local-encyclopaedia-in-shadow/)
+- [0142 — vibey-engine wrappers on npm and crates.io](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0142-vibey-engine-wrappers-on-npm-and-crates-io/)
 
 ## Governance
 

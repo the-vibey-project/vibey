@@ -314,6 +314,126 @@ jobs:
         with:
           skip-existing: true
 
+  # The wrappers follow the engine they name (ADR-0142). The engine is already public here, and
+  # the tag and the GitHub Release follow this workflow's success, so a registry that refuses
+  # shows red and does not hold them up; `vibey-gh channel-lag` reports one that stays behind.
+  npm:
+    name: Publish to npm
+    needs: [build, pypi]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write            # trusted publishing; no token is stored anywhere
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Off until the operator has published the first version by hand and registered this
+      # workflow as the trusted publisher (ADR-0142).
+      - name: Is the channel on, and is this version new to it
+        id: channel
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import pathlib
+          import tomllib
+          import urllib.error
+          import urllib.request
+
+          data = tomllib.loads(pathlib.Path("packaging/channels.toml").read_text(encoding="utf-8"))
+          channel = next(c for c in data["channel"] if c["name"] == "npm")
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          publish = channel["enabled"]
+          if publish:
+              probe = channel["probe"]["url"].format(version=project["project"]["version"])
+              request = urllib.request.Request(probe, headers={"User-Agent": "vibey-release"})
+              try:
+                  urllib.request.urlopen(request, timeout=30).close()
+                  publish = False
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise
+          print(f"publish={str(publish).lower()}")
+          PY
+      # Node 24 carries an npm new enough for trusted publishing.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.channel.outputs.publish == 'true'
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Build and publish
+        if: steps.channel.outputs.publish == 'true'
+        working-directory: clients/typescript
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm publish --provenance --access public
+
+  crates-io:
+    name: Publish to crates.io
+    needs: [build, pypi]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write            # trusted publishing; no token is stored anywhere
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Off until the operator has published the first version by hand and registered this
+      # workflow as the trusted publisher (ADR-0142).
+      - name: Is the channel on, and is this version new to it
+        id: channel
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import pathlib
+          import tomllib
+          import urllib.error
+          import urllib.request
+
+          data = tomllib.loads(pathlib.Path("packaging/channels.toml").read_text(encoding="utf-8"))
+          channel = next(c for c in data["channel"] if c["name"] == "crates-io")
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          publish = channel["enabled"]
+          if publish:
+              probe = channel["probe"]["url"].format(version=project["project"]["version"])
+              request = urllib.request.Request(probe, headers={"User-Agent": "vibey-release"})
+              try:
+                  urllib.request.urlopen(request, timeout=30).close()
+                  publish = False
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise
+          print(f"publish={str(publish).lower()}")
+          PY
+      # clients/rust/rust-toolchain.toml says which toolchain. The package is built and checked
+      # before the short-lived token exists, so no dependency's build script can read it.
+      - name: Build the package
+        if: steps.channel.outputs.publish == 'true'
+        working-directory: clients/rust
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+          cargo package --locked
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: steps.channel.outputs.publish == 'true'
+      - name: Publish
+        if: steps.channel.outputs.publish == 'true'
+        working-directory: clients/rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --no-verify
+
   superseded-pypi:
     name: Report releases superseded on PyPI
     needs: [build, pypi]

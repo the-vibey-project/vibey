@@ -131,19 +131,20 @@ nothing has no interface to break.
 
 Since the whole tree ships as one package, `vibey-engine` (ADR-0037, ADR-0069), `content_paths` must
 cover every prefix whose content reaches an installed user: `src/vibey/` (every
-context is under it) and the skills marketplace tree. It deliberately
+context is under it), the skills marketplace tree, and the sources of the clients under
+`clients/` (ADR-0142). It deliberately
 does *not* cover `docs/` or `tests/`, which change nothing a user
 installs. `code_paths` must include `pyproject.toml`, because the root manifest now
-decides what ships (`clients/` was listed while the krypton clients shipped binaries with
-every release; they are retired, ADR-0108). Left narrower than that, a release that touches only a shipped context
+decides what ships. Left narrower than that, a release that touches only a shipped context
 classifies as "nothing to release" and republishes the current version into
 `skip-existing` — a green run that publishes nothing. The literal prefixes are in
 `.vibey-gh.toml`; read them there rather than from memory, because `startswith`
 matching cannot express a glob and the list is spelled out. If the version on `HEAD` already differs from `origin/main`, the
 derivation leaves it alone.
 
-`[version] files` lists what a bump writes: `pyproject.toml` and
-`src/vibey/__init__.py`. `vibey-gh`'s `apply_version` also re-runs `uv lock` when
+`[version] files` lists what a bump writes: `pyproject.toml`, the version constant,
+`CITATION.cff`, and the manifests and lockfiles of the npm, Rust and C clients, which carry the
+engine's version (see the `vibey-clients` skill). `vibey-gh`'s `apply_version` also re-runs `uv lock` when
 `uv.lock` is present, because the lock carries vibey's own version and CI's
 `uv-lock` job runs `uv lock --check` before the other jobs.
 

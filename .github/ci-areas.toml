@@ -58,6 +58,10 @@ paths = [
   "GEMINI.md",
 ]
 
+# The npm and crates.io wrappers (ADR-0142).
+[areas.clients]
+paths = ["clients/**"]
+
 [full]
 # The classifier and its maps are here: the plan job runs the PULL REQUEST's own copy of
 # vibey_gh, so a change to them must not be able to choose its own tier. `.github/**` already
@@ -128,3 +132,9 @@ installer-smoke-arch = ["python"]
 installer-smoke-macos = ["python"]
 arch-install = ["python"]
 chart = ["python", "deploy"]
+# python too: a change to the hub changes the contract the clients are generated from.
+client-typescript = ["clients", "python"]
+client-typescript-clean-machine = ["clients", "python"]
+client-rust = ["clients", "python"]
+client-rust-clean-machine = ["clients", "python"]
+client-c = ["clients", "python"]

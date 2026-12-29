@@ -14,8 +14,9 @@ from typing import Protocol, runtime_checkable
 class HubEngineCommandInterface(Protocol):
     """Starting, stopping and asking about the one hub on this computer."""
 
-    def status(self) -> None:
-        """Says whether the hub runs and where; exit 3 when it does not."""
+    def status(self, as_json: bool = False) -> None:
+        """Says whether the hub runs and where; exit 3 when it does not. `as_json` prints the
+        one JSON object a program reads instead of the line a person does."""
         ...
 
     def start(self, timeout: float) -> None:

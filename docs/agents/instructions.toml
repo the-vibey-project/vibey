@@ -696,6 +696,19 @@ brief = '''
   Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed).'''
 
 [[section.item]]
+id = "language-clients"
+full = '''
+- **Clients in other languages** (ADR-0142): `clients/typescript` (npm), `clients/rust` (crates.io) and
+  `clients/c` (C and C++, made of the Rust one) are a launcher and a typed hub client each. They hold no
+  engine logic, present the agent token, and share `clients/shared/cases`. One version with the engine;
+  the registry jobs stay off until `packaging/channels.toml` enables them. The `vibey-clients` skill has
+  the procedures.'''
+brief = '''
+- **Clients in other languages** (ADR-0142): `clients/typescript`, `clients/rust` and `clients/c` launch the
+  engine and call the hub with the agent token. No engine logic, one version with the engine; the
+  `vibey-clients` skill has the procedures.'''
+
+[[section.item]]
 id = "cli-flags"
 full = '''
 - **Version and verbosity:** `vibey -v` / `vibey --version` print the vibey-engine
@@ -896,6 +909,7 @@ full = '''
 | Every CLI command, subcommand, flag, default | `docs/reference/cli.md` |
 | Full `vibey.toml` schema | `docs/reference/configuration.md` |
 | The hub's HTTP API (`/api/v1`, scopes, pairing) | `docs/reference/hub-api.md` |
+| Calling vibey from TypeScript, Rust, C or C++ | `docs/guides/use-from-typescript.md`, `use-from-rust.md`, `use-from-c-and-cpp.md` |
 | Driving vibey from an editor or another LLM (ACP, MCP, `vibey connect`) | `docs/guides/acp.md` |
 | Full architecture | `docs/plans/architecture-and-roadmap.md` |
 | Domain model | `docs/plans/domain-model.md` |
@@ -904,7 +918,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (141 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (142 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -924,6 +938,7 @@ brief = '''
 | CLI reference | `docs/reference/cli.md` |
 | `vibey.toml` schema reference | `docs/reference/configuration.md` |
 | Hub HTTP API | `docs/reference/hub-api.md` |
+| Calling vibey from TypeScript, Rust, C or C++ | `docs/guides/use-from-typescript.md`, `use-from-rust.md`, `use-from-c-and-cpp.md` |
 | Driving vibey from an editor or another LLM | `docs/guides/acp.md` |
 | Architecture | `docs/plans/architecture-and-roadmap.md` |
 | Domain model | `docs/plans/domain-model.md` |
@@ -932,7 +947,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (141 ADRs: 0001–0141) |
+| ADRs | `docs/architecture/decisions/` (142 ADRs: 0001–0142) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

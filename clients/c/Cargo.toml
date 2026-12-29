@@ -1,0 +1,27 @@
+[package]
+name = "vibey-engine-c"
+version = "1.2.0"
+edition = "2024"
+description = "The C and C++ interface of vibey-engine: a client of vibey's local hub."
+license = "MIT"
+repository = "https://github.com/the-vibey-project/vibey"
+# Shipped as compiled archives on the GitHub release, never as a crate (ADR-0142).
+publish = false
+
+[lib]
+name = "vibey"
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["rt", "net", "time", "process"] }
+vibey-engine = { path = "../rust", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
+
+[profile.release]
+strip = "debuginfo"
+lto = "thin"
+
+[workspace]

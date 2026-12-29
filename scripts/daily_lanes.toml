@@ -53,6 +53,23 @@ allowed_paths = [
   '^uv\.lock$',
 ]
 
+[runner_shortage]
+# .github/workflows/runner-shortage.yml, hourly (scripts/runner_shortage.py): a CI run on a
+# permanent branch that is red only because GitHub never assigned a runner is re-run.
+workflow = "ci.yml"
+branches = ["develop", "main"]
+events = ["push", "schedule"]
+window_hours = 72
+# What the forge writes on a job it gave up on. Any other cancelled job is left alone.
+annotation = "was not acquired by Runner"
+# Steps that fail only because another job did: a job red at nothing else is a consequence.
+consequence_steps = [
+  "Require the test shards",
+  "Fail unless every job succeeded or was skipped",
+]
+max_attempts = 24     # per run, the first included
+settled_hours = 3     # how long a green re-run is still handed to `vibey-gh branch-health`
+
 [docs_updater]
 # The daily documentation updater (.github/workflows/docs-updater.yml): every generated part
 # of the documentation, the research paper and the book is re-derived from its source and

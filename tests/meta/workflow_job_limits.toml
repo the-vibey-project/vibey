@@ -105,6 +105,16 @@ basis = "measured"
 timeout_minutes = 10
 basis = "measured"
 
+[jobs."release-binaries.yml.c-client"]
+# n=0, never run (ADR-0142). A release build of the crate and its dependencies.
+timeout_minutes = 45
+basis = "unmeasured"
+
+[jobs."release-binaries.yml.c-recipes"]
+# n=0, never run (ADR-0142). Four downloads and their checksums.
+timeout_minutes = 10
+basis = "unmeasured"
+
 [jobs."release-binaries.yml.collect"]
 # n=11 p90=0.32 max=0.35, "Gather, check and checksum". 2 x p90 = 0.6; rule 10.
 timeout_minutes = 10
@@ -139,6 +149,16 @@ basis = "measured"
 # n=2 p90=0.52 max=0.52, "Publish to PyPI". 2 x p90 = 1.0; rule 10.
 timeout_minutes = 10
 basis = "measured"
+
+[jobs."vibey-engine.yml.npm"]
+# n=0, never run (ADR-0142). An npm install, a TypeScript build and one upload.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs."vibey-engine.yml.crates-io"]
+# n=0, never run (ADR-0142). The crate and its dependencies compiled once, and one upload.
+timeout_minutes = 20
+basis = "unmeasured"
 
 [jobs."vibey-engine.yml.realign"]
 # n=2 p90=0.32 max=0.32, "Realign develop with main". 2 x p90 = 0.6; rule 10.

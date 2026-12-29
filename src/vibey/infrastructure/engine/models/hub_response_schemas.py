@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 class HubResponseSchemas:
     """The JSON Schema of every success body the hub returns: the keys a client may rely on.
 
-    Data only. Each object names its stable keys as `required` and leaves
+    Data only. `NAMED` names each for the document's components. Each object names its stable keys as `required` and leaves
     `additionalProperties` open, so a new key never breaks a client. `HubAppFactory`
     declares them on the routes, `vibey serve --openapi` publishes them in
     `docs/reference/hub-api.json`, and `tests/infrastructure/hub/test_hub_contract.py`
@@ -895,3 +895,42 @@ class HubResponseSchemas:
         },
         "required": ["detail", "exit_code", "request_id", "state", "stderr", "stdout", "url"],
     }
+
+    NAMED: ClassVar[dict[str, dict[str, Any]]] = {
+        "Health": LIVE,
+        "Metrics": METRICS,
+        "ProjectList": PROJECTS,
+        "ProjectStatus": STATUS,
+        "Digest": DIGEST,
+        "GateList": GATES,
+        "GateAnswer": ANSWERED,
+        "Budget": BUDGET,
+        "Queue": QUEUE,
+        "Bump": BUMPED,
+        "CreatedProject": CREATED,
+        "Message": MESSAGE,
+        "Abandonment": ABANDONED,
+        "LedgerSearch": LEDGER,
+        "LedgerPage": LEDGER_AFTER,
+        "Loops": LOOPS,
+        "LaneList": LANES,
+        "LaneTail": LANE_TAIL,
+        "DoctorReport": DOCTOR,
+        "ChatReply": CHAT,
+        "PairingOffer": OFFER,
+        "PairingClaim": CLAIMED,
+        "DeviceList": DEVICES,
+        "RevokedDevice": REVOKED,
+        "AcpSessionCreated": ACP_CREATED,
+        "AcpSessionList": ACP_SESSIONS,
+        "AcpEventStored": ACP_STORED,
+        "AcpSession": ACP_SUMMARY,
+        "AcpEventList": ACP_EVENTS,
+        "RunInput": INPUT,
+        "RunInputList": INPUTS,
+        "WebSearchResults": SEARCHED,
+        "WebPage": FETCHED,
+        "WorkflowRun": RUN,
+    }
+    """Each shape above under the name it has in the document's `components.schemas`: the type
+    name a generated client gets. Renaming one breaks that client."""

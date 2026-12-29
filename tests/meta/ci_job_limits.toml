@@ -174,3 +174,32 @@ basis = "unmeasured"
 [permission_exceptions]
 plan = "actions: read, for the nightly's watermark: on `schedule` only, the `watermark` step lists this workflow's successful scheduled runs (`vibey-gh ci-nightly last-green`); no other step is given the token"
 nightly-report = "actions: read to list this run's jobs and issues: write to open, update or close the ONE tracking issue a red nightly keeps (`vibey-gh ci-nightly report`); it runs on `schedule` only"
+
+[jobs.client-typescript]
+# unmeasured until its first run (ADR-0142): two `npm ci`, a tsc build, the tests and two audits.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.client-typescript-clean-machine]
+# unmeasured until its first run (ADR-0142): a wheel, `npm pack`, and an engine install in a
+# container, which downloads uv, a Python and the dependencies.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.client-rust]
+# unmeasured until its first run (ADR-0142): two crates built from nothing, the tests, and
+# cargo-audit compiled from source.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.client-rust-clean-machine]
+# unmeasured until its first run (ADR-0142): a wheel, a crate, a release build in a container
+# and an engine install.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs.client-c]
+# unmeasured until its first run (ADR-0142): a debug and a release build of the crate, then the
+# archive built against through CMake, Conan and vcpkg.
+timeout_minutes = 30
+basis = "unmeasured"

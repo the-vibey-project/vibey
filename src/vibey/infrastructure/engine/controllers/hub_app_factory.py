@@ -135,6 +135,7 @@ class HubAppFactory(HubAppFactoryInterface):
             redoc_url=None,
         )
         FastapiMiddleware.install_middleware(app, fire_alerts=False)
+        self._name_schemas(app)
         self._harden(app, allowed_hosts)
         self._errors(app)
         bearer = HTTPBearer(auto_error=False, description="The host's token, or a device's key.")
@@ -188,15 +189,19 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             "/health/live",
+            operation_id="health_live",
             tags=["health"],
             summary="The process is up.",
             responses={200: HubAppFactory._body(Shape.LIVE)},
+            # The declared schema is the whole contract: none inferred from the annotation.
+            response_model=None,
         )
         async def live_probe() -> dict[str, str]:
             return {"status": "live"}
 
         @app.get(
             "/health/ready",
+            operation_id="health_ready",
             tags=["health"],
             summary="The database answers.",
             responses={200: HubAppFactory._body(Shape.LIVE), 503: {"description": "Not ready."}},
@@ -208,6 +213,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             "/api/metrics",
+            operation_id="get_metrics",
             tags=["health"],
             summary="vibey_bootstrap's metrics snapshot.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.METRICS)},
@@ -219,6 +225,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects",
+            operation_id="list_projects",
             tags=["projects"],
             summary="Every project, newest first.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.PROJECTS)},
@@ -228,6 +235,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects/{{project_id}}/status",
+            operation_id="get_project_status",
             tags=["projects"],
             summary="One project's phase, queue depth and engine circuits.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.STATUS)},
@@ -237,6 +245,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/digest",
+            operation_id="get_digest",
             tags=["projects"],
             summary="A project's progress in plain sentences, for an agent to narrate.",
             description=(
@@ -251,6 +260,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/gates",
+            operation_id="list_gates",
             tags=["gates"],
             summary="Open gates, oldest first; one project's with project_id.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.GATES)},
@@ -260,6 +270,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/gates/{{gate_id}}/answer",
+            operation_id="answer_gate",
             tags=["gates"],
             summary="Answer a gate once.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.ANSWERED)},
@@ -271,6 +282,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects/{{project_id}}/budget",
+            operation_id="get_budget",
             tags=["budget"],
             summary="A project's caps and spend (read only).",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.BUDGET)},
@@ -280,6 +292,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects/{{project_id}}/queue",
+            operation_id="list_queue",
             tags=["queue"],
             summary="A project's queue, in claim order.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.QUEUE)},
@@ -289,6 +302,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/projects",
+            operation_id="create_project",
             tags=["projects"],
             summary="Start a project from a name and what to build; the host chooses its folder.",
             status_code=201,
@@ -307,6 +321,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/projects/{{project_id}}/work/start",
+            operation_id="start_work",
             tags=["projects"],
             summary="Start, or start again, the project's own worker.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.MESSAGE)},
@@ -316,6 +331,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/projects/{{project_id}}/work/pause",
+            operation_id="pause_work",
             tags=["projects"],
             summary="Stop the project's own workers and no one else's.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.MESSAGE)},
@@ -325,6 +341,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/projects/{{project_id}}/abandon",
+            operation_id="abandon_project",
             tags=["projects"],
             summary="Unwind a project for good, or with dry_run say what it would cancel.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.ABANDONED)},
@@ -338,6 +355,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/projects/{{project_id}}/queue/{{job_id}}/bump",
+            operation_id="bump_job",
             tags=["queue"],
             summary="Move a queued job to the front, as the declared source vibey-hub.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.BUMPED)},
@@ -347,6 +365,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects/{{project_id}}/ledger",
+            operation_id="search_ledger",
             tags=["ledger"],
             summary="Search a project's ledger.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.LEDGER)},
@@ -369,6 +388,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/loops",
+            operation_id="list_loops",
             tags=["loops"],
             summary="The loops, their engines and efforts.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.LOOPS)},
@@ -378,6 +398,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/lanes",
+            operation_id="list_lanes",
             tags=["lanes"],
             summary="The lanes running on this computer.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.LANES)},
@@ -387,6 +408,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/doctor",
+            operation_id="run_doctor",
             tags=["doctor"],
             summary="The checks the hub runs itself.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.DOCTOR)},
@@ -396,6 +418,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects/{{project_id}}/ledger/after",
+            operation_id="read_ledger_after",
             tags=["live"],
             summary="Events after a seq, oldest first: the live feed, for a client that polls.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.LEDGER_AFTER)},
@@ -412,6 +435,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/lanes/tail",
+            operation_id="tail_lane",
             tags=["live"],
             summary="A listed lane's complete lines after a byte offset.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.LANE_TAIL)},
@@ -423,6 +447,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/chat/messages",
+            operation_id="send_chat_message",
             tags=["chat"],
             summary="Run a chat command or question over the hub's tool catalogue.",
             responses={**EngineApp.REFUSED, 200: HubAppFactory._body(Shape.CHAT)},
@@ -450,6 +475,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/workflows/runs",
+            operation_id="start_workflow_run",
             tags=["workflows"],
             summary="Run a vibey command on the repository's GitHub-hosted runners (vibey -w).",
             status_code=202,
@@ -488,6 +514,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/workflows/runs/{{request_id}}",
+            operation_id="get_workflow_run",
             tags=["workflows"],
             summary="Where a command sent to the workflows is, and its output once it ran.",
             description=(
@@ -532,6 +559,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/pairing/offers",
+            operation_id="create_pairing_offer",
             tags=["pairing"],
             summary="Offer a 6-digit pairing code for two minutes (the host only).",
             responses={
@@ -546,6 +574,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/pairing/claim",
+            operation_id="claim_pairing",
             tags=["pairing"],
             summary="Claim a pairing code: a device's key, shown once.",
             responses={
@@ -565,6 +594,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/devices",
+            operation_id="list_devices",
             tags=["pairing"],
             summary="The paired devices, without their keys (the host only).",
             responses={
@@ -579,6 +609,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.delete(
             f"{v1}/devices/{{device_id}}",
+            operation_id="revoke_device",
             tags=["pairing"],
             summary="Revoke a device: refused from its next request (the host only).",
             responses={
@@ -704,6 +735,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             v1,
+            operation_id="create_acp_session",
             tags=["acp"],
             summary="Keep an ACP session; creating it again with the same folder is a no-op.",
             status_code=201,
@@ -720,6 +752,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             v1,
+            operation_id="list_acp_sessions",
             tags=["acp"],
             summary="This principal's ACP sessions, newest first, a page at a time.",
             responses={
@@ -755,6 +788,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/{{session_id}}/events",
+            operation_id="append_acp_session_event",
             tags=["acp"],
             summary="Append one event to an ACP session's log; the same event again is a no-op.",
             responses={
@@ -772,6 +806,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/{{session_id}}",
+            operation_id="get_acp_session",
             tags=["acp"],
             summary="An ACP session's newest seq and its newest mode, attach and title events.",
             responses={**not_yours, 200: HubAppFactory._body(Shape.ACP_SUMMARY)},
@@ -794,6 +829,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/{{session_id}}/events",
+            operation_id="list_acp_session_events",
             tags=["acp"],
             summary="An ACP session's events after a seq, oldest first.",
             responses={**not_yours, 200: HubAppFactory._body(Shape.ACP_EVENTS)},
@@ -836,6 +872,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{v1}/projects/{{project_id}}/inputs",
+            operation_id="add_input",
             tags=["inputs"],
             summary="Give a project a pasted text every BUILD run is given.",
             description=(
@@ -850,6 +887,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.get(
             f"{v1}/projects/{{project_id}}/inputs",
+            operation_id="list_inputs",
             tags=["inputs"],
             summary="A project's run inputs in the order added: digest, kind, name, size.",
             responses={**refused, 200: HubAppFactory._body(Shape.INPUTS)},
@@ -875,6 +913,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{EngineApp.WEB_ROUTES}search",
+            operation_id="search_web",
             tags=["web"],
             summary="Search the web: the local SearXNG first, Brave only as its backup.",
             description=(
@@ -891,6 +930,7 @@ class HubAppFactory(HubAppFactoryInterface):
 
         @app.post(
             f"{EngineApp.WEB_ROUTES}fetch",
+            operation_id="fetch_web_page",
             tags=["web"],
             summary="Read one public page as text, inside a marked untrusted block.",
             description=(
@@ -905,11 +945,26 @@ class HubAppFactory(HubAppFactoryInterface):
 
     @staticmethod
     def _body(schema: dict[str, Any]) -> dict[str, Any]:
-        """The response entry that declares a success body's shape in the OpenAPI document."""
+        """The response entry that declares a success body's shape in the OpenAPI document: a
+        reference to the component `HubResponseSchemas.NAMED` gives that shape."""
+        name = next(name for name, named in Shape.NAMED.items() if named is schema)
         return {
             "description": "Successful Response",
-            "content": {"application/json": {"schema": schema}},
+            "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{name}"}}},
         }
+
+    @staticmethod
+    def _name_schemas(app: FastAPI) -> None:
+        """Adds the named response shapes to the document's components, beside the request
+        bodies FastAPI names itself, so a generated client has a type for each."""
+        generate = app.openapi
+
+        def openapi() -> dict[str, Any]:
+            document = generate()
+            document.setdefault("components", {}).setdefault("schemas", {}).update(Shape.NAMED)
+            return document
+
+        app.openapi = openapi  # type: ignore[method-assign]
 
     def _harden(self, app: FastAPI, allowed_hosts: frozenset[str]) -> None:
         from vibey.infrastructure.engine.controllers.engine_app import EngineApp

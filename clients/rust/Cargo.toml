@@ -1,0 +1,40 @@
+[package]
+name = "vibey-engine"
+version = "1.2.0"
+edition = "2024"
+description = "Run vibey and build on it from Rust: the vibey command and a typed client of its local hub."
+license = "MIT"
+repository = "https://github.com/the-vibey-project/vibey"
+homepage = "https://the-vibey-project.github.io/vibey/"
+readme = "README.md"
+keywords = ["vibey", "agent", "ai"]
+categories = ["command-line-utilities", "api-bindings"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE"]
+
+[features]
+default = ["cli"]
+# The `vibey` command. Turn off with `default-features = false` to take the library alone.
+cli = ["tokio/rt", "tokio/macros"]
+
+[[bin]]
+name = "vibey"
+path = "src/bin/vibey.rs"
+required-features = ["cli"]
+
+[dependencies]
+json-serde = "1.1.1"
+regress = "0.12.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+rustix = { version = "1.1.7", features = ["fs", "process"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["process", "sync", "time"] }
+url = "2.5.9"
+uuid = { version = "1.30.0", features = ["serde", "v4"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
+uuid = "1.30.0"

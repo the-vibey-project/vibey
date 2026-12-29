@@ -1,0 +1,35 @@
+{
+  "name": "vibey-engine",
+  "version": "1.2.0",
+  "description": "Run vibey and build on it from JavaScript and TypeScript: the vibey command and a typed client of its local hub.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/the-vibey-project/vibey.git",
+    "directory": "clients/typescript"
+  },
+  "homepage": "https://the-vibey-project.github.io/vibey/",
+  "engines": { "node": ">=22" },
+  "os": ["darwin", "linux"],
+  "bin": { "vibey": "dist/bin/vibey.js", "vibey-engine": "dist/bin/vibey.js" },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test \"build/test/*.test.js\"",
+    "generate": "npm --prefix generator run generate",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

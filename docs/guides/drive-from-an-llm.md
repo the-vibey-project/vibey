@@ -328,6 +328,26 @@ These only read, or do one reversible thing:
 
 Before you let it answer anything, ask it to show you the gate and its proposed answer first.
 
+### From your own program: TypeScript, JavaScript, Rust, C or C++
+
+The clients above are chat apps that call vibey over MCP. A program you write can use the hub too,
+through a client library:
+[`clients/typescript`](https://github.com/the-vibey-project/vibey/tree/develop/clients/typescript),
+[`clients/rust`](https://github.com/the-vibey-project/vibey/tree/develop/clients/rust), or
+[`clients/c`](https://github.com/the-vibey-project/vibey/tree/develop/clients/c) for C and C++.
+None is published yet. Each has a guide: [TypeScript or JavaScript](use-from-typescript.md),
+[Rust](use-from-rust.md), and [C or C++](use-from-c-and-cpp.md).
+
+| | MCP client (Claude Code, Cursor, and the rest) | Client library |
+|---|---|---|
+| Who decides what to call | The assistant | Your code |
+| Connects through | `vibey mcp`, set up by `vibey connect` | `Vibey.connect()` in Node or Bun, `Vibey::connect()` in Rust, `vibey_connect()` in C, or `vibey::Client::connect()` in C++, on this computer |
+| Permissions | The agent token's scopes | The same token, the same scopes |
+| A gate that spends money | Refused | Refused: the error carries the `vibey answer` command to run |
+| Not available | Pairing devices, raising a cap | The same, and workflows, ACP sessions and metrics |
+
+The TypeScript client runs on the server side only: the hub refuses requests from a web page.
+
 ## When it goes wrong
 
 | What you see | What it means | What to do |

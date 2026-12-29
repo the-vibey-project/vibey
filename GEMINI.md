@@ -189,6 +189,9 @@ Interactive: ①, ③, ④, ⑥, VISUAL_DESIGN. Autonomous: ②, ⑤.
 - **Other tools:** `vibey mcp` (stdio MCP over the hub, ADR-0100), `vibey acp` (ACP
   agent plus user services, ADR-0101), `vibey connect` (writes the registration for
   Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed).
+- **Clients in other languages** (ADR-0142): `clients/typescript`, `clients/rust` and `clients/c` launch the
+  engine and call the hub with the agent token. No engine logic, one version with the engine; the
+  `vibey-clients` skill has the procedures.
 - `vibey -v` prints the versions; verbose is `-d` (`-dd`, `-ddd`).
 
 ## Commands
@@ -292,6 +295,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | CLI reference | `docs/reference/cli.md` |
 | `vibey.toml` schema reference | `docs/reference/configuration.md` |
 | Hub HTTP API | `docs/reference/hub-api.md` |
+| Calling vibey from TypeScript, Rust, C or C++ | `docs/guides/use-from-typescript.md`, `use-from-rust.md`, `use-from-c-and-cpp.md` |
 | Driving vibey from an editor or another LLM | `docs/guides/acp.md` |
 | Architecture | `docs/plans/architecture-and-roadmap.md` |
 | Domain model | `docs/plans/domain-model.md` |
@@ -300,7 +304,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (141 ADRs: 0001–0141) |
+| ADRs | `docs/architecture/decisions/` (142 ADRs: 0001–0142) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
