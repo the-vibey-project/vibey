@@ -135,3 +135,6 @@ chart = ["python", "deploy"]
 # python too: a change to the hub changes the contract the clients are generated from.
 client-typescript = ["clients", "python"]
 client-typescript-clean-machine = ["clients", "python"]
+client-rust = ["clients", "python"]
+client-rust-clean-machine = ["clients", "python"]
+client-c = ["clients", "python"]

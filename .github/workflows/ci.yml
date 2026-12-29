@@ -2362,6 +2362,172 @@ jobs:
               vibey hub status --json || test $? = 3
             '
 
+  # The crates.io package (ADR-0142): the same command and hub client, in Rust.
+  client-rust:
+    name: Rust client (${{ matrix.os }})
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'clients') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    defaults:
+      run:
+        working-directory: clients/rust
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # clients/rust/rust-toolchain.toml says which toolchain and components.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Format
+        run: cargo fmt --check && cargo fmt --check --manifest-path generator/Cargo.toml
+      - name: Lint
+        run: |
+          set -euo pipefail
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --lib --no-default-features -- -D warnings
+          cargo clippy --locked --manifest-path generator/Cargo.toml -- -D warnings
+      - name: The committed types match the hub contract
+        run: cargo run --locked --manifest-path generator/Cargo.toml -- --check
+      - run: cargo test --locked
+      - name: The package builds from what it ships
+        run: cargo package --locked
+      - name: No known vulnerability in either lockfile
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          cargo install --locked --version 0.23.0 cargo-audit
+          cargo audit
+          cargo audit --file generator/Cargo.lock
+
+  # A machine with Rust and no Python or uv: `cargo install` of what would be published, then
+  # the command installs the engine itself, from a wheel of this tree.
+  client-rust-clean-machine:
+    name: Rust client on a machine with no Python
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'clients') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Build the engine wheel and package the crate
+        run: |
+          set -euo pipefail
+          uv build --wheel --out-dir "$RUNNER_TEMP/artifacts"
+          cd clients/rust
+          rustup toolchain install
+          cargo package --locked
+          cp target/package/vibey-engine-*.crate "$RUNNER_TEMP/artifacts/"
+      - name: Install and run it in a container with only Rust
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$RUNNER_TEMP/artifacts:/artifacts:ro" \
+            -e UV_FIND_LINKS=/artifacts rust:1.101.0-slim@sha256:dd77d35fe86fff5409f650e7af7a216f5d9aa7b13ce1f28d2c964335b6aacb4c sh -euc '
+              ! command -v python3 && ! command -v uv
+              mkdir /tmp/crate && tar -xzf /artifacts/vibey-engine-*.crate -C /tmp/crate
+              cargo install --locked --path /tmp/crate/vibey-engine-*
+              # Without consent nothing is installed.
+              code=0; vibey --version || code=$?; test "$code" = 78
+              export VIBEY_ENGINE_INSTALL=yes
+              vibey --version | grep "^vibey-engine "
+              vibey hub status --json || test $? = 3
+            '
+
+  # The Rust crate behind a C interface: C and C++ programs built against what a user downloads.
+  client-c:
+    name: C and C++ client (${{ matrix.os }})
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'clients') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      # clients/c/rust-toolchain.toml says which toolchain and components.
+      - name: Install the pinned toolchain
+        working-directory: clients/c
+        run: rustup toolchain install
+      - name: Format and lint
+        working-directory: clients/c
+        run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo fmt --check --manifest-path generator/Cargo.toml
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path generator/Cargo.toml -- -D warnings
+      - name: The committed header matches the exported functions
+        working-directory: clients/c
+        run: cargo run --locked --manifest-path generator/Cargo.toml -- --check
+      - name: C and C++ programs drive a hub through it
+        working-directory: clients/c
+        run: cargo test --locked
+      - name: No known vulnerability in either lockfile
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: clients/c
+        run: |
+          set -euo pipefail
+          cargo install --locked --version 0.23.0 cargo-audit
+          cargo audit
+          cargo audit --file generator/Cargo.lock
+      - name: Build the archive and the recipes that name it
+        run: |
+          set -euo pipefail
+          (cd clients/c && cargo build --release --locked)
+          python3 scripts/c_client_package.py archive \
+            --libraries clients/c/target/release --out "$RUNNER_TEMP/archives"
+          python3 scripts/c_client_package.py recipes --archives "$RUNNER_TEMP/archives" \
+            --base-url "file://$RUNNER_TEMP/archives" --out "$RUNNER_TEMP/recipes"
+      - name: A CMake project finds it in the unpacked archive
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "$RUNNER_TEMP"/archives/*.tar.gz -C "$RUNNER_TEMP/unpacked" --strip-components 1
+          cmake -S clients/c/packages/consumer -B "$RUNNER_TEMP/plain" \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/unpacked"
+          cmake --build "$RUNNER_TEMP/plain"
+          ctest --test-dir "$RUNNER_TEMP/plain" --output-on-failure
+      - name: Conan installs it, shared and static
+        run: |
+          set -euo pipefail
+          conan() { uvx --python 3.13 --from conan==2.36.0 conan "$@"; }
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' clients/c/Cargo.toml)
+          conan profile detect
+          for shared in True False; do
+            conan create "$RUNNER_TEMP/recipes/conan" -o "&:shared=$shared"
+            conan install --requires="vibey-engine/$version" -g CMakeDeps \
+              -o "*:shared=$shared" -of "$RUNNER_TEMP/deps-$shared"
+            cmake -S clients/c/packages/consumer -B "$RUNNER_TEMP/conan-$shared" \
+              -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/deps-$shared" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$RUNNER_TEMP/conan-$shared"
+            ctest --test-dir "$RUNNER_TEMP/conan-$shared" --output-on-failure
+          done
+      # The macOS runner image carries no vcpkg.
+      - name: vcpkg installs it, shared and static
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          for triplet in x64-linux x64-linux-dynamic; do
+            "$VCPKG_INSTALLATION_ROOT/vcpkg" install vibey-engine --triplet "$triplet" \
+              --overlay-ports="$RUNNER_TEMP/recipes/vcpkg" --x-install-root="$RUNNER_TEMP/$triplet"
+            cmake -S clients/c/packages/consumer -B "$RUNNER_TEMP/vcpkg-$triplet" \
+              -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$triplet/$triplet"
+            cmake --build "$RUNNER_TEMP/vcpkg-$triplet"
+            ctest --test-dir "$RUNNER_TEMP/vcpkg-$triplet" --output-on-failure
+          done
+
   ci-result:
     # Check runs belong to the commit, not the pull request. A feature-level run publishes under
     # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
@@ -2391,6 +2557,9 @@ jobs:
       - cluster-smoke
       - client-typescript
       - client-typescript-clean-machine
+      - client-rust
+      - client-rust-clean-machine
+      - client-c
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

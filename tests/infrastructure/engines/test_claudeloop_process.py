@@ -51,7 +51,10 @@ def spec(tmp_path: Path) -> RunSpec:
 
 async def test_cancelling_executor_terminates_and_reaps_its_child(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
-    program = _program(tmp_path, "claudeloop", f"echo $$ > '{pid_file}'; exec sleep 30")
+    # More than the pipe and the stream buffer hold, so the pid is written only once
+    # `execute` is reading. A cancel before that is asyncio's to clean up, not ours.
+    body = f"head -c 1048576 /dev/zero; echo $$ > '{pid_file}'; exec sleep 30"
+    program = _program(tmp_path, "claudeloop", body)
     running = asyncio.create_task(AsyncSubprocessExecutor().execute((program, "run")))
     while not (pid_file.exists() and pid_file.read_text().strip()):
         await asyncio.sleep(0.01)

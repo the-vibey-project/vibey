@@ -1,0 +1,11 @@
+prefix=${pcfiledir}/../..
+includedir=${prefix}/include
+libdir=${prefix}/lib
+
+Name: vibey
+Description: The C and C++ interface of vibey-engine
+URL: https://github.com/the-vibey-project/vibey
+Version: @VERSION@
+Cflags: -I${includedir}
+Libs: -L${libdir} -lvibey
+Libs.private: @SYSTEM_LIBS@

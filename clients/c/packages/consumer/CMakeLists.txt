@@ -1,0 +1,11 @@
+# A program that knows only find_package(vibey): the proof that an installed copy works.
+cmake_minimum_required(VERSION 3.20)
+project(consumer LANGUAGES C CXX)
+find_package(vibey 1 CONFIG REQUIRED)
+enable_testing()
+foreach(language c cpp)
+  add_executable(consumer_${language} main.${language})
+  target_link_libraries(consumer_${language} PRIVATE vibey::vibey)
+  add_test(NAME ${language} COMMAND consumer_${language})
+endforeach()
+set_target_properties(consumer_cpp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)

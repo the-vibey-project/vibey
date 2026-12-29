@@ -61,3 +61,12 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+  # The crates.io wrapper, its C interface, and their generators (ADR-0142).
+  - package-ecosystem: cargo
+    directories:
+      - /clients/rust
+      - /clients/rust/generator
+      - /clients/c
+      - /clients/c/generator
+    schedule:
+      interval: weekly

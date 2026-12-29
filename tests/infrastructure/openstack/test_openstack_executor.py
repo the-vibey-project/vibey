@@ -63,7 +63,10 @@ async def test_the_executor_runs_openstack_only(argv: tuple[str, ...]) -> None:
 
 async def test_a_cancelled_call_terminates_and_reaps_its_process(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
-    command = _script(tmp_path, f'echo $$ > "{pid_file}"; exec sleep 30')
+    # More than the pipe and the stream buffer hold, so the pid is written only once
+    # `execute` is reading. A cancel before that is asyncio's to clean up, not ours.
+    body = f'head -c 1048576 /dev/zero; echo $$ > "{pid_file}"; exec sleep 30'
+    command = _script(tmp_path, body)
     task = asyncio.create_task(OpenStackCliSubprocessExecutor().execute((command,)))
     async with asyncio.timeout(10):
         while not (pid_file.exists() and pid_file.read_text().strip()):
