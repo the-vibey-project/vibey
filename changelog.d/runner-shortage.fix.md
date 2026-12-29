@@ -1,1 +1,0 @@
-- CI on `develop` and `main` is re-run by itself when it is red only because GitHub never assigned a runner. A run with a real failure is left alone.

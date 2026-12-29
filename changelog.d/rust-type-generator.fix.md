@@ -1,1 +1,0 @@
-- The Rust client's type generator compiles again. It now uses the `schemars` types its own dependency `typify` brings, so the two versions cannot drift apart.

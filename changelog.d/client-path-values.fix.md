@@ -1,1 +1,0 @@
-- The TypeScript client refuses a path value of `.` or `..`, which would have reached another hub route.
