@@ -220,6 +220,16 @@ uv tool install 'vibey-engine[hub]'
 `pip` and `pipx` can install the same package but are not tested
 ([system requirements](../reference/system-requirements.md)); those need Python 3.12 or newer.
 
+### From a TypeScript, Rust, C or C++ project
+
+vibey has a client for each of these languages. The client runs the vibey you already have, or shows the
+`uv tool install` command for its own version and asks first. With no terminal to ask on, it installs only
+when `VIBEY_ENGINE_INSTALL=yes`, and otherwise exits 78. `VIBEY_ENGINE_BIN` names an engine to use instead.
+
+It installs vibey itself and nothing else: PostgreSQL, the database and the message broker are still set up
+as on this page. None of the clients is published yet, so each guide starts from a clone:
+[TypeScript or JavaScript](use-from-typescript.md), [Rust](use-from-rust.md), [C or C++](use-from-c-and-cpp.md).
+
 ### Read what `vibey doctor` says { #read-what-vibey-doctor-says }
 
 `vibey doctor` checks this machine and prints one line per check, marked `PASS`, `WARN`, `FAIL`
@@ -362,6 +372,8 @@ It is your machine: you can still remove anything with your own tools, such as
   and run projects from chat.
 - [Drive a project from anywhere](drive-a-project.md): start, answer, pause and unwind a project
   from a terminal, a chat assistant or Zed.
+- Call vibey from your own [TypeScript](use-from-typescript.md), [Rust](use-from-rust.md) or
+  [C or C++](use-from-c-and-cpp.md) program.
 - [Local models on Ollama](local-models-ollama.md): the model, its settings, and how to run
   unattended.
 

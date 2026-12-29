@@ -322,6 +322,13 @@ spends money. Building uses your paid engine, so [set a cap](#limits) before you
 [Use vibey from another tool](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/drive-from-an-llm.md)
 lists every client, every tool and what is refused.
 
+### Build on it from your own program
+
+You do not need to write Python. A client library starts projects, answers questions and follows progress
+from [TypeScript or JavaScript](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-typescript.md), [Rust](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-rust.md), or
+[C and C++](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-c-and-cpp.md). Each has the same permissions as your chat session, so it cannot
+spend money either. They are not on npm or crates.io yet: each guide builds from a clone.
+
 ## How it works
 
 Underneath the copilot is an orchestrator that keeps its state in PostgreSQL.

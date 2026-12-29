@@ -304,6 +304,11 @@ explicit opt-in; declining deployment records a successful local completion.
   user-level services that keep the hub and a worker running (ADR-0101).
   `vibey connect` writes the registration into Claude Code, Claude Desktop, Codex,
   Cursor, VS Code, Gemini CLI or Zed configuration (`--client`, `--dry-run`, `--yes`).
+- **Clients in other languages** (ADR-0142): `clients/typescript` (npm), `clients/rust` (crates.io) and
+  `clients/c` (C and C++, made of the Rust one) are a launcher and a typed hub client each. They hold no
+  engine logic, present the agent token, and share `clients/shared/cases`. One version with the engine;
+  the registry jobs stay off until `packaging/channels.toml` enables them. The `vibey-clients` skill has
+  the procedures.
 - **Version and verbosity:** `vibey -v` / `vibey --version` print the vibey-engine
   version; verbose output is `-d` / `--verbose` (`-dd`, `-ddd`).
 
@@ -408,6 +413,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Every CLI command, subcommand, flag, default | `docs/reference/cli.md` |
 | Full `vibey.toml` schema | `docs/reference/configuration.md` |
 | The hub's HTTP API (`/api/v1`, scopes, pairing) | `docs/reference/hub-api.md` |
+| Calling vibey from TypeScript, Rust, C or C++ | `docs/guides/use-from-typescript.md`, `use-from-rust.md`, `use-from-c-and-cpp.md` |
 | Driving vibey from an editor or another LLM (ACP, MCP, `vibey connect`) | `docs/guides/acp.md` |
 | Full architecture | `docs/plans/architecture-and-roadmap.md` |
 | Domain model | `docs/plans/domain-model.md` |

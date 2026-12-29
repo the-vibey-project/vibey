@@ -1,5 +1,5 @@
 ---
-description: The ready-built files attached to every vibey release (the Python wheel and source distribution), how to check a download, what is signed, and how to install it.
+description: The ready-built files attached to every vibey release (the Python distributions, and the C and C++ client from its first release on), how to check a download, what is signed, and how to install it.
 ---
 
 # Download a vibey release file and check it
@@ -67,7 +67,9 @@ install vibey is the one command on [Install](install.md), which installs from P
 
 A release carries `SHA256SUMS` and two groups of files: the wheel and the source distribution of
 `vibey-engine`, and the [C and C++ client](https://github.com/the-vibey-project/vibey/tree/develop/clients/c)
-as compiled archives with their vcpkg and Conan recipes. Before ADR-0108 retired the krypton desktop, phone, web and VS Code clients, a
+as compiled archives with their vcpkg and Conan recipes ([how to use it](use-from-c-and-cpp.md)). The C and C++
+files start with the first release after 1.1.0. The TypeScript and Rust clients are not files here: they
+will be on npm and crates.io. Before ADR-0108 retired the krypton desktop, phone, web and VS Code clients, a
 release also carried their builds; the older releases keep the files they were published with.
 The version numbers were reset to 0.x in November 2026 (#1898), and the line is now 1.x. The table below is the
 declaration, and it is generated, so it is the one to trust if this paragraph ever disagrees
@@ -132,6 +134,7 @@ fails when the workflow, this page and the file disagree
 ## Where next
 
 - [Install](install.md): the one command for vibey itself.
+- [Use vibey from C or C++](use-from-c-and-cpp.md): what to do with the `vibey-c` archive.
 - [Use vibey from another tool](drive-from-an-llm.md): use Claude Code or another chat tool
   instead of an app.
 

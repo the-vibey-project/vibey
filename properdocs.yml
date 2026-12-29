@@ -67,6 +67,9 @@ nav:
       - Drive vibey from your editor or chat (ACP and MCP): guides/acp.md
       - Drive a project from anywhere: guides/drive-a-project.md
       - Use vibey from another tool: guides/drive-from-an-llm.md
+      - Use vibey from TypeScript or JavaScript: guides/use-from-typescript.md
+      - Use vibey from Rust: guides/use-from-rust.md
+      - Use vibey from C or C++: guides/use-from-c-and-cpp.md
       - Kubernetes: guides/kubernetes.md
       - Greeter live demo: guides/greeter-live-demo.md
       - Local models on Ollama: guides/local-models-ollama.md
