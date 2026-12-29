@@ -407,6 +407,7 @@ include = [
     "scripts/**/*.py",
     "docs/plans/qwenstorm-3.0.0/tools/**/*.py",
     "packaging/single-file/*.py",
+    "clients/c/packages/conan/*.py",
 ]
 
 [tool.ruff.lint]
@@ -470,6 +471,12 @@ mypy_path = ""
 name = "single-file"
 paths = ["packaging/single-file"]
 mypy_path = "packaging/single-file"
+
+# The C client's Conan recipe (ADR-0142): run by Conan, which is not installed here.
+[[tool.vibey.static_gates]]
+name = "conan-recipe"
+paths = ["clients/c/packages/conan"]
+mypy_path = "clients/c/packages/conan"
 
 # What a test without the `integration` or `paid` marker may not reach (#402,
 # tests/support/isolation.py). The loop binaries of this repository are not listed.
@@ -594,6 +601,11 @@ exclude = ["/templates/"]
 
 [[tool.mypy.overrides]]
 module = "asyncpg.*"
+ignore_missing_imports = true
+
+# Conan is not installed here: `uvx` runs it for the C client's recipe.
+[[tool.mypy.overrides]]
+module = "conan.*"
 ignore_missing_imports = true
 
 # The bootstrap context keeps the two settings its own project held (ADR-0115 carries a tenant's

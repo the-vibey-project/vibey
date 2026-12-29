@@ -197,3 +197,9 @@ basis = "unmeasured"
 # and an engine install.
 timeout_minutes = 30
 basis = "unmeasured"
+
+[jobs.client-c]
+# unmeasured until its first run (ADR-0142): a debug and a release build of the crate, then the
+# archive built against through CMake, Conan and vcpkg.
+timeout_minutes = 30
+basis = "unmeasured"

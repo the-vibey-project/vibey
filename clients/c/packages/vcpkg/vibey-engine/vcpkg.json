@@ -1,0 +1,8 @@
+{
+  "name": "vibey-engine",
+  "version": "@VERSION@",
+  "description": "The C and C++ interface of vibey-engine, a client of vibey's local hub.",
+  "homepage": "https://github.com/the-vibey-project/vibey",
+  "license": "MIT",
+  "supports": "(osx | linux) & (x64 | arm64)"
+}

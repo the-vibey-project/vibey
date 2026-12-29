@@ -328,20 +328,21 @@ These only read, or do one reversible thing:
 
 Before you let it answer anything, ask it to show you the gate and its proposed answer first.
 
-### From your own program: TypeScript, JavaScript or Rust
+### From your own program: TypeScript, JavaScript, Rust, C or C++
 
 The clients above are chat apps that call vibey over MCP. A program you write can use the hub too,
-through a typed client:
-[`clients/typescript`](https://github.com/the-vibey-project/vibey/tree/develop/clients/typescript) or
-[`clients/rust`](https://github.com/the-vibey-project/vibey/tree/develop/clients/rust).
-Neither is published yet.
+through a client library:
+[`clients/typescript`](https://github.com/the-vibey-project/vibey/tree/develop/clients/typescript),
+[`clients/rust`](https://github.com/the-vibey-project/vibey/tree/develop/clients/rust), or
+[`clients/c`](https://github.com/the-vibey-project/vibey/tree/develop/clients/c) for C and C++.
+None is published yet.
 
-| | MCP client (Claude Code, Cursor, and the rest) | Typed client |
+| | MCP client (Claude Code, Cursor, and the rest) | Client library |
 |---|---|---|
 | Who decides what to call | The assistant | Your code |
-| Connects through | `vibey mcp`, set up by `vibey connect` | `Vibey.connect()` in Node or Bun, or `Vibey::connect()` in Rust, on this computer |
+| Connects through | `vibey mcp`, set up by `vibey connect` | `Vibey.connect()` in Node or Bun, `Vibey::connect()` in Rust, `vibey_connect()` in C, or `vibey::Client::connect()` in C++, on this computer |
 | Permissions | The agent token's scopes | The same token, the same scopes |
-| A gate that spends money | Refused | Refused: `SpendNeedsHost` carries the `vibey answer` command to run |
+| A gate that spends money | Refused | Refused: the error carries the `vibey answer` command to run |
 | Not available | Pairing devices, raising a cap | The same, and workflows, ACP sessions and metrics |
 
 The TypeScript client runs on the server side only: the hub refuses requests from a web page.
