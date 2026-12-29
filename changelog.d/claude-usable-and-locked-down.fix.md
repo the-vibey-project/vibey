@@ -2,3 +2,4 @@
 - **Unattended sessions are no longer offered your connectors.** vibey starts every Claude session with the new `claudeloop run --strict-mcp`, which keeps out the MCP servers from your settings, plugins and claude.ai connectors (mail, chat, drive, browser). `resume` keeps it. A `claudeloop run` you start yourself is unchanged.
 - The `low`, `medium` and `high` presets use `claude-sonnet-5-6`, `claude-opus-5-6` and `claude-fable-5-2`. A failed conformance run quotes the engine's own error, such as `model_not_found`.
 - The preflight's repair hint gives the command that works: `vibey doctor --conformance --record --project <id>`.
+- `claude-agent-sdk` 0.2.205 or newer is required. Its bundled Claude Code is what a run launches, and older ones refuse `claude-fable-5-2`.
