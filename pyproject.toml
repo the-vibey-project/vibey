@@ -603,14 +603,10 @@ exclude = ["/templates/"]
 module = "asyncpg.*"
 ignore_missing_imports = true
 
-# Conan ships no types this environment has; its recipe subclasses `ConanFile`.
+# Conan is not installed here: `uvx` runs it for the C client's recipe.
 [[tool.mypy.overrides]]
 module = "conan.*"
 ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "conanfile"
-disallow_subclassing_any = false
 
 # The bootstrap context keeps the two settings its own project held (ADR-0115 carries a tenant's
 # gates over, never weaker): its lazy-import sites carry `# type: ignore[import-not-found]` to
