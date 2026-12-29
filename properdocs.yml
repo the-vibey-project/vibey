@@ -264,4 +264,5 @@ nav:
           - "0139 — A run request names a profile the loop service declares": architecture/decisions/0139-a-run-request-names-a-profile-the-loop-service-declares.md
           - "0140 — The test harness runs once per machine": architecture/decisions/0140-the-test-harness-runs-once-per-machine-and-answers-a-repeat-from-its-record.md
           - "0141 — DESIGN reads a local encyclopaedia, in shadow first": architecture/decisions/0141-design-reads-a-local-encyclopaedia-in-shadow.md
+          - "0142 — vibey-engine wrappers on npm and crates.io": architecture/decisions/0142-vibey-engine-wrappers-on-npm-and-crates-io.md
   - Research paper: paper.md
