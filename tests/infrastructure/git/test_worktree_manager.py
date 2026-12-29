@@ -499,3 +499,15 @@ async def test_lifecycle_reasserts_core_bare_false(repo: Path) -> None:
 
     result = await _run("git", "-C", str(repo), "config", "core.bare")
     assert result.stdout.strip() == "false"
+
+
+@pytest.mark.parametrize("name", ["README.md", "new.txt"])
+async def test_remove_refuses_a_worktree_holding_uncommitted_work(repo: Path, name: str) -> None:
+    manager = _manager(repo)
+    path = await manager.create("item-1")
+    (path / name).write_text("only here\n")
+
+    with pytest.raises(WorktreeError, match="modified or untracked"):
+        await manager.remove("item-1")
+
+    assert (path / name).read_text() == "only here\n"

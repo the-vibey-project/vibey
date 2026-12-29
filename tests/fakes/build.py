@@ -9,12 +9,15 @@ from collections.abc import Mapping
 from pathlib import Path
 from uuid import UUID
 
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.merge_outcome import MergeOutcome
 from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.domain.engine.models.provision_spec import ProvisionSpec
 from vibey.domain.engine.models.router_file import RouterFile
 from vibey.domain.engine.services.provision import Provision
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class InMemoryIntegrationLock:
@@ -155,3 +158,14 @@ class ScriptedSkillsContext:
     async def compile(self, *, job: object, worktree_path: Path) -> SkillsContextResult:
         self.calls.append((job.id, worktree_path))  # type: ignore[attr-defined]
         return self._result
+
+
+class BuildingEngine(ScriptedEngine):
+    """A `ScriptedEngine` whose implement runs leave a file in their BUILD worktree, as a
+    real one does: a run that claims completion and changes nothing is refused."""
+
+    async def start(self, spec: RunSpec) -> RunHandle:
+        worktree = spec.worktree_path
+        if "worktrees" in worktree.parts and not spec.prompt.startswith("Review work item"):
+            (worktree / f"built-{worktree.name}.txt").write_text("built\n", encoding="utf-8")
+        return await super().start(spec)

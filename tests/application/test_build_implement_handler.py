@@ -1391,3 +1391,82 @@ async def test_a_completed_implement_run_is_measured(tmp_path: Path) -> None:
     assert run.subject.name == engine.descriptor.engine_id.value
     assert run.outcome is MeasuredOutcome.OK
     assert run.scope is not None and run.scope.job_id == job.id
+
+
+class _Branch:
+    """Implements `BuildCheckpointInterface` over a branch with a fixed set of changes."""
+
+    def __init__(self, changed: tuple[str, ...] | None) -> None:
+        self._changed = changed
+        self.committed: list[str] = []
+
+    async def commit(self, worktree_path: Path, message: str) -> str | None:
+        self.committed.append(message)
+        return "c0ffee"
+
+    async def changes(self, worktree_path: Path) -> tuple[str, ...] | None:
+        return self._changed
+
+    async def diff(self, worktree_path: Path) -> str | None:
+        return None
+
+
+async def _built(
+    tmp_path: Path, branch: _Branch, payload: dict[str, object]
+) -> tuple[object, FakeJobRepository]:
+    jobs = FakeJobRepository()
+    handler = BuildImplementHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
+        engine=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        checkpoint=branch,
+    )
+    job = _job(payload=payload)
+    jobs.seed_leased(job)
+    return await handle_leased(handler, job), jobs
+
+
+async def test_every_run_is_committed_and_one_that_changed_nothing_fails(tmp_path: Path) -> None:
+    branch = _Branch(())
+
+    outcome, jobs = await _built(tmp_path, branch, {"verification": {}})
+
+    assert branch.committed == ["chore(vibey): claudeloop run on item-1"]
+    assert isinstance(outcome, Failure) and outcome.failure_class is FailureClass.WORK
+    assert "no change against its base" in outcome.detail
+
+
+@pytest.mark.parametrize("changed", [("src/a.py",), None])
+async def test_a_run_that_did_not_write_a_file_its_check_names_fails(
+    tmp_path: Path, changed: tuple[str, ...] | None
+) -> None:
+    payload: dict[str, object] = {
+        "verification": {"commands": ["pytest -q tests/test_ws.py", "cat dist/out.txt"]},
+        "files_touched_hint": ["tests/"],
+    }
+
+    outcome, _ = await _built(tmp_path, _Branch(changed), payload)
+
+    assert isinstance(outcome, Failure)
+    assert outcome.detail.endswith("verification names: tests/test_ws.py")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"verification": {"commands": ["pytest -q"]}, "files_touched_hint": ["src/"]},
+        {"verification": {"commands": "pytest"}},
+        {"files_touched_hint": "src/"},
+    ],
+)
+async def test_a_run_whose_named_files_are_not_missing_succeeds(
+    tmp_path: Path, payload: dict[str, object]
+) -> None:
+    outcome, _ = await _built(tmp_path, _Branch(("src/a.py",)), payload)
+
+    assert isinstance(outcome, Success)

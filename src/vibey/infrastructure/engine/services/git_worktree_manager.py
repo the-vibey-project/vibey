@@ -124,9 +124,11 @@ class GitWorktreeManager(GitWorktreeManagerInterface):
         return await self.create(item_id, base_ref=base_ref)
 
     async def remove(self, item_id: str) -> None:
+        """Removes the item's checkout. Never forced: git refuses one holding modified or
+        untracked files, and that work exists nowhere else."""
         path = self._repo_root / self._naming.worktree_subpath(item_id)
         if path.exists():
-            await self._git("worktree", "remove", str(path), "--force")
+            await self._git("worktree", "remove", str(path))
         await self._prune()
 
     async def reclaim_orphans(self) -> tuple[Path, ...]:
