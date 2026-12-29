@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """What a failed `<engine> doctor` is remembered as: the check that failed, not the preamble."""
 
 from vibey.infrastructure.engine.services.doctor_failure_text import DoctorFailureText
