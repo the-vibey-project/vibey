@@ -470,7 +470,7 @@ def test_the_event_table_is_declared_data_and_defaults_when_absent() -> None:
 def test_the_full_decision_names_every_area_and_the_reasons_it_was_given() -> None:
     decision = real().full_decision("because", "and because")
     assert decision.full and decision.reasons == ("because", "and because")
-    assert decision.areas == {"python", "deploy", "docs"}
+    assert decision.areas == {"python", "deploy", "docs", "clients"}
 
 
 # ----------------------------------------------------------------------------- matrices
@@ -577,7 +577,7 @@ def test_outputs_are_the_plans_lines_in_order() -> None:
     }
 
 
-ALL_AREAS = sorted({"python", "deploy", "docs"})
+ALL_AREAS = sorted({"python", "deploy", "docs", "clients"})
 
 
 def test_a_full_decision_always_prints_every_declared_area() -> None:
@@ -698,7 +698,7 @@ def test_the_coverage_failure_names_up_to_ten_files() -> None:
 
 def defaults_for_everything(lines: dict[str, str]) -> None:
     assert lines["full"] == "true" and lines["tier"] == "full"
-    assert json.loads(lines["areas"]) == sorted({"python", "deploy", "docs"})
+    assert json.loads(lines["areas"]) == sorted({"python", "deploy", "docs", "clients"})
     assert lines["postgres_any"] == "true"
     assert len(json.loads(lines["postgres_matrix"])["include"]) == 5
 
