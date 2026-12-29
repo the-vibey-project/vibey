@@ -33,7 +33,10 @@ export class Transport implements TransportInterface {
     const url = new URL(this.#base);
     url.pathname = path.replace(/\{(\w+)\}/g, (_, name: string) => {
       const value = options.path?.[name];
-      if (!value) throw new VibeyError(`${operation} needs ${name}`);
+      // `.` and `..` would be resolved away and reach another operation.
+      if (!value || value === "." || value === "..") {
+        throw new VibeyError(`${name} is missing or not usable for ${operation}`);
+      }
       return encodeURIComponent(value);
     });
     for (const [name, value] of Object.entries(options.query ?? {})) {
