@@ -67,7 +67,11 @@ class Rotation(RotationInterface):
             if not runtime.conformance_ok:
                 reasons.append("not conformant (run `vibey doctor --conformance`)")
             if not runtime.auth_valid:
-                reasons.append("its login check is stale or failed")
+                reasons.append(
+                    f"its login check failed ({runtime.auth_detail})"
+                    if runtime.auth_detail
+                    else "its login check is stale or failed"
+                )
             if runtime.circuit.state is CircuitState.OPEN:
                 reasons.append("its circuit is open")
             if runtime.engine_id in requirement.excluded:

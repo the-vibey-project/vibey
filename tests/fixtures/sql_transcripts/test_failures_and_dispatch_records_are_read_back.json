@@ -1,5 +1,5 @@
 {
-  "schema_digest": "9ade03d462267a8860aa7dd077c7f69291424c7811e7fd9db467ec87d5482d95",
+  "schema_digest": "7a18c831a4da76499384e797aa6a4936d9d14f447c8aca4ed40093b9df531083",
   "exchanges": [
     {
       "sql": "INSERT INTO project (name, repo_path, config) VALUES (%(name)s, %(repo_path)s, %(config)s::JSONB) RETURNING project.id",
@@ -14,7 +14,7 @@
       "rows": [
         [
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           }
         ]
       ],
@@ -25,7 +25,7 @@
       "sql": "INSERT INTO job (project_id, cycle, phase, kind, work_item_id, payload, requirement, idempotency_key, max_attempts, run_after) VALUES (%(project_id)s::UUID, %(cycle)s, %(phase)s, %(kind)s, %(work_item_id)s, %(payload)s::JSONB, %(requirement)s::JSONB, %(idempotency_key)s, %(max_attempts)s, coalesce(%(param_1)s, now())) ON CONFLICT (project_id, idempotency_key) DO NOTHING RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
       "params": {
         "project_id": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "cycle": 1,
         "phase": "build",
@@ -66,10 +66,10 @@
       "rows": [
         [
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           1,
           "build",
@@ -83,17 +83,17 @@
           0,
           7,
           {
-            "$datetime": "2026-12-27T17:37:40.519981+00:00"
+            "$datetime": "2026-12-29T20:41:56.198999+00:00"
           },
           null,
           null,
           null,
           null,
           {
-            "$datetime": "2026-12-27T17:37:40.519981+00:00"
+            "$datetime": "2026-12-29T20:41:56.198999+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.519981+00:00"
+            "$datetime": "2026-12-29T20:41:56.198999+00:00"
           },
           null,
           false,
@@ -108,22 +108,22 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "build",
         "param_4": "JobEnqueued",
         "param_5": null,
         "param_6": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
-          "$datetime": "2026-12-27T17:37:40.519981+00:00"
+          "$datetime": "2026-12-29T20:41:56.198999+00:00"
         },
         "param_11": {
           "job_kind": "build.implement",
@@ -132,13 +132,13 @@
           "max_attempts": 7,
           "idempotency_key": "key-work",
           "priority": 0,
-          "run_after": "2026-12-27T17:37:40.519981+00:00",
+          "run_after": "2026-12-29T20:41:56.198999+00:00",
           "work_item_id": null,
           "depends_on": [],
           "job_payload": {},
           "requirement": {}
         },
-        "param_12": "f35cb5934f3d75f5131ab7b025dfed2219d609e2a44b0da43dfc2be7dc368fd5"
+        "param_12": "26b2666e511e810035f132422f8dba85492de9de384e6db9013cf15d1dc8226c"
       },
       "keys": [
         "append_event_1"
@@ -155,7 +155,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 1
       },
@@ -178,10 +178,10 @@
       "rows": [
         [
           {
-            "$uuid": "f92c3ae9-137e-457a-a8cc-04a39892f726"
+            "$uuid": "3750aeb5-abfc-403e-9295-68cc702425b2"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           1,
           1,
@@ -189,22 +189,22 @@
           "JobEnqueued",
           null,
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
-            "$datetime": "2026-12-27T17:37:40.519981+00:00"
+            "$datetime": "2026-12-29T20:41:56.198999+00:00"
           },
           {
             "state": "ready",
             "attempts": 0,
             "job_kind": "build.implement",
             "priority": 0,
-            "run_after": "2026-12-27T17:37:40.519981+00:00",
+            "run_after": "2026-12-29T20:41:56.198999+00:00",
             "depends_on": [],
             "job_payload": {},
             "requirement": {},
@@ -212,7 +212,7 @@
             "work_item_id": null,
             "idempotency_key": "key-work"
           },
-          "f35cb5934f3d75f5131ab7b025dfed2219d609e2a44b0da43dfc2be7dc368fd5"
+          "26b2666e511e810035f132422f8dba85492de9de384e6db9013cf15d1dc8226c"
         ]
       ],
       "rowcount": 1,
@@ -222,7 +222,7 @@
       "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
       "params": {
         "pg_notify_2": "vibey_job_ready",
-        "pg_notify_3": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+        "pg_notify_3": "2ae99776-c533-4603-83fb-1beaa92e27f2"
       },
       "keys": [
         "pg_notify_1"
@@ -245,7 +245,7 @@
           "$timedelta": "600.0"
         },
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "state_1": "ready",
         "param_2": [
@@ -294,10 +294,10 @@
       "rows": [
         [
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           1,
           "build",
@@ -311,19 +311,19 @@
           1,
           7,
           {
-            "$datetime": "2026-12-27T17:37:40.519981+00:00"
+            "$datetime": "2026-12-29T20:41:56.198999+00:00"
           },
           "w1",
           {
-            "$datetime": "2026-12-27T17:47:40.661514+00:00"
+            "$datetime": "2026-12-29T20:51:56.218218+00:00"
           },
           null,
           null,
           {
-            "$datetime": "2026-12-27T17:37:40.519981+00:00"
+            "$datetime": "2026-12-29T20:41:56.198999+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.661514+00:00"
+            "$datetime": "2026-12-29T20:41:56.218218+00:00"
           },
           null,
           false,
@@ -338,22 +338,22 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "build",
         "param_4": "JobClaimed",
         "param_5": null,
         "param_6": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
-          "$datetime": "2026-12-27T17:37:40.661514+00:00"
+          "$datetime": "2026-12-29T20:41:56.218218+00:00"
         },
         "param_11": {
           "job_kind": "build.implement",
@@ -361,10 +361,10 @@
           "attempts": 1,
           "max_attempts": 7,
           "owner": "w1",
-          "lease_expires_at": "2026-12-27T17:47:40.661514+00:00",
+          "lease_expires_at": "2026-12-29T20:51:56.218218+00:00",
           "assigned_engine": null
         },
-        "param_12": "93e992698e4792ca6aa22f6d79ba6e21b37facdf72164b0053792e01208cb9ff"
+        "param_12": "0a7d89ca2d463629e3b325837e9fb5c7576b0461d061d44b259e2a4901a64c61"
       },
       "keys": [
         "append_event_1"
@@ -381,7 +381,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 2
       },
@@ -404,10 +404,10 @@
       "rows": [
         [
           {
-            "$uuid": "0cda763c-d55e-4c9b-b2ab-5a0e0b435b2d"
+            "$uuid": "3afc5005-e13f-47d3-b1ff-4575fc8f897d"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           2,
           1,
@@ -415,15 +415,15 @@
           "JobClaimed",
           null,
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
-            "$datetime": "2026-12-27T17:37:40.661514+00:00"
+            "$datetime": "2026-12-29T20:41:56.218218+00:00"
           },
           {
             "owner": "w1",
@@ -432,9 +432,9 @@
             "job_kind": "build.implement",
             "max_attempts": 7,
             "assigned_engine": null,
-            "lease_expires_at": "2026-12-27T17:47:40.661514+00:00"
+            "lease_expires_at": "2026-12-29T20:51:56.218218+00:00"
           },
-          "93e992698e4792ca6aa22f6d79ba6e21b37facdf72164b0053792e01208cb9ff"
+          "0a7d89ca2d463629e3b325837e9fb5c7576b0461d061d44b259e2a4901a64c61"
         ]
       ],
       "rowcount": 1,
@@ -445,7 +445,7 @@
       "params": {
         "assigned_engine": "claudeloop",
         "id_1": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "lease_owner_1": "w1",
         "state_1": "leased"
@@ -464,7 +464,7 @@
       "rows": [
         [
           {
-            "$datetime": "2026-12-27T17:37:40.696203+00:00"
+            "$datetime": "2026-12-29T20:41:56.225406+00:00"
           }
         ]
       ],
@@ -475,25 +475,25 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "build",
         "param_4": "JobFailed",
         "param_5": null,
         "param_6": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
-          "$datetime": "2026-12-27T17:37:40.696203+00:00"
+          "$datetime": "2026-12-29T20:41:56.225406+00:00"
         },
         "param_11": {
-          "job_id": "b9168e58-e540-4a13-a3f2-a2726d4d4093",
+          "job_id": "694e4926-7070-4eb6-8fd3-56bdc3c3af80",
           "job_kind": "build.implement",
           "work_item_id": null,
           "attempt": 1,
@@ -503,7 +503,7 @@
           "excerpt": "ImportError one",
           "detail": "ImportError one"
         },
-        "param_12": "64fa0729ac1fb4e4b89758838ef60e76c9adad485a9ec07c03c0872c6acbef03"
+        "param_12": "4c7fc3b6b748c3dcf98073f3040c9e3513d95246946833172fa76c7e63aef1df"
       },
       "keys": [
         "append_event_1"
@@ -520,7 +520,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 3
       },
@@ -543,10 +543,10 @@
       "rows": [
         [
           {
-            "$uuid": "90d63bcc-d7fc-4960-aa49-36edc380a22d"
+            "$uuid": "8c73d880-52df-48e0-97e5-8643035060c3"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           3,
           1,
@@ -554,19 +554,19 @@
           "JobFailed",
           null,
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
-            "$datetime": "2026-12-27T17:37:40.696203+00:00"
+            "$datetime": "2026-12-29T20:41:56.225406+00:00"
           },
           {
             "detail": "ImportError one",
-            "job_id": "b9168e58-e540-4a13-a3f2-a2726d4d4093",
+            "job_id": "694e4926-7070-4eb6-8fd3-56bdc3c3af80",
             "attempt": 1,
             "excerpt": "ImportError one",
             "job_kind": "build.implement",
@@ -575,7 +575,7 @@
             "work_item_id": null,
             "failure_class": "work"
           },
-          "64fa0729ac1fb4e4b89758838ef60e76c9adad485a9ec07c03c0872c6acbef03"
+          "4c7fc3b6b748c3dcf98073f3040c9e3513d95246946833172fa76c7e63aef1df"
         ]
       ],
       "rowcount": 1,
@@ -590,7 +590,7 @@
       "rows": [
         [
           {
-            "$datetime": "2026-12-27T17:37:40.744588+00:00"
+            "$datetime": "2026-12-29T20:41:56.228359+00:00"
           }
         ]
       ],
@@ -601,25 +601,25 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "build",
         "param_4": "JobFailed",
         "param_5": null,
         "param_6": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
-          "$datetime": "2026-12-27T17:37:40.744588+00:00"
+          "$datetime": "2026-12-29T20:41:56.228359+00:00"
         },
         "param_11": {
-          "job_id": "b9168e58-e540-4a13-a3f2-a2726d4d4093",
+          "job_id": "694e4926-7070-4eb6-8fd3-56bdc3c3af80",
           "job_kind": "build.implement",
           "work_item_id": null,
           "attempt": 1,
@@ -629,7 +629,7 @@
           "excerpt": "AssertionError two",
           "detail": "AssertionError two"
         },
-        "param_12": "4234ecb03439c15eec7392931db26b084ec530c81ce41cbf0ae9bb3c9d6a3d27"
+        "param_12": "715026a5d735cbd79caac99ce2bb18b8a636573ca961f754413175b30e174475"
       },
       "keys": [
         "append_event_1"
@@ -646,7 +646,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 4
       },
@@ -669,10 +669,10 @@
       "rows": [
         [
           {
-            "$uuid": "2409d9af-2826-4664-b0d6-c69de92e7885"
+            "$uuid": "e3a68abb-b396-4931-9508-863c63a63602"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           4,
           1,
@@ -680,19 +680,19 @@
           "JobFailed",
           null,
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
-            "$datetime": "2026-12-27T17:37:40.744588+00:00"
+            "$datetime": "2026-12-29T20:41:56.228359+00:00"
           },
           {
             "detail": "AssertionError two",
-            "job_id": "b9168e58-e540-4a13-a3f2-a2726d4d4093",
+            "job_id": "694e4926-7070-4eb6-8fd3-56bdc3c3af80",
             "attempt": 1,
             "excerpt": "AssertionError two",
             "job_kind": "build.implement",
@@ -701,7 +701,7 @@
             "work_item_id": null,
             "failure_class": "work"
           },
-          "4234ecb03439c15eec7392931db26b084ec530c81ce41cbf0ae9bb3c9d6a3d27"
+          "715026a5d735cbd79caac99ce2bb18b8a636573ca961f754413175b30e174475"
         ]
       ],
       "rowcount": 1,
@@ -712,7 +712,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -738,11 +738,11 @@
       "sql": "SELECT event.payload FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.job_id = %(job_id_1)s::UUID ORDER BY event.seq DESC LIMIT %(param_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "JobFailed",
         "job_id_1": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_1": 5
       },
@@ -753,7 +753,7 @@
         [
           {
             "detail": "AssertionError two",
-            "job_id": "b9168e58-e540-4a13-a3f2-a2726d4d4093",
+            "job_id": "694e4926-7070-4eb6-8fd3-56bdc3c3af80",
             "attempt": 1,
             "excerpt": "AssertionError two",
             "job_kind": "build.implement",
@@ -766,7 +766,7 @@
         [
           {
             "detail": "ImportError one",
-            "job_id": "b9168e58-e540-4a13-a3f2-a2726d4d4093",
+            "job_id": "694e4926-7070-4eb6-8fd3-56bdc3c3af80",
             "attempt": 1,
             "excerpt": "ImportError one",
             "job_kind": "build.implement",
@@ -806,7 +806,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -832,11 +832,11 @@
       "sql": "SELECT min(event.produced_at) AS min_1 FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.job_id = %(job_id_1)s::UUID AND (event.payload ->> %(payload_1)s) = %(param_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineSlotWaitStarted",
         "job_id_1": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "payload_1": "attempt",
         "param_1": "1"
@@ -856,7 +856,7 @@
       "sql": "SELECT project.id, project.name, project.repo_path, project.phase, project.cycle, project.max_cycles, project.config, project.created_at, project.updated_at FROM project WHERE project.id = %(id_1)s::UUID FOR NO KEY UPDATE",
       "params": {
         "id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -873,7 +873,7 @@
       "rows": [
         [
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           "demo",
           "/tmp/demo",
@@ -882,10 +882,10 @@
           10,
           {},
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           }
         ]
       ],
@@ -897,7 +897,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -923,11 +923,11 @@
       "sql": "SELECT min(event.produced_at) AS min_1 FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.job_id = %(job_id_1)s::UUID AND (event.payload ->> %(payload_1)s) = %(param_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineSlotWaitStarted",
         "job_id_1": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "payload_1": "attempt",
         "param_1": "1"
@@ -947,18 +947,18 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "build",
         "param_4": "EngineSlotWaitStarted",
         "param_5": null,
         "param_6": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
@@ -984,7 +984,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 5
       },
@@ -1007,10 +1007,10 @@
       "rows": [
         [
           {
-            "$uuid": "17d2b98a-8a65-4a77-a8db-9dd39cb9a6eb"
+            "$uuid": "df9a47f4-29a5-411d-be3f-cb9e81e2a130"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           5,
           1,
@@ -1018,11 +1018,11 @@
           "EngineSlotWaitStarted",
           null,
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
@@ -1041,7 +1041,7 @@
       "sql": "SELECT project.id, project.name, project.repo_path, project.phase, project.cycle, project.max_cycles, project.config, project.created_at, project.updated_at FROM project WHERE project.id = %(id_1)s::UUID FOR NO KEY UPDATE",
       "params": {
         "id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1058,7 +1058,7 @@
       "rows": [
         [
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           "demo",
           "/tmp/demo",
@@ -1067,10 +1067,10 @@
           10,
           {},
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           }
         ]
       ],
@@ -1082,7 +1082,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1108,11 +1108,11 @@
       "sql": "SELECT min(event.produced_at) AS min_1 FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.job_id = %(job_id_1)s::UUID AND (event.payload ->> %(payload_1)s) = %(param_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineSlotWaitStarted",
         "job_id_1": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "payload_1": "attempt",
         "param_1": "1"
@@ -1134,7 +1134,7 @@
       "sql": "SELECT project.id, project.name, project.repo_path, project.phase, project.cycle, project.max_cycles, project.config, project.created_at, project.updated_at FROM project WHERE project.id = %(id_1)s::UUID FOR NO KEY UPDATE",
       "params": {
         "id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1151,7 +1151,7 @@
       "rows": [
         [
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           "demo",
           "/tmp/demo",
@@ -1160,10 +1160,10 @@
           10,
           {},
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           }
         ]
       ],
@@ -1175,7 +1175,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1201,7 +1201,7 @@
       "sql": "SELECT count(*) AS count_1 FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.produced_at >= %(produced_at_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineOverflowSelected",
         "produced_at_1": {
@@ -1223,18 +1223,18 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "build",
         "param_4": "EngineOverflowSelected",
         "param_5": "claudeloop",
         "param_6": {
-          "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+          "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
         },
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
@@ -1262,7 +1262,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 6
       },
@@ -1285,10 +1285,10 @@
       "rows": [
         [
           {
-            "$uuid": "a97f216c-d228-4257-8ac5-7693ac2c578c"
+            "$uuid": "74425752-6c18-4ce9-b2e2-a56453504bd7"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           6,
           1,
@@ -1296,11 +1296,11 @@
           "EngineOverflowSelected",
           "claudeloop",
           {
-            "$uuid": "b9168e58-e540-4a13-a3f2-a2726d4d4093"
+            "$uuid": "694e4926-7070-4eb6-8fd3-56bdc3c3af80"
           },
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
@@ -1321,7 +1321,7 @@
       "sql": "SELECT project.id, project.name, project.repo_path, project.phase, project.cycle, project.max_cycles, project.config, project.created_at, project.updated_at FROM project WHERE project.id = %(id_1)s::UUID FOR NO KEY UPDATE",
       "params": {
         "id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1338,7 +1338,7 @@
       "rows": [
         [
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           "demo",
           "/tmp/demo",
@@ -1347,10 +1347,10 @@
           10,
           {},
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           }
         ]
       ],
@@ -1362,7 +1362,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1388,7 +1388,7 @@
       "sql": "SELECT count(*) AS count_1 FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.produced_at >= %(produced_at_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineOverflowSelected",
         "produced_at_1": {
@@ -1411,7 +1411,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1437,7 +1437,7 @@
       "sql": "SELECT count(*) AS count_1 FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND event.produced_at >= %(produced_at_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineOverflowSelected",
         "produced_at_1": {
@@ -1460,7 +1460,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1486,7 +1486,7 @@
       "sql": "SELECT event.payload FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s ORDER BY event.seq DESC LIMIT %(param_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineDispatchMeasured",
         "param_1": 1
@@ -1502,7 +1502,7 @@
       "sql": "SELECT project.id, project.name, project.repo_path, project.phase, project.cycle, project.max_cycles, project.config, project.created_at, project.updated_at FROM project WHERE project.id = %(id_1)s::UUID FOR NO KEY UPDATE",
       "params": {
         "id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1519,7 +1519,7 @@
       "rows": [
         [
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           "demo",
           "/tmp/demo",
@@ -1528,10 +1528,10 @@
           10,
           {},
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           },
           {
-            "$datetime": "2026-12-27T17:37:40.484495+00:00"
+            "$datetime": "2026-12-29T20:41:56.195155+00:00"
           }
         ]
       ],
@@ -1542,7 +1542,7 @@
       "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
       "params": {
         "param_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "param_2": 1,
         "param_3": "intake",
@@ -1551,7 +1551,7 @@
         "param_6": null,
         "param_7": null,
         "param_8": {
-          "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+          "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
         },
         "param_9": "trusted",
         "param_10": {
@@ -1577,7 +1577,7 @@
       "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "seq_1": 7
       },
@@ -1600,10 +1600,10 @@
       "rows": [
         [
           {
-            "$uuid": "2ed457e3-6ece-453e-9d02-d35b5ac2250a"
+            "$uuid": "7551c178-492d-4670-a91e-777625e56ed5"
           },
           {
-            "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+            "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
           },
           7,
           1,
@@ -1613,7 +1613,7 @@
           null,
           null,
           {
-            "$uuid": "e480e9be-eb14-504a-a514-cf4c3dba9f89"
+            "$uuid": "4d88d6b4-be54-5502-a28a-ad2c5954a0de"
           },
           "trusted",
           {
@@ -1633,7 +1633,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1659,7 +1659,7 @@
       "sql": "SELECT event.payload FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s ORDER BY event.seq DESC LIMIT %(param_1)s",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "kind_1": "EngineDispatchMeasured",
         "param_1": 1
@@ -1682,7 +1682,7 @@
       "params": {
         "param_1": 1,
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         }
       },
       "keys": [
@@ -1708,7 +1708,7 @@
       "sql": "SELECT event.engine_id, min(event.produced_at) AS started_at, max(event.produced_at) AS ended_at FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.phase = %(phase_1)s AND event.job_id IS NOT NULL AND event.engine_id IN (__[POSTCOMPILE_engine_id_1]) AND event.produced_at >= %(produced_at_1)s AND event.produced_at < %(produced_at_2)s GROUP BY event.job_id, event.engine_id",
       "params": {
         "project_id_1": {
-          "$uuid": "0acaf2be-c78c-49f4-807c-88658720a5e3"
+          "$uuid": "2ae99776-c533-4603-83fb-1beaa92e27f2"
         },
         "phase_1": "build",
         "engine_id_1": [

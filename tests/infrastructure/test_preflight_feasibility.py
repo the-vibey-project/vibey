@@ -101,7 +101,7 @@ def test_installed_engine_without_a_health_row_names_conformance_as_the_repair()
 
     assert assessment.status == "infeasible"
     assert assessment.first_repair is not None
-    assert f"vibey doctor --conformance --record {project_id}" in assessment.first_repair
+    assert f"vibey doctor --conformance --record --project {project_id}" in assessment.first_repair
 
 
 def test_fresh_auth_failure_is_an_agency_shortfall_and_leads_the_repairs() -> None:

@@ -26,11 +26,11 @@ class ModelProfileSupport(ModelProfileSupportInterface):
 
     PRESET_NAMES: tuple[PresetName, ...] = ("low", "medium", "high")
 
-    DEFAULT_MODEL_LOW = "claude-sonnet-4-5"
+    DEFAULT_MODEL_LOW = "claude-sonnet-5-6"
 
-    DEFAULT_MODEL_MEDIUM = "claude-opus-4-6"
+    DEFAULT_MODEL_MEDIUM = "claude-opus-5-6"
 
-    DEFAULT_MODEL_HIGH = "claude-fable-5"
+    DEFAULT_MODEL_HIGH = "claude-fable-5-2"
 
     PRESET_DEFAULT_EFFORT: dict[PresetName, EffortLevel] = {
         "low": "medium",

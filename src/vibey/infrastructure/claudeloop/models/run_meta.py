@@ -32,6 +32,10 @@ class RunMeta:
     # before anything is queued, so the run's next connect never meets the clash.
     snapshot_mcp_servers: list[str] = field(default_factory=list)
 
+    # Whether this run was told to use only the MCP servers it was handed (`--strict-mcp`).
+    # Read back by `resume`, so a session never gains the person's connectors later.
+    strict_mcp: bool = False
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -55,4 +59,5 @@ class RunMeta:
             backend=data.get("backend"),
             profile=data.get("profile"),
             snapshot_mcp_servers=[str(name) for name in data.get("snapshot_mcp_servers") or ()],
+            strict_mcp=bool(data.get("strict_mcp", False)),
         )

@@ -31,3 +31,5 @@ class EngineHealthRecord:
     ewma_failure: float
     cost_usd_cycle: float
     selected_count: int
+    # What the last failed login check said; None once one passes.
+    auth_detail: str | None = None

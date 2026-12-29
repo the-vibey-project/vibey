@@ -97,13 +97,13 @@ Full surface: [run-resources-and-chat-ops.md](run-resources-and-chat-ops.md).
 
 ### Model / effort presets
 
-Defaults: model alias `low` (`claude-sonnet-4-5`) + effort `medium`.
+Defaults: model alias `low` (`claude-sonnet-5-6`) + effort `medium`.
 
 | Preset | Model alias → id | Effort |
 |---|---|---|
-| `low` | `low` → `claude-sonnet-4-5` | `medium` |
-| `medium` | `medium` → `claude-opus-4-6` | `high` |
-| `high` | `high` → `claude-fable-5` | `max` |
+| `low` | `low` → `claude-sonnet-5-6` | `medium` |
+| `medium` | `medium` → `claude-opus-5-6` | `high` |
+| `high` | `high` → `claude-fable-5-2` | `max` |
 
 Override aliases with `CLAUDELOOP_MODEL_LOW` / `_MEDIUM` / `_HIGH`. Mid-run
 auto policy (default on; `--no-auto-model` to disable) escalates after stuck

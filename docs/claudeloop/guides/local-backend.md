@@ -57,7 +57,7 @@ that, and each has a reason:
 | Endpoint | Anthropic | `base_url` → `ANTHROPIC_BASE_URL` |
 | `ANTHROPIC_API_KEY` | inherited | **blanked** (`""`), so a paid key never leaves the machine |
 | Token | your Anthropic login | `auth_token` (default `"ollama"`), or the variable named by `auth_token_env` |
-| Model tiers `low`/`medium`/`high` | `claude-sonnet-4-5` / `claude-opus-4-6` / `claude-fable-5` | **must be named** — those ids do not exist on a local server |
+| Model tiers `low`/`medium`/`high` | `claude-sonnet-5-6` / `claude-opus-5-6` / `claude-fable-5-2` | **must be named** — those ids do not exist on a local server |
 | A `claude-*` model id | fine | **refused**, from `--model`, the profile, or `claudeloop model` on a live run |
 | Claude Code's haiku / sonnet / opus aliases | Anthropic's | mapped to `small_fast_model` / `model_low` / `model_medium`, so no `claude-*` id is ever sent |
 | Cost per turn | what Claude Code reports | **$0** (`cost_mode = "zero"`); token counts kept |

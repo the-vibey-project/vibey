@@ -82,6 +82,7 @@ class Options(OptionsInterface):
         env: Mapping[str, str] | None = None,
         cli_path: str | None = None,
         applied: AppliedCapabilitiesInterface | None = None,
+        strict_mcp: bool = False,
     ) -> ClaudeAgentOptions:
         """``applied`` is the run's capability snapshot, laid over everything else on every
         connect (``capability_overlay.py``). Without one nothing is narrowed: a standalone run keeps
@@ -160,6 +161,10 @@ class Options(OptionsInterface):
             kwargs["allowed_tools"] = allowed_tools
         if cli_path:
             kwargs["cli_path"] = cli_path
+        # Only the servers handed in here: none from the person's settings, plugins or
+        # claude.ai connectors. A snapshot (below) asks for the same.
+        if strict_mcp:
+            kwargs["strict_mcp_config"] = True
         if applied is not None:
             kwargs = Options._OVERLAY.apply(kwargs, applied)
 
@@ -190,6 +195,7 @@ class Options(OptionsInterface):
             "hooks": Autonomy.build_hooks(),
             "setting_sources": None,
             "tools": [],
+            "strict_mcp_config": True,
             "max_turns": 1,
             "extra_args": {"no-session-persistence": None},
             "max_buffer_size": (

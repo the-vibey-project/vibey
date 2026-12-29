@@ -11,6 +11,8 @@ from uuid import uuid4
 
 from vibey.application.engine.contracts.conformance_check_result import ConformanceCheckResult
 from vibey.application.engine.contracts.conformance_report import ConformanceReport
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.services.interfaces.conformance_interface import ConformanceInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
@@ -30,6 +32,8 @@ class Conformance(ConformanceInterface):
     conformance_ok = false and makes the engine ineligible for rotation
     (degraded, not broken); it never crashes the caller."""
 
+    _SAID_LIMIT: Final = 300
+
     @staticmethod
     def _version_at_least(actual: str, minimum: str) -> bool:
         def parts(v: str) -> tuple[int, ...]:
@@ -38,6 +42,21 @@ class Conformance(ConformanceInterface):
         return parts(actual) >= parts(minimum)
 
     DEFAULT_RUN_DIR_POLL_SECONDS: Final[float] = 30.0
+
+    @staticmethod
+    def _run_error(
+        adapter: EngineAdapterInterface, handle: RunHandle, events: Sequence[EngineEvent]
+    ) -> str:
+        """The run's own account of its failure, ready to append to a check's detail, or
+        "" when it gave none: the last event that reports no success, else the tail of
+        what the process printed."""
+        for event in reversed(events):
+            reason = event.payload.get("reason")
+            if event.payload.get("success") is False and isinstance(reason, str) and reason:
+                return f"; the run said: {reason[-Conformance._SAID_LIMIT :]}"
+        read = getattr(adapter, "diagnostic_tail", None)
+        said = str(read(handle)).strip() if callable(read) else ""
+        return f"; the run said: {said[-Conformance._SAID_LIMIT :]}" if said else ""
 
     @staticmethod
     async def run_conformance(
@@ -312,6 +331,9 @@ class Conformance(ConformanceInterface):
                 if meta.get("status") == "finished":
                     done_marker_found = True
                     evidence = "meta.json status=finished"
+        # What the engine itself said went wrong, so a failed run names its cause.
+        said = Conformance._run_error(adapter, handle, events)
+
         checks.append(
             ConformanceCheckResult(
                 "done_marker",
@@ -322,7 +344,7 @@ class Conformance(ConformanceInterface):
                 if done_marker_found
                 else (
                     f"expected {descriptor.done_marker!r} in a verdict event, "
-                    "and meta.json carries no terminal 'finished' status"
+                    "and meta.json carries no terminal 'finished' status" + said
                 ),
             )
         )
@@ -350,7 +372,9 @@ class Conformance(ConformanceInterface):
                     "structured_verdict",
                     ok=bool(verdict_events)
                     and all(isinstance(e.payload, dict) for e in verdict_events),
-                    detail="" if verdict_events else "no VerdictRendered event in scripted run",
+                    detail=""
+                    if verdict_events
+                    else "no VerdictRendered event in scripted run" + said,
                 )
             )
 

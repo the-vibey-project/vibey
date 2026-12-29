@@ -15,3 +15,4 @@ class EngineRuntime:
     installed: bool
     conformance_ok: bool
     auth_valid: bool
+    auth_detail: str | None = None

@@ -63,4 +63,4 @@ async def test_upsert_is_one_insert_on_conflict_update() -> None:
     assert locked.endswith("FOR UPDATE")
     sql = str(orm.connection.statements[2].compile(dialect=postgresql.dialect()))  # type: ignore[attr-defined]
     assert "ON CONFLICT (project_id, engine_id) DO UPDATE SET installed = excluded.installed" in sql
-    assert "selected_count = excluded.selected_count RETURNING" in sql
+    assert "auth_detail = excluded.auth_detail RETURNING" in sql

@@ -166,6 +166,28 @@ class TestBuildRunner:
         assert not Rundir.runs_root_for(cwd).exists()
 
 
+class TestStrictMcp:
+    """An unattended run keeps the person's own MCP servers out, and stays that way on resume."""
+
+    def test_a_resumed_session_stays_strict(self, tmp_path: Path, scripted: Path) -> None:
+        first = RunnerContext.build_runner(cwd=tmp_path, config=RunnerConfig(), strict_mcp=True)
+        first.run_dir.update_meta(session_id="s-1")
+        assert first.run_dir.read_meta().strict_mcp is True
+
+        again = RunnerContext.build_runner(
+            cwd=tmp_path, config=RunnerConfig(), session_id="s-1", resume="s-1"
+        )
+        assert again.run_dir.read_meta().strict_mcp is True
+
+    def test_a_run_that_did_not_ask_is_left_alone(self, tmp_path: Path, scripted: Path) -> None:
+        first = RunnerContext.build_runner(cwd=tmp_path, config=RunnerConfig())
+        first.run_dir.update_meta(session_id="s-1")
+        again = RunnerContext.build_runner(
+            cwd=tmp_path, config=RunnerConfig(), session_id="s-1", resume="s-1"
+        )
+        assert again.run_dir.read_meta().strict_mcp is False
+
+
 class TestFactories:
     def test_doctor_environment_and_catalog(self) -> None:
         assert RunnerContext.build_doctor_environment() is not None

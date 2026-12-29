@@ -111,7 +111,7 @@ class _FakeDoctorEnv:
         cli_path: str | None,
         version: str | None,
         authed: bool,
-        mcp_servers: list[str],
+        mcp_servers: list[str] | None,
         anthropic_version: str | None = "0.0.0",
         api_count: int | None = 137,
         bundled_cli: str | None = None,
@@ -152,7 +152,7 @@ class _FakeDoctorEnv:
     def is_authenticated(self) -> bool:
         return self._authed
 
-    def configured_mcp_servers(self) -> list[str]:
+    def configured_mcp_servers(self) -> list[str] | None:
         return self._mcp_servers
 
     def anthropic_sdk_version(self) -> str | None:
@@ -175,6 +175,40 @@ def test_run_doctor_all_green(tmp_path: Path) -> None:
         "api-surface",
         "working-directory",
     }
+
+
+def test_run_doctor_accepts_a_git_worktree_whose_dot_git_is_a_file(tmp_path: Path) -> None:
+    """A linked worktree has a `.git` file, not a folder, and is a git repository."""
+    (tmp_path / ".git").write_text("gitdir: /elsewhere/.git/worktrees/x\n")
+    env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version="1.0", authed=True, mcp_servers=[])
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    assert next(c for c in checks if c.name == "working-directory").passed is True
+
+
+@pytest.mark.parametrize(
+    ("servers", "expected"),
+    [(["github", "slack"], "2 MCP server(s) configured"), (None, "could not be checked")],
+)
+def test_run_doctor_warns_without_failing_on_mcp_and_a_plain_folder(
+    tmp_path: Path, servers: list[str] | None, expected: str
+) -> None:
+    """A warning is shown, and is not a failed login: the engine stays usable."""
+    env = _FakeDoctorEnv(
+        cli_path="/usr/bin/claude", version="1.0", authed=True, mcp_servers=servers
+    )
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    by_name = {c.name: c for c in checks}
+    assert expected in by_name["mcp-servers"].detail
+    for name in ("mcp-servers", "working-directory"):
+        assert by_name[name].passed is False
+        assert by_name[name].blocking is False
+    assert DoctorCheck.all_passed(checks) is True
+
+
+def test_run_doctor_still_fails_on_a_missing_login(tmp_path: Path) -> None:
+    env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version="1.0", authed=False, mcp_servers=[])
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    assert DoctorCheck.all_passed(checks) is False
 
 
 def test_run_doctor_missing_cli() -> None:
@@ -404,7 +438,7 @@ def test_run_doctor_flags_mcp_servers_as_needing_manual_verification(tmp_path: P
     mcp_check = next(c for c in checks if c.name == "mcp-servers")
     assert mcp_check.passed is False
     assert "server-a" in mcp_check.detail
-    assert DoctorCheck.all_passed(checks) is False
+    assert DoctorCheck.all_passed(checks) is True
 
 
 def test_run_doctor_flags_non_git_working_directory(tmp_path: Path) -> None:
