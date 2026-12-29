@@ -361,12 +361,12 @@ def test_a_candidate_is_paid_unless_it_says_otherwise() -> None:
     assert _candidate(EngineId.CLAUDELOOP, order=0).tier is EngineTier.PAID
 
 
-def test_preferred_tier_offers_only_the_local_candidates_when_any_can_win() -> None:
+def test_preferred_tier_offers_only_the_paid_candidates_when_any_can_win() -> None:
     local = _tiered(EngineId.QWENLOOP, EngineTier.LOCAL, order=1)
     local_too = _tiered(EngineId.CLAUDELOOP_LOCAL, EngineTier.LOCAL, order=2)
     paid = _tiered(EngineId.CLAUDELOOP, EngineTier.PAID, order=0)
 
-    assert Rotation.preferred_tier([paid, local, local_too]) == (local, local_too)
+    assert Rotation.preferred_tier([paid, local, local_too]) == (paid,)
 
 
 def test_preferred_tier_falls_back_to_paid_when_no_local_candidate_exists() -> None:

@@ -238,7 +238,7 @@ async def test_select_from_nothing_raises_todays_message() -> None:
     )
 
 
-async def test_select_from_prefers_the_sovereign_tier_and_saves_the_cursors() -> None:
+async def test_select_from_prefers_the_paid_tier_and_saves_the_cursors() -> None:
     project = uuid4()
     selector, cursors = _build((_record(project, CLAUDE), _record(project, SOVEREIGN)))
 
@@ -246,9 +246,9 @@ async def test_select_from_prefers_the_sovereign_tier_and_saves_the_cursors() ->
         await selector.weighted_candidates(project, STANDARD)
     )
 
-    assert engine_id is SOVEREIGN
-    assert selection.engine_id is SOVEREIGN
-    assert await cursors.get(project, SOVEREIGN) is not None
+    assert engine_id is CLAUDE
+    assert selection.engine_id is CLAUDE
+    assert await cursors.get(project, CLAUDE) is not None
 
 
 async def test_select_engine_equals_select_from_over_weighted_candidates() -> None:

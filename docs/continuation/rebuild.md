@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 142, the newest 0142 — `vibey-engine` wrappers on npm and crates.io.
+- **Decision records:** 143, the newest 0143 — Claude first; a local engine only when named.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

@@ -212,7 +212,8 @@ class EngineSelector(EngineSelectorInterface):
         why = weighted.rejections
         raise NoEligibleEngine(
             f"No engines meet requirements for project {weighted.project_id}"
-            + (f" ({'; '.join(why)})" if why else " (no engine has a health record)")
+            + (f" ({'; '.join(why)})" if why else " (no engine has a health record)"),
+            lasting=weighted.lasting,
         )
 
     @staticmethod
@@ -350,7 +351,11 @@ class EngineSelector(EngineSelectorInterface):
             )
             why += [f"{engine.value}: its circuit state could not be read" for engine in unreadable]
             why += [f"{engine.value}: no health record for this project yet" for engine in rowless]
-            return WeightedCandidates(project_id, (), ordered, tuple(why))
+            # An unread circuit may clear; an engine with no row has not been judged.
+            lasting = (
+                not unreadable and not rowless and Rotation.lasting(runtimes, allow_list=allow_list)
+            )
+            return WeightedCandidates(project_id, (), ordered, tuple(why), lasting)
 
         # Get rotation cursors. A cursor a newer vibey keeps for an engine this one
         # does not know (vibey#287) is left out, so it neither counts toward "every

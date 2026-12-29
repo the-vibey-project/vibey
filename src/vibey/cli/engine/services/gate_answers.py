@@ -150,6 +150,8 @@ class GateAnswers(GateAnswersInterface):
                 RepairConvergence.REPAIR_NOT_CONVERGING_GATE_KIND: GateAnswers.any_answer(),
                 # build_implement_handler and build_integrate_handler, after the branch is moved aside
                 Job.FOREIGN_BRANCH_GATE_KIND: GateAnswers.any_answer(),
+                # worker: the cause is fixed outside vibey; any answer retries.
+                Job.NO_USABLE_ENGINE_GATE_KIND: GateAnswers.any_answer(),
                 # Nothing reads these answers (wind_down): answering re-queues a job that parks
                 # again unless something outside vibey changed, so the person writes the answer.
                 "handoff_gate_failed": GateAnswers.free_form(),

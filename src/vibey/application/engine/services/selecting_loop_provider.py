@@ -31,6 +31,7 @@ from vibey.application.engine.contracts.loop_decision import LoopDecision
 from vibey.application.engine.contracts.weighted_candidates import WeightedCandidates
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.selection_inputs import SelectionInputs
 from vibey.application.engine.services.bounded_preflight import BoundedPreflight
 from vibey.application.engine.services.engine_selection import EngineSelection
@@ -120,6 +121,7 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         dispatch: EngineDispatchServiceInterface | None = None,
         failover: EngineFailoverGuardInterface | None = None,
         failover_prober: EngineFailoverProberInterface | None = None,
+        standby: frozenset[EngineId] = frozenset(),
     ) -> None:
         self._selector = selector
         self._loop_selector = loop_selector
@@ -136,9 +138,13 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         self._metrics = metrics
         self._route_ids = route_ids
         self._preflight_timeout = preflight_timeout
-        self._pool = frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list
-        self._local_engines = tuple(engine for engine in local_engines if engine in self._pool)
-        self._pooled = {engine_id.value: engine_id for engine_id in self._pool}
+        reachable = frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list
+        # As in `SelectingEngineProvider`: only a declared failover reaches a standby engine.
+        self._pool = reachable - standby
+        self._reachable = reachable
+        self._standby = reachable & standby
+        self._local_engines = tuple(engine for engine in local_engines if engine in reachable)
+        self._pooled = {engine_id.value: engine_id for engine_id in reachable}
         # None for any of these three is selection without that feature.
         self._dispatch = dispatch
         self._membership = LoopMembership()
@@ -147,7 +153,7 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         self._logins = LoginRefresher(
             health=health,
             adapters=adapters,
-            pool=self._pool,
+            pool=reachable,
             local_engines=self._local_engines,
             clock=clock,
             refresh_after=auth_refresh_after,
@@ -181,7 +187,7 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         await self._logins.refresh(job.project_id)
         if self._failover is not None:
             restriction = await self._failover.restriction(job.project_id)
-            if restriction is not None and restriction.target in self._pool:
+            if restriction is not None and restriction.target in self._reachable:
                 confined = replace(
                     inputs,
                     requirement=replace(inputs.requirement, effort=restriction.effort),
@@ -220,7 +226,14 @@ class SelectingLoopProvider(SelectingLoopProviderInterface):
         while True:
             decision = self._loop_selector.choose(weighted, excluded=excluded)
             if decision is None:
-                return self._nothing_can_take(weighted, excluded)
+                detail = self._nothing_can_take(weighted, excluded)
+                if weighted.lasting and not excluded and allow_list == self._pool:
+                    if self._standby:
+                        names = ",".join(sorted(engine.value for engine in self._standby))
+                        detail += f"; {names} is switched on but not chosen: name it with --engines"
+                    self._logins.forget(job.project_id)
+                    raise NoUsableEngine(detail)
+                return detail
             overflow: object | None = None
             if hybrid is not None:
                 decision, overflow = await self._dispatched(

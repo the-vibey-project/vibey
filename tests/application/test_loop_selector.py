@@ -65,18 +65,18 @@ def test_the_fixtures_sit_in_the_tiers_the_tests_assume() -> None:
     assert (SOVEREIGN.tier, CLAUDE.tier) == (EngineTier.LOCAL, EngineTier.PAID)
 
 
-def test_a_positive_weight_sovereign_candidate_wins() -> None:
+def test_a_positive_weight_paid_candidate_wins() -> None:
     assert _selector().choose(_weighted(SOVEREIGN, CLAUDE)) == LoopDecision(
-        Loop.SOVEREIGNLOOP, (SOVEREIGN,), ()
+        Loop.PAIDLOOP, (CLAUDE,), ()
     )
 
 
-def test_a_warm_paid_session_never_beats_a_sovereign_candidate() -> None:
-    warm = _candidate(EngineId.CLAUDELOOP, order=1, affinity=2.0)
+def test_a_warm_sovereign_session_never_beats_a_paid_candidate() -> None:
+    warm = _candidate(EngineId.GPTOSSLOOP, order=1, affinity=2.0)
 
-    decision = _selector().choose(_weighted(SOVEREIGN, warm))
+    decision = _selector().choose(_weighted(CLAUDE, warm))
 
-    assert decision is not None and decision.loop_id is Loop.SOVEREIGNLOOP
+    assert decision is not None and decision.loop_id is Loop.PAIDLOOP
 
 
 def test_paidloop_is_chosen_when_every_sovereign_candidate_has_no_weight() -> None:

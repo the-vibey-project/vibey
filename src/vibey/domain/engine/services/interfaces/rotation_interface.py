@@ -36,6 +36,11 @@ class RotationInterface(Protocol):
         ...
 
     @staticmethod
+    def lasting(
+        runtimes: Sequence[EngineRuntime], *, allow_list: frozenset[EngineId] | None = None
+    ) -> bool: ...
+
+    @staticmethod
     def preferred_tier(candidates: Sequence[Candidate]) -> tuple[Candidate, ...]:
         """The candidates of the most-preferred tier that can win a round (ADR-0038)."""
         ...

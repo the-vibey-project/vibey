@@ -165,6 +165,7 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
         dispatch: EngineDispatchServiceInterface | None = None,
         failover: EngineFailoverGuardInterface | None = None,
         failover_prober: EngineFailoverProberInterface | None = None,
+        standby: frozenset[EngineId] = frozenset(),
     ) -> SelectingLoopProvider:
         descriptors = ClaudeloopLocalDescriptors.by_engine_id()
         level, profile = self.declared(project_config or {})
@@ -202,4 +203,5 @@ class ServiceModeComposition(ServiceModeCompositionInterface):
             dispatch=dispatch,
             failover=failover,
             failover_prober=failover_prober,
+            standby=standby,
         )

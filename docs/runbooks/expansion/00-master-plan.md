@@ -96,7 +96,7 @@ vibey-owned protocol and an always-on sovereign default: cloud OpenStack, forge 
 BookStack, secrets OpenBao, files Nextcloud, email Forward Email, SMS Fossify Messages,
 messaging Matrix with Element. The engine surface is the declared exception: its default is the
 Claude Code CLI (`claudeloop`) and `gptossloop` is its sovereign failover. A paid platform (Jira, Azure, AWS, GCP, GitHub, and the rest)
-is a declared-only relay through the sovereign host. Local engines are preferred first
+is a declared-only relay through the sovereign host. Local engines take work only when named (ADR-0143), where earlier they were preferred first
 (sub-doctrine 8.a). So 01 builds on Plane first, 03 on OpenStack first, and 07, 09 and 14 never
 make a paid channel the default.
 
