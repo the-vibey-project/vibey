@@ -32,7 +32,7 @@ In ADR-0019's order (reach per unit of effort):
 | 5 | AUR, COPR, PPA, OBS, Alpine | PKGBUILD / spec / recipes | Open |
 | 6 | Snap, Flatpak | confined bundles (decide confinement first) | Open |
 | 7 | conda-forge, Nixpkgs, MacPorts, pkgsrc, FreeBSD ports | recipes | Open |
-| 8 | npm wrapper (`@vibey/cli`; installs a command, not a library) | wrapper | Open |
+| 8 | npm and crates.io wrappers, both `vibey-engine` ([ADR-0142](../../architecture/decisions/0142-vibey-engine-wrappers-on-npm-and-crates-io.md)) | a command and a typed hub client | Open |
 | — | `.deb` / `.rpm` | formats, not registries: attached to GitHub Releases, not hosted apt/yum repos | Open |
 | — | Desktop bundles | dmg / AppImage / deb / rpm from workstream 08 | Blocked on 08 |
 
@@ -55,9 +55,8 @@ artifact, not ten, and `vibey doctor` works from a single install in each of the
     (`/usr/lib/vibey/venv`), postinst symlinks `/usr/bin/vibey`; attached
     to the GitHub Release (ADR-0019: formats, not registries).
   - AUR: PKGBUILD regenerated + pushed to the AUR git remote.
-  - npm: `@vibey/cli` wrapper (postinstall verifies python≥3.12 or
-    downloads a standalone build via `python-build-standalone`) and
-    `@vibey/sdk` from workstream 12's generated client.
+  - npm and crates.io: the `vibey-engine` wrappers of ADR-0142. No install script and no
+    `build.rs` download: the command installs the engine with uv on first use, after asking.
 - The engine binaries stay separate installs (each runner's own packages)
   — `vibey doctor` already tells the user what's missing; the brew
   formula lists them as optional deps.
@@ -80,7 +79,7 @@ artifact, not ten, and `vibey doctor` works from a single install in each of the
    per-channel install matrix generated from the same channel list the
    release automation publishes.
 8. The same automation covers the three runners and `vibey-gh` as
-   workspace members of this repository; npm wrapper + SDK last.
+   workspace members of this repository; the npm and crates.io wrappers last.
 
 ## Verification
 
@@ -94,7 +93,7 @@ smoke test runs `vibey doctor` successfully.
 
 PyPI: done. Remaining: `packages:write` on ghcr.io; the single-file tool
 decision; the existing `the-vibey-project/homebrew-tap`; winget, Scoop and
-Chocolatey accounts; an AUR account + ssh key; an npm account last.
+Chocolatey accounts; an AUR account + ssh key; npm and crates.io accounts last.
 
 ## Risks
 
