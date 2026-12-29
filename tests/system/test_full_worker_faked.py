@@ -21,6 +21,7 @@ from uuid import UUID
 import pytest
 
 from tests.fakes.app import InMemoryApp
+from tests.fakes.build import BuildingEngine
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
@@ -162,7 +163,7 @@ async def test_full_worker_drives_a_project_to_done_local(
         )
 
         adapters = {
-            engine_id: ScriptedEngine(
+            engine_id: BuildingEngine(
                 descriptor=descriptor, base_dir=tmp_path / "engines" / engine_id.value
             )
             for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
@@ -297,7 +298,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(
         )
 
         adapters = {
-            engine_id: ScriptedEngine(
+            engine_id: BuildingEngine(
                 descriptor=descriptor, base_dir=tmp_path / "engines" / engine_id.value
             )
             for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
@@ -458,7 +459,7 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(
 
         adapters = {
             engine_id: _WindsDownOnSkeleton(
-                ScriptedEngine(
+                BuildingEngine(
                     descriptor=descriptor,
                     base_dir=tmp_path / "engines" / engine_id.value,
                     stop_remaining=("carry the skeleton forward from the snapshot",),

@@ -61,6 +61,7 @@ from acp.schema import ClientCapabilities, Implementation, TextContentBlock
 
 import vibey.infrastructure.engine.controllers.cli_project_lifecycle as cli_project_lifecycle
 from tests.db_roles import TestDatabaseRoles
+from tests.fakes.build import BuildingEngine
 from tests.system.acp_conformance_client import AcpConformanceClient
 from tests.system.acp_isolated_agent import IsolatedAcpAgent
 from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
@@ -392,7 +393,7 @@ async def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator
         await asyncio.sleep(0.05)
     async with BootstrapSupport.build_app() as resources:
         adapters = {
-            engine_id: ScriptedEngine(
+            engine_id: BuildingEngine(
                 descriptor=descriptor, base_dir=tmp_path / "engines" / engine_id.value
             )
             for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()

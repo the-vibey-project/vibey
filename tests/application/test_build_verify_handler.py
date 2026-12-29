@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
+
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.fakes.build import InMemoryWorktrees, ScriptedGateRunner
 from tests.fakes.ledger import LedgerViews
@@ -1494,3 +1496,82 @@ async def test_another_job_failing_the_same_way_is_its_own_iteration(tmp_path: P
     assert len(records) == 2
     assert records[1]["distance"]["unresolved_blockers"] == 1  # type: ignore[index]
     assert records[1]["trajectory"] == "diverging"
+
+
+class _Committed:
+    """Implements `BuildCheckpointInterface` over work already committed on the branch."""
+
+    def __init__(self, diff: str | None) -> None:
+        self._diff = diff
+
+    async def commit(self, worktree_path: Path, message: str) -> str | None:
+        return None
+
+    async def changes(self, worktree_path: Path) -> tuple[str, ...] | None:
+        return ("src/a.py", "setup.cfg", "docs/x/y.md")
+
+    async def diff(self, worktree_path: Path) -> str | None:
+        return self._diff
+
+
+@pytest.mark.parametrize(
+    ("hints", "undeclared"),
+    [(["src/a.py", "docs/"], "setup.cfg"), ([], None), ("src", None)],
+)
+async def test_the_reviewer_is_given_the_committed_diff_and_the_undeclared_files(
+    tmp_path: Path, hints: object, undeclared: str | None
+) -> None:
+    class _Reviewer(ScriptedEngine):
+        prompt = ""
+
+        async def start(self, spec):  # type: ignore[no-untyped-def]
+            self.prompt = spec.prompt
+            return await super().start(spec)
+
+    reviewer = _Reviewer(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
+    gates = ScriptedGateRunner()
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=gates,
+        reviewer=reviewer,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        checkpoint=_Committed("+built"),
+    )
+    job = _job()
+    payload = {**job.payload, "files_touched_hint": hints}
+    job = replace(job, payload=payload)
+    jobs.seed_leased(job)
+
+    assert isinstance(await handle_leased(handler, job), Success)
+
+    assert "Diff:\n+built" in reviewer.prompt
+    assert gates.argvs == [("pytest",)]
+    line = f"did not declare: {undeclared}\n"
+    assert (line in reviewer.prompt) is (undeclared is not None)
+
+
+async def test_without_a_recorded_base_the_uncommitted_diff_is_reviewed(tmp_path: Path) -> None:
+    gates = ScriptedGateRunner()
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=gates,
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        checkpoint=_Committed(None),
+    )
+    job = _job()
+    jobs.seed_leased(job)
+
+    await handle_leased(handler, job)
+
+    assert gates.argvs[-1] == ("git", "diff", "HEAD")

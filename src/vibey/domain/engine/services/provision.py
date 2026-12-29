@@ -63,6 +63,30 @@ class Provision(ProvisionInterface):
         return existing[:begin] + block + tail
 
     @staticmethod
+    def restore_router(current: str, base: str | None) -> str | None:
+        """The inverse of `merge_router`: `current` without what provisioning added to
+        `base` (the file as the branch's base had it, `None` if it had none). A block
+        the base already held comes back as the base had it. `None` when nothing but
+        vibey's block was ever there, so the file itself goes."""
+        begin = current.find(Provision.BEGIN_MARKER)
+        end = current.find(Provision.END_MARKER)
+        if begin == -1 or end == -1 or end < begin:
+            return current
+        original = base or ""
+        base_begin = original.find(Provision.BEGIN_MARKER)
+        base_end = original.find(Provision.END_MARKER)
+        if base_begin != -1 and base_end >= base_begin:
+            held = original[base_begin : base_end + len(Provision.END_MARKER)]
+            return Provision.merge_router(current, f"{held}\n")
+        before = current[:begin]
+        after = current[end + len(Provision.END_MARKER) :].removeprefix("\n")
+        if base is not None and (before + after).rstrip("\n") == base.rstrip("\n"):
+            return base
+        if before.endswith("\n\n"):
+            before = before[:-1]
+        return before + after or None
+
+    @staticmethod
     def content_digest(content: str) -> str:
         return hashlib.sha256(content.encode()).hexdigest()
 

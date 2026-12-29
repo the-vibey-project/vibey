@@ -143,6 +143,7 @@ from vibey.domain.engine.services.interfaces.ultra_pass_interface import UltraPa
 from vibey.domain.engine.services.interfaces.ultra_policy_interface import UltraPolicyInterface
 from vibey.domain.engine.services.job import Job
 from vibey.domain.engine.services.loop_capabilities_record import LoopCapabilitiesRecord
+from vibey.domain.engine.services.plan_reference_checker import PlanReferenceChecker
 from vibey.domain.engine.services.run_input import RunInput
 from vibey.domain.engine.services.ultra import Ultra
 
@@ -249,7 +250,15 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         if isinstance(effort, Park):
             return effort
 
-        outcome = await self._run(job, base_effort, effort, ultra=ultra_pass is not None)
+        message = (
+            f"chore(ultra): pass {ultra_pass.number} of {ultra_pass.work_item_id}"
+            if ultra_pass is not None
+            else f"chore(vibey): {self._engine.descriptor.engine_id.value} run on "
+            f"{job.work_item_id}"
+        )
+        outcome = await self._run(
+            job, base_effort, effort, ultra=ultra_pass is not None, message=message
+        )
         if isinstance(outcome, Success) and ultra_pass is not None:
             await self._next_pass(job, ultra_pass, outcome)
         return outcome
@@ -285,15 +294,6 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         checks the pass just enqueued. Idempotent by the next pass's job key."""
         following = ultra_pass.next()
         key = following.job_key(job.project_id, job.cycle)
-        worktree = outcome.result.get("worktree_path")
-        commit = (
-            await self._checkpoint.commit(
-                Path(str(worktree)),
-                f"chore(ultra): pass {ultra_pass.number} of {ultra_pass.work_item_id}",
-            )
-            if self._checkpoint is not None and worktree is not None
-            else None
-        )
         await self._ledger.record(
             project_id=job.project_id,
             cycle=job.cycle,
@@ -306,7 +306,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
                 payload={
                     "work_item_id": ultra_pass.work_item_id,
                     "pass": ultra_pass.number,
-                    "commit": commit,
+                    "commit": outcome.result.get("commit"),
                     "next_job_key": key,
                 },
             ),
@@ -369,7 +369,13 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         return gate is not None and gate.kind == Job.DEFECT_GATE_KIND and gate.answer is not None
 
     async def _run(
-        self, job: JobRecord, base_effort: Effort, effort: Effort, *, ultra: bool
+        self,
+        job: JobRecord,
+        base_effort: Effort,
+        effort: Effort,
+        *,
+        ultra: bool,
+        message: str,
     ) -> Queue.Outcome:
         item = str(job.work_item_id)  # checked in handle()
         if self._budget_source is not None:
@@ -637,6 +643,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
                 ),
                 prepared,
                 ultra=ultra,
+                message=message,
             )
         finally:
             try:
@@ -653,6 +660,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         prepared: PreparedCapabilities | None,
         *,
         ultra: bool,
+        message: str,
     ) -> Queue.Outcome:
         """Records the snapshot the run is given, starts the engine, and settles the run."""
         item = str(job.work_item_id)
@@ -692,6 +700,13 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             measurements=self._measurements,
             clock=self._clock,
         )
+        # Committed however the run ended: a retry re-creates the worktree from the branch,
+        # so work left uncommitted would be wiped.
+        commit = (
+            await self._checkpoint.commit(worktree_path, message)
+            if self._checkpoint is not None
+            else None
+        )
 
         if run_outcome.capacity_rejected:
             engine_id = self._engine.descriptor.engine_id.value
@@ -730,6 +745,10 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
                 self._engine.attribute(run_outcome.exit_code, run_outcome.diagnostic_tail),
                 f"engine run did not report completion (exit code {run_outcome.exit_code})",
             )
+
+        nothing = await self._unbuilt(job, worktree_path)
+        if nothing is not None:
+            return Failure(FailureClass.WORK, nothing)
 
         repair_finding_id = str(job.payload.get("repair_finding_id", ""))
         if repair_finding_id:
@@ -774,7 +793,30 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         if ultra:
             result["verify_job_id"] = str(verify.id)
             result["worktree_path"] = str(worktree_path)
+            result["commit"] = commit
         return Success(result)
+
+    async def _unbuilt(self, job: JobRecord, worktree_path: Path) -> str | None:
+        """Why a run that reported completion built nothing that can be verified: its branch
+        is unchanged, or a file the item was to write, and its checks name, is not there."""
+        if self._checkpoint is not None and await self._checkpoint.changes(worktree_path) == ():
+            return "the run reported completion but the branch has no change against its base"
+        verification = job.payload.get("verification", {})
+        commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
+        hints = job.payload.get("files_touched_hint", ())
+        if not isinstance(commands, (list, tuple)) or not isinstance(hints, (list, tuple)):
+            return None
+        missing = PlanReferenceChecker().unwritten(
+            [str(command) for command in commands],
+            [str(hint) for hint in hints],
+            exists=lambda path: (worktree_path / path).exists(),
+        )
+        if not missing:
+            return None
+        return (
+            "the run reported completion but did not write files its verification names: "
+            + ", ".join(missing)
+        )
 
     @staticmethod
     def _input_folders(given: RunInputs) -> tuple[Path, ...]:
