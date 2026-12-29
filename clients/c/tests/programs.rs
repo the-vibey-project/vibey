@@ -129,7 +129,8 @@ impl Program {
         let folder = Folder::new(name);
         let program = Self::compile(&folder, source, shared);
         let token = folder.write("agent.token", &format!("{MADE}\n"), 0o600);
-        let engine = folder.write("engine", "#!/bin/sh\necho \"vibey-engine 1.1.0\"\n", 0o755);
+        let engine = format!("#!/bin/sh\necho \"vibey-engine {}\"\n", env!("CARGO_PKG_VERSION"));
+        let engine = folder.write("engine", &engine, 0o755);
         let hub = FakeHub::serve(|_, asked| Self::answer(asked)).await;
         let ran = tokio::process::Command::new(program)
             .arg(&hub.url)

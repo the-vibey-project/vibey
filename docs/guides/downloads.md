@@ -65,8 +65,9 @@ The Python files here (the `vibey-engine` wheel and source distribution) are
 the same bytes PyPI serves, attached so that one release page has everything. The usual way to
 install vibey is the one command on [Install](install.md), which installs from PyPI.
 
-A release carries two files and `SHA256SUMS`: the wheel and the source distribution of
-`vibey-engine`. Before ADR-0108 retired the krypton desktop, phone, web and VS Code clients, a
+A release carries `SHA256SUMS` and two groups of files: the wheel and the source distribution of
+`vibey-engine`, and the [C and C++ client](https://github.com/the-vibey-project/vibey/tree/develop/clients/c)
+as compiled archives with their vcpkg and Conan recipes. Before ADR-0108 retired the krypton desktop, phone, web and VS Code clients, a
 release also carried their builds; the older releases keep the files they were published with.
 The version numbers were reset to 0.x in November 2026 (#1898), and the line is now 1.x. The table below is the
 declaration, and it is generated, so it is the one to trust if this paragraph ever disagrees
@@ -80,12 +81,22 @@ with it.
 | Interface | Platform | Architecture | File | Signing |
 |---|---|---|---|---|
 | vibey CLI and TUI | Linux and macOS, any architecture (Python 3.12+) | any | `vibey_engine-<version>-py3-none-any.whl`<br>`vibey_engine-<version>.tar.gz` | The bytes PyPI serves, SHA-256 checked against PyPI |
+| C and C++ client | Linux (glibc 2.35 or newer) | x86_64 | `vibey-c-<version>-linux-x86_64.tar.gz` | Unsigned |
+| C and C++ client | Linux (glibc 2.35 or newer) | arm64 | `vibey-c-<version>-linux-arm64.tar.gz` | Unsigned |
+| C and C++ client | macOS 12 or newer | arm64 | `vibey-c-<version>-macos-arm64.tar.gz` | Unsigned |
+| C and C++ client | macOS 12 or newer | x86_64 | `vibey-c-<version>-macos-x86_64.tar.gz` | Unsigned |
+| C and C++ client | vcpkg and Conan 2 | any | `vibey-c-recipes-<version>.tar.gz` | Unsigned |
 
 Every file is listed in `SHA256SUMS` beside it, with its SHA-256, and carries a GitHub build-provenance attestation.
 
 ### Installing each
 
 - **vibey CLI and TUI, Linux and macOS, any architecture (Python 3.12+)**: The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. `vibey` and its TUI, every engine and every tool are in this one wheel (ADR-0037). `uv tool install ./vibey_engine-<version>-py3-none-any.whl`
+- **C and C++ client, Linux (glibc 2.35 or newer), x86_64**: The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder. `cmake -DCMAKE_PREFIX_PATH=<folder> ...`
+- **C and C++ client, Linux (glibc 2.35 or newer), arm64**: The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder. `cmake -DCMAKE_PREFIX_PATH=<folder> ...`
+- **C and C++ client, macOS 12 or newer, arm64**: The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder. `cmake -DCMAKE_PREFIX_PATH=<folder> ...`
+- **C and C++ client, macOS 12 or newer, x86_64**: The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder. `cmake -DCMAKE_PREFIX_PATH=<folder> ...`
+- **C and C++ client, vcpkg and Conan 2**: A vcpkg overlay port and a Conan recipe that install the archives above, each checked by checksum. `vcpkg install vibey-engine --overlay-ports=<folder>/vcpkg`
 <!-- END GENERATED release:downloads -->
 
 ### An attestation is not a signature

@@ -1,0 +1,1 @@
+- The npm, crates.io, and C and C++ clients carry the engine's version, set by the same release. npm and crates.io publishing is declared and switched off in `packaging/channels.toml` until the first versions are up; the C and C++ archives and their vcpkg and Conan recipes are attached to each GitHub release (ADR-0142).
