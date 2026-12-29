@@ -1,1 +1,0 @@
-- Guides for calling vibey from TypeScript, Rust, C and C++. The client READMEs now show the answer a design interview reads.

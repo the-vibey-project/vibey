@@ -20,6 +20,30 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+## [1.2.0] (2026-12-29)
+
+### Features
+
+- A C and C++ client in `clients/c/`: the Rust client behind a C99 header and a C++17 one, with CMake, pkg-config, vcpkg and Conan support, so its users need no Rust. It is attached to each GitHub release (ADR-0142).
+- The npm, crates.io, and C and C++ clients carry the engine's version, set by the same release. npm and crates.io publishing is declared and switched off in `packaging/channels.toml` until the first versions are up; the C and C++ archives and their vcpkg and Conan recipes are attached to each GitHub release (ADR-0142).
+* **hub:** `vibey hub status --json` tells a program how to reach the hub (a loopback URL, the
+  certificate and the agent token's file, never the token), and every operation and success body
+  in `docs/reference/hub-api.json` now has a stable name, so a client in any language can be
+  generated from it.
+- A Rust crate, `vibey-engine`, in `clients/rust/`: the `vibey` command and a typed async client of the hub, with no engine logic of its own. It is not published yet (ADR-0142).
+- An npm package, `vibey-engine`, in `clients/typescript/`: the `vibey` command and a typed client of the hub for Node, with no engine logic of its own. It is not published yet (ADR-0142).
+
+### Bug Fixes
+
+- The TypeScript client refuses a path value of `.` or `..`, which would have reached another hub route.
+- The managed `conventional-commits.yml` names the ref each pinned action follows, so `vibey-gh pin-actions` can check it for staleness.
+- CI on `develop` and `main` is re-run by itself when it is red only because GitHub never assigned a runner. A run with a real failure is left alone.
+- The Rust client's type generator compiles again. It now uses the `schemars` types its own dependency `typify` brings, so the two versions cannot drift apart.
+
+### Documentation
+
+- Guides for calling vibey from TypeScript, Rust, C and C++. The client READMEs now show the answer a design interview reads.
+
 ## [1.1.0] (2026-12-28)
 
 ### Features

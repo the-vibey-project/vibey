@@ -1,1 +1,0 @@
-- A Rust crate, `vibey-engine`, in `clients/rust/`: the `vibey` command and a typed async client of the hub, with no engine logic of its own. It is not published yet (ADR-0142).

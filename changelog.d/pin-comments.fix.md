@@ -1,1 +1,0 @@
-- The managed `conventional-commits.yml` names the ref each pinned action follows, so `vibey-gh pin-actions` can check it for staleness.
