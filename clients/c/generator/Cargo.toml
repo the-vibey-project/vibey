@@ -1,0 +1,10 @@
+[package]
+name = "vibey-engine-c-header-generator"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+cbindgen = { version = "0.29.4", default-features = false }

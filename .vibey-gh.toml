@@ -89,7 +89,7 @@ feature = [
 integration = [
   "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
   "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
-  "arch-gates", "macos-gates", "client-typescript", "client-rust",
+  "arch-gates", "macos-gates", "client-typescript", "client-rust", "client-c",
 ]
 release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
 
@@ -214,6 +214,10 @@ ci = ["ci.yml:client-typescript", "ci.yml:client-typescript-clean-machine"]
 [gates.check.client-rust]
 local = [["cargo", "test", "--locked", "--manifest-path", "clients/rust/Cargo.toml"]]
 ci = ["ci.yml:client-rust", "ci.yml:client-rust-clean-machine"]
+
+[gates.check.client-c]
+local = [["cargo", "test", "--locked", "--manifest-path", "clients/c/Cargo.toml"]]
+ci = ["ci.yml:client-c"]
 
 [gates.check.chart]
 ci = ["ci.yml:chart:Chart - lint and render every profile against its golden"]
