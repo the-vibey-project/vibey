@@ -8,7 +8,7 @@ from conan.errors import ConanInvalidConfiguration
 from conan.tools.files import copy, get
 
 
-class VibeyEngineConan(ConanFile):
+class VibeyEngineConan(ConanFile):  # type: ignore[misc]  # Conan is not installed here
     name = "vibey-engine"
     version = "@VERSION@"
     description = "The C and C++ interface of vibey-engine, a client of vibey's local hub."

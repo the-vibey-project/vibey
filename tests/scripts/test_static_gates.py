@@ -107,11 +107,16 @@ def test_an_entry_without_a_name_or_paths_is_a_clear_error(tmp_path: Path) -> No
 
 def test_the_real_pyproject_declares_every_tree() -> None:
     names = [entry.name for entry in sg.StaticGates().entries()]
-    assert names == ["storm-tools", "scripts", "single-file"]
+    assert names == ["storm-tools", "scripts", "single-file", "conan-recipe"]
     scripts = sg.StaticGates().entries()[1]
     assert scripts.mypy_path == ""
 
 
 def test_main_lists_names(capsys: pytest.CaptureFixture[str]) -> None:
     assert sg.main(["--list"]) == 0
-    assert capsys.readouterr().out.split() == ["storm-tools", "scripts", "single-file"]
+    assert capsys.readouterr().out.split() == [
+        "storm-tools",
+        "scripts",
+        "single-file",
+        "conan-recipe",
+    ]
