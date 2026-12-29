@@ -21,6 +21,7 @@ class PackageManifests(PackageManifestsInterface):
 
     NAMES = ("Cargo.toml", "Cargo.lock", "package.json", "package-lock.json")
     _VERSION_LINE = re.compile(r'^(version\s*=\s*")[^"]+(")', re.MULTILINE)
+    _JSON_VERSION = re.compile(r'("version"\s*:\s*")[^"]*(")')
     _PEP440_DEV = re.compile(r"\.dev(\d+)$")
 
     def owns(self, rel: str) -> bool:
@@ -48,11 +49,18 @@ class PackageManifests(PackageManifestsInterface):
             return self._cargo(rel, text, version, "[package]")
         if name == "Cargo.lock":
             return self._cargo(rel, text, version, "[[package]]")
-        data: dict[str, Any] = json.loads(text)
-        data["version"] = version
-        if name == "package-lock.json":
-            data["packages"][""]["version"] = version
-        return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        # npm states the version first in the file, and its lockfile again for the root package.
+        count = 2 if name == "package-lock.json" else 1
+        written = self._JSON_VERSION.sub(rf"\g<1>{version}\g<2>", text, count)
+        if self._stated(name, written) != [version] * count:
+            raise RuntimeError(f"{rel}: expected its own version first, found it elsewhere")
+        return written
+
+    @staticmethod
+    def _stated(name: str, text: str) -> list[Any]:
+        data = json.loads(text)
+        lock = name == "package-lock.json"
+        return [data.get("version"), *([data["packages"][""].get("version")] if lock else [])]
 
     def _cargo(self, rel: str, text: str, version: str, header: str) -> str:
         """Every table under `header` that is this repository's own: it names no source."""

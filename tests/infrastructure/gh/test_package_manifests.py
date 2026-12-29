@@ -47,6 +47,14 @@ def test_an_npm_lock_changes_both_places_that_state_it() -> None:
     assert written["packages"]["node_modules/dep"]["version"] == "3.0.0"
 
 
+def test_an_npm_manifest_keeps_its_layout_and_refuses_a_version_that_is_not_its_own() -> None:
+    manifests = PackageManifests()
+    text = '{ "version": "1.0.0", "os": ["linux"] }'
+    assert manifests.write("package.json", text, "1.1.0") == text.replace("1.0.0", "1.1.0")
+    with pytest.raises(RuntimeError, match="its own version first"):
+        manifests.write("package.json", '{"x": {"version": "3"}, "version": "1.0.0"}', "1.1.0")
+
+
 @pytest.mark.parametrize(
     ("name", "text"),
     [("Cargo.toml", CARGO), ("Cargo.lock", CARGO_LOCK), ("package.json", '{"version": "1.0.0"}')],
