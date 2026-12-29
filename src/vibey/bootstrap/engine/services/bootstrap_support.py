@@ -1219,6 +1219,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapter = await engine_provider.select_for(job)
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildVerifyHandler(
+                checkpoint=GitCheckpoint(),
                 worktrees=GitWorktreeManager(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
                 ),

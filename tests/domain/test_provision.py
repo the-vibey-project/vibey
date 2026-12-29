@@ -1,4 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import pytest
+
 from vibey.domain.engine.models.provision_spec import ProvisionSpec
 from vibey.domain.engine.models.router_file import RouterFile
 from vibey.domain.engine.services.provision import Provision
@@ -113,3 +115,25 @@ def test_the_router_block_makes_the_task_prompt_win_over_the_published_context()
     assert "Your task prompt carries the brief for this work item" in block
     assert "where it disagrees with your task prompt, follow the task prompt" in block
     assert "See .vibey/context/ for the accepted spec" not in block
+
+
+_BLOCK = f"{Provision.BEGIN_MARKER}\nvibey's block\n{Provision.END_MARKER}\n"
+_THEIRS = f"{Provision.BEGIN_MARKER}\ncommitted by them\n{Provision.END_MARKER}\n"
+
+
+@pytest.mark.parametrize("base", ["# Mine\n", "# Mine", f"# Mine\n\n{_THEIRS}"])
+def test_restoring_a_merged_router_gives_back_the_base(base: str) -> None:
+    assert Provision.restore_router(Provision.merge_router(base, _BLOCK), base) == base
+
+
+def test_restoring_keeps_what_was_written_beside_the_block() -> None:
+    edited = Provision.merge_router("# Mine\n", _BLOCK).replace("# Mine", "# Mine, edited")
+    assert Provision.restore_router(edited, "# Mine\n") == "# Mine, edited\n"
+
+
+def test_a_file_that_is_only_the_block_and_was_not_in_the_base_goes() -> None:
+    assert Provision.restore_router(_BLOCK, None) is None
+
+
+def test_a_file_without_a_block_is_left_alone() -> None:
+    assert Provision.restore_router("# Theirs\n", "# Old\n") == "# Theirs\n"

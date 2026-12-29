@@ -60,6 +60,28 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
                         )
         return tuple(missing)
 
+    def unwritten(
+        self,
+        commands: Sequence[str],
+        declared: Sequence[str],
+        *,
+        exists: Callable[[str], bool],
+    ) -> tuple[str, ...]:
+        """The files `commands` run or read that the item said it would write (they are,
+        or sit under, one of `declared`) and that are still not there. A path the item
+        never declared is left to the command itself: it may be a build's output."""
+        hints = frozenset(path for hint in declared if (path := self._path(hint)))
+        return tuple(
+            dict.fromkeys(
+                reference.path
+                for command in commands
+                for reference in self.references(command)
+                if reference.use is not ReferenceUse.CREATES
+                and self._declares(hints, reference.path)
+                and not exists(reference.path)
+            )
+        )
+
     def violations(
         self,
         items: Sequence[ReferencingItemInterface],
