@@ -129,6 +129,8 @@ GATED_BY_LINT = {
     "arch-install",
     "client-typescript",
     "client-typescript-clean-machine",
+    "client-rust",
+    "client-rust-clean-machine",
     "tests-arch",
     "gates-arch",
     "tests-macos",

@@ -57,6 +57,8 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "arch-install": ("lint",),
     "client-typescript": ("lint",),
     "client-typescript-clean-machine": ("lint",),
+    "client-rust": ("lint",),
+    "client-rust-clean-machine": ("lint",),
 }
 MATRIX_JOBS = {
     "postgres-compatibility": "postgres",
@@ -714,6 +716,8 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
         # python can change the hub contract the clients are generated from (ADR-0142).
         "client-typescript",
         "client-typescript-clean-machine",
+        "client-rust",
+        "client-rust-clean-machine",
     }
     assert [row["postgres"] for row in json.loads(outputs["postgres_matrix"])["include"]] == [
         14,

@@ -1,0 +1,14 @@
+[package]
+name = "vibey-engine-type-generator"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+prettyplease = "0.3.2"
+schemars = "0.8"
+serde_json = "1.0.157"
+syn = "3.0.12"
+typify = "0.11.0"

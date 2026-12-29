@@ -177,6 +177,8 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
         "arch-install",
         "client-typescript",
         "client-typescript-clean-machine",
+        "client-rust",
+        "client-rust-clean-machine",
         "tests-arch",
         "gates-arch",
         "tests-macos",

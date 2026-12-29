@@ -1,0 +1,5 @@
+# The one toolchain CI and a contributor build with.
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

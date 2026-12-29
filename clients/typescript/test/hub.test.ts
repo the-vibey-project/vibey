@@ -147,3 +147,15 @@ test("discovery follows the shared cases", async () => {
     else await assert.rejects(discovery.find(false), name);
   }
 });
+
+test("a path value cannot leave its place", async () => {
+  let calls = 0;
+  const transport = await serve((_, response) => {
+    calls += 1;
+    reply(response, 200, {});
+  });
+  for (const value of Repository.json<string[]>("clients/shared/cases/refused-path-values.json")) {
+    await assert.rejects(transport.call("get_budget", { path: { project_id: value } }), /project_id/, value);
+  }
+  assert.equal(calls, 0);
+});
