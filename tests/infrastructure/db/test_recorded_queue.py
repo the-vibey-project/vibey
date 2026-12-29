@@ -95,14 +95,15 @@ async def test_the_queue_moves_a_job_through_every_state(
     assert fetched is not None and fetched.last_error == {"why": "once"}
     assert await repo.get(NOBODY) is None
 
-    other = await repo.enqueue(_request(pid, "e"))
+    # Due before the returned job, whose retry delay is random and may be next to nothing.
+    other = await repo.enqueue(_request(pid, "e", run_after=AT))
     held = await repo.claim(pid, owner="w1", lease=LEASE)
     assert held is not None and held.id == other.id
     assert await repo.defer(other.id, owner="w1", retry_at=AT, error={"why": "later"})
     again = await repo.claim(pid, owner="w1", lease=LEASE)
     assert again is not None and again.id == other.id
     assert await repo.park(other.id, owner="w1")
-    third = await repo.enqueue(_request(pid, "f"))
+    third = await repo.enqueue(_request(pid, "f", run_after=AT))
     last = await repo.claim(pid, owner="w1", lease=LEASE)
     assert last is not None and last.id == third.id
     assert await repo.ack(third.id, owner="w1")
