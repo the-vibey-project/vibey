@@ -22,7 +22,7 @@ def test_defaults_resolve_to_low_medium() -> None:
 def test_preset_high_uses_fable() -> None:
     profile = ModelProfileSupport.resolve_profile(preset="high")
     assert profile.model == ModelProfileSupport.DEFAULT_MODEL_HIGH
-    assert profile.model == "claude-fable-5"
+    assert profile.model == "claude-fable-5-2"
     assert profile.effort == "max"
     assert profile.preset == "high"
 

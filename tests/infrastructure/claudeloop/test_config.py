@@ -158,7 +158,7 @@ def test_no_profile_selected_is_the_anthropic_profile(tmp_path: Path) -> None:
     assert config.profile is None
     assert config.backend.name == "anthropic"
     assert config.backend.is_local is False
-    assert config.aliases().low == "claude-sonnet-4-5"
+    assert config.aliases().low == "claude-sonnet-5-6"
 
 
 def test_profile_selected_in_the_file_resolves_and_replaces_the_tiers(tmp_path: Path) -> None:

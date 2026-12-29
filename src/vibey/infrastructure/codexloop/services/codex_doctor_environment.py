@@ -152,7 +152,7 @@ class CodexDoctorEnvironment(CodexDoctorEnvironmentInterface):
                 DoctorCheck(name="mcp-oauth", passed=True, detail="no MCP OAuth servers named")
             )
 
-        is_git = (cwd / ".git").is_dir()
+        is_git = (cwd / ".git").exists()
         checks.append(
             DoctorCheck(
                 name="working-directory",

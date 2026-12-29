@@ -240,7 +240,7 @@ class VibeyGhFeasibilityAdapter(
             return f"recorded conformance for agent(s): {self._names(conformant)}"
         if installed:
             return (
-                "Run `vibey doctor --conformance --record "
+                "Run `vibey doctor --conformance --record --project "
                 f"{project_id}` for at least one installed engine: {self._names(installed)}."
             )
         return (

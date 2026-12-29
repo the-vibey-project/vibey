@@ -239,7 +239,7 @@ OPTIONS (common run / resume)
 
        --model NAME
               Alias (low|medium|high) or raw Anthropic model id.  Default
-              alias low → claude-sonnet-4-5 (a profile's own tiers on a
+              alias low → claude-sonnet-5-6 (a profile's own tiers on a
               local backend, where claude-* ids are refused).
 
        --effort LEVEL
@@ -247,7 +247,7 @@ OPTIONS (common run / resume)
 
        --preset NAME
               Preset low|medium|high sets model+effort; --model/--effort then
-              override.  high → claude-fable-5 + max.
+              override.  high → claude-fable-5-2 + max.
 
        --auto-model / --no-auto-model
               Automatic escalate/downgrade policy (default on).

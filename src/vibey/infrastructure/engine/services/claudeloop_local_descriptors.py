@@ -214,7 +214,9 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
         # No `--web-search` or `--deep-research` (SP-LOOPS Phase 4, R4): the snapshot's
         # `[loops] builtin_web` decides the built-in web tools, and claudeloop refuses
         # `--web-search` beside a snapshot that switches them off (R12).
-        launch_flags=(),
+        # `--strict-mcp`: every session vibey starts is unattended with permissions bypassed,
+        # so none is offered the person's own connectors (mail, chat, drive, browser).
+        launch_flags=("--strict-mcp",),
         # `run --capabilities PATH` (claudeloop cli/commands/run.py): the run's locked snapshot
         # document, which BUILD writes before the session starts (SP-LOOPS Phase 4, R1).
         capabilities_flag="--capabilities",
@@ -519,6 +521,7 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
             base_weight=1,
             tier=EngineTier.PAID,
             doctor_args=profile,
+            launch_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.launch_flags,
             # The same binary takes the same snapshot document (SP-LOOPS Phase 4, R11).
             capabilities_flag=ClaudeloopLocalDescriptors.CLAUDELOOP.capabilities_flag,
             # And so the same `vibey-web` connector: an MCP server is a client-side tool, which a

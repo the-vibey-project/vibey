@@ -188,3 +188,9 @@ def test_an_api_key_outranks_the_credential_file(tmp_path: Path) -> None:
 
     assert _quiet_env(tmp_path, {"OPENAI_API_KEY": "sk-test"})._auth_mode() == "api_key"
     assert _quiet_env(tmp_path, {"CODEX_API_KEY": "sk-test"})._auth_mode() == "api_key"
+
+
+def test_doctor_accepts_a_git_worktree_whose_dot_git_is_a_file(tmp_path: Path) -> None:
+    (tmp_path / ".git").write_text("gitdir: /elsewhere/.git/worktrees/x\n")
+    report = _quiet_env(tmp_path, {}).diagnose(cwd=tmp_path)
+    assert next(c for c in report.checks if c.name == "working-directory").passed is True

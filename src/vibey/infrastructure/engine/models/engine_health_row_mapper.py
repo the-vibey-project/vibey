@@ -54,4 +54,5 @@ class EngineHealthRowMapper:
             ewma_failure=row["ewma_failure"],
             cost_usd_cycle=float(row["cost_usd_cycle"]),
             selected_count=row["selected_count"],
+            auth_detail=row.get("auth_detail"),
         )

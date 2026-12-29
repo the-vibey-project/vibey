@@ -133,7 +133,7 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
         credentials_path = self._home() / ".claude" / ".credentials.json"
         return credentials_path.is_file()
 
-    def configured_mcp_servers(self) -> list[str]:
+    def configured_mcp_servers(self) -> list[str] | None:
         cli_path = self._resolved_cli()
         if cli_path is None:
             return []
@@ -150,9 +150,9 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired):
-            return []
+            return None
         if result.returncode != 0:
-            return []
+            return None
         servers = []
         for line in result.stdout.splitlines():
             line = line.strip()

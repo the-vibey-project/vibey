@@ -11,12 +11,12 @@ CLI flag yet (noted below).
 | Max dollars per run | `--max-dollars` (`run`, `resume`) | `CLAUDELOOP_MAX_DOLLARS` | unset (unbounded) | `domain.budget.Budget.max_dollars` |
 | Max attempts per run | config file/env only | `CLAUDELOOP_MAX_ATTEMPTS` | unset (unbounded) | `domain.budget.Budget.max_attempts` |
 | Max total wait time | `--max-wait` (`run`, `resume`) | `CLAUDELOOP_MAX_WAIT_SECONDS` | unset (unbounded) | `domain.waiting.WaitPolicyConfig.max_wait` |
-| Model id / alias | `--model` (`run`, `resume`) | `CLAUDELOOP_MODEL` | alias `low` → `claude-sonnet-4-5` | `ClaudeAgentOptions.model` via profile resolve |
+| Model id / alias | `--model` (`run`, `resume`) | `CLAUDELOOP_MODEL` | alias `low` → `claude-sonnet-5-6` | `ClaudeAgentOptions.model` via profile resolve |
 | Effort | `--effort` (`run`, `resume`) | `CLAUDELOOP_EFFORT` | `medium` | `ClaudeAgentOptions.effort` |
 | Preset | `--preset` (`run`, `resume`) | `CLAUDELOOP_PRESET` | unset | sets model+effort (`low`/`medium`/`high`); flags override |
-| Model alias `low` | config/env | `CLAUDELOOP_MODEL_LOW` | `claude-sonnet-4-5` | preset/alias table |
-| Model alias `medium` | config/env | `CLAUDELOOP_MODEL_MEDIUM` | `claude-opus-4-6` | preset/alias table |
-| Model alias `high` | config/env | `CLAUDELOOP_MODEL_HIGH` | `claude-fable-5` | preset/alias table |
+| Model alias `low` | config/env | `CLAUDELOOP_MODEL_LOW` | `claude-sonnet-5-6` | preset/alias table |
+| Model alias `medium` | config/env | `CLAUDELOOP_MODEL_MEDIUM` | `claude-opus-5-6` | preset/alias table |
+| Model alias `high` | config/env | `CLAUDELOOP_MODEL_HIGH` | `claude-fable-5-2` | preset/alias table |
 | Auto model policy | `--auto-model/--no-auto-model` | `CLAUDELOOP_AUTO_MODEL` | on | escalate stuck / downgrade on progress+budget |
 | Log chatter | `--log-chatter` | `CLAUDELOOP_LOG_CHATTER` | `summary` (or `full` at DEBUG) | `chatter.*` events |
 | Stream UI | `--stream-ui` | `CLAUDELOOP_STREAM_UI` | off | Textual multi-pane; disables human console |

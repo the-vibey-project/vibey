@@ -162,6 +162,14 @@ class Run(RunInterface):
                 "it is refused"
             ),
         ),
+        strict_mcp: bool = typer.Option(
+            False,
+            "--strict-mcp",
+            help=(
+                "Use only the MCP servers this run is given (--connector, --capabilities): none "
+                "from your Claude settings, plugins or claude.ai connectors. Kept on resume"
+            ),
+        ),
     ) -> None:
         """Seed a brand-new Claude Code session from PLAN_FILE and run it
         autonomously to completion — across turns, across rate-limit windows,
@@ -202,6 +210,7 @@ class Run(RunInterface):
             wind_down_at_spec=wind_down_at_spec,
             capabilities=capabilities,
             allow_api_key=allow_api_key,
+            strict_mcp=strict_mcp,
         )
 
     @staticmethod
@@ -242,6 +251,7 @@ class Run(RunInterface):
         wind_down_at_spec: str | None,
         capabilities: Path | None = None,
         allow_api_key: bool = False,
+        strict_mcp: bool = False,
     ) -> None:
         cwd = cwd_dir.resolve() if cwd_dir is not None else Path.cwd()
         wind_down_at: datetime | None = None
@@ -329,6 +339,7 @@ class Run(RunInterface):
                 wind_down_at=wind_down_at,
                 capabilities=capabilities,
                 allow_api_key=allow_api_key,
+                strict_mcp=strict_mcp,
             )
         except CapabilitySnapshotRefused as exc:
             typer.echo(f"{exc}", err=True)

@@ -327,6 +327,7 @@ class EngineSelector(EngineSelectorInterface):
                     installed=record.installed,
                     conformance_ok=record.conformance_ok,
                     auth_valid=auth_valid,
+                    auth_detail=record.auth_detail,
                 )
             )
 

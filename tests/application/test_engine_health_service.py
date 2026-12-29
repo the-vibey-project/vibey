@@ -682,3 +682,23 @@ def test_the_service_satisfies_the_seam_the_selector_takes() -> None:
     """
     service = EngineHealthService(FakeEngineHealthRepository())
     assert isinstance(service, EngineHealthServiceInterface)
+
+
+async def test_a_failed_login_check_is_remembered_and_cleared_when_it_passes() -> None:
+    from vibey.application.engine.contracts.preflight_result import PreflightResult
+
+    service = EngineHealthService(FakeEngineHealthRepository())
+    project_id = uuid4()
+    bad = PreflightResult(installed=True, version="1", auth_ok=False, detail="no credentials")
+    good = PreflightResult(installed=True, version="1", auth_ok=True)
+
+    failed = await service.record_preflight(project_id, EngineId.CLAUDELOOP, bad)
+    assert failed.auth_detail == "no credentials"
+    counted = await service.record_selection(project_id, EngineId.CLAUDELOOP)
+    assert counted.auth_detail == "no credentials"
+    passed = await service.record_preflight(project_id, EngineId.CLAUDELOOP, good)
+    assert passed.auth_detail is None
+    again = await service.update_from_preflight(
+        project_id, EngineId.CLAUDELOOP, bad, conformance_ok=False
+    )
+    assert again.auth_detail == "no credentials"

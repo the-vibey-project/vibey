@@ -393,3 +393,11 @@ def test_preferred_tier_returns_everyone_when_nobody_can_win() -> None:
     assert offered == (decayed, dead)
     with pytest.raises(NoEligibleEngine):
         Rotation.select(offered)
+
+
+def test_a_failed_login_is_reported_in_the_checks_own_words() -> None:
+    runtime = _runtime(
+        EngineId.CLAUDELOOP, auth_valid=False, auth_detail="authentication: no credentials found"
+    )
+    (reason,) = Rotation.rejections([runtime], requirement=JobRequirement(effort=Effort.STANDARD))
+    assert reason == "claudeloop: its login check failed (authentication: no credentials found)"

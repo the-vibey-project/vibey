@@ -379,3 +379,9 @@ def test_the_overlay_never_changes_the_kwargs_it_was_given() -> None:
     given: dict[str, object] = {"allowed_tools": ["WebSearch"], "plugins": []}
     CapabilityOptionsOverlay().apply(given, _applied())
     assert given == {"allowed_tools": ["WebSearch"], "plugins": []}
+
+
+def test_strict_mcp_is_off_unless_asked_and_always_on_for_the_probe() -> None:
+    assert Options.build_turn_options(cwd="/tmp").strict_mcp_config is False
+    assert Options.build_turn_options(cwd="/tmp", strict_mcp=True).strict_mcp_config is True
+    assert Options.build_probe_options(cwd="/tmp").strict_mcp_config is True

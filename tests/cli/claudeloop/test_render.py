@@ -227,3 +227,11 @@ def test_render_session_warning_with_prompt_preview() -> None:
     )
     output = Render.render_session_warning(ref, cwd="/p")
     assert "first prompt    : Fix bug in auth" in output
+
+
+def test_render_doctor_checks_marks_a_warning_apart_from_a_failure() -> None:
+    output = Render.render_doctor_checks(
+        [DoctorCheck(name="mcp-servers", passed=False, detail="1 configured", blocking=False)]
+    )
+    assert "! mcp-servers: 1 configured" in output
+    assert "✗" not in output
