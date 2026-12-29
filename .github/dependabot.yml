@@ -49,3 +49,15 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
+  # The npm wrapper and its type generator (ADR-0142). TypeScript is held on both: the package
+  # compiles with the repository's pinned 7, and the generator needs 5's JavaScript API.
+  - package-ecosystem: npm
+    directories:
+      - /clients/typescript
+      - /clients/typescript/generator
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major

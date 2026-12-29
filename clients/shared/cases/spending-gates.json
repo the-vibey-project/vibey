@@ -1,0 +1,8 @@
+[
+  { "kind": "budget_exhausted", "options": [], "spends": true },
+  { "kind": "deploy_interview", "options": [], "spends": true },
+  { "kind": "deploy_failure_triage", "options": [], "spends": true },
+  { "kind": "choice", "options": ["local_only", "deploy"], "spends": true },
+  { "kind": "choice", "options": ["yes", "no"], "spends": false },
+  { "kind": "design_question", "options": [], "spends": false }
+]

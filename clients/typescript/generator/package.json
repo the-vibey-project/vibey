@@ -1,0 +1,14 @@
+{
+  "name": "vibey-engine-type-generator",
+  "private": true,
+  "description": "Generates src/generated/hub-api.ts. Apart, because the generator needs a TypeScript with a JavaScript API (5.x) and the package compiles with 7.",
+  "license": "MIT",
+  "scripts": {
+    "generate": "openapi-typescript ../../../docs/reference/hub-api.json -o ../src/generated/hub-api.ts",
+    "check": "openapi-typescript ../../../docs/reference/hub-api.json -o ../src/generated/hub-api.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

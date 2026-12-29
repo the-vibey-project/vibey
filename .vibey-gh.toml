@@ -89,7 +89,7 @@ feature = [
 integration = [
   "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
   "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
-  "arch-gates", "macos-gates",
+  "arch-gates", "macos-gates", "client-typescript",
 ]
 release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
 
@@ -206,6 +206,10 @@ ci = ["ci.yml:docs:Build the site, strictly"]
 
 [gates.check.container-image]
 ci = ["ci.yml:image:Build amd64", "ci.yml:image-arm64:Build arm64"]
+
+[gates.check.client-typescript]
+local = [["npm", "--prefix", "clients/typescript", "test"]]
+ci = ["ci.yml:client-typescript", "ci.yml:client-typescript-clean-machine"]
 
 [gates.check.chart]
 ci = ["ci.yml:chart:Chart - lint and render every profile against its golden"]

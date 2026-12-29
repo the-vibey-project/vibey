@@ -2292,6 +2292,76 @@ jobs:
             src/vibey/infrastructure/gh/templates/runner
           docker run --rm --entrypoint /home/runner/bin/Runner.Listener vibey-runner:ci --version
 
+  # The npm package (ADR-0142): a launcher and a typed client of the hub, no engine logic.
+  client-typescript:
+    name: TypeScript client (${{ matrix.os }}, Node ${{ matrix.node }})
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'clients') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: clients/typescript
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Install the pinned tools
+        run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix generator
+      - name: The committed types match the hub contract
+        run: npm run check --prefix generator
+      - run: npm run build
+      - run: npm test
+      - name: No high-severity advisory in either lockfile
+        run: npm audit --audit-level=high && npm audit --audit-level=high --prefix generator
+
+  # A machine with Node and no Python or uv: the packed package installs the engine itself,
+  # from a wheel of this tree so that an unreleased version can be proven.
+  client-typescript-clean-machine:
+    name: TypeScript client on a machine with no Python
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'clients') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Build the engine wheel and pack the package
+        run: |
+          set -euo pipefail
+          uv build --wheel --out-dir "$RUNNER_TEMP/artifacts"
+          cd clients/typescript
+          npm ci --ignore-scripts
+          npm pack --pack-destination "$RUNNER_TEMP/artifacts"
+      - name: Install and run it in a container with only Node
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$RUNNER_TEMP/artifacts:/artifacts:ro" \
+            -e UV_FIND_LINKS=/artifacts node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e sh -euc '
+              ! command -v python3 && ! command -v uv
+              npm install -g --ignore-scripts /artifacts/vibey-engine-*.tgz
+              # Without consent nothing is installed.
+              code=0; vibey --version || code=$?; test "$code" = 78
+              export VIBEY_ENGINE_INSTALL=yes
+              vibey --version | grep "^vibey-engine "
+              vibey hub status --json || test $? = 3
+            '
+
   ci-result:
     # Check runs belong to the commit, not the pull request. A feature-level run publishes under
     # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
@@ -2319,6 +2389,8 @@ jobs:
       - installer-smoke-macos
       - arch-install
       - cluster-smoke
+      - client-typescript
+      - client-typescript-clean-machine
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
