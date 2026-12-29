@@ -342,7 +342,10 @@ def _program(tmp_path: Path, name: str, body: str) -> str:
 
 async def test_a_cancelled_az_call_terminates_and_reaps_its_process(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
-    program = _program(tmp_path, "az", f"echo $$ > '{pid_file}'; exec sleep 30")
+    # More than the pipe and the stream buffer hold, so the pid is written only once
+    # `execute` is reading. A cancel before that is asyncio's to clean up, not ours.
+    body = f"head -c 1048576 /dev/zero; echo $$ > '{pid_file}'; exec sleep 30"
+    program = _program(tmp_path, "az", body)
     running = asyncio.create_task(AzCliSubprocessExecutor().execute((program, "account", "show")))
     while not (pid_file.exists() and pid_file.read_text().strip()):
         await asyncio.sleep(0.01)
