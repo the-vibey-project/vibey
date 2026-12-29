@@ -150,3 +150,23 @@ def test_a_hub_that_dies_between_the_calls_is_never_sent_the_retry(
     with pytest.raises(HubGatewayError, match="no hub is running after `vibey hub start`"):
         gateway.call(CALL)
     assert sends == ["/api/v1/projects"]
+
+
+def test_a_hub_that_would_not_start_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only what this start logged: an older failure in the same file is not repeated."""
+    log = tmp_path / "state" / "hub.log"
+
+    def start() -> bool:
+        with log.open("a") as out:
+            out.write("Migrations are pending\n(E0060: run `vibey explain E0060`)\n")
+        return False
+
+    gateway, _, _, _ = _setup(tmp_path, monkeypatch, starter=start)
+    log.write_text("an old failure\n(E0099: run `vibey explain E0099`)\n")
+
+    with pytest.raises(HubGatewayError, match="The hub said: Migrations are pending") as raised:
+        gateway.call(CALL)
+
+    assert "E0060" in str(raised.value) and "E0099" not in str(raised.value)

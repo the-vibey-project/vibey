@@ -103,5 +103,7 @@ class DatabaseCheck(DatabaseCheckInterface):
         applied = {str(version) for version in rows}
         pending = sorted(expected - applied)
         if pending:
-            return ClusterCheck("migrations", False, f"pending: {', '.join(pending)}")
+            return ClusterCheck(
+                "migrations", False, f"pending: {', '.join(pending)}; run `vibey migrate`"
+            )
         return ClusterCheck("migrations", True, f"{len(applied)} applied")

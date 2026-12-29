@@ -497,7 +497,7 @@ code = "E0060"
 class = "vibey.infrastructure.engine.models.schema_not_migrated.SchemaNotMigrated"
 title = "Migrations are pending and this role may not apply them"
 cause = "The application role may not migrate, and migrations are pending."
-fix = "Run `vibey migrate` as the database owner."
+fix = "Run `vibey migrate` with VIBEY_PG_MIGRATE_URL set to the database owner's DSN."
 
 [[error]]
 code = "E0061"

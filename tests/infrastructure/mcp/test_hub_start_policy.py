@@ -270,3 +270,14 @@ def test_a_file_swapped_in_by_rename_is_read_again(tmp_path: Path) -> None:
     gateway.agent_scopes()
 
     assert settings.loads == 2
+
+
+def test_a_start_slower_than_its_limit_is_a_failed_start_not_a_crash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def run(argv: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    assert HubGateway._default_starter() is False

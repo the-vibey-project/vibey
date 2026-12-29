@@ -305,7 +305,9 @@ async def test_the_security_section_says_each_check_and_closes_its_connection(
 
     lines, ok = await doctor.security_lines()
 
-    assert lines == [f"PASS {'ledger-guard':<20} in force", f"FAIL {'local-auth':<20} trusted"]
+    # The fake server has applied nothing, so every shipped migration is pending.
+    assert lines[0].startswith(f"FAIL {'migrations':<20} pending: ")
+    assert lines[1:] == [f"PASS {'ledger-guard':<20} in force", f"FAIL {'local-auth':<20} trusted"]
     assert not ok and server.connections[0].closed
 
 

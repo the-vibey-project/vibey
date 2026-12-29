@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import functools
 import os
+import re
 import ssl
 import subprocess  # nosec B404
 import sys
@@ -89,6 +90,12 @@ class HubGateway(HubGatewayInterface):
 
     WEB_TIMEOUT_MARGIN: Final = 15.0
 
+    HUB_LOG_FILE: Final = "hub.log"
+    """The hub's log under its state folder; `vibey hub start` writes it."""
+
+    _ERROR_CODE: Final = re.compile(r"\(E\d{4}: run ")
+    """The line every coded vibey error ends with (`cli/engine/services/errors.py`)."""
+
     """Seconds a web call waits beyond the hub's own deadline for it, so the hub answers first."""
 
     _NEVER_ARRIVED: Final = (httpx.ConnectError, httpx.ConnectTimeout)
@@ -132,7 +139,8 @@ class HubGateway(HubGatewayInterface):
                 timeout=HubGateway.START_TIMEOUT_SECONDS,
                 check=False,
             )
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
+            # A hub that is slow to come up must fail this call, never end the MCP server.
             return False
         return completed.returncode == 0
 
@@ -231,9 +239,11 @@ to give a `cwd` (the module-private name stays for the gateway's own default).""
                 ) from first_exc
             if not start:
                 raise HubGatewayError(f"the hub did not answer ({first_exc})") from first_exc
+            since = self._log_size(settings)
             if not self._starter():
                 raise HubGatewayError(
                     f"the hub did not answer ({first_exc}); start it with `vibey hub start`"
+                    f"{self._reason(settings, since)}"
                 ) from first_exc
             refreshed = self._live(settings, store)
             if refreshed is None:
@@ -284,13 +294,37 @@ to give a `cwd` (the module-private name stays for the gateway's own default).""
         return record
 
     def _start_and_read(self, settings: HubSettings, store: LocalTokenStore) -> ServingRecord:
+        since = self._log_size(settings)
         self._starter()
         record = self._live(settings, store)
         if record is None:
             raise HubGatewayError(
                 "no hub is running on this computer; start one with `vibey hub start`"
+                f"{self._reason(settings, since)}"
             )
         return record
+
+    def _log_size(self, settings: HubSettings) -> int:
+        try:
+            return (settings.state_dir / HubGateway.HUB_LOG_FILE).stat().st_size
+        except OSError:
+            return 0
+
+    def _reason(self, settings: HubSettings, since: int) -> str:
+        """What the hub logged, after byte `since`, about why it stopped: the lines of its
+        last coded error, or "". Only this start's output is read, never an older failure."""
+        try:
+            with (settings.state_dir / HubGateway.HUB_LOG_FILE).open("rb") as log:
+                log.seek(since)
+                text = log.read(65536).decode("utf-8", errors="replace")
+        except OSError:
+            return ""
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        for index in range(len(lines) - 1, -1, -1):
+            if HubGateway._ERROR_CODE.search(lines[index]):
+                said = " ".join(lines[max(index - 2, 0) : index + 1])
+                return f". The hub said: {said[:500]}"
+        return ""
 
     def _send(
         self,
