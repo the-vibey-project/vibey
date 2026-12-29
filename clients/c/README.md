@@ -5,7 +5,8 @@ vibey's local hub, compiled from the [Rust crate](https://github.com/the-vibey-p
 so you need no Rust to use it. It holds no engine logic: the engine is the Python package of the
 same version, which it installs with [uv](https://docs.astral.sh/uv/) after asking.
 
-> Not released yet.
+> Attached to every vibey release after 1.1.0. For 1.1.0 or older, build it from a clone, as
+> [the guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-c-and-cpp.md) shows.
 
 ## What you still need
 

@@ -6,8 +6,8 @@ description: Start vibey projects, answer their questions and follow their progr
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** vibey's C and C++ client is a compiled library with a C99 header and a C++17 one. Unpack
-> it, point CMake at it, and a short program starts a project and answers its questions. It is **not in a
-> release yet**, so step 1 builds it from a clone, which needs Rust. Allow about 15 minutes, plus
+> it, point CMake at it, and a short program starts a project and answers its questions. It comes with
+> **every vibey release after 1.1.0**; for an older one, step 1 builds it from a clone, which needs Rust. Allow about 15 minutes, plus
 > [installing vibey](install.md) if you have not.
 
 This page is for C and C++ developers. You need a **C99 or C++17 compiler** on macOS or Linux (arm64 or
@@ -25,7 +25,9 @@ spending cap until you set one**: `vibey budget set --max-cycle-dollars 10`.
 
 ## Do it
 
-1. **Get the library.** From a clone of vibey, with a Rust toolchain:
+1. **Get the library.** If your vibey release is newer than 1.1.0,
+   [download the archive](downloads.md) for your platform and unpack it: no Rust needed. Otherwise
+   build it from a clone of vibey, with a Rust toolchain:
 
    ```bash
    git clone https://github.com/the-vibey-project/vibey.git && cd vibey
@@ -34,8 +36,7 @@ spending cap until you set one**: `vibey budget set --max-cycle-dollars 10`.
    tar -xzf dist-c/vibey-c-*.tar.gz -C dist-c
    ```
 
-   You should have a folder with `include`, `lib` and the CMake files. Once vibey releases carry it,
-   [download the archive](downloads.md) for your platform instead: no Rust needed.
+   You should have a folder with `include`, `lib` and the CMake files.
 
 2. **Say where projects live.** Your program sends a name, and the hub chooses the folder. Add this to
    your own `vibey.toml`, or create it: `~/Library/Application Support/vibey/vibey.toml` on macOS,
@@ -181,7 +182,7 @@ repeated.
 
 - **pkg-config:** `pkg-config --cflags --libs vibey`, with `PKG_CONFIG_PATH` set to the folder's
   `lib/pkgconfig`.
-- **vcpkg and Conan 2:** each release will carry `vibey-c-recipes-<version>.tar.gz`. Unpack it, then
+- **vcpkg and Conan 2:** each release after 1.1.0 carries `vibey-c-recipes-<version>.tar.gz`. Unpack it, then
   `vcpkg install vibey-engine --overlay-ports=<folder>/vcpkg` or `conan create <folder>/conan`. The
   library is not in either tool's public index.
 - **The static library:** link `vibey::static` instead of `vibey::vibey`.
