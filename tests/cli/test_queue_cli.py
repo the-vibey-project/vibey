@@ -382,6 +382,22 @@ def test_an_empty_queue_says_so(tmp_path: Path) -> None:
     assert out.strip() == "the queue is empty: nothing is running or waiting"
 
 
+def test_list_names_the_project_it_picked_and_counts_the_work_it_leaves_out(
+    tmp_path: Path,
+) -> None:
+    """ "The queue is empty" once hid 195 ready jobs in 83 other projects."""
+    other, _ = asyncio.run(_seed(tmp_path / "one", "waiting"))
+    latest, _ = asyncio.run(_seed(tmp_path / "two"))
+
+    code, out = _run("list")
+
+    assert code == 0, out
+    assert f"({latest}), the latest one" in out
+    assert "not shown: 1 ready job(s) in 1 other project(s)" in out
+    assert "not shown" in out and str(other) not in out
+    assert "not shown" not in _run("list", str(other))[1]
+
+
 def test_list_with_no_projects_or_an_unknown_one_exits_1(tmp_path: Path) -> None:
     code, out = _run("list")
     assert code == 1 and "no projects found" in out

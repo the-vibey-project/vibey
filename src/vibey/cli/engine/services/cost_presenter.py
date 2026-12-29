@@ -32,6 +32,8 @@ class CostPresenter(CostPresenterInterface):
             f"  • {r.engine_id}: ${r.cost_usd_cycle:.2f} ({r.selected_count} selections)"
             for r in records
         ]
+        # Only BUILD sessions are recorded with a cost: say so rather than imply zero.
+        lines.append("DESIGN and DECOMPOSE sessions: spend is not recorded, so not counted here.")
         return lines
 
     def cost_json(self, budget: ProjectBudget, records: Sequence[EngineHealthRecord]) -> str:
