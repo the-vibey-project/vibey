@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from vibey.infrastructure.gh.services.package_manifests import PackageManifests
+
 REPO = Path(__file__).resolve().parents[2]
 MIN_REASON = 20
 
@@ -54,8 +56,8 @@ def read_version(spec: Path) -> str:
         return str(node)
     if path.name == "pyproject.toml":
         return str(tomllib.loads(text)["project"]["version"])
-    if path.name == "package.json":
-        return str(json.loads(text)["version"])
+    if PackageManifests().owns(path.name):
+        return str(PackageManifests().read(path.name, text))
     if path.name == "meson.build":
         pattern = _MESON_VERSION
     elif path.suffix == ".ts":

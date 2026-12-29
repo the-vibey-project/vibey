@@ -342,15 +342,17 @@ flowchart TB
         CIWF -->|"client-typescript (types, build, tests, contract drift) ·<br/>client-typescript-clean-machine (Node only, no Python or uv)"| TsClient
         RsClient["clients/rust — the vibey-engine crate (ADR-0142), not published yet<br/>bin vibey and library Vibey: the same launcher and typed hub client as the npm package, held to the<br/>same clients/shared/cases · types generated from docs/reference/hub-api.json and committed"]
         CIWF -->|"client-rust (fmt, clippy, tests, contract drift, cargo-audit) ·<br/>client-rust-clean-machine (Rust only, no Python or uv)"| RsClient
-        CClient["clients/c — the C and C++ client (ADR-0142), not released yet<br/>vibey.h (C99, generated) and vibey.hpp (C++17) over the Rust crate, so no rule has a third copy ·<br/>scripts/c_client_package.py: release archive, CMake, pkg-config, vcpkg port, Conan recipe"]
+        CClient["clients/c — the C and C++ client (ADR-0142), attached to every GitHub release after 1.1.0<br/>vibey.h (C99, generated) and vibey.hpp (C++17) over the Rust crate, so no rule has a third copy ·<br/>scripts/c_client_package.py: release archive, CMake, pkg-config, vcpkg port, Conan recipe"]
         CIWF -->|"client-c (C and C++ programs against a hub, then against<br/>the archive through CMake, Conan and vcpkg)"| CClient
         ReleaseWF --> BuildDist["build wheel + sdist<br/>one package: vibey-engine, every context<br/>and every console script (ADR-0037)"]
         BuildDist -->|develop| TestPyPI["TestPyPI<br/>vibey-engine, dev-versioned<br/>(+ verify-testpypi)"]
         BuildDist -->|main| PyPI["PyPI<br/>vibey-engine, OIDC trusted publishing (ADR-0069)"]
+        PyPI -->|"npm and crates-io jobs, off until<br/>packaging/channels.toml enables each"| Registries["npm and crates.io<br/>vibey-engine, the engine's version, OIDC trusted publishing"]
+        ReleaseBins -->|"c-client · c-recipes"| CClient
         ReleaseWF -->|main only| Realign["realign job<br/>vibey-gh realign: develop := main"]
         ReleaseWF -.->|"workflow_run: completed, success, main only"| GhRelease["GitHub Release (github-release.yml)<br/>vibey-gh github-release: immutable tag + release"]
         ReleaseWF -.->|"workflow_run: completed, success"| ReleaseSurfaces["Release surfaces workflow<br/>(release-surfaces.yml)<br/>re-downloads the dist artifact by run id"]
-        ReleaseWF -.->|"workflow_run: completed, success, main only"| ReleaseBins["Release binaries (release-binaries.yml)<br/>targets declared in scripts/release_binaries.toml:<br/>the vibey-engine wheel + sdist, fetched from PyPI ·<br/>SHA256SUMS + per-file build-provenance attestations"]
+        ReleaseWF -.->|"workflow_run: completed, success, main only"| ReleaseBins["Release binaries (release-binaries.yml)<br/>targets declared in scripts/release_binaries.toml:<br/>the vibey-engine wheel + sdist, fetched from PyPI ·<br/>the C and C++ client on four platforms, with its vcpkg and Conan recipes ·<br/>SHA256SUMS + per-file build-provenance attestations"]
         ReleaseBins -->|"attaches to the tag's release"| GhRelease
         ReleaseSurfaces --> OCIPkg["GitHub Packages<br/>ghcr.io/.../python (oras: wheel + sdist)"]
         ReleaseSurfaces --> Pages["GitHub Pages — ProperDocs, one channel per branch<br/>the-vibey-project.github.io/vibey/ (channel chooser)<br/>…/main/ production · …/develop/ preview"]

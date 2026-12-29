@@ -73,6 +73,43 @@ options = { upload_sdist = "false" }
 enabled = true
 
 [[channel]]
+name = "npm"
+ecosystem = "npm"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "npm"
+branches = ["main"]
+definition = [
+  "clients/typescript/package.json",
+  "clients/typescript/README.md",
+  ".github/workflows/vibey-engine.yml",
+]
+excludes = "The engine itself, which it installs from PyPI after asking; PostgreSQL, and the vendor engine CLIs (Claude Code, Codex); vibey doctor reports what is missing."
+grace_hours = 2
+probe = { url = "https://registry.npmjs.org/vibey-engine/{version}" }
+# Declared and off until the first version is published by hand and vibey-engine.yml is
+# registered there as the trusted publisher, in the environment `npm` (ADR-0142).
+enabled = false
+
+[[channel]]
+name = "crates-io"
+ecosystem = "crates-io"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "crates-io"
+branches = ["main"]
+definition = [
+  "clients/rust/Cargo.toml",
+  "clients/rust/README.md",
+  ".github/workflows/vibey-engine.yml",
+]
+excludes = "The engine itself, which it installs from PyPI after asking; PostgreSQL, and the vendor engine CLIs (Claude Code, Codex); vibey doctor reports what is missing."
+grace_hours = 2
+probe = { url = "https://crates.io/api/v1/crates/vibey-engine/{version}" }
+# Off for the same reason, in the environment `crates-io`. A version there is never replaced.
+enabled = false
+
+[[channel]]
 name = "ghcr-python"
 ecosystem = "oci-artifact"
 publisher = "workflow"

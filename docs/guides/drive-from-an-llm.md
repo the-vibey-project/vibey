@@ -335,7 +335,8 @@ through a client library:
 [`clients/typescript`](https://github.com/the-vibey-project/vibey/tree/develop/clients/typescript),
 [`clients/rust`](https://github.com/the-vibey-project/vibey/tree/develop/clients/rust), or
 [`clients/c`](https://github.com/the-vibey-project/vibey/tree/develop/clients/c) for C and C++.
-None is published yet.
+None is published yet. Each has a guide: [TypeScript or JavaScript](use-from-typescript.md),
+[Rust](use-from-rust.md), and [C or C++](use-from-c-and-cpp.md).
 
 | | MCP client (Claude Code, Cursor, and the rest) | Client library |
 |---|---|---|

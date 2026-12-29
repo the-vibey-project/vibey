@@ -55,6 +55,12 @@ summary = "The `vibey` command and its terminal UI, with the whole engine family
 version_file = "pyproject.toml"
 version_pattern = '(?m)^version = "([^"]+)"$'
 
+[release_binaries.uis.vibey-c]
+name = "C and C++ client"
+summary = "The C and C++ interface of vibey's hub client, compiled (ADR-0142)."
+version_file = "clients/c/Cargo.toml"
+version_pattern = '(?m)^version = "([^"]+)"$'
+
 # ------------------------------------------------------------------------------ targets
 # `per_linux_arch = true` makes one target per architecture above: `{arch}` in its id and
 # asset names becomes the architecture, and its runner is that architecture's own. `with`
@@ -81,3 +87,69 @@ signing = "pypi"
 install = "uv tool install ./vibey_engine-{version}-py3-none-any.whl"
 note = "The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. `vibey` and its TUI, every engine and every tool are in this one wheel (ADR-0037)."
 with = { project = "vibey-engine", source = "." }
+
+# Built on the oldest Linux runners there are: a library asks for the glibc it was built with.
+
+[[release_binaries.targets]]
+id = "vibey-c-linux-{arch}"
+ui = "vibey-c"
+builder = "c-client"
+status = "build"
+platform = "Linux (glibc 2.35 or newer)"
+arch = "x86_64"
+runner = "ubuntu-22.04"
+assets = ["vibey-c-{version}-linux-{arch}.tar.gz"]
+signing = "unsigned"
+note = "The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder."
+install = "cmake -DCMAKE_PREFIX_PATH=<folder> ..."
+
+[[release_binaries.targets]]
+id = "vibey-c-linux-{arch}"
+ui = "vibey-c"
+builder = "c-client"
+status = "build"
+platform = "Linux (glibc 2.35 or newer)"
+arch = "arm64"
+runner = "ubuntu-22.04-arm"
+assets = ["vibey-c-{version}-linux-{arch}.tar.gz"]
+signing = "unsigned"
+note = "The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder."
+install = "cmake -DCMAKE_PREFIX_PATH=<folder> ..."
+
+[[release_binaries.targets]]
+id = "vibey-c-macos-{arch}"
+ui = "vibey-c"
+builder = "c-client"
+status = "build"
+platform = "macOS 12 or newer"
+arch = "arm64"
+runner = "macos-15"
+assets = ["vibey-c-{version}-macos-{arch}.tar.gz"]
+signing = "unsigned"
+note = "The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder."
+install = "cmake -DCMAKE_PREFIX_PATH=<folder> ..."
+
+[[release_binaries.targets]]
+id = "vibey-c-macos-{arch}"
+ui = "vibey-c"
+builder = "c-client"
+status = "build"
+platform = "macOS 12 or newer"
+arch = "x86_64"
+runner = "macos-15-intel"
+assets = ["vibey-c-{version}-macos-{arch}.tar.gz"]
+signing = "unsigned"
+note = "The headers, the shared and static libraries, and what CMake and pkg-config read. Unpack it and point CMake at the folder."
+install = "cmake -DCMAKE_PREFIX_PATH=<folder> ..."
+
+[[release_binaries.targets]]
+id = "vibey-c-recipes"
+ui = "vibey-c"
+builder = "c-recipes"
+status = "build"
+platform = "vcpkg and Conan 2"
+runner = "ubuntu-24.04"
+assets = ["vibey-c-recipes-{version}.tar.gz"]
+signing = "unsigned"
+note = "A vcpkg overlay port and a Conan recipe that install the archives above, each checked by checksum."
+install = "vcpkg install vibey-engine --overlay-ports=<folder>/vcpkg"

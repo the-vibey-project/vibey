@@ -32,6 +32,8 @@ If uv is missing too, it downloads one pinned uv release and checks its SHA-256 
 
 ## The library
 
+[The guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-rust.md) goes step by step, and lists the answer each gate takes.
+
 ```toml
 [dependencies]
 vibey-engine = { version = "1", default-features = false }
@@ -45,7 +47,10 @@ async fn example() -> Result<(), Error> {
     let project = vibey.projects().create("greeter", "A CLI that greets.").await?;
 
     for gate in project.gates().await? {
-        let answer = [("choice".to_owned(), "yes".into())].into_iter().collect();
+        if gate.summary().kind != "question" {
+            continue; // a review or a choice takes another answer
+        }
+        let answer = [("accept_defaults".to_owned(), true.into())].into_iter().collect();
         match gate.answer(answer).await {
             Err(Error::SpendNeedsHost { command, .. }) => println!("Run this on the computer: {command}"),
             other => drop(other?),

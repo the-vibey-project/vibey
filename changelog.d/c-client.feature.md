@@ -1,1 +1,1 @@
-- A C and C++ client in `clients/c/`: the Rust client behind a C99 header and a C++17 one, with CMake, pkg-config, vcpkg and Conan support, so its users need no Rust. It is not released yet (ADR-0142).
+- A C and C++ client in `clients/c/`: the Rust client behind a C99 header and a C++17 one, with CMake, pkg-config, vcpkg and Conan support, so its users need no Rust. It is attached to each GitHub release (ADR-0142).

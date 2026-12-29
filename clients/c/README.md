@@ -5,7 +5,8 @@ vibey's local hub, compiled from the [Rust crate](https://github.com/the-vibey-p
 so you need no Rust to use it. It holds no engine logic: the engine is the Python package of the
 same version, which it installs with [uv](https://docs.astral.sh/uv/) after asking.
 
-> Not released yet.
+> Attached to every vibey release after 1.1.0. For 1.1.0 or older, build it from a clone, as
+> [the guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-c-and-cpp.md) shows.
 
 ## What you still need
 
@@ -45,7 +46,7 @@ int main() {
   auto client = vibey::Client::connect(/*start_hub=*/true);
   std::cout << client.call("list_projects") << "\n";
   try {
-    client.answer_gate("<gate id>", R"({"choice": "yes"})");
+    client.answer_gate("<gate id>", R"({"accept_defaults": true})"); // a design interview
   } catch (const vibey::Error &error) {
     if (error.status() != VIBEY_ERROR_SPEND_NEEDS_HOST) throw;
     std::cout << "Run this on the computer: " << error.command() << "\n";
@@ -77,7 +78,8 @@ int main(void) {
 
 Data is the hub's own JSON, as text, for the JSON library you already use.
 [`hub-api.json`](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/hub-api.json)
-lists every operation and its fields. [`vibey.h`](include/vibey/vibey.h) says who frees what.
+lists every operation and its fields.
+[The guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/use-from-c-and-cpp.md) goes step by step, and lists the answer each gate takes. [`vibey.h`](include/vibey/vibey.h) says who frees what.
 
 ## What it can and cannot do
 

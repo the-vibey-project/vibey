@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.flattener import Flattener
 from vibey.infrastructure.gh.services.interfaces.versioning_interface import VersioningInterface
+from vibey.infrastructure.gh.services.package_manifests import PackageManifests
 
 
 class Versioning(VersioningInterface):
@@ -43,6 +44,8 @@ class Versioning(VersioningInterface):
     )
 
     JSON_VERSION_KEYS = ("version",)
+
+    MANIFESTS = PackageManifests()
 
     TOML_VERSION_RE = re.compile(r'^(version\s*=\s*")([^"]+)(")', re.MULTILINE)
 
@@ -88,7 +91,11 @@ class Versioning(VersioningInterface):
             path = cfg.root / rel
             if not path.is_file():
                 continue
-            if path.suffix == ".json":
+            if Versioning.MANIFESTS.owns(rel):
+                version = Versioning.MANIFESTS.read(rel, path.read_text(encoding="utf-8"))
+                if version is not None:
+                    return version
+            elif path.suffix == ".json":
                 data = json.loads(path.read_text(encoding="utf-8"))
                 meta = data.get("metadata", data)
                 for key in Versioning.JSON_VERSION_KEYS:
@@ -120,7 +127,11 @@ class Versioning(VersioningInterface):
             )
             if r.returncode:
                 continue
-            if rel.endswith(".json"):
+            if Versioning.MANIFESTS.owns(rel):
+                version = Versioning.MANIFESTS.read(rel, r.stdout)
+                if version is not None:
+                    return version
+            elif rel.endswith(".json"):
                 try:
                     data = json.loads(r.stdout)
                 except json.JSONDecodeError:
@@ -416,7 +427,10 @@ class Versioning(VersioningInterface):
             path = cfg.root / rel
             if not path.is_file():
                 continue
-            if path.suffix == ".json":
+            if Versioning.MANIFESTS.owns(rel):
+                text = Versioning.MANIFESTS.write(rel, path.read_text(encoding="utf-8"), new)
+                path.write_text(text, encoding="utf-8")
+            elif path.suffix == ".json":
                 data = json.loads(path.read_text(encoding="utf-8"))
                 target = data.get("metadata") if isinstance(data.get("metadata"), dict) else data
                 target["version"] = new
