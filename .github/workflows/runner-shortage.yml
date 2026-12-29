@@ -1,0 +1,60 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+name: Runner shortage
+
+# GitHub cancels a job that no hosted runner picks up. When that is the ONLY thing wrong with
+# the newest CI run on develop or main, this re-runs its failed jobs, so a shortage of macOS
+# machines does not leave a permanent branch red until somebody notices (ADR-0083). A run with
+# any real failure is left as it is. Hourly rather than at once: a re-run minutes later mostly
+# met the same shortage (2026-12-29). What counts, and the limits, are declared in
+# scripts/daily_lanes.toml [runner_shortage]. Nothing here merges, approves, releases or deletes.
+on:
+  schedule:
+    - cron: "43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-shortage-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  rescue:
+    name: Re-run CI that never got a runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # re-run the failed jobs
+      checks: read # the annotation that says no runner was assigned
+      contents: read
+      issues: write # close the branch's red issue once its re-run is green
+    steps:
+      - name: Check out the integration branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: develop
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Re-run what was left without a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python scripts/runner_shortage.py "$RUNNER_TEMP/settled" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Bring the branch's red issue up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [ -s "$RUNNER_TEMP/settled" ] || exit 0
+          python -m pip install --quiet -e .
+          while read -r run_id; do
+            vibey-gh branch-health --run-id "$run_id" | tee -a "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/settled"

@@ -15,6 +15,7 @@ Checks are module-level functions: pytest collects functions, and ADR-0016 permi
 collection contract.
 """
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -67,3 +68,25 @@ def test_the_ceiling_is_exactly_the_count() -> None:
         f"{count} unpinned uses: remain; lower the ceiling to {count} in "
         "tests/meta/unpinned_actions.toml"
     )
+
+
+def uncommented(paths: list[Path]) -> list[str]:
+    """Each pinned `uses:` with no `# <ref>` after it: `--refresh` cannot tell what it follows."""
+    return [
+        f"{path.name}:{number}"
+        for path in paths
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"^\s*(- )?uses: \S+@[0-9a-f]{40}\s*$", line)
+    ]
+
+
+def test_a_pin_without_its_ref_is_noticed(tmp_path: Path) -> None:
+    workflow = tmp_path / "w.yml"
+    workflow.write_text(f"- uses: a/b@{PINNED}\n- uses: a/b@{PINNED} # v4\n", encoding="utf-8")
+    assert uncommented([workflow]) == ["w.yml:1"]
+
+
+def test_every_pin_names_the_ref_it_follows() -> None:
+    templates = REPO / "src/vibey/infrastructure/gh/templates/workflows"
+    missing = uncommented([*PinActions.default_paths(REPO), *sorted(templates.glob("*.yml"))])
+    assert not missing, f"add `# <ref>` to these pins: {', '.join(missing)}"

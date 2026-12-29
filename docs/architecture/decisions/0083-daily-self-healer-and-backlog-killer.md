@@ -417,3 +417,18 @@ slice therefore stands in for the opt-in label its parent never had, is as trust
 parent, and is still subject to the holds, the size limit and the skip labels. A closed parent
 makes its slices unpickable. The slices are text from a trusted issue, cut, not written by a
 model, so the lane adds nothing the trusted author did not write.
+
+## Amendment, 2026-12-29: a run that never got a runner
+
+On 2026-12-28 and 29 GitHub had no macOS runner to give for hours at a time. It cancelled the jobs
+it could not place, so `main` and `develop` stood red with no test failing, each until somebody
+re-ran it by hand. The self-healer re-runs a failed run once a day, on `develop` only, and does not
+tell this case from a flake.
+
+`.github/workflows/runner-shortage.yml` runs hourly (`scripts/runner_shortage.py`,
+`[runner_shortage]` in `scripts/daily_lanes.toml`). It re-runs the failed jobs of the newest CI run
+on `develop` or `main` when every red job either was cancelled with GitHub's own note that no
+runner took it, or failed only at a step that reports on other jobs. One job that really failed
+leaves the whole run alone, so a flake is never hidden, and the attempts are bounded. No check is
+skipped or passed: the same jobs run again on the same commit. The run it re-ran may not start
+`branch-health.yml`, so a green one is handed to `vibey-gh branch-health` directly.

@@ -4,7 +4,6 @@
 use std::error::Error;
 use std::path::PathBuf;
 
-use schemars::schema::Schema;
 use typify::{TypeSpace, TypeSpaceSettings};
 
 struct Generator {
@@ -18,7 +17,7 @@ impl Generator {
         let text = document["components"]["schemas"]
             .to_string()
             .replace("#/components/schemas/", "#/definitions/");
-        let schemas: std::collections::BTreeMap<String, Schema> = serde_json::from_str(&text)?;
+        let schemas: std::collections::BTreeMap<String, _> = serde_json::from_str(&text)?;
         let mut types = TypeSpace::new(&TypeSpaceSettings::default());
         types.add_ref_types(schemas)?;
         let body = prettyplease::unparse(&syn::parse2(types.to_stream()?)?);
