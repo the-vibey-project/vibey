@@ -4,6 +4,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import UUID
 
 from tests.fakes.projects import LedgerAppender
@@ -294,6 +295,13 @@ class ScriptedBoundedLoop:
 
     async def run(self, spec: RunSpec, *, web_search: bool = False) -> ClaudeLoopResult:
         self.calls.append((spec, web_search))
+        name = f"run-{len(self.calls)}"
         return ClaudeLoopResult(
-            "run-1", spec.worktree_path / ".claudeloop/runs/run-1", self._responses.pop(0)
+            name, spec.worktree_path / ".claudeloop/runs" / name, self._responses.pop(0)
         )
+
+    def keep_reply(self, worktree: Path, result: ClaudeLoopResult) -> Path:
+        path = result.run_dir / "unparsed-reply.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.response, encoding="utf-8")
+        return path

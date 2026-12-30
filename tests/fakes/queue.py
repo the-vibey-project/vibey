@@ -417,7 +417,9 @@ class FakeJobRepository:
         self._jobs[job_id] = failed
         return True
 
-    async def park(self, job_id: UUID, *, owner: str) -> bool:
+    async def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> bool:
         self.calls.append("park")
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner:
@@ -428,6 +430,7 @@ class FakeJobRepository:
             lease_owner=None,
             lease_expires_at=None,
             attempts=max(job.attempts - 1, 0),
+            last_error=job.last_error if error is None else dict(error),
         )
         await self.store.ledger.append(self.store.drafts.parked(parked, owner=owner))
         self._jobs[job_id] = parked

@@ -80,7 +80,7 @@ async def test_question_provider_rejects_malformed_or_empty_batches(
     tmp_path: Path, response: str
 ) -> None:
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError):
         await provider.batch(DesignStage.CONTEXT_FREE, ())
@@ -106,7 +106,7 @@ async def test_provider_extracts_fenced_json_after_leading_prose(tmp_path: Path)
 async def test_batch_rejects_questions_missing_required_key(tmp_path: Path) -> None:
     response = '{"questions":[{"question_id":"q-1","text":"What?"}]}'
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="missing"):
         await provider.batch(DesignStage.CONTEXT_FREE, ())
@@ -115,7 +115,7 @@ async def test_batch_rejects_questions_missing_required_key(tmp_path: Path) -> N
 async def test_batch_rejects_non_dict_question_items(tmp_path: Path) -> None:
     response = '{"questions":["not-a-dict"]}'
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="must be an object"):
         await provider.batch(DesignStage.CONTEXT_FREE, ())
@@ -124,7 +124,7 @@ async def test_batch_rejects_non_dict_question_items(tmp_path: Path) -> None:
 async def test_research_rejects_missing_fields(tmp_path: Path) -> None:
     response = '{"title":"Art","source":"https://example.test"}'
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="missing"):
         await provider.research("topic")
@@ -133,7 +133,7 @@ async def test_research_rejects_missing_fields(tmp_path: Path) -> None:
 async def test_research_rejects_empty_fields(tmp_path: Path) -> None:
     response = '{"title":"Art","source":"","content":"Evidence"}'
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="non-empty"):
         await provider.research("topic")
@@ -142,7 +142,7 @@ async def test_research_rejects_empty_fields(tmp_path: Path) -> None:
 async def test_synthesize_rejects_invalid_structure(tmp_path: Path) -> None:
     response = '{"objective":"Ship","constraints":"not-a-list"}'
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="invalid DesignSpec"):
         await provider.synthesize(())
@@ -151,7 +151,7 @@ async def test_synthesize_rejects_invalid_structure(tmp_path: Path) -> None:
 async def test_object_parser_rejects_unclosed_fence(tmp_path: Path) -> None:
     response = '```json\n{"questions":[]}...'
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="fence is not closed"):
         await provider.batch(DesignStage.CONTEXT_FREE, ())
@@ -160,7 +160,7 @@ async def test_object_parser_rejects_unclosed_fence(tmp_path: Path) -> None:
 async def test_object_parser_rejects_non_dict_json(tmp_path: Path) -> None:
     response = "[1, 2, 3]"
     provider = ClaudeLoopDesignProvider(
-        process=ScriptedBoundedLoop([response]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([response] * 2), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="must be an object"):
         await provider.batch(DesignStage.CONTEXT_FREE, ())
@@ -185,7 +185,7 @@ async def test_the_provider_asks_its_process_for_the_isolation_it_was_given(
 ) -> None:
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    process = ScriptedBoundedLoop(["not json"])
+    process = ScriptedBoundedLoop(["not json"] * 2)
     provider = ClaudeLoopDesignProvider(
         process=process, worktree_path=tmp_path, isolation=IsolationLevel.CONTAINER
     )

@@ -322,7 +322,7 @@ async def test_the_decomposer_asks_its_process_for_the_isolation_it_was_given(
 ) -> None:
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    process = ScriptedBoundedLoop(["not json"])
+    process = ScriptedBoundedLoop(["not json"] * 2)
     producer = ClaudeLoopWorkPlanProducer(
         process=process, worktree_path=tmp_path, isolation=IsolationLevel.CONTAINER
     )
