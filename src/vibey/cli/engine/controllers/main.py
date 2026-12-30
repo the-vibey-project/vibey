@@ -143,6 +143,7 @@ from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.constraint import Constraint
 from vibey.domain.engine.models.constraint_kind import ConstraintKind
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.default_scope import DefaultScope
 from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.engine_id import EngineId
@@ -3463,6 +3464,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
                     design_provider: DesignProviderInterface
                     decomposer: WorkPlanProducerInterface
+                    declared_runner = DeclaredRunner.from_config(project.config)
                     # The gptossloop branch fills this with its one client, and VISUAL_DESIGN
                     # reuses it; under any other provider VISUAL_DESIGN builds its own.
                     chat: OllamaChatClientInterface | None = None
@@ -3487,6 +3489,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             isolation=session_isolation,
                         )
                         decomposer = ClaudeLoopWorkPlanProducer(
+                            declared=declared_runner,
                             process=claude_process,
                             worktree_path=project.repo_path,
                             isolation=session_isolation,
@@ -3515,7 +3518,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         design_provider = GptossloopDesignProvider.from_environment(
                             os.environ, chat=chat
                         )
-                        decomposer = GptossloopWorkPlanProducer(chat=chat)
+                        decomposer = GptossloopWorkPlanProducer(chat=chat, declared=declared_runner)
                     else:
                         design_provider = ScriptedDesignProvider()
                         decomposer = ScriptedWorkPlanProducer()

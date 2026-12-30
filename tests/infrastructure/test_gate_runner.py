@@ -519,3 +519,8 @@ def test_a_contained_gate_is_not_looked_up_on_the_host_and_says_so() -> None:
         assert runner.unresolved(("no-such-program-vibey",)) == ()
 
     assert [entry["event"] for entry in logs] == ["gate_preflight_skipped"]
+
+
+def test_a_bad_runner_declaration_is_refused_with_the_rest_of_gates() -> None:
+    with pytest.raises(ValueError, match="gates.working_directory"):
+        SubprocessGateRunner.from_config({"gates": {"working_directory": "/etc"}})

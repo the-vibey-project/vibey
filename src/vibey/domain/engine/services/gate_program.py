@@ -24,8 +24,11 @@ class GateProgram(GateProgramInterface):
         return resolved.startswith(root.rstrip("/") + "/")
 
     @staticmethod
-    def made_by_the_work(program: str, directory: str) -> bool:
-        if not GateProgram.is_inside(program, directory):
+    def made_by_the_work(program: str, checkout: str, cwd: str | None = None) -> bool:
+        if "/" not in program:
+            return False
+        resolved = posixpath.join(checkout if cwd is None else cwd, program)
+        if not GateProgram.is_inside(resolved, checkout):
             return False
         parts = posixpath.normpath(program).split("/")
         return GateProgram.ENVIRONMENT_DIRECTORIES.isdisjoint(parts)

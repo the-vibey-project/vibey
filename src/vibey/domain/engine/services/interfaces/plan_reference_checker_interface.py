@@ -23,14 +23,26 @@ class PlanReferenceCheckerInterface(Protocol):
         ...
 
     def unresolved(
-        self, items: Sequence[ReferencingItemInterface], *, exists: Callable[[str], bool]
+        self,
+        items: Sequence[ReferencingItemInterface],
+        *,
+        exists: Callable[[str], bool],
+        directory: str = "",
     ) -> tuple[UnresolvedReference, ...]:
         """Every executed or read file that is neither in the checkout (`exists`) nor
         created by the item itself, an item it depends on, or an earlier command."""
         ...
 
     def violations(
-        self, items: Sequence[ReferencingItemInterface], *, exists: Callable[[str], bool]
+        self,
+        items: Sequence[ReferencingItemInterface],
+        *,
+        exists: Callable[[str], bool],
+        directory: str = "",
     ) -> tuple[str, ...]:
         """`unresolved`, one sentence per item naming every missing path; empty is sound."""
+        ...
+
+    def program_words(self, words: list[str]) -> list[str]:
+        """The command itself: leading assignments and pass-through runners removed."""
         ...

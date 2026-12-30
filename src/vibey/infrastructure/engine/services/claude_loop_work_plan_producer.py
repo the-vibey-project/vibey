@@ -20,9 +20,11 @@ from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.services.interfaces.checkout_view_interface import (
     CheckoutViewInterface,
 )
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
@@ -47,11 +49,22 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
         worktree_path: Path,
         decoder: WorkPlanDecoderInterface | None = None,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
+        declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
+        self._declared = declared
         self._process = process
         self._worktree_path = worktree_path
         self._isolation = isolation
         self._decoder = decoder if decoder is not None else WorkPlanDecoder()
+
+    def _verification_rule(self) -> str:
+        if self._declared.declared:
+            return DeclaredRunnerRules().plan_rule(self._declared)
+        return (
+            "Every verification command must be self-contained and pass in a clean checkout "
+            "with nothing installed (no pip install, no network); prefer one pytest suite "
+            "under tests/ shared by all items over inventing per-item test styles."
+        )
 
     async def decompose(
         self, spec: DesignSpec, *, checkout: CheckoutViewInterface | None = None
@@ -68,10 +81,9 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             'lowercase alphanumeric with hyphens (e.g. "ws", "cli-parsing") -- it '
             "becomes a git branch name. Items that will modify the same file MUST be "
             "chained via depends_on (they run in parallel branches otherwise and their "
-            "merges conflict). Every verification command must be self-contained and "
-            "pass in a clean checkout with nothing installed (no pip install, no "
-            "network); prefer one pytest suite under tests/ shared by all items over "
-            "inventing per-item test styles. A verification command may run or read only "
+            "merges conflict). "
+            + self._verification_rule()
+            + " A verification command may run or read only "
             "files that already exist in the repository, or that this item or an item it "
             "depends on creates and lists in files_touched_hint; verification commands "
             "check the work, never perform it, and must run unchanged on macOS and Linux. "

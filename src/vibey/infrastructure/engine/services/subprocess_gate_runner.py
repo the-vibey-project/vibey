@@ -54,6 +54,7 @@ from uuid import uuid4
 import structlog
 
 from vibey.application.engine.models.gate_result import GateResult
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 from vibey.infrastructure.engine.services.environment_allow_list import EnvironmentAllowList
 from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface import (
@@ -156,6 +157,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             return cls()
         if not isinstance(raw, Mapping):
             raise ValueError("gates project config must be an object")
+        DeclaredRunner.from_config(config)  # refused here, before a project exists
         isolate = raw.get("isolate_python_env", True)
         if not isinstance(isolate, bool):
             raise ValueError("gates.isolate_python_env must be a boolean")

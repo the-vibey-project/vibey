@@ -38,6 +38,7 @@ The plan is all-or-nothing, end to end (#265):
    second answer would enqueue a second plan beside the first.
 """
 
+from collections.abc import Sequence
 from dataclasses import asdict
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -51,6 +52,9 @@ from vibey.application.engine.services.interfaces.build_decompose_handler_interf
 from vibey.application.engine.services.interfaces.checkout_locator_interface import (
     CheckoutLocatorInterface,
 )
+from vibey.application.engine.services.interfaces.checkout_view_interface import (
+    CheckoutViewInterface,
+)
 from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
     DesignSpecReaderInterface,
 )
@@ -60,9 +64,11 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
 from vibey.application.engine.services.interfaces.work_plan_producer_interface import (
     WorkPlanProducerInterface,
 )
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.engine_plan import EnginePlan
 from vibey.domain.engine.services.interfaces.auto_slicer_interface import AutoSlicerInterface
 from vibey.domain.engine.services.interfaces.decomposition_planner_interface import (
@@ -91,7 +97,10 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         checkouts: CheckoutLocatorInterface | None = None,
         references: PlanReferenceCheckerInterface = PlanReferences.plan_reference_checker(),
         slicer: AutoSlicerInterface = Slicing.auto_slicer(),
+        declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
+        self._declared = declared
+        self._rules = DeclaredRunnerRules()
         self._specs = specs
         self._decomposer = decomposer
         self._jobs = jobs
@@ -101,6 +110,21 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         self._checkouts = checkouts
         self._references = references
         self._slicer = slicer
+
+    def _missing_directory(
+        self, checkout: CheckoutViewInterface, items: Sequence[WorkItem]
+    ) -> tuple[str, ...]:
+        """A declared working directory that neither exists nor is planned would fail every
+        gate: most likely a typo in `[gates]`."""
+        directory = self._declared.working_directory
+        if not directory or checkout.exists(directory):
+            return ()
+        hints = (hint for item in items for hint in item.files_touched_hint)
+        if any(hint.startswith(f"{directory}/") for hint in hints):
+            return ()
+        return (
+            f"gates.working_directory {directory!r} is not in the checkout and no item creates it",
+        )
 
     async def handle(self, job: JobRecord) -> Queue.Outcome:
         # "build.plan" is the review fast loop-back's spelling of the same
@@ -129,7 +153,12 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
             items, criteria_ids=criteria_ids, walking_skeleton_item_id=items[0].item_id
         )
         if checkout is not None:
-            violations += self._references.violations(items, exists=checkout.exists)
+            violations += self._references.violations(
+                items, exists=checkout.exists, directory=self._declared.working_directory
+            )
+        violations += self._rules.violations(self._declared, items)
+        if checkout is not None:
+            violations += self._missing_directory(checkout, items)
         if violations:
             return Failure(FailureClass.WORK, "; ".join(violations))
 

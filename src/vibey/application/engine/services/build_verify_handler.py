@@ -86,6 +86,7 @@ from vibey.application.engine.services.interfaces.verify_worktrees_interface imp
 from vibey.application.engine.services.run_outcome import RunOutcome
 from vibey.application.engine.services.unstartable_gate import UnstartableGate
 from vibey.domain.engine.models.cdd_scope import CddScope
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -187,7 +188,9 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         run_deadline: timedelta | None = None,
         trajectories: TrajectoryClassifierInterface = Cdd.trajectories(),
         checkpoint: BuildCheckpointInterface | None = None,
+        declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
+        self._declared = declared
         self._trajectories = trajectories
         self._checkpoint = checkpoint
         self._correlation = correlation
@@ -249,10 +252,11 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         )
         n_criteria = len(criteria_checked)
 
+        directory = worktree / self._declared.working_directory
         for command in commands:
-            result = await self._gates.run(tuple(shlex.split(str(command))), cwd=worktree)
+            result = await self._run_gate(str(command), directory)
             if not result.started and not GateProgram.made_by_the_work(
-                result.program, str(worktree)
+                result.program, str(worktree), str(directory)
             ):
                 # Nothing was tested: not a work failure, and nothing a repair can fix.
                 return Park(
@@ -262,7 +266,7 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                                 subject=f"work item {job.work_item_id!r}",
                                 command=str(command),
                                 program=result.program,
-                                directory=str(worktree),
+                                directory=str(directory),
                                 reason=result.stderr,
                             ),
                         )
@@ -400,6 +404,17 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 "independent_review": independent,
             }
         )
+
+    async def _run_gate(self, command: str, directory: Path) -> GateResult:
+        """One gate, where the project says its tests run. A declared directory the work was
+        to create and did not is a failing gate, not a program the operator must install."""
+        if self._declared.working_directory and not directory.is_dir():
+            return GateResult(
+                1,
+                "",
+                f"gates.working_directory {self._declared.working_directory!r} does not exist",
+            )
+        return await self._gates.run(tuple(shlex.split(command)), cwd=directory)
 
     async def _open_blockers(self, job: JobRecord, item_id: str) -> int | None:
         """This item's open verify findings, less any this job raised (that finding records
