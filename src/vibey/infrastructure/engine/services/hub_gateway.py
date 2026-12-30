@@ -311,8 +311,9 @@ to give a `cwd` (the module-private name stays for the gateway's own default).""
             return 0
 
     def _reason(self, settings: HubSettings, since: int) -> str:
-        """What the hub logged, after byte `since`, about why it stopped: the lines of its
-        last coded error, or "". Only this start's output is read, never an older failure."""
+        """What the hub logged, after byte `since`, about why it stopped: its last coded
+        error from the `Error:` line, or "". A long message is cut, never its code. Only this
+        start's output is read, never an older failure."""
         try:
             with (settings.state_dir / HubGateway.HUB_LOG_FILE).open("rb") as log:
                 log.seek(since)
@@ -322,8 +323,12 @@ to give a `cwd` (the module-private name stays for the gateway's own default).""
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         for index in range(len(lines) - 1, -1, -1):
             if HubGateway._ERROR_CODE.search(lines[index]):
-                said = " ".join(lines[max(index - 2, 0) : index + 1])
-                return f". The hub said: {said[:500]}"
+                start = next(
+                    (i for i in range(index - 1, -1, -1) if lines[i].startswith("Error: ")),
+                    max(index - 2, 0),
+                )
+                message = " ".join(lines[start:index])[:400]
+                return f". The hub said: {message} {lines[index][:100]}"
         return ""
 
     def _send(
