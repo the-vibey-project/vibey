@@ -153,6 +153,8 @@ class GateAnswers(GateAnswersInterface):
                 RepairConvergence.REPAIR_NOT_CONVERGING_GATE_KIND: GateAnswers.any_answer(),
                 # build_implement_handler and build_integrate_handler, after the branch is moved aside
                 Job.FOREIGN_BRANCH_GATE_KIND: GateAnswers.any_answer(),
+                # build_plan_review_handler, under `[build] review_plan`: `build` starts it.
+                Job.PLAN_REVIEW_GATE_KIND: GateAnswers.choice(),
                 # worker: the cause is fixed outside vibey; any answer retries.
                 Job.NO_USABLE_ENGINE_GATE_KIND: GateAnswers.any_answer(),
                 # Nothing reads these answers (wind_down): answering re-queues a job that parks

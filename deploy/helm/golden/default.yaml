@@ -1092,6 +1092,42 @@ spec:
                       type: array
                       items:
                         type: string
+                    test_command:
+                      type: string
+                    working_directory:
+                      type: string
+                    services:
+                      type: array
+                      items:
+                        type: string
+                    usage:
+                      type: string
+                    accepts:
+                      type: array
+                      items:
+                        type: string
+                    setup:
+                      type: string
+                    runners:
+                      type: array
+                      items:
+                        type: object
+                        required: [area, test_command]
+                        properties:
+                          area:
+                            type: string
+                          test_command:
+                            type: string
+                          working_directory:
+                            type: string
+                          usage:
+                            type: string
+                          accepts:
+                            type: array
+                            items:
+                              type: string
+                          setup:
+                            type: string
                 engineEnvironment:
                   type: object
                   description: >-

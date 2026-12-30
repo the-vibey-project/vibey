@@ -292,7 +292,11 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
         )
         if checkout is not None:
             missing = self._references.violations(
-                items, exists=checkout.exists, directory=self._declared.working_directory
+                items,
+                exists=checkout.exists,
+                directory=lambda c: (
+                    DeclaredRunnerRules().runner_for(self._declared, c).working_directory
+                ),
             ) + DeclaredRunnerRules().violations(self._declared, items)
             if missing:
                 # ValueError is what ValidatedAsk re-asks on, naming it to the model.

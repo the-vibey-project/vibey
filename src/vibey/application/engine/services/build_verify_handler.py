@@ -66,6 +66,9 @@ from vibey.application.engine.services.interfaces.build_ledger_interface import 
 from vibey.application.engine.services.interfaces.build_verify_handler_interface import (
     BuildVerifyHandlerInterface,
 )
+from vibey.application.engine.services.interfaces.checkout_setup_interface import (
+    CheckoutSetupInterface,
+)
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
@@ -96,6 +99,7 @@ from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.cdd import Cdd
 from vibey.domain.engine.services.cdd_distance import CddDistance
 from vibey.domain.engine.services.correlation import Correlation
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
@@ -189,8 +193,10 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         trajectories: TrajectoryClassifierInterface = Cdd.trajectories(),
         checkpoint: BuildCheckpointInterface | None = None,
         declared: DeclaredRunner = DeclaredRunner(),
+        setup: CheckoutSetupInterface | None = None,
     ) -> None:
         self._declared = declared
+        self._setup = setup
         self._trajectories = trajectories
         self._checkpoint = checkpoint
         self._correlation = correlation
@@ -252,9 +258,10 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         )
         n_criteria = len(criteria_checked)
 
-        directory = worktree / self._declared.working_directory
         for command in commands:
-            result = await self._run_gate(str(command), directory)
+            runner = DeclaredRunnerRules().runner_for(self._declared, str(command))
+            directory = worktree / runner.working_directory
+            result = await self._run_gate(str(command), directory, runner)
             if not result.started and not GateProgram.made_by_the_work(
                 result.program, str(worktree), str(directory)
             ):
@@ -405,15 +412,18 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             }
         )
 
-    async def _run_gate(self, command: str, directory: Path) -> GateResult:
+    async def _run_gate(self, command: str, directory: Path, runner: DeclaredRunner) -> GateResult:
         """One gate, where the project says its tests run. A declared directory the work was
         to create and did not is a failing gate, not a program the operator must install."""
-        if self._declared.working_directory and not directory.is_dir():
+        if runner.working_directory and not directory.is_dir():
             return GateResult(
                 1,
                 "",
-                f"gates.working_directory {self._declared.working_directory!r} does not exist",
+                f"gates.working_directory {runner.working_directory!r} does not exist",
             )
+        setup = self._setup if runner.setup else None
+        if setup is not None and (failed := await setup.ensure(directory, runner.setup)):
+            return failed
         return await self._gates.run(tuple(shlex.split(command)), cwd=directory)
 
     async def _open_blockers(self, job: JobRecord, item_id: str) -> int | None:

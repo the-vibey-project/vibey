@@ -36,6 +36,9 @@ from vibey.application.engine.services.interfaces.build_integrate_handler_interf
     BuildIntegrateHandlerInterface,
 )
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.checkout_setup_interface import (
+    CheckoutSetupInterface,
+)
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
@@ -70,6 +73,7 @@ from vibey.domain.engine.models.item_evidence import ItemEvidence
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.correlation import Correlation
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
@@ -98,8 +102,10 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
         worktrees: RetiredWorktreesInterface | None = None,
         declared: DeclaredRunner = DeclaredRunner(),
+        setup: CheckoutSetupInterface | None = None,
     ) -> None:
         self._declared = declared
+        self._setup = setup
         self._correlation = correlation
         self._integration = integration
         self._gates = gates
@@ -151,10 +157,11 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         verification = job.payload.get("verification", {})
         commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
         runs: list[GateRun] = []
-        directory = integration_path / self._declared.working_directory
         for command in commands:
-            if self._declared.working_directory and not directory.is_dir():
-                missing = self._declared.working_directory
+            runner = DeclaredRunnerRules().runner_for(self._declared, str(command))
+            directory = integration_path / runner.working_directory
+            if runner.working_directory and not directory.is_dir():
+                missing = runner.working_directory
                 return await self._fail_or_repair(
                     job,
                     work_item_id,
@@ -162,7 +169,11 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                     f"gates.working_directory {missing!r} does not exist",
                     merge_conflict=False,
                 )
-            result = await self._gates.run(tuple(shlex.split(str(command))), cwd=directory)
+            result = None
+            if self._setup is not None and runner.setup:
+                result = await self._setup.ensure(directory, runner.setup)
+            if result is None:
+                result = await self._gates.run(tuple(shlex.split(str(command))), cwd=directory)
             if not result.started and not GateProgram.made_by_the_work(
                 result.program, str(integration_path), str(directory)
             ):

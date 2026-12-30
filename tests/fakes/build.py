@@ -181,3 +181,15 @@ class BuildingEngine(ScriptedEngine):
         if "worktrees" in worktree.parts and not spec.prompt.startswith("Review work item"):
             (worktree / f"built-{worktree.name}.txt").write_text("built\n", encoding="utf-8")
         return await super().start(spec)
+
+
+class ScriptedCheckoutSetup:
+    """Implements `CheckoutSetupInterface`: ready unless given a failure."""
+
+    def __init__(self, failure: GateResult | None = None) -> None:
+        self.failure = failure
+        self.calls: list[tuple[Path, str]] = []
+
+    async def ensure(self, directory: Path, command: str) -> GateResult | None:
+        self.calls.append((directory, command))
+        return self.failure

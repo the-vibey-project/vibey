@@ -262,6 +262,16 @@ class JobStatements(JobStatementsInterface):
             .returning(*self._jobs.c)
         )
 
+    def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> ReturningUpdate[Any]:
+        jobs = self._jobs
+        waiting = (JobState.READY, JobState.AWAITING_HUMAN, JobState.AWAITING_CAPACITY)
+        return (
+            update(jobs)
+            .where(jobs.c["id"] == job_id, jobs.c["state"].in_([s.value for s in waiting]))
+            .values(payload=dict(payload), updated_at=func.now())
+            .returning(jobs.c["id"])
+        )
+
     def grant_attempts(
         self, job_id: UUID, *, owner: str, max_attempts: int
     ) -> ReturningUpdate[Any]:

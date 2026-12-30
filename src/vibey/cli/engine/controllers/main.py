@@ -120,6 +120,7 @@ from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
 from vibey.cli.engine.services.measure_support import MeasureSupport
 from vibey.cli.engine.services.models import Models
+from vibey.cli.engine.services.plan_command import PlanCommand
 from vibey.cli.engine.services.projects import Projects
 from vibey.cli.engine.services.queue_support import QueueSupport
 from vibey.cli.engine.services.recover import Recover
@@ -269,6 +270,31 @@ class Main(MainInterface):
     design_app = typer.Typer(name="design", invoke_without_command=True)
 
     app.add_typer(design_app, name="design")
+
+    plan_app = typer.Typer(
+        name="plan", no_args_is_help=True, help="Read and correct what BUILD will run."
+    )
+
+    app.add_typer(plan_app, name="plan")
+
+    @staticmethod
+    @plan_app.command("show")
+    def show_plan(project_id: UUID) -> None:
+        """List the planned work items with their verification commands."""
+        with Errors.guard():
+            asyncio.run(PlanCommand().show(project_id))
+
+    @staticmethod
+    @plan_app.command("set-command")
+    def set_plan_command(
+        project_id: UUID,
+        item: Annotated[str, typer.Argument(help="The work item, as `plan show` names it.")],
+        number: Annotated[int, typer.Argument(help="Which command, counted from 1.")],
+        command: Annotated[str, typer.Argument(help="The new command, quoted.")],
+    ) -> None:
+        """Replace one verification command of an item that has not run yet."""
+        with Errors.guard():
+            asyncio.run(PlanCommand().set_command(project_id, item, number, command))
 
     app.add_typer(Llm.llm_app, name="llm")
 

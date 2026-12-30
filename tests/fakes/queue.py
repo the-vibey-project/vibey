@@ -417,6 +417,14 @@ class FakeJobRepository:
         self._jobs[job_id] = failed
         return True
 
+    async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
+        job = self._jobs.get(job_id)
+        waiting = (JobState.READY, JobState.AWAITING_HUMAN, JobState.AWAITING_CAPACITY)
+        if job is None or job.state not in waiting:
+            return False
+        self._write(job, payload=dict(payload))
+        return True
+
     async def park(self, job_id: UUID, *, owner: str) -> bool:
         self.calls.append("park")
         job = self._jobs.get(job_id)

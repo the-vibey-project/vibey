@@ -27,7 +27,7 @@ class PlanReferenceCheckerInterface(Protocol):
         items: Sequence[ReferencingItemInterface],
         *,
         exists: Callable[[str], bool],
-        directory: str = "",
+        directory: str | Callable[[str], str] = "",
     ) -> tuple[UnresolvedReference, ...]:
         """Every executed or read file that is neither in the checkout (`exists`) nor
         created by the item itself, an item it depends on, or an earlier command."""
@@ -38,7 +38,7 @@ class PlanReferenceCheckerInterface(Protocol):
         items: Sequence[ReferencingItemInterface],
         *,
         exists: Callable[[str], bool],
-        directory: str = "",
+        directory: str | Callable[[str], str] = "",
     ) -> tuple[str, ...]:
         """`unresolved`, one sentence per item naming every missing path; empty is sound."""
         ...

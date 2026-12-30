@@ -22,6 +22,7 @@ from tests.fakes.build import (
     InMemoryIntegrationLock,
     InMemoryWorktrees,
     RecordingProvisioner,
+    ScriptedCheckoutSetup,
     ScriptedGatePrograms,
     ScriptedGateRunner,
     ScriptedSkillsContext,
@@ -168,6 +169,7 @@ from tests.fakes.visual import InMemoryVisualInventoryRepository
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
 from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.application.engine.services.corpus_refresher import CorpusRefresher
 from vibey.application.engine.services.corpus_shadow_recorder import CorpusShadowRecorder
@@ -185,6 +187,9 @@ from vibey.application.engine.services.interfaces.budget_source_interface import
 from vibey.application.engine.services.interfaces.build_ledger_interface import (
     BuildLedgerInterface,
 )
+from vibey.application.engine.services.interfaces.build_plan_review_handler_interface import (
+    BuildPlanReviewHandlerInterface,
+)
 from vibey.application.engine.services.interfaces.build_provisioner_interface import (
     BuildProvisionerInterface,
 )
@@ -196,6 +201,9 @@ from vibey.application.engine.services.interfaces.bus_inspector_port_interface i
 )
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
+from vibey.application.engine.services.interfaces.checkout_setup_interface import (
+    CheckoutSetupInterface,
+)
 from vibey.application.engine.services.interfaces.clock_interface import (
     ClockInterface,
 )
@@ -1500,6 +1508,13 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VerifyWorktreesInterface, build=partial(InMemoryWorktrees, Path("worktrees"))
     ),
     FakeRegistration(port=GateRunnerInterface, build=ScriptedGateRunner),
+    FakeRegistration(port=CheckoutSetupInterface, build=ScriptedCheckoutSetup),
+    FakeRegistration(
+        port=BuildPlanReviewHandlerInterface,
+        build=lambda: BuildPlanReviewHandler(
+            jobs=FakeJobRepository(), gates=FakeHumanGateRepository()
+        ),
+    ),
     FakeRegistration(port=GateProgramsInterface, build=ScriptedGatePrograms),
     FakeRegistration(
         port=IntegrationBranchInterface,

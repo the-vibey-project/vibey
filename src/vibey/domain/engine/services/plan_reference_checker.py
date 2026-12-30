@@ -36,7 +36,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         items: Sequence[ReferencingItemInterface],
         *,
         exists: Callable[[str], bool],
-        directory: str = "",
+        directory: str | Callable[[str], str] = "",
     ) -> tuple[UnresolvedReference, ...]:
         by_id = {item.item_id: item for item in items}
         missing: list[UnresolvedReference] = []
@@ -67,7 +67,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         declared: Sequence[str],
         *,
         exists: Callable[[str], bool],
-        directory: str = "",
+        directory: str | Callable[[str], str] = "",
     ) -> tuple[str, ...]:
         """The files `commands` run or read that the item said it would write (they are,
         or sit under, one of `declared`) and that are still not there. A path the item
@@ -89,7 +89,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         items: Sequence[ReferencingItemInterface],
         *,
         exists: Callable[[str], bool],
-        directory: str = "",
+        directory: str | Callable[[str], str] = "",
     ) -> tuple[str, ...]:
         grouped: dict[str, list[UnresolvedReference]] = {}
         for reference in self.unresolved(items, exists=exists, directory=directory):
@@ -100,8 +100,12 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         """The command itself: leading assignments and pass-through runners removed."""
         return self._unwrapped(words)
 
-    def _references_from(self, command: str, directory: str) -> Iterator[FileReference]:
+    def _references_from(
+        self, command: str, directory: str | Callable[[str], str]
+    ) -> Iterator[FileReference]:
         """`references`, as checkout-relative paths for a command run in `directory`."""
+        if not isinstance(directory, str):
+            directory = directory(command)
         for reference in self.references(command):
             path = posixpath.normpath(posixpath.join(directory, reference.path))
             yield FileReference(path, reference.use)

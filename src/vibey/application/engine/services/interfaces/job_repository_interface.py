@@ -73,6 +73,11 @@ class JobRepositoryInterface(Protocol):
         """Releases a capacity-blocked lease without consuming a failure attempt."""
         ...
 
+    async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
+        """Give a job that is waiting to run another payload. False, changing nothing,
+        when it is running or settled."""
+        ...
+
     async def park(self, job_id: UUID, *, owner: str) -> bool:
         """Marks the job awaiting_human and releases its lease immediately,
         without counting as a failure attempt."""

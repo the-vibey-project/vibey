@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from tests.fakes.build import InMemoryWorktrees, ScriptedGateRunner
+from tests.fakes.build import InMemoryWorktrees, ScriptedCheckoutSetup, ScriptedGateRunner
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.measurement import InMemoryMeasurements
@@ -18,6 +18,7 @@ from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.models.verify_independence_policy import VerifyIndependencePolicy
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
@@ -1575,3 +1576,53 @@ async def test_without_a_recorded_base_the_uncommitted_diff_is_reviewed(tmp_path
     await handle_leased(handler, job)
 
     assert gates.argvs[-1] == ("git", "diff", "HEAD")
+
+
+@pytest.mark.parametrize("failure", [None, GateResult(2, "", "npm: lockfile out of date")])
+async def test_a_runners_setup_runs_in_its_directory_before_its_gate(
+    tmp_path: Path, failure: GateResult | None
+) -> None:
+    declared = DeclaredRunner.from_config(
+        {
+            "gates": {
+                "runners": [
+                    {
+                        "area": "mobile",
+                        "test_command": "npx jest",
+                        "working_directory": "mobile",
+                        "setup": "npm ci",
+                    }
+                ]
+            }
+        }
+    )
+    (InMemoryWorktrees(tmp_path).path_for("item-1") / "mobile").mkdir(parents=True)
+    gates, setup, jobs = ScriptedGateRunner(), ScriptedCheckoutSetup(failure), FakeJobRepository()
+    handler = BuildVerifyHandler(
+        declared=declared,
+        setup=setup,
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=gates,
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+    )
+    job = _job(
+        payload={"verification": {"commands": ("npx jest a",), "criteria_checked": ("AC-1",)}}
+    )
+    jobs.seed_leased(job)
+
+    outcome = await handle_leased(handler, job)
+
+    directory = InMemoryWorktrees(tmp_path).path_for("item-1") / "mobile"
+    assert setup.calls == [(directory, "npm ci")]
+    if failure is None:
+        assert isinstance(outcome, Success)
+        assert gates.argvs[0] == ("npx", "jest", "a")
+    else:
+        assert isinstance(outcome, Failure)
+        assert "lockfile out of date" in outcome.detail
+        assert gates.argvs == []

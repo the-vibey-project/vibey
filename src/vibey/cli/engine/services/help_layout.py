@@ -47,6 +47,7 @@ class HelpLayout(HelpLayoutInterface):
                 Entry("gates", "List what is waiting on you, and how to answer it"),
                 Entry("answer", "Answer a waiting gate"),
                 Entry("design", "Run or resume the design interview"),
+                Entry("plan", "Read and correct what BUILD will run"),
                 Entry("visual", "Settle the optional visual-design stage"),
                 Entry("deploy", "Manage and inspect the three deployment phases"),
             ),

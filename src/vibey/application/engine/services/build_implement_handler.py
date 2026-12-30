@@ -826,7 +826,9 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             [str(command) for command in commands],
             [str(hint) for hint in hints],
             exists=lambda path: (worktree_path / path).exists(),
-            directory=self._declared.working_directory,
+            directory=lambda command: (
+                DeclaredRunnerRules().runner_for(self._declared, command).working_directory
+            ),
         )
         if not missing:
             return None

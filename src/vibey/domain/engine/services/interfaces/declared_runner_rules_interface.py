@@ -16,6 +16,10 @@ class DeclaredRunnerRulesInterface(Protocol):
         """The rule the decomposer is told in place of the default one."""
         ...
 
+    def runner_for(self, declared: DeclaredRunner, command: str) -> DeclaredRunner:
+        """The runner a command belongs to; the default one when none matches."""
+        ...
+
     def house_rule(self, runner: DeclaredRunner) -> str:
         """The verification rule a BUILD session is told in place of the default one."""
         ...

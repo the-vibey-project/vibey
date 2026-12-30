@@ -2571,6 +2571,10 @@ by hand (sub-doctrines 12.c and 12.h).
 
 | `test_command` | string | none | How this project runs its tests, for example `uv run pytest`. The planner is told to start every test command with it, a plan that runs the same tool without it is refused at DECOMPOSE, and the BUILD session is told to use it. |
 | `working_directory` | string | the repository root | Where BUILD's verify and integrate gates run, relative to the repository, for example `backend`. Commands name their files from there. REVIEW's checks still run at the root. |
+| `usage` | string | none | What `test_command` accepts, in a sentence or two; the planner is told it. |
+| `accepts` | array of strings | `[]` | When given, the only words that may follow `test_command`, for a wrapper that takes a fixed set of subcommands. A plan with any other is refused at DECOMPOSE. |
+| `setup` | string | none | A command run once in each clean checkout, per commit, before that runner's BUILD gates, for example `npm ci`. It runs like a gate: same environment, container and time limit. One that fails fails the gate. |
+| `runners` | array of tables | `[]` | `[[gates.runners]]`, one for each further part of the repository: `area` and `test_command` are required; `working_directory`, `usage`, `accepts` and `setup` are optional. A command belongs to the runner whose `test_command` it starts with and runs in that runner's directory; any other command is `[gates]`' own. |
 | `services` | array of strings | `[]` | Services already running that the tests need, for example `postgres`. They are named to the planner and the BUILD session, with `env_allow` as where their connection settings are. vibey does not start or check them. |
 
 With any of the last three declared, the rule that verification passes "with nothing
@@ -2588,7 +2592,18 @@ env_allow = ["JAVA_HOME", "GRADLE_*", "TEST_DATABASE_URL"]
 test_command = "uv run pytest"
 working_directory = "backend"
 services = ["postgres"]
+setup = "uv sync"
+
+[[gates.runners]]
+area = "mobile"
+test_command = "npx jest"
+working_directory = "mobile"
+setup = "npm ci"
 ```
+
+To read a plan before paying to build it, declare `[build] review_plan = true`: BUILD waits at
+a `plan_review` gate that lists every item and command. `vibey plan show` and
+`vibey plan set-command` read and correct them; `vibey answer <gate> --choice build` starts.
 
 ## `[engine_environment]` { #engine_environment }
 

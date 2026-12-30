@@ -7,11 +7,14 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
+from tests.fakes.queue import FakeHumanGateRepository
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
@@ -565,3 +568,31 @@ async def test_a_plan_is_held_to_the_declared_runner_and_directory(
     else:
         assert isinstance(outcome, Failure) and refused in outcome.detail, outcome
         assert _fan_out(jobs) == []
+
+
+async def test_review_plan_holds_every_item_until_a_person_answers() -> None:
+    job = replace(make_job(uuid4()), kind="build.decompose")
+    items = (
+        _item("skeleton", acceptance_ids=("AC-1",)),
+        _item("item-2", acceptance_ids=("AC-2",), depends_on=("skeleton",)),
+    )
+    jobs, gates = FakeJobRepository(), FakeHumanGateRepository()
+    handler = BuildDecomposeHandler(
+        specs=Specs(spec()), decomposer=Decomposer(items), jobs=jobs, review_plan=True
+    )
+    assert isinstance(await handler.handle(job), Success)
+
+    hold = await jobs.claim(job.project_id, owner="w", lease=timedelta(seconds=5))
+    assert hold is not None and hold.kind == "build.plan_review"
+    assert await jobs.claim(job.project_id, owner="x", lease=timedelta(seconds=5)) is None
+
+    review = BuildPlanReviewHandler(jobs=jobs, gates=gates)
+    parked = await review.handle(hold)
+    assert isinstance(parked, Park)
+    assert parked.request.kind == "plan_review"
+    assert "skeleton: do skeleton\n  [1] pytest" in parked.request.prompt
+
+    gate = await gates.raise_gate(job.project_id, hold.id, parked.request)
+    assert isinstance(await review.handle(hold), Park)
+    await gates.answer(gate.gate_id, answer={"choice": "build"}, answered_by="me")
+    assert isinstance(await review.handle(hold), Success)

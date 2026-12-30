@@ -4,7 +4,7 @@
 import posixpath
 import shlex
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,10 +13,23 @@ class DeclaredRunner:
     working_directory: str = ""
     services: tuple[str, ...] = ()
     env_allow: tuple[str, ...] = ()
+    usage: str = ""
+    """What the test command accepts, told to the planner."""
+    accepts: tuple[str, ...] = ()
+    """When not empty, the only words that may follow the test command."""
+    setup: str = ""
+    """Run once in each clean checkout before this runner's gates."""
+    area: str = ""
+    others: tuple["DeclaredRunner", ...] = ()
+    """`[[gates.runners]]`: further runners, each for its own part of the repository."""
 
     @property
     def declared(self) -> bool:
-        return bool(self.test_command or self.working_directory or self.services)
+        return bool(self.test_command or self.working_directory or self.services or self.others)
+
+    @property
+    def every(self) -> tuple["DeclaredRunner", ...]:
+        return (self, *self.others)
 
     @classmethod
     def from_config(cls, config: Mapping[str, object]) -> "DeclaredRunner":
@@ -25,31 +38,71 @@ class DeclaredRunner:
         gates = config.get("gates")
         if not isinstance(gates, Mapping):
             return cls()
-        for key in ("test_command", "working_directory"):
-            if not isinstance(gates.get(key, ""), str):
-                raise ValueError(f"gates.{key} must be a string")
-        command = str(gates.get("test_command", "")).strip()
-        if command:
-            try:
-                shlex.split(command)
-            except ValueError as exc:
-                raise ValueError(f"gates.test_command cannot be split: {exc}") from exc
-        elif "test_command" in gates:
-            raise ValueError("gates.test_command must not be empty")
-        directory = posixpath.normpath(str(gates.get("working_directory", "")).strip() or ".")
-        if directory.startswith("/") or directory == ".." or directory.startswith("../"):
-            raise ValueError("gates.working_directory must be a path inside the repository")
+        base = cls.from_table(gates, "gates")
         services = gates.get("services", ())
         if not isinstance(services, (list, tuple)) or not all(
             isinstance(name, str) and name.strip() for name in services
         ):
             raise ValueError("gates.services must be a list of service names")
         env_allow = gates.get("env_allow", ())
-        return cls(
-            test_command=command,
-            working_directory="" if directory == "." else directory,
+        tables = gates.get("runners", ())
+        if not isinstance(tables, (list, tuple)) or not all(
+            isinstance(table, Mapping) for table in tables
+        ):
+            raise ValueError("gates.runners must be a list of tables")
+        others = tuple(
+            cls.from_table(table, f"gates.runners[{index}]", required=True)
+            for index, table in enumerate(tables)
+        )
+        commands = [r.test_command for r in (base, *others) if r.test_command]
+        if len(commands) != len(set(commands)):
+            raise ValueError(
+                "gates.runners: two runners share a test_command, so a command "
+                "could not be matched to one"
+            )
+        return replace(
+            base,
             services=tuple(services),
             env_allow=tuple(str(name) for name in env_allow)
             if isinstance(env_allow, (list, tuple))
             else (),
+            others=others,
+        )
+
+    @classmethod
+    def from_table(
+        cls, table: Mapping[str, object], where: str, *, required: bool = False
+    ) -> "DeclaredRunner":
+        """One runner's own keys: `[gates]` itself, or one `[[gates.runners]]`."""
+        keys = ("test_command", "working_directory", "usage", "setup", "area")
+        for key in keys:
+            if not isinstance(table.get(key, ""), str):
+                raise ValueError(f"{where}.{key} must be a string")
+        text = {key: str(table.get(key, "")).strip() for key in keys}
+        if required and not (text["area"] and text["test_command"]):
+            raise ValueError(f"{where} needs an area and a test_command")
+        for key in ("test_command", "setup"):
+            try:
+                shlex.split(text[key])
+            except ValueError as exc:
+                raise ValueError(f"{where}.{key} cannot be split: {exc}") from exc
+        if "test_command" in table and not text["test_command"]:
+            raise ValueError(f"{where}.test_command must not be empty")
+        directory = posixpath.normpath(text["working_directory"] or ".")
+        if directory.startswith("/") or directory == ".." or directory.startswith("../"):
+            raise ValueError(f"{where}.working_directory must be a path inside the repository")
+        accepts = table.get("accepts", ())
+        if not isinstance(accepts, (list, tuple)) or not all(
+            isinstance(word, str) and word.strip() for word in accepts
+        ):
+            raise ValueError(f"{where}.accepts must be a list of words")
+        if accepts and not text["test_command"]:
+            raise ValueError(f"{where}.accepts needs a test_command")
+        return cls(
+            test_command=text["test_command"],
+            working_directory="" if directory == "." else directory,
+            usage=text["usage"],
+            accepts=tuple(accepts),
+            setup=text["setup"],
+            area=text["area"],
         )

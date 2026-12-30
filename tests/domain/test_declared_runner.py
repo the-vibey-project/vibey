@@ -141,3 +141,102 @@ def test_a_value_that_is_not_a_list_of_env_names_is_ignored_here() -> None:
 
     assert runner.env_allow == ()
     assert "environment variables" not in DeclaredRunnerRules().house_rule(runner)
+
+
+MIXED = {
+    "gates": {
+        "test_command": "uv run pytest",
+        "working_directory": "backend",
+        "usage": "uv run pytest <file> -k <name>",
+        "runners": [
+            {
+                "area": "mobile",
+                "test_command": "npx jest",
+                "working_directory": "mobile",
+                "setup": "npm ci",
+            },
+            {"area": "checks", "test_command": "selah-gate", "accepts": ["pytest", "tsc"]},
+        ],
+    }
+}
+
+
+def test_several_runners_are_told_to_the_planner_with_how_each_is_used() -> None:
+    runner = DeclaredRunner.from_config(MIXED)
+    rule = DeclaredRunnerRules().plan_rule(runner)
+
+    assert [each.area for each in runner.every] == ["", "mobile", "checks"]
+    assert "mobile: `npx jest`, run from `mobile/`" in rule
+    assert "checks: `selah-gate`, run from the repository root" in rule
+    assert "uv run pytest <file> -k <name>" in rule
+    assert "comes one of: pytest, tsc" in rule
+
+
+@pytest.mark.parametrize(
+    ("command", "directory"),
+    [
+        ("npx jest a.test.ts", "mobile"),
+        ("uv run pytest t.py", "backend"),
+        ("ruff check .", "backend"),
+    ],
+)
+def test_a_command_runs_in_its_runners_directory(command: str, directory: str) -> None:
+    runner = DeclaredRunner.from_config(MIXED)
+
+    assert DeclaredRunnerRules().runner_for(runner, command).working_directory == directory
+
+
+def test_a_command_that_cannot_be_split_is_the_default_runners() -> None:
+    runner = DeclaredRunner.from_config(MIXED)
+
+    assert DeclaredRunnerRules().runner_for(runner, "echo '") is runner
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["selah-gate sh -c 'x'", "selah-gate", "jest a.test.ts", "npx jest mobile/a.test.ts"],
+)
+def test_a_command_its_runner_cannot_accept_is_refused(command: str) -> None:
+    runner = DeclaredRunner.from_config(MIXED)
+
+    assert DeclaredRunnerRules().violations(runner, [_item(command)])
+
+
+@pytest.mark.parametrize(
+    "command", ["selah-gate pytest t.py", "npx jest a.test.ts", "ruff check ."]
+)
+def test_a_command_its_runner_accepts_is_not(command: str) -> None:
+    runner = DeclaredRunner.from_config(MIXED)
+
+    assert not DeclaredRunnerRules().violations(runner, [_item(command)])
+
+
+def test_missing_files_are_looked_for_where_each_command_runs() -> None:
+    runner = DeclaredRunner.from_config(MIXED)
+    seen: list[str] = []
+
+    PlanReferenceChecker().violations(
+        [_item("npx jest < a.test.ts", "uv run pytest t.py")],
+        exists=lambda path: seen.append(path) or True,
+        directory=lambda c: DeclaredRunnerRules().runner_for(runner, c).working_directory,
+    )
+
+    assert {"mobile/a.test.ts", "backend/t.py"} <= set(seen)
+
+
+@pytest.mark.parametrize(
+    "gates",
+    [
+        {"runners": "npm test"},
+        {"runners": [{"test_command": "npm test"}]},
+        {"runners": [{"area": "web"}]},
+        {"test_command": "npm test", "runners": [{"area": "web", "test_command": "npm test"}]},
+        {"runners": [{"area": "web", "test_command": "npm test", "accepts": "x"}]},
+        {"accepts": ["pytest"]},
+        {"setup": "npm ci '"},
+        {"usage": 1},
+    ],
+)
+def test_a_runner_declaration_that_cannot_be_used_is_refused(gates: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="gates"):
+        DeclaredRunner.from_config({"gates": gates})
