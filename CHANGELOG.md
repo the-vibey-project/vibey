@@ -20,6 +20,51 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+## [1.3.0] (2026-12-30)
+
+### BREAKING CHANGES
+
+- **Claude is chosen first.** A local engine now takes work only when `--engines` or
+  `[engines].enabled` names it, or a declared failover does; its feature switch alone no longer
+  routes BUILD to it. To build on a local model, run `vibey worker --engines gptossloop`.
+- When no engine can take a job and waiting cannot change that (not installed, not conformant,
+  login failed), the job parks at a `no_usable_engine` gate with each reason, instead of being
+  deferred forever.
+
+### Bug Fixes
+
+- A BUILD run's work is now committed on the item's branch however the run ends, so a retry
+  no longer wipes what a local engine wrote.
+- A run that reports completion with no change against its base, or without a file its
+  verification names and the item was to write, now fails and follows the retry ladder.
+- `build.verify` reviews the branch's diff against its base (it was `git diff HEAD`, which
+  misses committed and new files) and names changed files the item did not declare.
+- vibey's generated block in `CLAUDE.md`, `AGENTS.md` and the other router files no longer
+  reaches the branch.
+- A worktree with uncommitted files is kept after integration instead of being deleted; the
+  job result says why.
+- **Claude works from a git worktree and beside your MCP servers.** `claudeloop doctor` took a linked worktree (where `.git` is a file) for no repository, and counted "you have MCP servers" as a failure; either one ruled Claude out as if its login had failed. Both are now warnings, a listing that does not answer says so, and a job that cannot be placed quotes the check that failed (migration `0029`; run `vibey migrate`).
+- **Unattended sessions are no longer offered your connectors.** vibey starts every Claude session with the new `claudeloop run --strict-mcp`, which keeps out the MCP servers from your settings, plugins and claude.ai connectors (mail, chat, drive, browser). `resume` keeps it. A `claudeloop run` you start yourself is unchanged.
+- The `low`, `medium` and `high` presets use `claude-sonnet-5-6`, `claude-opus-5-6` and `claude-fable-5-2`. A failed conformance run quotes the engine's own error, such as `model_not_found`.
+- The preflight's repair hint gives the command that works: `vibey doctor --conformance --record --project <id>`.
+- `claude-agent-sdk` 0.2.205 or newer is required. Its bundled Claude Code is what a run launches, and older ones refuse `claude-fable-5-2`.
+- Design and decompose now run the same `claudeloop` that `vibey doctor` checks and build runs use.
+  Before, an older install elsewhere on `PATH` could run instead and reject `--strict-mcp`.
+- `vibey mcp` no longer exits when the hub is slow to start: the call fails, and says why the
+  hub stopped (for example pending migrations).
+- `vibey hub start` notices at once when the hub it launched has exited.
+- Plain `vibey doctor` reports pending migrations.
+- `vibey queue list` names the project it picked and says how much ready work other projects hold.
+- `vibey cost` says that DESIGN and DECOMPOSE spend is not recorded.
+- Commands that only read the database, such as `vibey projects`, no longer need an AMQP URL.
+- `vibey serve` prints an error with its code instead of a traceback, so `vibey mcp` can say why the
+  hub stopped, such as pending migrations (E0060).
+- A stopped worker releases its job at once instead of leaving it leased for two hours, and
+  build leases are 30 minutes (renewed while the job runs).
+- `vibey worker` without `--project` serves the newest project that is not finished or
+  abandoned, and names it before doing anything.
+- `vibey doctor` logs warnings only; `-d` restores the rest.
+
 ## [1.2.0] (2026-12-29)
 
 ### Features
