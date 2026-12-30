@@ -1,2 +1,0 @@
-- `vibey queue list` names the project it picked and says how much ready work other projects hold.
-- `vibey cost` says that DESIGN and DECOMPOSE spend is not recorded.

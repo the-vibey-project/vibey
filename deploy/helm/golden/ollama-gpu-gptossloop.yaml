@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama
@@ -29,7 +29,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama
@@ -54,7 +54,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama
@@ -76,7 +76,7 @@ spec:
       labels:
         app.kubernetes.io/name: vibey
         app.kubernetes.io/instance: vibey
-        app.kubernetes.io/version: "1.2.0"
+        app.kubernetes.io/version: "1.3.0"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: ollama
@@ -158,7 +158,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama-pull
@@ -234,7 +234,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
 
@@ -248,7 +248,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
 spec:
@@ -267,7 +267,7 @@ metadata:
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "1.2.0"
+    app.kubernetes.io/version: "1.3.0"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: worker
@@ -283,7 +283,7 @@ spec:
       labels:
         app.kubernetes.io/name: vibey
         app.kubernetes.io/instance: vibey
-        app.kubernetes.io/version: "1.2.0"
+        app.kubernetes.io/version: "1.3.0"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: worker
