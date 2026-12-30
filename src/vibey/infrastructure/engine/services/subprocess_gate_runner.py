@@ -81,7 +81,7 @@ failing gate. What matters is that there is a bound at all."""
     _EXIT_COULD_NOT_START = 127
 
     _HOST_COMMANDS: frozenset[tuple[str, ...]] = frozenset(
-        {("git", "diff", "HEAD"), ("git", "rev-parse", "--absolute-git-dir", "HEAD")}
+        {("git", "diff", "HEAD"), ("git", "rev-parse", "HEAD")}
     )
 
     """vibey's own commands, never engine-written: they need the host's git and the repository's

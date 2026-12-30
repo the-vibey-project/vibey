@@ -52,3 +52,30 @@ async def test_outside_a_repository_it_runs_every_time(tmp_path: Path) -> None:
     await setup.ensure(tmp_path, COUNT)
 
     assert _runs(tmp_path) == 2
+
+
+async def test_nothing_is_written_where_the_engine_could_redirect_it(tmp_path: Path) -> None:
+    """The engine can rewrite a worktree's `.git` and plant links in what it points at."""
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "commit", "-qm", "a", "--allow-empty")
+    before = sorted(p.relative_to(tmp_path) for p in (tmp_path / ".git").rglob("vibey*"))
+
+    await GitCheckoutSetup(SubprocessGateRunner()).ensure(tmp_path, COUNT)
+
+    assert sorted(p.relative_to(tmp_path) for p in (tmp_path / ".git").rglob("vibey*")) == before
+
+
+async def test_a_checkout_made_again_at_the_same_commit_is_set_up_again(tmp_path: Path) -> None:
+    repo, again = tmp_path / "repo", tmp_path / "again"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "commit", "-qm", "a", "--allow-empty")
+    _git(repo, "worktree", "add", "-q", "--detach", str(again))
+    setup = GitCheckoutSetup(SubprocessGateRunner())
+    await setup.ensure(again, COUNT)
+
+    _git(repo, "worktree", "remove", "--force", str(again))
+    _git(repo, "worktree", "add", "-q", "--detach", str(again))
+    await setup.ensure(again, COUNT)
+
+    assert _runs(again) == 1
