@@ -5,7 +5,7 @@ gates and merges that answer from a script. Each records what it was asked.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -114,6 +114,18 @@ class ScriptedGateRunner:
     async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
         self.ran.append((argv, cwd))
         return self.results.get(argv, self.default)
+
+
+class ScriptedGatePrograms:
+    """Implements `GateProgramsInterface`: what is in `missing` cannot be found."""
+
+    def __init__(self, *missing: str) -> None:
+        self.missing = set(missing)
+        self.asked: list[tuple[str, ...]] = []
+
+    def unresolved(self, programs: Sequence[str]) -> tuple[str, ...]:
+        self.asked.append(tuple(programs))
+        return tuple(program for program in programs if program in self.missing)
 
 
 class InMemoryIntegrationBranch:

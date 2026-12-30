@@ -84,6 +84,9 @@ from vibey.application.engine.services.interfaces.design_spec_repository_interfa
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.gate_preflight_interface import (
+    GatePreflightInterface,
+)
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
     HumanGateRepositoryInterface,
 )
@@ -185,6 +188,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         web: RunWebGrantsInterface | None = None,
         rotation_seed: RotationSeedServiceInterface | None = None,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
+        preflight: GatePreflightInterface | None = None,
     ) -> None:
         # Seeds the engine that takes a retried job over from another one (ADR-0070). None
         # is today's handling: the item's own prompt alone.
@@ -192,6 +196,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         # The project's configured level (`[isolation] level`): what each session asks the
         # engine adapter for, and the adapter refuses a session it cannot give.
         self._isolation = isolation
+        self._preflight = preflight
         self._inputs = inputs
         self._capabilities = capabilities
         self._web = web
@@ -232,6 +237,13 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         ).deferral(job)
         if deferral is not None:
             return deferral
+
+        # Before the cycle's first engine session: a command that cannot start would fail
+        # every item it gates, after each had been paid for.
+        if self._preflight is not None:
+            unstartable = await self._preflight.check(job)
+            if unstartable is not None:
+                return Park(unstartable)
 
         base_effort = EffortSupport.PHASE_BASE_EFFORT[Phase.BUILD]
         ultra_pass: UltraPassInterface | None = None

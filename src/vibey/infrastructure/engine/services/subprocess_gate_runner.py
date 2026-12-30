@@ -41,13 +41,17 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import errno
 import math
+import os
 import shlex
 import shutil
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from uuid import uuid4
+
+import structlog
 
 from vibey.application.engine.models.gate_result import GateResult
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
@@ -92,6 +96,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         spawn: Callable[
             ..., Awaitable[asyncio.subprocess.Process]
         ] = asyncio.create_subprocess_exec,
+        environ: Mapping[str, str] | None = None,
     ) -> None:
         self._spawn = spawn
         self._launcher = launcher
@@ -105,7 +110,10 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             env_allow, forbidden=ChildEnvironment.gate_forbidden(), where="gates.env_allow"
         )
         self._environment = ChildEnvironment(
-            self._allow, python_env=python_env, isolate_python_env=isolate_python_env
+            self._allow,
+            python_env=python_env,
+            isolate_python_env=isolate_python_env,
+            source=environ,
         )
 
     def with_launcher(self, launcher: EngineLauncherInterface) -> SubprocessGateRunner:
@@ -118,6 +126,20 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         contained = copy.copy(self)
         contained._launcher = launcher
         return contained
+
+    def unresolved(self, programs: Sequence[str]) -> tuple[str, ...]:
+        """Those of `programs` not found on the PATH a gate is given. In a container that
+        PATH is the image's, which is not visible from here: nothing is reported, and the
+        skip is logged."""
+        if self._launcher is not None:
+            structlog.get_logger(__name__).warning(
+                "gate_preflight_skipped",
+                reason="gates run in a container, so their PATH cannot be inspected",
+                programs=list(programs),
+            )
+            return ()
+        path = self._environment.build().get("PATH", os.defpath)
+        return tuple(name for name in programs if shutil.which(name, path=path) is None)
 
     @classmethod
     def from_config(cls, config: Mapping[str, object]) -> SubprocessGateRunner:
@@ -211,6 +233,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         env = self._environment.build()
         launcher = None if argv in SubprocessGateRunner._HOST_COMMANDS else self._launcher
         contained = launcher is not None
+        program = argv[0]
         try:
             if launcher is not None:
                 wrapped = await launcher.wrap(argv, run_id=run_id, worktree=cwd, env=env)
@@ -221,6 +244,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
                 )
             else:
                 argv_to_run = argv
+            program = argv_to_run[0]
             spawning = asyncio.ensure_future(
                 self._spawn(
                     *argv_to_run,
@@ -238,16 +262,20 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             except asyncio.CancelledError:
                 await self._discard(spawning, run_id, contained)
                 raise
-        except (FileNotFoundError, NotADirectoryError, PermissionError) as exc:
-            # The gate COMMAND is broken (engine wrote `python` on a box
-            # that only has `python3`, greeter4 live finding #3) -- that is
-            # a failing gate for the repair loop to fix, not a vibey
-            # infrastructure failure to retry into a dead job. 127 is the
-            # shell's command-not-found convention.
+        except OSError as exc:
+            missing = (FileNotFoundError, NotADirectoryError, PermissionError)
+            if not isinstance(exc, missing) and exc.errno != errno.ENOEXEC:
+                raise
+            # The command never started, so nothing was tested: not an exception to
+            # retry into a dead job, and not a failing test either. `started=False`
+            # lets the caller say whose it is to fix; 127 is the shell's
+            # command-not-found convention.
             return GateResult(
                 SubprocessGateRunner._EXIT_COULD_NOT_START,
                 "",
                 f"gate command could not start: {exc}",
+                started=False,
+                program=program,
             )
         try:
             stdout, stderr = await asyncio.wait_for(

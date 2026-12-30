@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from vibey.application.engine.services.interfaces.gate_programs_interface import (
+    GateProgramsInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.configurable_gate_runner_interface import (
     ConfigurableGateRunnerInterface,
 )
 
 
 @runtime_checkable
-class SubprocessGateRunnerInterface(ConfigurableGateRunnerInterface, Protocol):
+class SubprocessGateRunnerInterface(
+    ConfigurableGateRunnerInterface, GateProgramsInterface, Protocol
+):
     """The configurable subprocess gate adapter."""

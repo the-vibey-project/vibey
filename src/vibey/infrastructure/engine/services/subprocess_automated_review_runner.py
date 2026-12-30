@@ -3,17 +3,22 @@
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
 from vibey.application.engine.models.automated_finding import AutomatedFinding
+from vibey.application.engine.models.gate_command_unstartable import GateCommandUnstartable
+from vibey.application.engine.models.gate_result import GateResult
+from vibey.application.engine.models.unstarted_command import UnstartedCommand
 from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
 from vibey.application.engine.services.interfaces.project_store_interface import (
     ProjectStoreInterface,
 )
 from vibey.domain.engine.models.ambiguity import Ambiguity
 from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.infrastructure.engine.services.interfaces.subprocess_automated_review_runner_interface import (
     SubprocessAutomatedReviewRunnerInterface,
 )
@@ -112,10 +117,15 @@ class SubprocessAutomatedReviewRunner(SubprocessAutomatedReviewRunnerInterface):
     ) -> tuple[AutomatedFinding, ...]:
         repo_path = await self._get_repo_path(project_id)
         findings: list[AutomatedFinding] = []
+        unstarted: list[UnstartedCommand] = []
 
         for cmd in self._security_commands:
             result = await self._gates.run(cmd, cwd=repo_path)
-            if result.returncode != 0:
+            if not result.started and not GateProgram.made_by_the_work(
+                result.program, str(repo_path)
+            ):
+                unstarted.append(self._unstarted(cmd, result, repo_path))
+            elif result.returncode != 0:
                 detail = (result.stderr or result.stdout).strip()
                 findings.append(
                     AutomatedFinding(
@@ -128,7 +138,11 @@ class SubprocessAutomatedReviewRunner(SubprocessAutomatedReviewRunnerInterface):
 
         for cmd in self._code_review_commands:
             result = await self._gates.run(cmd, cwd=repo_path)
-            if result.returncode != 0:
+            if not result.started and not GateProgram.made_by_the_work(
+                result.program, str(repo_path)
+            ):
+                unstarted.append(self._unstarted(cmd, result, repo_path))
+            elif result.returncode != 0:
                 detail = (result.stderr or result.stdout).strip()
                 findings.append(
                     AutomatedFinding(
@@ -139,4 +153,16 @@ class SubprocessAutomatedReviewRunner(SubprocessAutomatedReviewRunnerInterface):
                     )
                 )
 
+        if unstarted:
+            raise GateCommandUnstartable(tuple(unstarted))
         return tuple(findings)
+
+    @staticmethod
+    def _unstarted(cmd: tuple[str, ...], result: GateResult, cwd: Path) -> UnstartedCommand:
+        return UnstartedCommand(
+            subject="review check",
+            command=shlex.join(cmd),
+            program=result.program,
+            directory=str(cwd),
+            reason=result.stderr,
+        )

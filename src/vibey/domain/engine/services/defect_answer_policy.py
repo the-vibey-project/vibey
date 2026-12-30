@@ -12,13 +12,13 @@ class DefectAnswerPolicy(DefectAnswerPolicyInterface):
     """What an answer to a `defect` gate does to its job. Stateless."""
 
     def abandons(self, gate_kind: str, answer: Mapping[str, object] | None) -> bool:
-        """True only for a defect gate answered `{"choice": "abandon"}`: that job is
+        """True only for a defect or unstartable-gate answer of `{"choice": "abandon"}`: that job is
         cancelled when the answer lands. Every other answer -- `requeue`, or anything a
         person typed -- runs it once more, the way "answer anything to retry" always has."""
         from vibey.domain.engine.services.defect import Defect
 
         return (
-            gate_kind == Job.DEFECT_GATE_KIND
+            gate_kind in (Job.DEFECT_GATE_KIND, Job.UNSTARTABLE_GATE_KIND)
             and answer is not None
             and answer.get("choice") == Defect.DEFECT_ABANDON
         )

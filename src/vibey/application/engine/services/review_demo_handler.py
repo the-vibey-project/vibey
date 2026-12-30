@@ -20,6 +20,8 @@ On success, records an ARTIFACT_PRODUCED ledger event and enqueues ``review.coll
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.gate_command_unstartable import GateCommandUnstartable
+from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.automated_review_runner_interface import (
@@ -39,6 +41,7 @@ from vibey.application.engine.services.interfaces.review_artifact_writer_interfa
 from vibey.application.engine.services.interfaces.review_demo_handler_interface import (
     ReviewDemoHandlerInterface,
 )
+from vibey.application.engine.services.unstartable_gate import UnstartableGate
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -84,7 +87,11 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
         )
 
         if self._automated_reviewer is not None:
-            await self._record_automated_scan(job, self._automated_reviewer)
+            try:
+                await self._record_automated_scan(job, self._automated_reviewer)
+            except GateCommandUnstartable as unstartable:
+                # Not a finding about the code, and not a check that passed: it never ran.
+                return Park(UnstartableGate().request(unstartable.commands))
 
         events = await self._ledger.all_for_project(job.project_id)
         deltas = Projections.build_deltas(events)

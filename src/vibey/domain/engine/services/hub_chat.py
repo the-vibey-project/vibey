@@ -70,6 +70,7 @@ class HubChat(HubChatInterface):
             "deploy_cancel_unreleased",
             "deploy_rollback_needs_consent",
             "deploy_rollback_no_target",
+            "gate_command_unstartable",
         }
     )
 

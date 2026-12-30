@@ -69,6 +69,7 @@ from vibey.application.engine.services.engine_selector import EngineSelector
 from vibey.application.engine.services.evidence_weights_deriver import EvidenceWeightsDeriver
 from vibey.application.engine.services.gate_answer_service import GateAnswerService
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
+from vibey.application.engine.services.gate_preflight import GatePreflight
 from vibey.application.engine.services.gate_reminder import GateReminder
 from vibey.application.engine.services.gate_timeout_sweep import GateTimeoutSweep
 from vibey.application.engine.services.information_probe import InformationProbe
@@ -1243,6 +1244,9 @@ limit, not a policy limit -- about 1.4 million years."""
                 web=web_grants,
                 rotation_seed=rotation_seed,
                 isolation=container_isolation.level,
+                preflight=GatePreflight(
+                    programs=gate_runner, jobs=resources.jobs, checkout=repo_root
+                ),
             )
             return _recording(handler, adapter, meter)
 

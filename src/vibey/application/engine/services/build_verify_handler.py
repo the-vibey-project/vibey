@@ -55,6 +55,7 @@ from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.models.unstarted_command import UnstartedCommand
 from vibey.application.engine.models.verify_independence_policy import VerifyIndependencePolicy
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 from vibey.application.engine.services.engine_selection import EngineSelection
@@ -83,6 +84,7 @@ from vibey.application.engine.services.interfaces.verify_worktrees_interface imp
     VerifyWorktreesInterface,
 )
 from vibey.application.engine.services.run_outcome import RunOutcome
+from vibey.application.engine.services.unstartable_gate import UnstartableGate
 from vibey.domain.engine.models.cdd_scope import CddScope
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
@@ -93,6 +95,7 @@ from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.cdd import Cdd
 from vibey.domain.engine.services.cdd_distance import CddDistance
 from vibey.domain.engine.services.correlation import Correlation
+from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
 )
@@ -248,6 +251,23 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
 
         for command in commands:
             result = await self._gates.run(tuple(shlex.split(str(command))), cwd=worktree)
+            if not result.started and not GateProgram.made_by_the_work(
+                result.program, str(worktree)
+            ):
+                # Nothing was tested: not a work failure, and nothing a repair can fix.
+                return Park(
+                    UnstartableGate().request(
+                        (
+                            UnstartedCommand(
+                                subject=f"work item {job.work_item_id!r}",
+                                command=str(command),
+                                program=result.program,
+                                directory=str(worktree),
+                                reason=result.stderr,
+                            ),
+                        )
+                    )
+                )
             if result.returncode != 0:
                 detail = f"gate failed: {command}: {BuildVerifyHandler.gate_output_tail(result)}"
                 if n_criteria:
