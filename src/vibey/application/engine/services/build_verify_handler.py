@@ -304,12 +304,13 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
 
         diff, outside = await self._review_subject(job, worktree)
 
+        before = await self._untracked(worktree)
         handle = await self._reviewer.start(
             RunSpec(
                 run_id=uuid4(),
                 worktree_path=worktree,
                 prompt=BuildVerifyHandler._render_review_prompt(
-                    job.work_item_id, criteria_checked, diff, outside
+                    job.work_item_id, criteria_checked, diff, outside, commands
                 ),
                 effort=Effort.LOW,
                 isolation=self._isolation,
@@ -328,6 +329,7 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             measurements=self._measurements,
             clock=self._clock,
         )
+        await self._discard_scratch(worktree, before)
 
         if run_outcome.capacity_rejected:
             # A capacity rejection always outranks a completion claim
@@ -704,12 +706,43 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 return diff, outside
         return (await self._gates.run(("git", "diff", "HEAD"), cwd=worktree)).stdout, ()
 
+    async def _untracked(self, worktree: Path) -> tuple[str, ...]:
+        if self._checkpoint is None:
+            return ()
+        return await self._checkpoint.untracked(worktree)
+
+    async def _discard_scratch(self, worktree: Path, before: Sequence[str]) -> None:
+        """Removes what appeared while the reviewer ran. The engines' own state stays."""
+        if self._checkpoint is None:
+            return
+        scratch = tuple(
+            path
+            for path in await self._checkpoint.untracked(worktree)
+            if path not in before and path.split("/", 1)[0] not in BuildVerifyHandler._STATE_DIRS
+        )
+        if scratch:
+            await self._checkpoint.discard(worktree, scratch)
+
+    _STATE_DIRS = (".vibey", ".claudeloop", ".codexloop", ".qwenloop")
+
+    @staticmethod
+    def _review_rules(passed: Sequence[object]) -> str:
+        ran = ", ".join(f"`{command}`" for command in passed)
+        checks = (
+            f"These checks already ran and passed: {ran}. Do not run them again.\n" if ran else ""
+        )
+        return (
+            f"{checks}Judge the diff. Do not start background commands, give any command you "
+            "run a time limit of two minutes, and do not create or change files.\n\n"
+        )
+
     @staticmethod
     def _render_review_prompt(
         item_id: str,
         criteria_checked: Iterable[object],
         diff: str,
         outside: Sequence[str] = (),
+        passed: Sequence[object] = (),
     ) -> str:
         items = list(criteria_checked)
         criteria = ", ".join(str(c) for c in items) if items else "(none)"
@@ -718,5 +751,5 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         )
         return (
             f"Review work item {item_id} against acceptance criteria: {criteria}\n\n"
-            f"{undeclared}Diff:\n{diff or '(no diff)'}\n"
+            f"{BuildVerifyHandler._review_rules(passed)}{undeclared}Diff:\n{diff or '(no diff)'}\n"
         )

@@ -1989,6 +1989,9 @@ the job's last `identical_failures` failures were all the same failure, more att
 cannot change the outcome, so the worker raises a **`defect`** gate instead, which offers
 none.
 
+The worker raises it as soon as the failures match, with attempts still left, so no more are
+paid for.
+
 Every failed run of a handler is recorded as a `JobFailed` ledger event (withheld from
 publication) with its **signature**: the failure's class and its detail with ids,
 timestamps, durations, addresses, temporary paths and attempt counters normalized away,

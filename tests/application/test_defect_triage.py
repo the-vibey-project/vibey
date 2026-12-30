@@ -127,6 +127,7 @@ async def test_identical_failures_raise_a_defect_gate_instead_of_a_grant(kind: s
     assert gate.kind == Job.DEFECT_GATE_KIND
     assert gate.options == ("requeue", "abandon")
     assert "last 3 attempts" in gate.prompt
+    assert f"of {job.attempts} so far" in gate.prompt
     assert "ImportError: no module named greeter" in gate.prompt
     assert "max_attempts" not in gate.prompt
     assert [(level, event) for level, event, _ in logger.lines] == [("warning", "job.defect")]

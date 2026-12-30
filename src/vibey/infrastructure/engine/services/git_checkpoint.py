@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
@@ -76,6 +77,21 @@ class GitCheckpoint(GitCheckpointInterface):
         except (OSError, ValueError):
             return message
         return f"{message}\n\n{trailer}"
+
+    async def untracked(self, worktree_path: Path) -> tuple[str, ...]:
+        await self._guard.check(worktree_path)
+        listing = await self._run(
+            ("git", "-C", str(worktree_path), "ls-files", "--others", "--exclude-standard", "-z")
+        )
+        return tuple(name for name in listing.split("\0") if name)
+
+    async def discard(self, worktree_path: Path, paths: Sequence[str]) -> None:
+        if not paths:
+            return
+        await self._guard.check(worktree_path)
+        # `clean` removes only untracked files, and does not follow a link out of the tree.
+        literal = (f":(literal){path}" for path in paths)
+        await self._run(("git", "-C", str(worktree_path), "clean", "-f", "-q", "--", *literal))
 
     async def changes(self, worktree_path: Path) -> tuple[str, ...] | None:
         listing = await self._since_base(worktree_path, "--name-only", "-z")

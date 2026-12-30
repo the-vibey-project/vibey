@@ -18,7 +18,7 @@ class DefectGate(DefectGateInterface):
             kind=Job.DEFECT_GATE_KIND,
             prompt=(
                 f"job {job.kind!r}{item} failed the same way on each of its last "
-                f"{verdict.identical} attempts -- {signature.failure_class}: "
+                f"{verdict.identical} attempts (of {job.attempts} so far) -- {signature.failure_class}: "
                 f"{signature.excerpt} (signature {signature.digest}). More attempts will "
                 "not change that, so none are offered. Fix the cause, then answer "
                 f"--choice {Defect.DEFECT_REQUEUE} to run it again -- it parks here at once if "

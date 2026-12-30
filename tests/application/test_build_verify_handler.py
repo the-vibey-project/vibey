@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import dataclasses
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,6 +13,7 @@ from tests.fakes.build import InMemoryWorktrees, ScriptedCheckoutSetup, Scripted
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.measurement import InMemoryMeasurements
+from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.gate_result import GateResult
@@ -1502,8 +1504,16 @@ async def test_another_job_failing_the_same_way_is_its_own_iteration(tmp_path: P
 class _Committed:
     """Implements `BuildCheckpointInterface` over work already committed on the branch."""
 
-    def __init__(self, diff: str | None) -> None:
+    def __init__(self, diff: str | None, *, untracked: Sequence[tuple[str, ...]] = ()) -> None:
         self._diff = diff
+        self._untracked = list(untracked)
+        self.discarded: list[tuple[str, ...]] = []
+
+    async def untracked(self, worktree_path: Path) -> tuple[str, ...]:
+        return self._untracked.pop(0) if self._untracked else ()
+
+    async def discard(self, worktree_path: Path, paths: Sequence[str]) -> None:
+        self.discarded.append(tuple(paths))
 
     async def commit(self, worktree_path: Path, message: str) -> str | None:
         return None
@@ -1626,3 +1636,39 @@ async def test_a_runners_setup_runs_in_its_directory_before_its_gate(
         assert isinstance(outcome, Failure)
         assert "lockfile out of date" in outcome.detail
         assert gates.argvs == []
+
+
+async def test_the_review_is_told_the_gates_passed_and_its_scratch_files_go(
+    tmp_path: Path,
+) -> None:
+    class _Reviewer(ScriptedEngine):
+        prompt = ""
+
+        async def start(self, spec: RunSpec):  # type: ignore[no-untyped-def]
+            type(self).prompt = spec.prompt
+            return await super().start(spec)
+
+    reviewer = _Reviewer(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
+    checkpoint = _Committed(
+        "+built", untracked=[("kept.txt",), ("kept.txt", "probe_test.py", ".claudeloop/run")]
+    )
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
+        reviewer=reviewer,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        checkpoint=checkpoint,
+    )
+    job = _job()
+    jobs.seed_leased(job)
+
+    assert isinstance(await handle_leased(handler, job), Success)
+
+    assert "These checks already ran and passed: `pytest`" in _Reviewer.prompt
+    assert "background" in _Reviewer.prompt
+    assert checkpoint.discarded == [("probe_test.py",)]

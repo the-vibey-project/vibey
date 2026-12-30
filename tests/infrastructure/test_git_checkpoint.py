@@ -173,3 +173,18 @@ async def test_an_unreadable_provenance_file_costs_only_the_trailer(tmp_path: Pa
 
     assert await GitCheckpoint().commit(repo, "chore(vibey): run") is not None
     assert _git(repo, "log", "-1", "--format=%B").strip() == "chore(vibey): run"
+
+
+async def test_only_the_named_untracked_files_are_discarded(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / "keep.txt").write_text("k\n", encoding="utf-8")
+    (repo / "probe [1].py").write_text("p\n", encoding="utf-8")
+    checkpoint = GitCheckpoint()
+
+    assert set(await checkpoint.untracked(repo)) == {"keep.txt", "probe [1].py"}
+
+    await checkpoint.discard(repo, ["probe [1].py", "a.txt"])
+    await checkpoint.discard(repo, [])
+
+    assert await checkpoint.untracked(repo) == ("keep.txt",)
+    assert (repo / "a.txt").read_text() == "a\n"

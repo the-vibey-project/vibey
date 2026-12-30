@@ -1127,8 +1127,9 @@ _DEFECT = HumanGateRequest(kind="defect", prompt="failed alike", options=("reque
 async def test_every_failure_is_recorded_for_triage() -> None:
     job = make_job(PROJECT_ID)
     triage = _Triage()
+    jobs = FakeJobRepository([job])
     loop = WorkerLoop(
-        jobs=FakeJobRepository([job]),
+        jobs=jobs,
         gates=FakeHumanGateRepository(),
         handler=_FixedHandler(Failure(FailureClass.ENGINE, "boom")),
         owner="w1",
@@ -1138,7 +1139,27 @@ async def test_every_failure_is_recorded_for_triage() -> None:
     await loop.run_once(PROJECT_ID)
 
     assert triage.recorded == [(job.id, FailureClass.ENGINE, "boom")]
-    assert triage.triaged == []  # attempts remained: nacked, nothing to triage
+    # attempts remained and the failures were not one failure: nacked
+    assert triage.triaged == ["attempts_exhausted"]
+    assert jobs.calls[-1] == "nack"
+
+
+async def test_a_job_that_keeps_failing_alike_parks_before_its_attempts_run_out() -> None:
+    job = make_job(PROJECT_ID, max_attempts=9)
+    jobs = FakeJobRepository([job])
+    gates = FakeHumanGateRepository()
+    loop = WorkerLoop(
+        jobs=jobs,
+        gates=gates,
+        handler=_FixedHandler(Failure(FailureClass.WORK, "boom")),
+        owner="w1",
+        defects=_Triage(_DEFECT),
+    )
+
+    await loop.run_once(PROJECT_ID)
+
+    assert [gate.kind for gate in gates.raised] == ["defect"]
+    assert jobs.calls[-1] == "park"
 
 
 async def test_an_exhausted_job_that_failed_alike_parks_on_a_defect_gate() -> None:
@@ -1242,7 +1263,7 @@ async def test_a_requeued_defect_that_fails_differently_goes_on_within_its_attem
 
 
 @pytest.mark.parametrize("latest", [None, "approval", "unanswered-defect"])
-async def test_a_failure_with_attempts_left_is_nacked_unless_it_follows_a_requeue(
+async def test_a_failure_with_attempts_left_unlike_the_others_is_nacked_whatever_its_latest_gate(
     latest: str | None,
 ) -> None:
     job = make_job(PROJECT_ID, max_attempts=10, attempts=3)
@@ -1255,7 +1276,7 @@ async def test_a_failure_with_attempts_left_is_nacked_unless_it_follows_a_requeu
         await gates.answer(raised.gate_id, answer={"verdict": "accept"}, answered_by="adam")
     elif latest == "unanswered-defect":
         await gates.raise_gate(PROJECT_ID, job.id, _DEFECT)
-    triage = _Triage(_DEFECT)
+    triage = _Triage()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -1266,7 +1287,7 @@ async def test_a_failure_with_attempts_left_is_nacked_unless_it_follows_a_requeu
 
     await loop.run_once(PROJECT_ID)
 
-    assert triage.triaged == []
+    assert triage.triaged == ["attempts_exhausted"]
     assert jobs.calls[-1] == "nack"
 
 
