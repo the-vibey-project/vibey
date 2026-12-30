@@ -274,7 +274,10 @@ class ServeCommand(ServeCommandInterface):
             )
             raise typer.Exit(1)
         try:
-            await self._serve(settings, bound, listen, acp, web)
+            # A vibey error is printed with its code, not as a traceback: `vibey mcp` quotes
+            # that line from the hub's log when the hub it started has stopped.
+            with Errors.guard():
+                await self._serve(settings, bound, listen, acp, web)
         finally:
             lock.release()
 

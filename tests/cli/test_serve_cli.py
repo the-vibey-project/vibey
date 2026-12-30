@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 import asyncpg
 import httpx
 import pytest
+import typer
 from fastapi import FastAPI
 from typer.testing import CliRunner
 
@@ -35,6 +36,7 @@ from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services.cli_hub_probes import CliHubProbes
+from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.interfaces.serve_command_interface import ServeCommandInterface
 from vibey.cli.engine.services.serve import Serve
 from vibey.cli.engine.services.serve_command import ServeCommand
@@ -46,6 +48,7 @@ from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
 from vibey.infrastructure.engine.controllers.uvicorn_server import UvicornServer
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.models.schema_not_migrated import SchemaNotMigrated
 from vibey.infrastructure.engine.models.serving_record import ServingRecord
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
@@ -871,3 +874,26 @@ def test_the_hub_composes_the_persons_run_inputs_over_its_open_app(
     service = ServeCommand._person_inputs(resources)  # type: ignore[arg-type]
     assert isinstance(service, HubInputsService)
     assert seen == {"resources": resources, "limits": BootstrapSupport.run_inputs_limits}
+
+
+def test_a_hub_that_cannot_start_says_why_with_the_errors_code(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`vibey mcp` quotes a stopped hub from its coded lines: a raw traceback left it
+    saying only "no hub is running"."""
+
+    def unmigrated() -> Any:
+        raise SchemaNotMigrated(["0029_engine_health_auth_detail"])
+
+    command = ServeCommand(
+        open_app=unmigrated,
+        server=Driven(lambda *_: asyncio.sleep(0)),
+        config_path=lambda: tmp_path / "vibey.toml",
+    )
+    (tmp_path / "vibey.toml").write_text(f"[hub]\nstate_dir = '{tmp_path / 'state'}'\n")
+
+    with pytest.raises(typer.Exit) as caught:
+        asyncio.run(command.run(host=None, port=0))
+
+    assert caught.value.exit_code == Errors.EXIT_BLOCKED
+    assert "(E0060: run `vibey explain E0060`)" in capsys.readouterr().err
