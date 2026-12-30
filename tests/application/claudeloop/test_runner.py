@@ -908,3 +908,88 @@ async def test_late_lock_contention_after_first_turn_fails_closed() -> None:
     assert "already locked" in result.reason
     assert gateway.sent_prompts == ["start"]
     assert gateway.closed is True
+
+
+_TERMINAL_STATUSES = {"finished", "failed", "stopped"}
+
+
+class _WriteOrder(FakeStateStore):
+    """Every write a reader of the run could see, in the order it was made."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.writes: list[str] = []
+
+    def emit(self, event_type: str, payload: dict[str, object] | None = None) -> None:
+        if event_type == "finished":
+            self.writes.append("finished event")
+
+    def bind(self, **kwargs: object) -> None:
+        return None
+
+    def update_meta(self, **kwargs: object) -> None:
+        self._status("meta.json", kwargs)
+
+    def save(self, run_id: str, state: dict[str, object]) -> None:
+        super().save(run_id, state)
+        self._status("state store", state)
+
+    def publish(self, topic: str, payload: dict[str, object]) -> None:
+        self._status("state bus", payload)
+
+    def _status(self, where: str, fields: dict[str, object]) -> None:
+        if fields.get("status") in _TERMINAL_STATUSES:
+            self.writes.append(f"{where}: {fields['status']}")
+
+
+@pytest.mark.parametrize(("verdict", "succeeds"), [(DONE_VERDICT, True), (CONTINUE_VERDICT, False)])
+async def test_the_finished_event_is_written_before_any_terminal_status(
+    verdict: StructuredVerdict, succeeds: bool
+) -> None:
+    """vibey's tail stops at a terminal status, so a verdict written after it is lost."""
+    runner, *_ = make_runner(
+        turns=[ScriptedTurn(signals=available_signals(), verdict=verdict)],
+        probes=[available_signals()],
+        budget=Budget(max_turns=1, max_dollars=10.0),
+    )
+    order = _WriteOrder()
+    runner._events = order
+    runner._state_store = order
+    runner._state_bus = order
+    runner._meta_updater = order.update_meta
+
+    result = await runner.run(initial_prompt="start", continue_prompt="keep going")
+
+    assert result.success is succeeds
+    assert order.writes[0] == "finished event", order.writes
+    assert len(order.writes) > 1
+
+
+@pytest.mark.parametrize("breaks_on", ["a turn", "the terminal meta write"])
+async def test_a_run_that_raises_has_one_verdict_written_before_its_status(breaks_on: str) -> None:
+    """A crash still tells a follower how the run ended, and never overrides a verdict."""
+    runner, gateway, *_ = make_runner(
+        turns=[ScriptedTurn(signals=available_signals(), verdict=DONE_VERDICT)],
+        probes=[available_signals()],
+    )
+    order = _WriteOrder()
+    runner._events = order
+    failed: list[bool] = []
+
+    def update_meta(**fields: object) -> None:
+        if fields.get("status") == "finished" and not failed:
+            failed.append(True)
+            raise OSError("disk full")
+        order.update_meta(**fields)
+
+    async def send_turn(prompt: str) -> None:
+        raise OSError("connection lost")
+
+    if breaks_on == "a turn":
+        gateway.send_turn = send_turn  # type: ignore[method-assign]
+    runner._meta_updater = update_meta
+
+    with pytest.raises(OSError):
+        await runner.run(initial_prompt="start", continue_prompt="keep going")
+
+    assert order.writes == ["finished event", "meta.json: failed"]

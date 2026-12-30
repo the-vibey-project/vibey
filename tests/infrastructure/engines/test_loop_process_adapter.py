@@ -577,7 +577,9 @@ async def _collect_events(adapter: LoopProcessAdapter, handle: RunHandle) -> lis
 
 
 async def test_tail_delivers_a_line_flushed_in_two_pieces(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, verdict_grace_seconds=0.0
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -599,7 +601,9 @@ async def test_tail_delivers_a_line_flushed_in_two_pieces(tmp_path: Path) -> Non
 async def test_tail_delivers_a_final_line_with_no_newline_after_terminal_status(
     tmp_path: Path,
 ) -> None:
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, verdict_grace_seconds=0.0
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -615,7 +619,9 @@ async def test_tail_delivers_a_final_line_with_no_newline_after_terminal_status(
 async def test_tail_still_skips_a_complete_invalid_line_once(tmp_path: Path) -> None:
     from structlog.testing import capture_logs
 
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, verdict_grace_seconds=0.0
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -660,7 +666,9 @@ async def test_tail_reads_once_more_at_terminal_status_so_a_final_line_is_not_lo
             return super().read_new()
 
     adapter = LoopProcessAdapter(
-        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, events_tail=RacingTail
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        events_tail=RacingTail,
+        verdict_grace_seconds=0.0,
     )
 
     events = await asyncio.wait_for(_collect_events(adapter, handle), timeout=5)
@@ -672,7 +680,9 @@ async def test_tail_reads_once_more_at_terminal_status_so_a_final_line_is_not_lo
 async def test_tail_skips_a_valid_json_line_that_is_not_an_object(tmp_path: Path) -> None:
     from structlog.testing import capture_logs
 
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, verdict_grace_seconds=0.0
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1475,7 +1485,9 @@ async def test_tail_drops_an_unterminated_invalid_final_line_when_the_process_ex
 async def test_tail_drops_an_unterminated_invalid_final_line_at_terminal_status(
     tmp_path: Path,
 ) -> None:
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, verdict_grace_seconds=0.0
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -2825,3 +2837,10 @@ def test_the_waits_for_a_runs_files_default_to_their_documented_budgets() -> Non
     adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     assert adapter.events_wait_seconds == 10.0
     assert adapter.stop_summary_wait_seconds == 30.0
+
+
+def test_the_adapter_reads_a_runs_status(tmp_path: Path) -> None:
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    (tmp_path / "meta.json").write_text('{"status":"stopped"}')
+
+    assert adapter.run_status(_make_handle(tmp_path)) == "stopped"

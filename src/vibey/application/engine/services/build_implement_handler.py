@@ -740,10 +740,10 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             if misconfigured is not None:
                 return Park(misconfigured)
             if run_outcome.exit_code is None:
-                return Failure(FailureClass.WORK, "engine run did not report completion")
+                return Failure(FailureClass.WORK, run_outcome.incomplete_detail())
             return Failure(
                 self._engine.attribute(run_outcome.exit_code, run_outcome.diagnostic_tail),
-                f"engine run did not report completion (exit code {run_outcome.exit_code})",
+                f"{run_outcome.incomplete_detail()} (exit code {run_outcome.exit_code})",
             )
 
         nothing = await self._unbuilt(job, worktree_path)

@@ -108,7 +108,6 @@ async def test_real_binary_scripted_conformance(
         adapter,
         capacity_fixtures=fixtures,
         trivial_worktree=str(tmp_path / "conformance-wt"),
-        verdict_poll_seconds=_PROBE_BUDGET_SECONDS,
     )
 
     assert report.ok, [c for c in report.checks if not c.ok]

@@ -173,6 +173,7 @@ class AutonomousRunner(AutonomousRunnerInterface):
         self._notifier = notifier or _NullNotifier()
         self._control = run_control or _NullRunControl()
         self._events = event_sink or _NullEventSink()
+        self._finished_announced = False
         self._state_store = state_store or _NullStateStore()
         self._session_lock = session_lock or _NullSessionLock()
         self._save_points = save_points or _NullSavePointStore()
@@ -291,7 +292,12 @@ class AutonomousRunner(AutonomousRunnerInterface):
                 {"phase": state.phase.name, "run_id": self._run_id},
             )
             self._events.emit("preflight", {"phase": state.phase.name})
-            self._persist(state, session_id=session_id, attempt=attempt)
+            self._persist(
+                state,
+                session_id=session_id,
+                attempt=attempt,
+                finishing=isinstance(decision, Finish),
+            )
             self._log.debug(
                 "decision.after_preflight",
                 decision=type(decision).__name__,
@@ -505,7 +511,12 @@ class AutonomousRunner(AutonomousRunnerInterface):
                         else:
                             self._progress_wait_streak = 0
                     self._consider_auto_model(state)
-                    self._persist(state, session_id=session_id, attempt=attempt)
+                    self._persist(
+                        state,
+                        session_id=session_id,
+                        attempt=attempt,
+                        finishing=isinstance(decision, Finish),
+                    )
                     self._log.debug(
                         "decision.after_turn",
                         decision=type(decision).__name__,
@@ -646,7 +657,12 @@ class AutonomousRunner(AutonomousRunnerInterface):
                         now=self._clock.now(),
                         config=self._wait_policy,
                     )
-                    self._persist(state, session_id=session_id, attempt=attempt)
+                    self._persist(
+                        state,
+                        session_id=session_id,
+                        attempt=attempt,
+                        finishing=isinstance(decision, Finish),
+                    )
                     # Persist already derived waiting/failed/finished; only clear the
                     # wait clock and mark active when we are about to send a real turn.
                     if isinstance(decision, SendTurn):
@@ -686,10 +702,7 @@ class AutonomousRunner(AutonomousRunnerInterface):
                             "session_id": session_id,
                         },
                     )
-                    self._events.emit(
-                        "finished",
-                        {"success": decision.success, "reason": decision.reason},
-                    )
+                    self._announce_finished(success=decision.success, reason=decision.reason)
                     self._log.info(
                         "run.finished",
                         success=decision.success,
@@ -727,6 +740,11 @@ class AutonomousRunner(AutonomousRunnerInterface):
                     )
         except BaseException as exc:
             self._log.error("run.exception", error=type(exc).__name__, detail=str(exc)[:500])
+            if not self._finished_announced:
+                with contextlib.suppress(Exception):
+                    self._announce_finished(
+                        success=False, reason=f"run raised {type(exc).__name__}"
+                    )
             with contextlib.suppress(Exception):
                 self._update_meta(
                     status="failed",
@@ -1151,7 +1169,7 @@ class AutonomousRunner(AutonomousRunnerInterface):
                 "session_id": session_id,
             },
         )
-        self._events.emit("finished", {"success": False, "reason": reason})
+        self._announce_finished(success=False, reason=reason)
         self._log.info(
             "run.stopped",
             reason=reason,
@@ -1448,15 +1466,36 @@ class AutonomousRunner(AutonomousRunnerInterface):
                 can_purchase=capacity.can_purchase,
             )
 
-    def _persist(self, state: RunState, *, session_id: str | None, attempt: int) -> None:
+    def _announce_finished(self, *, success: bool, reason: str) -> None:
+        """Write the run's `finished` event: before any terminal status.
+
+        A reader that follows the run stops at a terminal status, so a verdict written
+        after it can be lost.
+        """
+        self._finished_announced = True
+        self._events.emit("finished", {"success": success, "reason": reason})
+
+    def _persist(
+        self,
+        state: RunState,
+        *,
+        session_id: str | None,
+        attempt: int,
+        finishing: bool = False,
+    ) -> None:
+        """Save the run's state. `finishing` says the run is over but its `finished` event
+        is not yet written, so the status must not say so yet. A process that dies in that
+        window leaves an active run, which `resume` picks up again."""
         status = (
-            "finished"
-            if state.phase.name in {"COMPLETE"}
-            else (
-                "failed"
-                if state.phase.name == "FAILED"
-                else ("waiting" if state.phase.name == "WAITING" else "active")
-            )
+            "active"
+            if finishing
+            else "finished"
+            if state.phase.name == "COMPLETE"
+            else "failed"
+            if state.phase.name == "FAILED"
+            else "waiting"
+            if state.phase.name == "WAITING"
+            else "active"
         )
         snapshot = {
             "phase": state.phase.name,
@@ -1576,7 +1615,7 @@ class AutonomousRunner(AutonomousRunnerInterface):
                 "session_id": session_id,
             },
         )
-        self._events.emit("finished", {"success": False, "reason": reason})
+        self._announce_finished(success=False, reason=reason)
         self._log.info(
             "run.failed",
             reason=reason,

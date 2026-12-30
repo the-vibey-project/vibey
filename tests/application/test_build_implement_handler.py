@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -418,6 +419,20 @@ async def test_non_numeric_projected_cost_skips_budget_check(tmp_path: Path) -> 
     assert isinstance(outcome, Success)
 
 
+def _assert_incomplete(
+    outcome: object, failure_class: FailureClass, *, exit_code: int | None = None
+) -> None:
+    """The detail must name the run, its status and whether any verdict arrived."""
+    assert isinstance(outcome, Failure)
+    assert outcome.failure_class is failure_class
+    tail = "" if exit_code is None else rf" \(exit code {exit_code}\)"
+    assert re.fullmatch(
+        r"engine run did not report completion "
+        r"\(run [0-9a-f-]{36}, status \w+, verdict none\)" + tail,
+        outcome.detail,
+    ), outcome.detail
+
+
 async def test_run_without_a_completion_verdict_fails_as_work(tmp_path: Path) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     engine = ScriptedEngine(
@@ -429,7 +444,29 @@ async def test_run_without_a_completion_verdict_fails_as_work(tmp_path: Path) ->
 
     outcome = await handle_leased(handler, _job())
 
-    assert outcome == Failure(FailureClass.WORK, "engine run did not report completion")
+    _assert_incomplete(outcome, FailureClass.WORK)
+
+
+@pytest.mark.parametrize(("status", "shown"), [("finished", "finished"), (None, "unknown")])
+async def test_an_incomplete_run_says_what_status_it_ended_on(
+    tmp_path: Path, status: str | None, shown: str
+) -> None:
+    class _WithStatus(ScriptedEngine):
+        def run_status(self, handle: object) -> str | None:
+            return status
+
+    now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
+    engine = _WithStatus(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        base_dir=tmp_path / "engine",
+        script=[{"kind": "VerdictRendered", "at": now, "payload": {"complete": False}}],
+    )
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
+
+    outcome = await handle_leased(handler, _job())
+
+    assert isinstance(outcome, Failure)
+    assert f"status {shown}, verdict says incomplete)" in outcome.detail
 
 
 @pytest.mark.parametrize(
@@ -459,9 +496,7 @@ async def test_an_incomplete_run_is_attributed_by_the_engine_from_its_exit_code(
 
     outcome = await handle_leased(handler, _job())
 
-    assert outcome == Failure(
-        failure_class, f"engine run did not report completion (exit code {exit_code})"
-    )
+    _assert_incomplete(outcome, failure_class, exit_code=exit_code)
 
 
 # ── wind-down (exit code 75) ─────────────────────────────────────────────────
@@ -536,9 +571,7 @@ async def test_exit_75_without_an_orchestrator_keeps_the_old_failure_path(
     outcome = await handle_leased(handler, _job())
 
     # Still WORK: without an orchestrator, 75 is an ordinary non-zero exit.
-    assert outcome == Failure(
-        FailureClass.WORK, "engine run did not report completion (exit code 75)"
-    )
+    _assert_incomplete(outcome, FailureClass.WORK, exit_code=75)
 
 
 async def test_normal_exit_with_an_orchestrator_never_winds_down(tmp_path: Path) -> None:

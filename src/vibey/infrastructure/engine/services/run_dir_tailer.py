@@ -39,11 +39,13 @@ class RunDirTailer(RunDirTailerInterface):
         *,
         files: WorktreeFilesInterface,
         events_wait_seconds: float,
+        verdict_grace_seconds: float = 5.0,
         events_tail: Callable[..., EventsTailInterface] = EventsTail,
     ) -> None:
         self._descriptor = descriptor
         self._files = files
         self._events_wait_seconds = events_wait_seconds
+        self._verdict_grace_seconds = verdict_grace_seconds
         self._events_tail = events_tail
 
     async def tail(
@@ -66,9 +68,12 @@ class RunDirTailer(RunDirTailerInterface):
 
         tail = self._events_tail(events_path, opener=lambda: files.open_read(events_path))
         process_exited_without_status_since: float | None = None
+        verdict_seen = False
+        verdict_deadline: float | None = None
         while True:
             try:
                 for event in self._drain(run_id, await asyncio.to_thread(tail.read_new)):
+                    verdict_seen = verdict_seen or event.kind == EventKind.VERDICT_RENDERED.value
                     yield event
 
                 # Check if done via meta.json's own status field. Every loop
@@ -88,9 +93,38 @@ class RunDirTailer(RunDirTailerInterface):
                         # processing of every event yielded above. Read once more
                         # before flushing, or that line is never seen and the run
                         # reads as "did not report completion".
-                        late = await asyncio.to_thread(tail.read_new)
-                        for event in self._drain(run_id, late + tail.flush()):
+                        #
+                        # The exit code is taken first: a process already gone before
+                        # this read can write nothing after it.
+                        returncode = exit_code()
+                        for event in self._drain(run_id, await asyncio.to_thread(tail.read_new)):
+                            verdict_seen = (
+                                verdict_seen or event.kind == EventKind.VERDICT_RENDERED.value
+                            )
                             yield event
+
+                        # A terminal status is not a verdict: an engine may write its
+                        # verdict after it. Keep reading until one arrives, the process
+                        # is gone, or the grace period ends.
+                        now = asyncio.get_running_loop().time()
+                        if verdict_deadline is None:
+                            verdict_deadline = now + self._verdict_grace_seconds
+                        if not verdict_seen and returncode is None and now < verdict_deadline:
+                            await asyncio.sleep(min(0.5, self._verdict_grace_seconds))
+                            continue
+                        for event in self._drain(run_id, tail.flush()):
+                            verdict_seen = (
+                                verdict_seen or event.kind == EventKind.VERDICT_RENDERED.value
+                            )
+                            yield event
+                        if not verdict_seen:
+                            RunDirTailer.logger.warning(
+                                "run_ended_without_verdict",
+                                run_id=str(run_id),
+                                status=meta.get("status"),
+                                returncode=returncode,
+                                grace_seconds=self._verdict_grace_seconds,
+                            )
                         break
 
                 # A well-behaved engine always writes a terminal status

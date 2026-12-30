@@ -107,6 +107,7 @@ from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
 from vibey.infrastructure.engine.services.run_dir_tailer import RunDirTailer
 from vibey.infrastructure.engine.services.run_inbox import RunInbox
+from vibey.infrastructure.engine.services.run_status_file import RunStatusFile
 from vibey.infrastructure.engine.services.session_log import SessionLog
 from vibey.infrastructure.engine.services.session_web_overlay import SessionWebOverlay
 from vibey.infrastructure.engine.services.stop_summary_reader import StopSummaryReader
@@ -224,6 +225,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
     (#283). The adapter is built without the project's config, so this is a
     constructor value, like `doctor_timeout`."""
     events_wait_seconds: float = 10.0
+    verdict_grace_seconds: float = 5.0
     """How long `tail` waits for a run's `events.jsonl` to appear before it gives up and
     ends the stream. It was a hard-coded 10 seconds, which made every test of the
     never-appears path wait the whole of it; a constructor value like `doctor_timeout`."""
@@ -675,6 +677,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             self.descriptor,
             files=self._files_of(handle.run_dir),
             events_wait_seconds=self.events_wait_seconds,
+            verdict_grace_seconds=self.verdict_grace_seconds,
             events_tail=self.events_tail,
         )
         async for event in tailer.tail(
@@ -733,6 +736,10 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             if text and text.strip():
                 parts.append(f"[{label}] {text.strip()}")
         return "\n".join(parts)[-8_000:]
+
+    def run_status(self, handle: RunHandle) -> str | None:
+        """The status in the run's `meta.json`, for a person diagnosing the run."""
+        return RunStatusFile(self._files_of(handle.run_dir)).read(Path(handle.run_dir))
 
     def release_diagnostics(self, handle: RunHandle) -> None:
         """Close and forget the retained child-output handles after it is consumed."""
