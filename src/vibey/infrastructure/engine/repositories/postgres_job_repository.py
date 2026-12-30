@@ -110,6 +110,9 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
             self._transition(record.project_id, "enqueued")
         return tuple(records)
 
+    async def enqueue_on(self, conn: AsyncConnection, request: EnqueueRequest) -> JobRecord:
+        return await self._enqueue_on(conn, request, {})
+
     async def _enqueue_on(
         self,
         conn: AsyncConnection,

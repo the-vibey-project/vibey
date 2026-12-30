@@ -180,6 +180,7 @@ from vibey.application.engine.services.media_review_handler import MediaReviewHa
 from vibey.application.engine.services.media_review_state import MediaReviewState
 from vibey.application.engine.services.project_abandonment import ProjectAbandonment
 from vibey.application.engine.services.project_budget_service import ProjectBudgetService
+from vibey.application.engine.services.project_config_refresh import ProjectConfigRefresh
 from vibey.application.engine.services.queue_priority_service import QueuePriorityService
 from vibey.application.engine.services.queue_reaper import QueueReaper
 from vibey.application.engine.services.review_collect_handler import ReviewCollectHandler
@@ -1932,6 +1933,19 @@ limit, not a policy limit -- about 1.4 million years."""
                         gates=gates,
                         caller=ProcessCaller(),
                         clock=clock,
+                    ),
+                    project_config_refresh=ProjectConfigRefresh(
+                        store=store.settings_store,
+                        specs=design_specs,
+                        budgets=ProjectBudgetService(
+                            projects=projects,
+                            ledger=ledger,
+                            store=store.budgets,
+                            gates=gates,
+                            caller=ProcessCaller(),
+                            clock=clock,
+                        ),
+                        caller=ProcessCaller(),
                     ),
                     project_abandonment=ProjectAbandonment(
                         store=store.abandonments,

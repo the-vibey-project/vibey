@@ -20,6 +20,10 @@ class DeclaredRunnerRulesInterface(Protocol):
         """The verification rule a BUILD session is told in place of the default one."""
         ...
 
+    def problem(self, runner: DeclaredRunner, words: list[str]) -> str | None:
+        """What is wrong with one command's words, or None."""
+        ...
+
     def violations(self, runner: DeclaredRunner, items: Sequence[WorkItem]) -> tuple[str, ...]:
         """Where a plan's verification commands ignore the declaration."""
         ...

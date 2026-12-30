@@ -28,6 +28,7 @@ from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresR
 from vibey.domain.engine.contracts.cap_request import CapRequest
 from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
 from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
@@ -308,3 +309,73 @@ async def test_web_use_and_pairing_are_recorded_under_projects(
     assert await stores.pairing_ledger.record(EventKind.HUB_DEVICE_PAIRED, {}, now) == 1
     with pytest.raises(UnknownProject):
         await stores.web_audit.ready(uuid4())
+
+
+DECLARED = {"gates": {"test_command": "uv run pytest"}}
+
+
+async def _mid_build(stores: Persistence, tmp_path: Path) -> ProjectRecord:
+    project = await stores.projects.create("demo", tmp_path, max_cycles=2, config={})
+    await stores.projects.transition(project.project_id, expected=Phase.INTAKE, to=Phase.BUILD)
+    await stores.jobs.enqueue(
+        EnqueueRequest(
+            project_id=project.project_id,
+            cycle=1,
+            phase=Phase.BUILD,
+            kind="build.verify",
+            idempotency_key="v",
+            work_item_id="ws",
+            payload={"verification": {"commands": ["pytest x"]}},
+        )
+    )
+    return project
+
+
+async def test_settings_are_not_changed_under_work_they_would_break(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _mid_build(stores, tmp_path)
+    store, pid = stores.settings_store, project.project_id
+
+    preview = await store.preview(pid, declared=DECLARED, tables=("gates",), replan=False)
+    with pytest.raises(ConfigRefreshRefused, match="'ws'"):
+        await store.refresh(
+            pid,
+            declared=DECLARED,
+            tables=("gates",),
+            replan=False,
+            reason="",
+            by="a",
+            account="a",
+        )
+
+    assert preview.blockers and preview.unfinished_jobs == 1 and not preview.written
+    settled = await stores.projects.get(pid)
+    assert settled is not None and settled.config == {}
+
+
+async def test_settings_are_written_when_no_work_stands_in_the_way(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await stores.projects.create("demo", tmp_path, max_cycles=2, config={"k": 1})
+
+    report = await stores.settings_store.refresh(
+        project.project_id,
+        declared=DECLARED,
+        tables=("gates",),
+        replan=False,
+        reason="",
+        by="a",
+        account="a",
+    )
+
+    assert report.written and report.project.config == {"k": 1, **DECLARED}
+    settled = await stores.projects.get(project.project_id)
+    assert settled is not None and settled.config == report.project.config
+
+
+async def test_an_unknown_project_has_no_settings_to_refresh(stores: Persistence) -> None:
+    with pytest.raises(UnknownProject):
+        await stores.settings_store.preview(
+            uuid4(), declared=DECLARED, tables=("gates",), replan=False
+        )

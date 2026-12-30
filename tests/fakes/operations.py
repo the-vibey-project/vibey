@@ -2,7 +2,7 @@
 """The operator's stores in memory: notices, failures, priorities, budgets, abandonment,
 ULTRA and failover records. Each plans with the same domain policy as its PostgreSQL adapter."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any
@@ -12,6 +12,7 @@ from tests.fakes.project_events import ProjectEvents
 from tests.fakes.queue import InMemoryQueueStore
 from vibey.application.engine.contracts.abandonment_report import AbandonmentReport
 from vibey.application.engine.contracts.cap_change_outcome import CapChangeOutcome
+from vibey.application.engine.contracts.config_refresh_report import ConfigRefreshReport
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -19,6 +20,7 @@ from vibey.application.engine.contracts.queue_entry import QueueEntry
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.domain.engine.contracts.cap_request import CapRequest
 from vibey.domain.engine.models.abandonment_verdict import AbandonmentVerdict
+from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.moved_job import MovedJob
@@ -32,6 +34,7 @@ from vibey.domain.engine.models.queued_job import QueuedJob
 from vibey.domain.engine.models.unknown_job import UnknownJob
 from vibey.domain.engine.services.abandonment import Abandonment
 from vibey.domain.engine.services.budget_caps import BudgetCaps
+from vibey.domain.engine.services.config_refresh import ConfigRefresh
 from vibey.domain.engine.services.cycle_caps import CycleCaps
 from vibey.domain.engine.services.failure_signature import FailureSignature
 from vibey.domain.engine.services.gate_notice import GateNotice
@@ -153,6 +156,72 @@ class InMemoryProjectBudgetStore:
                 BudgetCapDraftBuilder().build(settled, change, by=by, account=account, at=at)
             )
         return CapChangeOutcome(project=settled, changes=changes)
+
+
+class InMemoryProjectConfigStore:
+    """Implements `ProjectConfigStoreInterface`."""
+
+    def __init__(self, events: ProjectEvents, queue: InMemoryQueueStore) -> None:
+        self._events = events
+        self._queue = queue
+        self._rules = ConfigRefresh()
+
+    async def preview(
+        self,
+        project_id: UUID,
+        *,
+        declared: Mapping[str, object],
+        tables: Sequence[str],
+        replan: bool,
+    ) -> ConfigRefreshReport:
+        project = await self._events.require(project_id)
+        jobs = tuple(
+            job
+            for job in self._queue.jobs.values()
+            if job.project_id == project_id
+            and job.state not in (JobState.SUCCEEDED, JobState.FAILED, JobState.CANCELLED)
+        )
+        changes = self._rules.changes(project.config, declared, tables)
+        planned = tuple(
+            pair
+            for job in jobs
+            for pair in self._rules.commands(str(job.work_item_id), job.payload)
+        )
+        return ConfigRefreshReport(
+            project=project,
+            changes=changes,
+            blockers=self._rules.blockers(
+                phase=project.phase,
+                cycle=project.cycle,
+                max_cycles=project.max_cycles,
+                stored=project.config,
+                changes=changes,
+                planned=planned,
+                leased=sum(job.state is JobState.LEASED for job in jobs),
+                replan=replan,
+            ),
+            unfinished_jobs=len(jobs),
+            open_gates=0,
+            replan=replan,
+        )
+
+    async def refresh(
+        self,
+        project_id: UUID,
+        *,
+        declared: Mapping[str, object],
+        tables: Sequence[str],
+        replan: bool,
+        reason: str,
+        by: str,
+        account: str,
+    ) -> ConfigRefreshReport:
+        judged = await self.preview(project_id, declared=declared, tables=tables, replan=replan)
+        if judged.blockers:
+            raise ConfigRefreshRefused("; ".join(judged.blockers))
+        config = self._rules.merged(judged.project.config, judged.changes)
+        settled = self._events.projects.write(replace(judged.project, config=config))
+        return replace(judged, project=settled, written=True)
 
 
 class InMemoryProjectAbandonmentStore:

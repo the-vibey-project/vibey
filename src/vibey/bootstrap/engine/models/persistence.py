@@ -52,6 +52,9 @@ from vibey.application.engine.services.interfaces.project_abandonment_store_inte
 from vibey.application.engine.services.interfaces.project_budget_store_interface import (
     ProjectBudgetStoreInterface,
 )
+from vibey.application.engine.services.interfaces.project_config_store_interface import (
+    ProjectConfigStoreInterface,
+)
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
@@ -115,6 +118,7 @@ class Persistence:
     job_priorities: JobPriorityStoreInterface
     budgets: ProjectBudgetStoreInterface
     abandonments: ProjectAbandonmentStoreInterface
+    settings_store: ProjectConfigStoreInterface
     ultra_controls: UltraControlStoreInterface
     queue_reap_store: QueueReapStoreInterface
     engine_dispatch_store: EngineDispatchStorePortInterface

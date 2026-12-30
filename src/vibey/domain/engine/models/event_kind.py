@@ -90,6 +90,9 @@ class EventKind(StrEnum):
     # same transaction as the project config it describes, so the config is the cap the
     # brake enforces and these events are its history. Not spend: nothing counts it.
     BUDGET_CAP_CHANGED = "BudgetCapChanged"
+    # `vibey config refresh`: which stored settings tables and keys changed (never their
+    # values), whether BUILD was planned again, who and why. Written with the change.
+    PROJECT_CONFIG_REFRESHED = "ProjectConfigRefreshed"
     # ULTRA (ADR-0063). The operator started or stopped a project's ULTRA run (`vibey
     # ultra start` / `stop`, from the host): the latest of the two decides whether the
     # next BUILD pass runs, so Stop binds at the next pass boundary.

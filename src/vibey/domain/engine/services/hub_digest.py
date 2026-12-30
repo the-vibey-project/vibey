@@ -70,6 +70,7 @@ class HubDigest(HubDigestInterface):
 
     NOTABLE_EVENTS: Final[Mapping[EventKind, str]] = {
         EventKind.PHASE_TRANSITIONED: "the project changed phase",
+        EventKind.PROJECT_CONFIG_REFRESHED: "the project's settings were refreshed",
         EventKind.VERDICT_RENDERED: "an engine finished a run with a verdict",
         EventKind.CAPACITY_REJECTED: "an engine was out of capacity",
         EventKind.QUESTION_ASKED: "design asked a question",

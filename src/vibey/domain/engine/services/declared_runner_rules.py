@@ -70,11 +70,11 @@ class DeclaredRunnerRules(DeclaredRunnerRulesInterface):
                     words = shlex.split(command)
                 except ValueError:
                     continue  # the gate itself will say what is wrong with it
-                if problem := self._problem(runner, words):
+                if problem := self.problem(runner, words):
                     found.append(f"item {item.item_id!r} verification {command!r} {problem}")
         return tuple(found)
 
-    def _problem(self, runner: DeclaredRunner, words: list[str]) -> str | None:
+    def problem(self, runner: DeclaredRunner, words: list[str]) -> str | None:
         directory = runner.working_directory
         if directory and any(
             word == directory or word.startswith(f"{directory}/") for word in words
