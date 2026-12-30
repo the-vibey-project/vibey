@@ -22,6 +22,7 @@ from vibey.application.engine.services.interfaces.project_config_store_interface
     ProjectConfigStoreInterface,
 )
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 class ProjectConfigRefresh(ProjectConfigRefreshInterface):
@@ -46,21 +47,35 @@ class ProjectConfigRefresh(ProjectConfigRefreshInterface):
         tables: Sequence[str],
         replan: bool,
     ) -> ConfigRefreshReport:
+        report, _ = await self._judge(project_id, declared=declared, tables=tables, replan=replan)
+        return report
+
+    async def _judge(
+        self,
+        project_id: UUID,
+        *,
+        declared: Mapping[str, object],
+        tables: Sequence[str],
+        replan: bool,
+    ) -> tuple[ConfigRefreshReport, DesignSpec | None]:
+        """The report and, when replanning, the spec the next cycle is planned from."""
         report = await self._store.preview(
             project_id, declared=declared, tables=tables, replan=replan
         )
         if not replan:
-            return report
+            return report, None
         blockers = report.blockers
-        if await self._specs.load(project_id, report.project.cycle) is None:
+        spec = await self._specs.load(project_id, report.project.cycle)
+        if spec is None:
             blockers += ("this cycle has no accepted design spec to plan again from",)
         budget = (await self._budgets.show(project_id)).budget
-        return replace(
+        judged = replace(
             report,
             blockers=blockers,
             spent_dollars=budget.dollars_spent,
             cap_dollars=budget.max_dollars,
         )
+        return judged, spec
 
     async def refresh(
         self,
@@ -74,18 +89,17 @@ class ProjectConfigRefresh(ProjectConfigRefreshInterface):
     ) -> ConfigRefreshReport:
         if replan and not reason.strip():
             raise ConfigRefreshRefused("--replan needs --reason: it cancels work")
-        judged = await self.preview(project_id, declared=declared, tables=tables, replan=replan)
+        judged, spec = await self._judge(
+            project_id, declared=declared, tables=tables, replan=replan
+        )
         if judged.blockers:
             raise ConfigRefreshRefused("; ".join(judged.blockers))
         if not judged.changes and not replan:
             return judged
-        if replan:
+        if spec is not None:
             # A file, so it cannot join the store's transaction. Writing it first is safe:
             # nothing reads the next cycle's spec until that cycle's plan is queued.
-            cycle = judged.project.cycle
-            spec = await self._specs.load(project_id, cycle)
-            assert spec is not None  # `preview` refused otherwise
-            await self._specs.save(project_id, cycle + 1, spec)
+            await self._specs.save(project_id, judged.project.cycle + 1, spec)
         account = self._caller.current().name
         written = await self._store.refresh(
             project_id,
