@@ -68,7 +68,13 @@ class JobRepositoryInterface(Protocol):
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool: ...
 
     async def defer(
-        self, job_id: UUID, *, owner: str, retry_at: datetime, error: Mapping[str, object]
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
         """Releases a capacity-blocked lease without consuming a failure attempt."""
         ...

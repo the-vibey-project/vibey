@@ -343,6 +343,23 @@ async def test_claimable_unclaimed_work_is_recorded_under_its_own_project() -> N
     assert "queue.stuck" in logger.events()
 
 
+async def test_a_stuck_entry_is_warned_about_once_under_its_own_project() -> None:
+    """A week-old sighting from another project was repeated on every pass, tagged with
+    the project the pass ran for: 840 of 911 lines of one worker's log."""
+    store = FakeStore(ready=(_stale(OTHER),))
+    first, _, first_log = _reaper(store)
+    await first.run(PROJECT)
+    again, _, again_log = _reaper(store)
+
+    await again.run(PROJECT)
+
+    (warned,) = [fields for event, fields in first_log.lines if event == "queue.stuck"]
+    assert warned["project_id"] == str(OTHER)
+    assert "queue.stuck" not in again_log.events()
+    (still,) = [fields for event, fields in again_log.lines if event == "queue.still_stuck"]
+    assert still["count"] == 1
+
+
 async def test_p3_one_sighting_is_recorded_once_by_every_pod_and_the_cli() -> None:
     """Finding 4 (P3): two pods and `vibey queue reap` recorded one continuous sighting
     three times, because each process remembered only its own. The ledger remembers."""

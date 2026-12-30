@@ -293,6 +293,7 @@ class JobStatements(JobStatementsInterface):
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> ReturningUpdate[Any]:
         return (
             self._leased_by(job_id, owner)
@@ -302,7 +303,7 @@ class JobStatements(JobStatementsInterface):
                 lease_expires_at=None,
                 attempts=self._attempt_refunded(),
                 run_after=retry_at,
-                last_error=dict(error),
+                **({} if keep_last_error else {"last_error": dict(error)}),
                 updated_at=func.now(),
             )
             .returning(*self._jobs.c)

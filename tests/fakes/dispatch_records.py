@@ -112,8 +112,11 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
-        if not await super().defer(job_id, owner=owner, retry_at=retry_at, error=error):
+        if not await super().defer(
+            job_id, owner=owner, retry_at=retry_at, error=error, keep_last_error=keep_last_error
+        ):
             return False
         await self._dispatch(self._jobs[job_id])
         return True

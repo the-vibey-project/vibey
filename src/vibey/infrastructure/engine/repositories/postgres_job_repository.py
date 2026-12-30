@@ -249,9 +249,16 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
         record = await self._ledgered(
-            self._statements.defer(job_id, owner=owner, retry_at=retry_at, error=error),
+            self._statements.defer(
+                job_id,
+                owner=owner,
+                retry_at=retry_at,
+                error=error,
+                keep_last_error=keep_last_error,
+            ),
             lambda done: self._drafts.deferred(done, owner=owner, error=error),
         )
         return self._moved(None if record is None else record.project_id, "deferred")

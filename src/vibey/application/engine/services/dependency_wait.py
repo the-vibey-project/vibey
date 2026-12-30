@@ -39,4 +39,5 @@ class DependencyWait(DependencyWaitInterface):
                 f"waiting for {', '.join(waiting_for)} to be integrated, so this item "
                 "builds on their code"
             ),
+            waiting=True,
         )

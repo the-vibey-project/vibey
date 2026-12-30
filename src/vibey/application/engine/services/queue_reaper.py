@@ -127,9 +127,10 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
             )
         else:
             await self._broker(found, self._bus, thresholds)
+        fresh: list[tuple[UUID, ReapVerdict]] | None = None
         if not dry_run:
-            await self._record(found)
-        self._log_report(found.report)
+            fresh = await self._record(found)
+        self._log_report(found.report, fresh)
         return found.report
 
     async def _leases(self, found: _Pass) -> None:
@@ -255,11 +256,12 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
                 )
             )
 
-    async def _record(self, found: _Pass) -> None:
+    async def _record(self, found: _Pass) -> list[tuple[UUID, ReapVerdict]]:
         """Record each sighting once, fleet-wide, and close the ones that cleared."""
         report = found.report
         seen = {verdict.sighting for verdict in report.surfaced}
         unreadable: list[str] = []
+        fresh: list[tuple[UUID, ReapVerdict]] = []
         for verdict in report.surfaced:
             project = (
                 found.project_of.get(verdict.queue, report.project_id)
@@ -267,8 +269,10 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
                 else report.project_id
             )
             try:
-                await self._store.record_sighting(project, verdict)
+                if await self._store.record_sighting(project, verdict):
+                    fresh.append((project, verdict))
             except Exception as exc:
+                fresh.append((project, verdict))  # unrecorded, so nothing else would say it
                 unreadable.append(f"recording {verdict.condition.value} on {verdict.queue}: {exc}")
         cleared: list[ReapVerdict] = []
         try:
@@ -285,6 +289,7 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
             except Exception as exc:
                 unreadable.append(f"clearing {sighting.condition.value} on {sighting.queue}: {exc}")
         found.add(cleared=tuple(cleared), unreadable=tuple(unreadable))
+        return fresh
 
     @staticmethod
     def _read_whole(found: _Pass, sighting: ReapVerdict) -> bool:
@@ -294,13 +299,22 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
             return found.job_queue_read
         return found.broker_read and sighting.queue not in found.unmeasured
 
-    def _log_report(self, report: QueueReapReport) -> None:
+    def _log_report(
+        self, report: QueueReapReport, fresh: list[tuple[UUID, ReapVerdict]] | None
+    ) -> None:
+        """`fresh` is what this pass recorded for the first time, each with the project
+        whose work it is; None on a dry run, which was asked to say everything."""
         project = str(report.project_id)
         for verdict in report.acted:
             event = "queue.reap_planned" if report.dry_run else "queue.reaped"
             self._log.warning(event, project_id=project, **verdict.payload())
-        for verdict in report.surfaced:
-            self._log.warning("queue.stuck", project_id=project, **verdict.payload())
+        if fresh is None:
+            fresh = [(report.project_id, verdict) for verdict in report.surfaced]
+        for owner, verdict in fresh:
+            self._log.warning("queue.stuck", project_id=str(owner), **verdict.payload())
+        known = len(report.surfaced) - len(fresh)
+        if known:
+            self._log.info("queue.still_stuck", count=known)
         for verdict in report.cleared:
             self._log.info("queue.unstuck", project_id=project, **verdict.payload())
         for source in report.unreadable:
