@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import hashlib
+import shlex
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 
 from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.deltas_report import DeltasReport
 from vibey.domain.engine.models.finding_ref import FindingRef
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.integration_evidence import IntegrationEvidence
 from vibey.domain.engine.services.interfaces.review_interface import ReviewInterface
 
 
@@ -97,22 +100,71 @@ class Review(ReviewInterface):
         return "\n".join(lines)
 
     @staticmethod
-    def render_run_it_script(commands: Sequence[str] = ()) -> str:
-        """Renders run-it.sh with local execution instructions."""
+    def render_run_it_script(commands: Sequence[str] = (), *, tree: str = "") -> str:
+        """Renders run-it.sh with local execution instructions. `tree` is where the
+        built code is, from the repository's root."""
         lines: list[str] = [
             "#!/usr/bin/env bash",
             "set -euo pipefail",
             "",
             "# Generated local run script for review",
+            'root="$(cd "$(dirname "$0")/../../../.." && pwd)"',
+            'cd "$root"',
         ]
+        if tree:
+            lines += [
+                f'if [ -d "$root/{tree}" ]; then',
+                f'  cd "$root/{tree}"',
+                "else",
+                '  echo "The built tree is gone; running in $root instead."',
+                "fi",
+            ]
+        lines.append("")
         if commands:
-            for cmd in commands:
-                lines.append(cmd)
+            lines += commands
         else:
-            lines.append("echo 'Run verification suite'")
-            lines.append("pytest")
+            lines.append("echo 'No test runner is declared ([gates] in vibey.toml).'")
+            lines.append("exit 1")
         lines.append("")
         return "\n".join(lines)
+
+    @staticmethod
+    def runner_commands(declared: DeclaredRunner) -> tuple[str, ...]:
+        """Each declared runner's setup and tests, each in its own directory."""
+        lines: list[str] = []
+        for runner in declared.every:
+            for command in (runner.setup, runner.test_command):
+                if not command:
+                    continue
+                if runner.working_directory:
+                    directory = shlex.quote(runner.working_directory)
+                    command = f"(cd {directory} && {command})"
+                lines.append(command)
+        return tuple(lines)
+
+    @staticmethod
+    def criterion_evidence(
+        covers: Mapping[str, Sequence[str]], evidence: IntegrationEvidence
+    ) -> dict[str, str]:
+        """What each criterion's covering work items really ran. `covers` maps a work
+        item to the criteria it was planned against. It is the items' gates, not a
+        check of the criterion itself, and the text says which."""
+        runs = {item.work_item_id: item.runs for item in evidence.items}
+        found: dict[str, list[str]] = {}
+        for work_item_id, criteria in covers.items():
+            said = "; ".join(
+                f"`{run.command}` passed"
+                if run.passed
+                else f"`{run.command}` failed (exit {run.returncode})"
+                for run in runs.get(work_item_id, ())
+            )
+            sentence = (
+                f"Work item `{work_item_id}`, which covers it: "
+                f"{said or 'no verification command ran'}."
+            )
+            for criterion_id in criteria:
+                found.setdefault(criterion_id, []).append(sentence)
+        return {criterion_id: " ".join(said) for criterion_id, said in found.items()}
 
     @staticmethod
     def render_walkthrough_markdown(

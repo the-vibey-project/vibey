@@ -4,16 +4,20 @@ from uuid import uuid4
 
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.deltas_report import DeltasReport
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.gate_run import GateRun
+from vibey.domain.engine.models.item_evidence import ItemEvidence
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.models.user_verdict import UserVerdict
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.integration_evidence import IntegrationEvidence
 from vibey.domain.engine.services.projections import Projections
 from vibey.domain.engine.services.review import Review
 
@@ -190,14 +194,58 @@ def test_render_demo_markdown_never_claims_a_criterion_it_did_not_measure() -> N
 
 def test_render_run_it_script() -> None:
     script = Review.render_run_it_script(["pytest", "python -m myapp"])
-    assert "#!/usr/bin/env bash" in script
-    assert "set -euo pipefail" in script
-    assert "pytest" in script
-    assert "python -m myapp" in script
 
-    default_script = Review.render_run_it_script()
-    assert "echo 'Run verification suite'" in default_script
-    assert "pytest" in default_script
+    assert "pytest\npython -m myapp" in script
+    assert 'cd "$root"' in script
+
+
+def test_run_it_with_nothing_to_run_says_so_and_fails() -> None:
+    script = Review.render_run_it_script()
+
+    assert "pytest" not in script
+    assert "No test runner is declared" in script and "exit 1" in script
+
+
+def test_run_it_runs_in_the_tree_that_was_built() -> None:
+    script = Review.render_run_it_script(["true"], tree=".vibey/worktrees/ab/1/integration")
+
+    assert 'if [ -d "$root/.vibey/worktrees/ab/1/integration" ]' in script
+
+
+def test_run_it_runs_each_declared_runner_where_it_lives() -> None:
+    declared = DeclaredRunner.from_config(
+        {
+            "gates": {
+                "test_command": "uv run pytest",
+                "working_directory": "backend",
+                "setup": "uv sync",
+                "runners": [{"area": "mobile", "test_command": "npx jest"}],
+            }
+        }
+    )
+
+    assert Review.runner_commands(declared) == (
+        "(cd backend && uv sync)",
+        "(cd backend && uv run pytest)",
+        "npx jest",
+    )
+
+
+def test_a_criterion_shows_the_gates_of_the_items_that_cover_it() -> None:
+    evidence = IntegrationEvidence(
+        items=(
+            ItemEvidence("a", (GateRun("pytest a.py", 0, ""), GateRun("mypy a", 1, ""))),
+            ItemEvidence("b", ()),
+        )
+    )
+
+    found = Review.criterion_evidence({"a": ("c1",), "b": ("c2",), "d": ("c3",)}, evidence)
+
+    assert found == {
+        "c1": "Work item `a`, which covers it: `pytest a.py` passed; `mypy a` failed (exit 1).",
+        "c2": "Work item `b`, which covers it: no verification command ran.",
+        "c3": "Work item `d`, which covers it: no verification command ran.",
+    }
 
 
 def test_render_walkthrough_markdown() -> None:

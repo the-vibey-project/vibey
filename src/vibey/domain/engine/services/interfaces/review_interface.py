@@ -29,8 +29,18 @@ class ReviewInterface(Protocol):
         ...
 
     @staticmethod
-    def render_run_it_script(commands: Sequence[str] = ...) -> str:
+    def render_run_it_script(commands: Sequence[str] = ..., *, tree: str = ...) -> str:
         """Renders run-it.sh with local execution instructions."""
+        ...
+
+    @staticmethod
+    def runner_commands(declared: Any) -> tuple[str, ...]:
+        """Each declared runner's setup and tests, each in its own directory."""
+        ...
+
+    @staticmethod
+    def criterion_evidence(covers: Mapping[str, Sequence[str]], evidence: Any) -> dict[str, str]:
+        """What each criterion's covering work items really ran."""
         ...
 
     @staticmethod

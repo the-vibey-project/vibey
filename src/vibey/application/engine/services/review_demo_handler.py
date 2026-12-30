@@ -42,6 +42,7 @@ from vibey.application.engine.services.interfaces.review_demo_handler_interface 
     ReviewDemoHandlerInterface,
 )
 from vibey.application.engine.services.unstartable_gate import UnstartableGate
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -50,6 +51,8 @@ from vibey.domain.engine.services.integration_evidence import IntegrationEvidenc
 from vibey.domain.engine.services.job import Job
 from vibey.domain.engine.services.projections import Projections
 from vibey.domain.engine.services.review import Review
+from vibey.domain.engine.services.worktree import Worktree
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
 
 class ReviewDemoHandler(ReviewDemoHandlerInterface):
@@ -62,6 +65,7 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
         jobs: JobRepositoryInterface,
         clock: ClockInterface,
         automated_reviewer: AutomatedReviewRunnerInterface | None = None,
+        declared: DeclaredRunner | None = None,
     ) -> None:
         self._specs = specs
         self._ledger = ledger
@@ -69,6 +73,7 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
         self._jobs = jobs
         self._clock = clock
         self._automated_reviewer = automated_reviewer
+        self._declared = declared or DeclaredRunner()
 
     async def handle(self, job: JobRecord) -> Queue.Outcome:
         if job.kind != "review.demo":
@@ -102,11 +107,33 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
             if isinstance(run_commands_raw, list | tuple)
             else ()
         )
+        # What the person can run: what the job names, else the declared runners, else
+        # the commands the integration gates really ran.
+        run_commands = (
+            run_commands
+            or Review.runner_commands(self._declared)
+            or tuple(dict.fromkeys(run.command for item in evidence.items for run in item.runs))
+        )
+        items = await self._jobs.list_for_cycle(
+            job.project_id, cycle=job.cycle, kind="build.implement"
+        )
+        covers: dict[str, tuple[str, ...]] = {}
+        for item in items:
+            criteria = item.payload.get("acceptance_ids")
+            if item.work_item_id is not None and isinstance(criteria, list | tuple):
+                covers[item.work_item_id] = tuple(str(c) for c in criteria)
+        tree = WorktreeNaming(job.project_id, job.cycle).worktree_subpath(
+            Worktree.INTEGRATION_ITEM_ID
+        )
         summary = str(job.payload.get("summary", ""))
 
         artifacts_dict: dict[str, str] = {
-            "DEMO.md": Review.render_demo_markdown(spec, gate_summary=evidence.statement()),
-            "run-it.sh": Review.render_run_it_script(run_commands),
+            "DEMO.md": Review.render_demo_markdown(
+                spec,
+                evidence=Review.criterion_evidence(covers, evidence),
+                gate_summary=evidence.statement(),
+            ),
+            "run-it.sh": Review.render_run_it_script(run_commands, tree=tree),
             "walkthrough.md": Review.render_walkthrough_markdown(spec=spec, summary=summary),
             "deltas.md": Review.render_deltas_markdown(deltas),
             "evidence/test-report.xml": evidence.junit_xml(),
