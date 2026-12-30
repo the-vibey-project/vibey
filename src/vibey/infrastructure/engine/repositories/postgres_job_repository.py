@@ -221,6 +221,11 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         )
         return self._moved(None if record is None else record.project_id, "nacked")
 
+    async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
+        async with self._orm.transaction() as conn:
+            result = await conn.execute(self._statements.replace_payload(job_id, payload))
+            return result.first() is not None
+
     async def park(
         self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
     ) -> bool:

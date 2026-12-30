@@ -46,7 +46,9 @@ class StartupConfigResolver(StartupConfigResolverInterface):
             except (OSError, ValueError, ConfigError) as error:
                 self._skipped_file = True
                 self._log.warning(
-                    "ignoring %s, which could not be used (%s); reading the environment instead",
+                    "%s cannot supply startup settings (%s): reading those from the environment "
+                    "instead. A project's own tables, such as [gates], are still read by "
+                    "`vibey new`",
                     path,
                     error,
                 )

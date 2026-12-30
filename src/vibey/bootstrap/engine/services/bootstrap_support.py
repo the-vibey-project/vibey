@@ -35,6 +35,7 @@ from vibey.application.engine.services.acp_session_journal import AcpSessionJour
 from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
 from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
 from vibey.application.engine.services.conductor_preflight import ConductorPreflight
@@ -367,6 +368,7 @@ from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
 from vibey.infrastructure.engine.services.folder_case import FolderCase
+from vibey.infrastructure.engine.services.git_checkout_setup import GitCheckoutSetup
 from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
 from vibey.infrastructure.engine.services.git_hub_publisher import GitHubPublisher
 from vibey.infrastructure.engine.services.git_marketplace_fetcher import GitMarketplaceFetcher
@@ -708,6 +710,7 @@ class BootstrapSupport(BootstrapSupportInterface):
         "build.verify": timedelta(minutes=30),
         "build.decompose": timedelta(minutes=15),
         "build.plan": timedelta(minutes=15),
+        "build.plan_review": timedelta(minutes=15),
         "build.integrate": timedelta(minutes=15),
         # A push and a pull request are a handful of network calls, each bounded at three minutes.
         "review.publish": timedelta(minutes=15),
@@ -1191,6 +1194,7 @@ limit, not a policy limit -- about 1.4 million years."""
         # `[gates] test_command`, `working_directory` and `services`: where BUILD's gates run
         # and what the planner and the building session are told about them.
         declared_runner = DeclaredRunner.from_config(project.config)
+        checkout_setup = GitCheckoutSetup(gate_runner)
         # The person's locked capability snapshot, given to each BUILD run whose loop takes one
         # (SP-LOOPS Phase 4): `[loops]` and the lock are read at each run, never at the worker's start.
         loop_capabilities = BootstrapSupport.loop_capabilities_service(run_deadline)
@@ -1261,6 +1265,7 @@ limit, not a policy limit -- about 1.4 million years."""
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildVerifyHandler(
                 declared=declared_runner,
+                setup=checkout_setup,
                 checkpoint=GitCheckpoint(),
                 worktrees=GitWorktreeManager(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
@@ -1286,6 +1291,7 @@ limit, not a policy limit -- about 1.4 million years."""
         async def _integrate(job: JobRecord) -> JobHandlerInterface:
             return BuildIntegrateHandler(
                 declared=declared_runner,
+                setup=checkout_setup,
                 integration=IntegrationBranch(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
                 ),
@@ -1337,7 +1343,9 @@ limit, not a policy limit -- about 1.4 million years."""
                 inventories=resources.visual_inventories, media=media_fanout
             ),
             **media_handlers,
+            "build.plan_review": BuildPlanReviewHandler(jobs=resources.jobs, gates=resources.gates),
             "build.decompose": BuildDecomposeHandler(
+                review_plan=BuildConfig.from_data(project.config).review_plan,
                 declared=declared_runner,
                 specs=resources.design_specs,
                 decomposer=decomposer,

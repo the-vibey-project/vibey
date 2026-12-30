@@ -40,3 +40,10 @@ def test_the_table_reader_alone_applies_the_default() -> None:
         BuildSlicingConfig.from_table({}, "build.slicing").max_children
         == Slicing.DEFAULT_MAX_CHILDREN
     )
+
+
+def test_review_plan_is_off_unless_declared() -> None:
+    assert not BuildConfig.from_data({}).review_plan
+    assert BuildConfig.from_data({"build": {"review_plan": True}}).review_plan
+    with pytest.raises(ConfigError, match="review_plan"):
+        BuildConfig.from_data({"build": {"review_plan": "yes"}})

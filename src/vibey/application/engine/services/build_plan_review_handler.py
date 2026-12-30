@@ -1,0 +1,62 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""Holds BUILD until a person has seen what was planned (`[build] review_plan`).
+
+Every implement job of the plan depends on this one, so nothing is paid for until the gate
+is answered. The prompt is read from the queued jobs, so it shows any edit made since."""
+
+from collections.abc import Mapping
+
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.build_plan_review_handler_interface import (
+    BuildPlanReviewHandlerInterface,
+)
+from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
+    HumanGateRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.job_repository_interface import (
+    JobRepositoryInterface,
+)
+from vibey.domain.engine.services.job import Job
+
+
+class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
+    KIND = "build.plan_review"
+
+    def __init__(
+        self, *, jobs: JobRepositoryInterface, gates: HumanGateRepositoryInterface
+    ) -> None:
+        self._jobs = jobs
+        self._gates = gates
+
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
+        gate = await self._gates.latest_for_job(job.id)
+        if gate is not None and gate.answer is not None and gate.answer.get("choice") == "build":
+            return Success({"reviewed": True})
+        return Park(
+            HumanGateRequest(
+                kind=Job.PLAN_REVIEW_GATE_KIND,
+                prompt=await self._prompt(job),
+                options=("build",),
+            )
+        )
+
+    async def _prompt(self, job: JobRecord) -> str:
+        lines = ["Nothing is built until you answer. The plan:", ""]
+        for item in await self._jobs.list_for_cycle(
+            job.project_id, cycle=job.cycle, kind="build.implement"
+        ):
+            lines.append(f"{item.work_item_id}: {item.payload.get('title', '')}")
+            verification = item.payload.get("verification")
+            commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
+            if isinstance(commands, (list, tuple)):
+                lines.extend(f"  [{n}] {command}" for n, command in enumerate(commands, 1))
+        lines.append("")
+        lines.append(
+            f"To change a command: vibey plan set-command {job.project_id} ITEM NUMBER 'COMMAND'"
+        )
+        lines.append("To start building: vibey answer <this gate's id> --choice build")
+        return "\n".join(lines)

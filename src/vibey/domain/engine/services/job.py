@@ -48,6 +48,10 @@ not know."""
 More attempts cannot change an outcome that has repeated identically, so this gate offers
 none: `DEFECT_OPTIONS` -- run it again once a fix has landed, or abandon it."""
 
+    PLAN_REVIEW_GATE_KIND: Final = "plan_review"
+
+    """`[build] review_plan`: BUILD waits for a person to read the plan and its commands."""
+
     FOREIGN_BRANCH_GATE_KIND: Final = "foreign_branch"
 
     """BUILD's gate when a branch it meant to create or reuse cannot be proved to be this

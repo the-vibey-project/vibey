@@ -73,7 +73,7 @@ before its command groups, so inside a panel the order on screen can differ (`in
 under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
-- **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
+- **Decisions that are yours:** `gates`, `answer`, `design`…, `plan`…, `visual`…, `deploy`…
 - **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `config`…, `ledger`…, `measure`…, `corpus`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `eternity`, `explain`
@@ -2784,6 +2784,19 @@ the broker and `vibey surface serve` must be running, and one object larger than
 `ledger show` prints one line per event, oldest first:
 `#<seq> <YYYY-MM-DD HH:MM:SS> [<PHASE>] <kind> [<engine>]`. Filters apply
 before `--limit`. Defaults to the most recently created project.
+
+## `vibey plan`
+
+```bash
+vibey plan show PROJECT_ID
+vibey plan set-command PROJECT_ID ITEM NUMBER 'COMMAND'
+```
+
+`show` lists the current cycle's work items, their state and their verification commands.
+`set-command` replaces command `NUMBER` (counted from 1) on every job of the item that has not
+run yet, refuses a command the project's declared runners cannot accept, and records the change
+in the ledger. A running item is refused. With `[build] review_plan = true` BUILD waits for you
+to do this first.
 
 ## `vibey queue`
 

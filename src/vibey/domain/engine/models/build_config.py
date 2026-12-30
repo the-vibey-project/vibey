@@ -14,6 +14,8 @@ class BuildConfig:
     `[phases.build]`)."""
 
     slicing: BuildSlicingConfig = field(default_factory=BuildSlicingConfig)
+    review_plan: bool = False
+    """Hold BUILD after planning until a person has seen the plan and its commands."""
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> "BuildConfig":
@@ -26,4 +28,10 @@ class BuildConfig:
         if unknown:
             raise ConfigError(f"build.{unknown[0]}", "is not a [build] table")
         slicing = Config._optional(table, "slicing", "build.slicing", dict, {})
-        return cls(slicing=BuildSlicingConfig.from_table(slicing, "build.slicing"))
+        review_plan = table.get("review_plan", False)
+        if not isinstance(review_plan, bool):
+            raise ConfigError("build.review_plan", "must be a boolean")
+        return cls(
+            slicing=BuildSlicingConfig.from_table(slicing, "build.slicing"),
+            review_plan=review_plan,
+        )

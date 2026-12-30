@@ -126,6 +126,9 @@ class RabbitMqJobRepository(RabbitMqJobRepositoryInterface):
         written = await self._records.defer(job_id, owner=owner, retry_at=retry_at, error=error)
         return await self._landed("defer", job_id, written)
 
+    async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
+        return await self._records.replace_payload(job_id, payload)
+
     async def park(
         self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
     ) -> bool:

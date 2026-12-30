@@ -987,3 +987,15 @@ async def test_a_live_lease_is_neither_reaped_nor_ledgered(
     assert await repo.reap() == 0
 
     assert await _of(migrated_pool, project_id, EventKind.JOB_LEASE_EXPIRED) == []
+
+
+async def test_a_waiting_jobs_payload_can_be_replaced_and_a_running_ones_cannot(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    job = await repo.enqueue(_request(project_id, "replace-payload"))
+
+    assert await repo.replace_payload(job.id, {"a": 1})
+    claimed = await repo.claim(project_id, owner="w", lease=timedelta(seconds=30))
+    assert claimed is not None and claimed.payload == {"a": 1}
+    assert not await repo.replace_payload(job.id, {"a": 2})

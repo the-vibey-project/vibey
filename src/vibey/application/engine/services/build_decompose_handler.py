@@ -39,13 +39,14 @@ The plan is all-or-nothing, end to end (#265):
 """
 
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
 from vibey.application.engine.services.interfaces.build_decompose_handler_interface import (
     BuildDecomposeHandlerInterface,
 )
@@ -98,7 +99,9 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         references: PlanReferenceCheckerInterface = PlanReferences.plan_reference_checker(),
         slicer: AutoSlicerInterface = Slicing.auto_slicer(),
         declared: DeclaredRunner = DeclaredRunner(),
+        review_plan: bool = False,
     ) -> None:
+        self._review_plan = review_plan
         self._declared = declared
         self._rules = DeclaredRunnerRules()
         self._specs = specs
@@ -116,14 +119,13 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
     ) -> tuple[str, ...]:
         """A declared working directory that neither exists nor is planned would fail every
         gate: most likely a typo in `[gates]`."""
-        directory = self._declared.working_directory
-        if not directory or checkout.exists(directory):
-            return ()
-        hints = (hint for item in items for hint in item.files_touched_hint)
-        if any(hint.startswith(f"{directory}/") for hint in hints):
-            return ()
-        return (
-            f"gates.working_directory {directory!r} is not in the checkout and no item creates it",
+        hints = tuple(hint for item in items for hint in item.files_touched_hint)
+        return tuple(
+            f"gates.working_directory {directory!r} is not in the checkout and no item creates it"
+            for runner in self._declared.every
+            if (directory := runner.working_directory)
+            and not checkout.exists(directory)
+            and not any(hint.startswith(f"{directory}/") for hint in hints)
         )
 
     async def handle(self, job: JobRecord) -> Queue.Outcome:
@@ -154,7 +156,9 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         )
         if checkout is not None:
             violations += self._references.violations(
-                items, exists=checkout.exists, directory=self._declared.working_directory
+                items,
+                exists=checkout.exists,
+                directory=lambda c: self._rules.runner_for(self._declared, c).working_directory,
             )
         violations += self._rules.violations(self._declared, items)
         if checkout is not None:
@@ -169,9 +173,7 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
             return Failure(FailureClass.WORK, "; ".join(slice_violations))
 
         sequenced = self._slicer.sequence(ordered, slices)
-        await self._jobs.enqueue_batch(
-            tuple(self._request(job, item, slices) for item in sequenced)
-        )
+        await self._jobs.enqueue_batch(self._batch(job, sequenced, slices))
         return Success({"work_items": len(sequenced)})
 
     async def _fanned_out(self, job: JobRecord) -> tuple[JobRecord, ...]:
@@ -191,6 +193,30 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
             for record in existing
             if record.work_item_id is not None
             and record.idempotency_key == self._item_key(job, record.work_item_id)
+        )
+
+    def _batch(
+        self, job: JobRecord, items: Sequence[WorkItem], slices: SlicePlan
+    ) -> tuple[EnqueueRequest, ...]:
+        requests = tuple(self._request(job, item, slices) for item in items)
+        if not self._review_plan:
+            return requests
+        hold = EnqueueRequest(
+            project_id=job.project_id,
+            cycle=job.cycle,
+            phase=Phase.BUILD,
+            kind=BuildPlanReviewHandler.KIND,
+            idempotency_key=Job.idempotency_key(
+                job.project_id, job.cycle, BuildPlanReviewHandler.KIND, "hold"
+            ),
+            payload={},
+        )
+        return (
+            hold,
+            *(
+                replace(r, depends_on_keys=(*r.depends_on_keys, hold.idempotency_key))
+                for r in requests
+            ),
         )
 
     def _request(self, job: JobRecord, item: WorkItem, slices: SlicePlan) -> EnqueueRequest:

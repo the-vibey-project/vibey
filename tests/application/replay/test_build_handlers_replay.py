@@ -51,6 +51,7 @@ from vibey.application.engine.models.verify_repair_policy import VerifyRepairPol
 from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
 from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.design import Design
 from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
@@ -394,12 +395,30 @@ def _verify_failing(scratch: Path) -> ReplayRig:
     )
 
 
+def _plan_review(scratch: Path) -> ReplayRig:
+    """An unanswered plan hold: every delivery parks with the same prompt."""
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    jobs, gates = FakeJobRepository([job]), FakeHumanGateRepository()
+
+    def handler() -> BuildPlanReviewHandler:
+        return BuildPlanReviewHandler(jobs=jobs, gates=gates)
+
+    return ReplayRig(
+        handler=handler(),
+        job=job,
+        jobs=jobs,
+        snapshot=lambda: {"jobs": jobs_content(jobs, job.id)},
+        redeliver=handler,
+    )
+
+
 # The census (tests/meta/test_every_handler_has_a_replay_case.py) reads `kind="..."` of each
 # ReplayCase( call inside the `CASES = (...)` of a test_*_replay.py by AST, so a kind is a
 # string literal, not a variable, and a case only counts if it is in CASES and CASES is what
 # the parametrized test below runs.
 CASES = (
     ReplayCase(name="the fan-out of work items", kind="build_decompose", build=_decompose),
+    ReplayCase(name="a plan held for a person", kind="build_plan_review", build=_plan_review),
     ReplayCase(
         name="an interview that has asked and parked",
         kind="design_interview",

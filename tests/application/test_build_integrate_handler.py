@@ -7,7 +7,12 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from tests.fakes.build import InMemoryIntegrationBranch, InMemoryIntegrationLock, ScriptedGateRunner
+from tests.fakes.build import (
+    InMemoryIntegrationBranch,
+    InMemoryIntegrationLock,
+    ScriptedCheckoutSetup,
+    ScriptedGateRunner,
+)
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.projects import InMemoryProjectRepository
@@ -19,6 +24,7 @@ from vibey.application.engine.models.merge_outcome import MergeOutcome
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
@@ -873,3 +879,49 @@ async def test_an_answer_resets_the_integration_count_too(tmp_path: Path) -> Non
     await gates.answer(gate.gate_id, answer={}, answered_by="operator")
 
     assert isinstance(await handler().handle(job), Defer)
+
+
+async def test_a_runners_setup_runs_before_the_integration_gate(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    class Setup:
+        async def ensure(self, directory: Path, command: str) -> GateResult | None:
+            calls.append(command)
+            return None
+
+    gates = ScriptedGateRunner()
+    handler = BuildIntegrateHandler(
+        declared=DeclaredRunner(setup="uv sync"),
+        setup=Setup(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=gates,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+    )
+
+    assert isinstance(await handler.handle(_job()), Success)
+    assert calls == ["uv sync"]
+    assert gates.argvs == [("true",)]
+
+
+async def test_a_failing_setup_fails_the_integration_gate_without_running_it(
+    tmp_path: Path,
+) -> None:
+    gates = ScriptedGateRunner()
+    handler = BuildIntegrateHandler(
+        declared=DeclaredRunner(setup="uv sync"),
+        setup=ScriptedCheckoutSetup(GateResult(2, "", "lockfile out of date")),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=gates,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+    )
+
+    outcome = await handler.handle(_job())
+
+    assert isinstance(outcome, Defer) and "repair enqueued" in outcome.detail
+    assert gates.argvs == []
