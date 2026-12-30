@@ -457,3 +457,15 @@ def test_the_printed_command_answers_its_gate_as_written(
     settled = asyncio.run(_gate(gate.gate_id))
     assert settled.answer == answer
     assert json.loads(_run("gates", "--json").stdout) == {"gates": []}
+
+
+@pytest.mark.parametrize(
+    "argv", [("show",), ("set-command", "ws", "1", "ls")], ids=["show", "set-command"]
+)
+def test_the_plan_commands_reach_the_database(argv: tuple[str, ...]) -> None:
+    verb, *rest = argv
+
+    result = _run("plan", verb, str(uuid4()), *rest)
+
+    assert result.exit_code == 2
+    assert "no project" in result.output

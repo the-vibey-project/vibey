@@ -477,3 +477,14 @@ async def test_the_counts_agree_for_one_script(queue: QueueHarness, project: UUI
         JobState.SUCCEEDED: 1,
         JobState.READY: 3,
     }
+
+
+async def test_only_a_waiting_jobs_payload_can_be_replaced(
+    queue: QueueHarness, project: UUID
+) -> None:
+    job = await queue.repo.enqueue(_request(project))
+
+    assert await queue.repo.replace_payload(job.id, {"a": 1})
+    claimed = await queue.repo.claim(project, owner="w1", lease=LIVE)
+    assert claimed is not None and claimed.payload == {"a": 1}
+    assert not await queue.repo.replace_payload(job.id, {"a": 2})

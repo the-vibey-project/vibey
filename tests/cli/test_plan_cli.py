@@ -29,8 +29,11 @@ class _Ledger:
         self.events.append(kwargs["event"])
 
 
-async def _app(tmp_path: Path) -> tuple[PlanCommand, FakeJobRepository, _Ledger, UUID]:
-    projects, jobs, ledger = InMemoryProjectRepository(), FakeJobRepository(), _Ledger()
+async def _app(
+    tmp_path: Path, jobs: FakeJobRepository | None = None
+) -> tuple[PlanCommand, FakeJobRepository, _Ledger, UUID]:
+    projects, ledger = InMemoryProjectRepository(), _Ledger()
+    jobs = jobs or FakeJobRepository()
     project = await projects.create(
         "p",
         tmp_path,
@@ -127,3 +130,40 @@ def test_both_commands_are_registered() -> None:
     result = CliRunner().invoke(Main.app, ["plan", "--help"])
 
     assert "show" in result.output and "set-command" in result.output
+
+
+async def test_an_empty_plan_and_an_item_without_commands_are_said_plainly(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, jobs, _, project = await _app(tmp_path)
+    (job,) = await jobs.list_for_cycle(project, cycle=1, kind="build.implement")
+    await jobs.replace_payload(job.id, {"title": "bare", "verification": None})
+
+    await command.show(project)
+    with pytest.raises(typer.Exit):
+        await command.set_command(project, "ws", 1, "uv run pytest b.py")
+    jobs._jobs.clear()
+    await command.show(project)
+
+    out = capsys.readouterr()
+    assert "ws [ready] bare\nnothing is planned for cycle 1" in out.out
+    assert "has 0 command(s)" in out.err
+
+
+class _TooLate(FakeJobRepository):
+    """The job is claimed between being read and being written."""
+
+    async def replace_payload(self, job_id: UUID, payload: object) -> bool:
+        return False
+
+
+async def test_a_job_that_starts_while_being_changed_is_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, _, ledger, project = await _app(tmp_path, _TooLate())
+
+    with pytest.raises(typer.Exit):
+        await command.set_command(project, "ws", 1, "uv run pytest b.py")
+
+    assert "nothing changed" in capsys.readouterr().err
+    assert not ledger.events

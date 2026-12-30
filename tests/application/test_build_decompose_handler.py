@@ -596,3 +596,20 @@ async def test_review_plan_holds_every_item_until_a_person_answers() -> None:
     assert isinstance(await review.handle(hold), Park)
     await gates.answer(gate.gate_id, answer={"choice": "build"}, answered_by="me")
     assert isinstance(await review.handle(hold), Success)
+
+
+async def test_the_plan_prompt_lists_an_item_that_has_no_command_list() -> None:
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    other = replace(
+        make_job(job.project_id),
+        kind="build.implement",
+        work_item_id="ws",
+        payload={"title": "bare", "verification": {"commands": "pytest"}},
+    )
+    review = BuildPlanReviewHandler(
+        jobs=FakeJobRepository([job, other]), gates=FakeHumanGateRepository()
+    )
+
+    parked = await review.handle(job)
+
+    assert isinstance(parked, Park) and "ws: bare\n\n" in parked.request.prompt
