@@ -31,6 +31,10 @@ class AgentSurfaceProvisioner(AgentSurfaceProvisionerInterface):
             existing = path.read_text() if path.exists() else None
             merged = Provision.merge_router(existing, block)
             if Provision.needs_write(existing, merged):
+                # A tracked router belongs to the repository: its drift checks read it,
+                # and the brief forbids editing it. The task prompt carries the same.
+                if existing is not None and await self._tracked(worktree_path, router.value):
+                    continue
                 path.write_text(merged)
                 written.append(path)
 
@@ -43,6 +47,10 @@ class AgentSurfaceProvisioner(AgentSurfaceProvisionerInterface):
                 [path.name for path in written] + list(AgentSurface._ARTIFACT_PATTERNS),
             )
         return tuple(written)
+
+    async def _tracked(self, worktree_path: Path, name: str) -> bool:
+        argv = ("git", "-C", str(worktree_path), "ls-files", "--error-unmatch", "--", name)
+        return (await self._executor.execute(argv)).returncode == 0
 
     async def _exclude(self, worktree_path: Path, names: Sequence[str]) -> None:
         common_dir = await self._git_common_dir(worktree_path)

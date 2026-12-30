@@ -276,6 +276,8 @@ Only `run` takes these:
 | `--max-buffer-size BYTES` | 52428800 (50 MiB) | The SDK's JSON message buffer. |
 | `--capabilities PATH` | none | The run's locked capability document. |
 | `--strict-mcp` | off | Use only the MCP servers this run is given, none from your settings, plugins or claude.ai connectors. Kept on `resume`. vibey always passes it. |
+| `--confine-writes` | off | Refuse file-tool edits outside the run's folder, `--add-folder` folders and the temporary folder. Shell commands are not judged; only a container holds those in. Kept on `resume`. vibey passes it to BUILD sessions. |
+| `--no-save-points` | off | Commit nothing in the repository the run works in. vibey passes it to DESIGN and DECOMPOSE sessions, which run in your own checkout. |
 
 vibey writes the `--capabilities` document (ADR-0103). It names the run's plugins, skills and folders.
 No user, project or local settings are loaded beside it. A refused document exits 78 before the

@@ -119,6 +119,9 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
             "--max-dollars",
             format(self._max_dollars, "g"),
             "--no-auto-model",
+            # These sessions work in the person's own checkout: a save point there would
+            # commit whatever they have in progress, on their branch.
+            "--no-save-points",
             "--max-wait",
             "1",
             # Only a caller that asks for web search gets it (DESIGN's bounded research does):

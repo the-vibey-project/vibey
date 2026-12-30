@@ -153,6 +153,7 @@
             "--run-id",
             "{run_id}",
             "--strict-mcp",
+            "--confine-writes",
             "{effort_argv...}",
             "--cwd",
             "{cwd}"
@@ -433,6 +434,7 @@
             "--run-id",
             "{run_id}",
             "--strict-mcp",
+            "--confine-writes",
             "{effort_argv...}",
             "--cwd",
             "{cwd}"

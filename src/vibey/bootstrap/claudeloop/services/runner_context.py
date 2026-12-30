@@ -119,6 +119,8 @@ class RunnerContext(RunnerContextInterface):
         capabilities: Path | None = None,
         allow_api_key: bool = False,
         strict_mcp: bool = False,
+        confine_writes: bool = False,
+        no_save_points: bool = False,
     ) -> RunnerContext:
         # Resolve the backend before anything touches disk: a profile whose
         # auth_token_env is unset must fail as a usage error, not leave a run behind.
@@ -150,6 +152,9 @@ class RunnerContext(RunnerContextInterface):
         strict_mcp = strict_mcp or (
             resume is not None and RunBackendHistory(cwd).asked_strict_mcp(resume)
         )
+        confine_writes = confine_writes or (
+            resume is not None and RunBackendHistory(cwd).asked_confine_writes(resume)
+        )
         run_dir = RunDirectory.create(
             Rundir.runs_root_for(cwd), cwd=cwd, plan_path=plan_path, run_id=run_id
         )
@@ -159,6 +164,7 @@ class RunnerContext(RunnerContextInterface):
             # Names only, so a mid-run `connector add` can refuse a clash before it is queued (R12).
             snapshot_mcp_servers=list(applied.mcp_servers) if applied is not None else [],
             strict_mcp=strict_mcp,
+            confine_writes=confine_writes,
         )
         run_id = run_dir.read_meta().run_id
         trace_id = str(uuid.uuid4())
@@ -266,6 +272,7 @@ class RunnerContext(RunnerContextInterface):
                 backend=backend_runtime,
                 applied=applied,
                 strict_mcp=strict_mcp,
+                confine_writes=confine_writes,
             )
             probe = ClaudeCapacityProbe(
                 cwd=str(cwd),
@@ -303,7 +310,12 @@ class RunnerContext(RunnerContextInterface):
         state_store = FileRunStateStore(cwd / ".claudeloop" / "state")
         session_lock = FileSessionLock(cwd / ".claudeloop" / "locks")
         run_control = FileRunControl(run_dir.inbox)
-        save_points = GitSavePointStore(cwd=cwd, index_path=run_dir.savepoints_path)
+        # None for a run that must not commit in the folder it works in.
+        save_points = (
+            None
+            if no_save_points
+            else GitSavePointStore(cwd=cwd, index_path=run_dir.savepoints_path)
+        )
         state_bus = FileStateBus(
             status_path=run_dir.root / "status.json",
             bus_path=run_dir.root / "bus.jsonl",

@@ -147,3 +147,29 @@ async def test_a_router_with_an_unclosed_marker_is_left_as_written(tmp_path: Pat
 
     assert await GitCheckpoint().commit(repo, "m") is None
     assert (repo / "CLAUDE.md").read_text(encoding="utf-8") == "<!-- vibey:begin -->\nnotes\n"
+
+
+async def test_the_repositorys_provenance_trailer_is_on_vibeys_commit(tmp_path: Path) -> None:
+    """Seen live: a repository's `commit-msg` hook adds the trailer, vibey's commits run
+    no repository hook, and the branch then could not become a pull request."""
+    repo = _repo(tmp_path)
+    (repo / ".vibey-gh.toml").write_text(
+        '[fingerprint]\ntrailer = "Made-With: the robot"\n', encoding="utf-8"
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "c")
+    (repo / "b.txt").write_text("b\n", encoding="utf-8")
+
+    await GitCheckpoint().commit(repo, "chore(vibey): run")
+
+    assert _git(repo, "log", "-1", "--format=%B").strip() == (
+        "chore(vibey): run\n\nMade-With: the robot"
+    )
+
+
+async def test_an_unreadable_provenance_file_costs_only_the_trailer(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / ".vibey-gh.toml").write_text("not [ toml", encoding="utf-8")
+
+    assert await GitCheckpoint().commit(repo, "chore(vibey): run") is not None
+    assert _git(repo, "log", "-1", "--format=%B").strip() == "chore(vibey): run"

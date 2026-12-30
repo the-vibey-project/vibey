@@ -49,6 +49,8 @@ class RunnerContextInterface(Protocol):
         capabilities: Path | None = ...,
         allow_api_key: bool = ...,
         strict_mcp: bool = ...,
+        confine_writes: bool = ...,
+        no_save_points: bool = ...,
     ) -> RunnerContextInterface: ...
 
     @staticmethod
