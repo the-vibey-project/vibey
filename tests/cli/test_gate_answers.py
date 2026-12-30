@@ -115,6 +115,7 @@ EVERY_KIND: list[tuple[str, tuple[str, ...], str | None, str]] = [
     ("foreign_branch", (), None, "--raw '{}'"),
     ("plan_review", ("build",), None, "--choice build"),
     ("no_usable_engine", (), None, "--raw '{}'"),
+    ("model_reply_unreadable", ("requeue", "abandon"), None, "--choice requeue"),
     ("handoff_gate_failed", (), None, "--raw '<json>'"),
     ("failover_gate_failed", (), None, "--raw '<json>'"),
     ("handback_gate_failed", (), None, "--raw '<json>'"),

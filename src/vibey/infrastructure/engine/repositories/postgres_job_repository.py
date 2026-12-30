@@ -226,9 +226,11 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
             result = await conn.execute(self._statements.replace_payload(job_id, payload))
             return result.first() is not None
 
-    async def park(self, job_id: UUID, *, owner: str) -> bool:
+    async def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> bool:
         record = await self._ledgered(
-            self._statements.park(job_id, owner=owner),
+            self._statements.park(job_id, owner=owner, error=error),
             lambda done: self._drafts.parked(done, owner=owner),
         )
         return self._moved(None if record is None else record.project_id, "parked")

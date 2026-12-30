@@ -78,9 +78,12 @@ class JobRepositoryInterface(Protocol):
         when it is running or settled."""
         ...
 
-    async def park(self, job_id: UUID, *, owner: str) -> bool:
+    async def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> bool:
         """Marks the job awaiting_human and releases its lease immediately,
-        without counting as a failure attempt."""
+        without counting as a failure attempt. `error` becomes the job's `last_error`;
+        without one the column is left as it was."""
         ...
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
+from tempfile import gettempdir
 from typing import Any, Literal, cast
 
 from claude_agent_sdk import ClaudeAgentOptions
@@ -83,6 +84,7 @@ class Options(OptionsInterface):
         cli_path: str | None = None,
         applied: AppliedCapabilitiesInterface | None = None,
         strict_mcp: bool = False,
+        confine_writes: bool = False,
     ) -> ClaudeAgentOptions:
         """``applied`` is the run's capability snapshot, laid over everything else on every
         connect (``capability_overlay.py``). Without one nothing is narrowed: a standalone run keeps
@@ -122,13 +124,14 @@ class Options(OptionsInterface):
         effective_session_id = None if (resume or continue_conversation) else session_id
 
         sdk_mode = Permission.to_sdk_permission_mode(permission_mode)
+        roots = (Path(cwd), *(Path(p) for p in add_dirs or ()), Path(gettempdir()))
         kwargs: dict[str, Any] = {
             "cwd": cwd,
             "session_id": effective_session_id,
             "resume": resume,
             "continue_conversation": continue_conversation,
             "permission_mode": sdk_mode,
-            "hooks": Autonomy.build_hooks(),
+            "hooks": Autonomy.build_hooks(confine_to=roots if confine_writes else ()),
             "system_prompt": {
                 "type": "preset",
                 "preset": "claude_code",

@@ -119,6 +119,9 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
             "--max-dollars",
             format(self._max_dollars, "g"),
             "--no-auto-model",
+            # These sessions work in the person's own checkout: a save point there would
+            # commit whatever they have in progress, on their branch.
+            "--no-save-points",
             "--max-wait",
             "1",
             # Only a caller that asks for web search gets it (DESIGN's bounded research does):
@@ -152,6 +155,12 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
         )
         await self._record(result)
         return result
+
+    def keep_reply(self, worktree: Path, result: ClaudeLoopResult) -> Path:
+        """Writes the reply as plain text beside its run's records, for the operator."""
+        path = result.run_dir / "unparsed-reply.txt"
+        self._files(worktree).write_text(path, result.response)
+        return path
 
     async def _record(self, result: ClaudeLoopResult) -> None:
         """Report a completed run's spend, if anyone is listening.

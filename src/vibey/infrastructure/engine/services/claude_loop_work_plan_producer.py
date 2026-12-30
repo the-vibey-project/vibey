@@ -26,9 +26,7 @@ from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.work_item import WorkItem
 from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.design_spec import DesignSpec
-from vibey.infrastructure.engine.services.claude_loop_design_provider import (
-    ClaudeLoopDesignProvider,
-)
+from vibey.infrastructure.engine.services.claude_loop_reply_reader import ClaudeLoopReplyReader
 from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interface import (
     BoundedClaudeLoopInterface,
 )
@@ -52,7 +50,7 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
         declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
         self._declared = declared
-        self._process = process
+        self._reader = ClaudeLoopReplyReader(process)
         self._worktree_path = worktree_path
         self._isolation = isolation
         self._decoder = decoder if decoder is not None else WorkPlanDecoder()
@@ -97,7 +95,7 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             '"verification":{"commands":[str],"criteria_checked":[str]}}]}.\n'
             f"Spec: {json.dumps(self._decoder.spec_json(spec), default=str)}"
         )
-        result = await self._process.run(
+        data = await self._reader.ask(
             RunSpec(
                 run_id=uuid4(),
                 worktree_path=self._worktree_path,
@@ -106,7 +104,7 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
                 isolation=self._isolation,
             )
         )
-        items = self._decoder.items(ClaudeLoopDesignProvider._object(result.response).get("items"))
+        items = self._decoder.items(data.get("items"))
         # Caught live: the model returned ids like "WI-01" despite the prompt, so ids
         # are normalised on decode -- and two that normalise to one must be refused
         # here, before they become one branch.

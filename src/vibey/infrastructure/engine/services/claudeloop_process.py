@@ -10,6 +10,7 @@ from pathlib import Path
 
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.domain.engine.services.model_reply import ModelReply
 from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -179,15 +180,8 @@ class ClaudeloopProcess(ClaudeloopProcessInterface):
 
     @staticmethod
     def _looks_structured(response: str) -> bool:
-        stripped = response.lstrip()
-        candidate = stripped
-        fence = stripped.find("```json")
-        if fence >= 0:
-            closing_fence = stripped.find("```", fence + 7)
-            if closing_fence < 0:
-                return False
-            candidate = stripped[fence + 7 : closing_fence].strip()
         try:
-            return isinstance(json.loads(candidate), dict)
-        except json.JSONDecodeError:
+            ModelReply(ClaudeloopLocalDescriptors.CLAUDELOOP.done_marker).object(response)
+        except ValueError:
             return False
+        return True

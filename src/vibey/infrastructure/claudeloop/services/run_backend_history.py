@@ -35,6 +35,10 @@ class RunBackendHistory(RunBackendHistoryInterface):
         """Whether any run of this session was started with ``--strict-mcp``."""
         return any(meta.strict_mcp for meta in self._runs_of(session_id))
 
+    def asked_confine_writes(self, session_id: str) -> bool:
+        """Whether any run of this session was started with ``--confine-writes``."""
+        return any(meta.confine_writes for meta in self._runs_of(session_id))
+
     def _runs_of(self, session_id: str) -> list[RunMeta]:
         if not self._root.is_dir():
             return []

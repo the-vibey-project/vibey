@@ -170,6 +170,19 @@ class Run(RunInterface):
                 "from your Claude settings, plugins or claude.ai connectors. Kept on resume"
             ),
         ),
+        confine_writes: bool = typer.Option(
+            False,
+            "--confine-writes",
+            help=(
+                "Refuse file edits outside this run's folder, --add-folder folders and the "
+                "temporary folder. Shell commands are not judged. Kept on resume"
+            ),
+        ),
+        no_save_points: bool = typer.Option(
+            False,
+            "--no-save-points",
+            help="Commit nothing: no save point is made in the repository this run works in",
+        ),
     ) -> None:
         """Seed a brand-new Claude Code session from PLAN_FILE and run it
         autonomously to completion — across turns, across rate-limit windows,
@@ -211,6 +224,8 @@ class Run(RunInterface):
             capabilities=capabilities,
             allow_api_key=allow_api_key,
             strict_mcp=strict_mcp,
+            confine_writes=confine_writes,
+            no_save_points=no_save_points,
         )
 
     @staticmethod
@@ -252,6 +267,8 @@ class Run(RunInterface):
         capabilities: Path | None = None,
         allow_api_key: bool = False,
         strict_mcp: bool = False,
+        confine_writes: bool = False,
+        no_save_points: bool = False,
     ) -> None:
         cwd = cwd_dir.resolve() if cwd_dir is not None else Path.cwd()
         wind_down_at: datetime | None = None
@@ -340,6 +357,8 @@ class Run(RunInterface):
                 capabilities=capabilities,
                 allow_api_key=allow_api_key,
                 strict_mcp=strict_mcp,
+                confine_writes=confine_writes,
+                no_save_points=no_save_points,
             )
         except CapabilitySnapshotRefused as exc:
             typer.echo(f"{exc}", err=True)

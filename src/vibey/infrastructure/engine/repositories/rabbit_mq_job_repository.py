@@ -129,8 +129,12 @@ class RabbitMqJobRepository(RabbitMqJobRepositoryInterface):
     async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
         return await self._records.replace_payload(job_id, payload)
 
-    async def park(self, job_id: UUID, *, owner: str) -> bool:
-        return await self._landed("park", job_id, await self._records.park(job_id, owner=owner))
+    async def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> bool:
+        return await self._landed(
+            "park", job_id, await self._records.park(job_id, owner=owner, error=error)
+        )
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:
         return await self._records.grant_attempts(job_id, owner=owner, max_attempts=max_attempts)

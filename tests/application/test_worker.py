@@ -799,8 +799,12 @@ class _FlakyQueue(FakeJobRepository):
             return False
         return await super().grant_attempts(job_id, owner=owner, max_attempts=max_attempts)
 
-    async def park(self, job_id: UUID, *, owner: str) -> bool:
-        return False if self._refused("park") else await super().park(job_id, owner=owner)
+    async def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> bool:
+        return (
+            False if self._refused("park") else await super().park(job_id, owner=owner, error=error)
+        )
 
 
 class _UntilBeaten:

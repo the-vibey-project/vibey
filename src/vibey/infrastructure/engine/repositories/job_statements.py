@@ -249,10 +249,14 @@ class JobStatements(JobStatementsInterface):
             .returning(*jobs.c)
         )
 
-    def park(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
+    def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> ReturningUpdate[Any]:
+        recorded = {} if error is None else {"last_error": dict(error)}
         return (
             self._owned_by(job_id, owner)
             .values(
+                **recorded,
                 state=JobState.AWAITING_HUMAN.value,
                 lease_owner=None,
                 lease_expires_at=None,

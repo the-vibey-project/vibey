@@ -16,6 +16,7 @@ from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.services.async_subprocess_executor import AsyncSubprocessExecutor
 from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
+from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
 
 class FakeExecutor:
@@ -107,6 +108,7 @@ async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
             "--run-id",
             "00000000-0000-0000-0000-000000000123",
             "--strict-mcp",
+            "--confine-writes",
             "--preset",
             "medium",
             "--effort",
@@ -118,6 +120,7 @@ async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
             "--max-dollars",
             "0.25",
             "--no-auto-model",
+            "--no-save-points",
             "--max-wait",
             "1",
             "--web-search",
@@ -694,3 +697,10 @@ async def test_the_session_runs_the_claudeloop_vibey_itself_finds(tmp_path: Path
     await process.run(spec(tmp_path))
 
     assert executor.calls[0][0] == "/venv/bin/claudeloop"
+
+
+def test_looks_structured_reads_past_the_done_marker() -> None:
+    """A failed or replayed run whose reply ends in the marker was paid for: it is reused."""
+    reply = '{"a": 1}\n\nCLAUDELOOP_TASK_FULLY_COMPLETE\n{"complete": true}'
+
+    assert ClaudeloopProcess._looks_structured(reply) is True

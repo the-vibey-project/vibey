@@ -1,6 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Mapping
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 from claude_agent_sdk import HookContext, HookMatcher
@@ -56,6 +59,34 @@ class Autonomy(AutonomyInterface):
         }
 
     @staticmethod
+    async def _deny_outside(
+        roots: tuple[Path, ...],
+        input_data: HookInput,
+        tool_use_id: str | None,
+        context: HookContext,
+    ) -> HookJSONOutput:
+        """Refuses a file tool whose target is outside `roots`, links followed. A shell
+        command is not judged here: only a container holds that in."""
+        del tool_use_id, context
+        given: Mapping[str, object] = input_data.get("tool_input") or {}  # type: ignore[assignment]
+        target = given.get("file_path") or given.get("notebook_path")
+        if not isinstance(target, str):
+            return {}
+        path = (roots[0] / target).resolve()
+        if any(path.is_relative_to(root.resolve()) for root in roots):
+            return {}
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": (
+                    f"{path} is outside this job's folder. Write only inside {roots[0]}; "
+                    "someone else's checkout is not yours to change."
+                ),
+            }
+        }
+
+    @staticmethod
     async def _auto_allow_permission_request(
         input_data: HookInput,
         tool_use_id: str | None,
@@ -79,16 +110,22 @@ class Autonomy(AutonomyInterface):
         return {}
 
     @staticmethod
-    def build_hooks() -> dict[Any, list[HookMatcher]]:
+    def build_hooks(*, confine_to: tuple[Path, ...] = ()) -> dict[Any, list[HookMatcher]]:
         # dict[Any, ...] rather than the SDK's own HookEvent-literal-keyed type:
         # that type isn't exported as a standalone name we can annotate against
         # without repeating its ten-member Literal union here. mypy still checks
         # the keys used below are valid at the ClaudeAgentOptions(hooks=...) call
         # site in options.py.
+        before = [HookMatcher(matcher="AskUserQuestion", hooks=[Autonomy._deny_ask_user_question])]
+        if confine_to:
+            before.append(
+                HookMatcher(
+                    matcher="Write|Edit|MultiEdit|NotebookEdit",
+                    hooks=[partial(Autonomy._deny_outside, confine_to)],
+                )
+            )
         return {
-            "PreToolUse": [
-                HookMatcher(matcher="AskUserQuestion", hooks=[Autonomy._deny_ask_user_question])
-            ],
+            "PreToolUse": before,
             "PermissionRequest": [HookMatcher(hooks=[Autonomy._auto_allow_permission_request])],
             "Notification": [HookMatcher(hooks=[Autonomy._log_notification])],
         }

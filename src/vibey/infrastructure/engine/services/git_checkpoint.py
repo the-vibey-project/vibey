@@ -23,6 +23,7 @@ from vibey.infrastructure.engine.services.interfaces.repository_config_guard_int
     RepositoryConfigGuardInterface,
 )
 from vibey.infrastructure.engine.services.repository_config_guard import RepositoryConfigGuard
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
 class GitCheckpoint(GitCheckpointInterface):
@@ -52,8 +53,29 @@ class GitCheckpoint(GitCheckpointInterface):
             return None
         # --no-verify: this is vibey's own record of a run on the item's worktree branch,
         # never a protected branch; the item's checks run next as build.verify (12.d).
-        await self._run((*where, *Checkpoint._IDENTITY, "commit", "--no-verify", "-m", message))
+        await self._run(
+            (
+                *where,
+                *Checkpoint._IDENTITY,
+                "commit",
+                "--no-verify",
+                "-m",
+                self._signed(worktree_path, message),
+            )
+        )
         return (await self._run((*where, "rev-parse", "HEAD"))).strip()
+
+    @staticmethod
+    def _signed(worktree_path: Path, message: str) -> str:
+        """`message` with the provenance trailer the repository declares in
+        `.vibey-gh.toml`. Its hooks do not run here, so vibey adds the line itself."""
+        if not (worktree_path / ".vibey-gh.toml").is_file():
+            return message
+        try:
+            trailer = InfrastructureGhConfig.load_config(root=worktree_path).trailer
+        except (OSError, ValueError):
+            return message
+        return f"{message}\n\n{trailer}"
 
     async def changes(self, worktree_path: Path) -> tuple[str, ...] | None:
         listing = await self._since_base(worktree_path, "--name-only", "-z")
