@@ -1113,6 +1113,14 @@ spec:
                       type: array
                       items:
                         type: string
+                    test_command:
+                      type: string
+                    working_directory:
+                      type: string
+                    services:
+                      type: array
+                      items:
+                        type: string
                 engineEnvironment:
                   type: object
                   description: >-
