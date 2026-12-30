@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -23,4 +24,12 @@ class BuildCheckpointInterface(Protocol):
 
     async def diff(self, worktree_path: Path) -> str | None:
         """The committed diff against the recorded base, or `None` when there is none."""
+        ...
+
+    async def untracked(self, worktree_path: Path) -> tuple[str, ...]:
+        """The files git neither tracks nor ignores."""
+        ...
+
+    async def discard(self, worktree_path: Path, paths: Sequence[str]) -> None:
+        """Removes those of `paths` that are untracked. Tracked files are never touched."""
         ...

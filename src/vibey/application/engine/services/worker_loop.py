@@ -364,7 +364,7 @@ class WorkerLoop(WorkerLoopInterface):
         if self._defects is not None:
             await self._defects.record(job, outcome.failure_class, outcome.detail)
         if job.attempts < job.max_attempts:
-            if await self._failed_alike_after_requeue(job, outcome):
+            if await self._parked_as_defect(job, outcome):
                 return
             nacked = await self._jobs.nack(job.id, owner=self._owner, error=error)
             self._landed(nacked, event="job.nack_rejected", job=job)
@@ -405,19 +405,14 @@ class WorkerLoop(WorkerLoopInterface):
             ),
         )
 
-    async def _failed_alike_after_requeue(self, job: JobRecord, outcome: Failure) -> bool:
-        """Parks a requeued defect that failed the same way again, attempts left or not.
+    async def _parked_as_defect(self, job: JobRecord, outcome: Failure) -> bool:
+        """Parks a job whose recent failures were all one failure, attempts left or not.
 
-        A `defect` gate's requeue buys one run. A job parked on the ladder's exhaustion
-        (build.implement) still has queue attempts left when it is requeued, and would
-        otherwise spend them all on a failure already known not to change. Only while its
-        latest gate is that answered defect gate: a new failure raises a new gate, so
-        this applies to the requeued run alone. A different failure means the fix did
-        something, and the job goes on within the attempts it has."""
+        Waiting for the attempts to run out only paid for more of the same failure. It
+        also holds a requeued defect to one run: a ladder-parked job still has queue
+        attempts, and must not spend them on a failure already known not to change. A
+        different failure means something moved, and the job goes on."""
         if self._defects is None:
-            return False
-        latest = await self._gates.latest_for_job(job.id, include_queue_gates=True)
-        if latest is None or latest.kind != Job.DEFECT_GATE_KIND or latest.answer is None:
             return False
         request = await self._defects.triage(job, self._exhausted_request(job, outcome))
         if request.kind != Job.DEFECT_GATE_KIND:

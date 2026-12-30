@@ -79,7 +79,8 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             'lowercase alphanumeric with hyphens (e.g. "ws", "cli-parsing") -- it '
             "becomes a git branch name. Items that will modify the same file MUST be "
             "chained via depends_on (they run in parallel branches otherwise and their "
-            "merges conflict). "
+            "merges conflict). Otherwise leave depends_on empty unless an item needs "
+            "another's code: items with no dependency can be built at the same time. "
             + self._verification_rule()
             + " A verification command may run or read only "
             "files that already exist in the repository, or that this item or an item it "

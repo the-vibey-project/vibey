@@ -152,6 +152,7 @@ async def test_the_prompt_states_the_schema_that_json_mode_cannot_enforce() -> N
 
     assert schema == "json"
     assert json.dumps(producer.schema(["AC-1", "AC-2"]), sort_keys=True) in system
+    assert "can be built at the same time" in system
 
 
 def test_schema_describes_criteria_for_callers_that_need_the_typed_shape() -> None:

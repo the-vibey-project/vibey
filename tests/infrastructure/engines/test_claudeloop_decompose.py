@@ -254,6 +254,7 @@ async def test_decompose_prompt_carries_the_verification_house_rules(tmp_path: P
     assert "clean checkout" in prompt
     assert "tests/" in prompt
     assert "chained via depends_on" in prompt
+    assert "can be built at the same time" in prompt
 
 
 async def test_decompose_names_an_unknown_effort_rather_than_a_missing_key(

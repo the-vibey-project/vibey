@@ -476,6 +476,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             job.payload,
             self._rules_for(worktree_path),
             BuildBrief.render_work_item_brief(spec, job.payload),
+            self._came_back_because(job),
         )
         # A wind-down seed is a gate-verified no-loss brief and must reach the
         # next engine byte-for-byte. Retrieval resumes on ordinary and repair
@@ -890,12 +891,26 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             else BuildImplementHandler._HOUSE_RULES
         )
 
+    _PREVIOUS_FAILURE_CHARS = 1500
+
+    @staticmethod
+    def _came_back_because(job: JobRecord) -> str:
+        """The failure an earlier attempt ended on. A wait for capacity, and a stopped
+        worker, say nothing about the work."""
+        error = job.last_error
+        if job.attempts < 2 or error is None:
+            return ""
+        if error.get("class") not in (FailureClass.WORK.value, FailureClass.ENGINE.value):
+            return ""
+        return str(error.get("detail", "")).strip()
+
     @staticmethod
     def _render_prompt(
         item_id: str,
         payload: Mapping[str, object],
         house_rules: str = _HOUSE_RULES,
         brief: str = "",
+        previous: str = "",
     ) -> str:
         seed = payload.get("seed_prompt")
         if isinstance(seed, str) and seed:
@@ -915,6 +930,13 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             else ""
         )
         framing = f"{brief}\n" if brief else ""
+        if previous:
+            framing += (
+                "## Why this item came back\n\nThe last attempt did not pass:\n"
+                f"{previous[: BuildImplementHandler._PREVIOUS_FAILURE_CHARS]}\n\n"
+                "Earlier work is on this branch. Deal with that reason; if nothing needs "
+                "changing, say why it does not apply.\n\n"
+            )
         return (
             f"Implement work item {item_id}: {title}\n\n"
             f"{framing}{repair_note}{house_rules}\nVerify your work with:\n{checklist}\n"

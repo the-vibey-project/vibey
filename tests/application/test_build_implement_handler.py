@@ -1503,3 +1503,35 @@ async def test_a_run_whose_named_files_are_not_missing_succeeds(
     outcome, _ = await _built(tmp_path, _Branch(("src/a.py",)), payload)
 
     assert isinstance(outcome, Success)
+
+
+@pytest.mark.parametrize(
+    ("attempts", "failure_class", "told"),
+    [(2, "work", True), (2, "engine", True), (2, "capacity", False), (1, "work", False)],
+)
+async def test_a_retried_item_is_told_why_it_came_back(
+    tmp_path: Path, attempts: int, failure_class: str, told: bool
+) -> None:
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
+    jobs = FakeJobRepository()
+    handler = BuildImplementHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
+        engine=engine,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+    )
+    job = _job(
+        attempts=attempts,
+        payload={"title": "t", "verification": {}},
+        last_error={"class": failure_class, "detail": "the diff review did not approve"},
+    )
+    jobs.seed_leased(job)
+
+    await handle_leased(handler, job)
+
+    assert ("Why this item came back" in engine.prompt) is told
+    assert ("the diff review did not approve" in engine.prompt) is told

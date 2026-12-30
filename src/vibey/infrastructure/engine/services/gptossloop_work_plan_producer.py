@@ -86,6 +86,8 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
         "- List items so every dependency comes before the items that depend on it.\n"
         "- Items that will modify the same file MUST be chained via depends_on; they run on "
         "parallel branches otherwise, and their merges conflict.\n"
+        "Otherwise leave depends_on empty unless an item needs another's code: items with "
+        "no dependency can be built at the same time.\n"
         '- item_id is lowercase letters, digits and hyphens (e.g. "ws", "cli-parsing"); it '
         "becomes a git branch name.\n"
         "- Every item's verification names the criteria it checks and at least one shell "
