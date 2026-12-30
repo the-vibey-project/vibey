@@ -71,8 +71,15 @@ cause (`vibey loops marketplace update NAME`, or their `[loops]`) and answers to
     """The worker's gate when no engine can take a job and waiting cannot change that
     (ADR-0143): the prompt gives each engine's reason."""
 
+    UNSTARTABLE_GATE_KIND: Final = "gate_command_unstartable"
+
+    """A gate command never started: its program is missing, not permitted or not an
+executable. Only the operator can fix that, so no repair is bought; `requeue` runs the job
+again and `abandon` cancels it."""
+
     QUEUE_GATE_KINDS: Final = frozenset(
         {
+            UNSTARTABLE_GATE_KIND,
             ATTEMPTS_EXHAUSTED_GATE_KIND,
             DELIVERY_EXHAUSTED_GATE_KIND,
             DEFECT_GATE_KIND,
@@ -80,7 +87,8 @@ cause (`vibey loops marketplace update NAME`, or their `[loops]`) and answers to
         }
     )
 
-    """The gates the queue raises on a job's behalf, never the job itself.
+    """The gates whose answer answers nothing the job's handler asked: those the queue raises
+on a job's behalf, and `gate_command_unstartable`, which only says the machine is fixed.
 
 Answering one buys the job another delivery and answers nothing its handler asked, so a
 handler's own gate lookup never returns one (`HumanGateRepository.latest_for_job`). Only the

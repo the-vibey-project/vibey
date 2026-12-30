@@ -73,6 +73,7 @@ def test_the_queue_gate_kinds_are_the_exhaustion_defect_and_no_engine_gates() ->
         Job.DELIVERY_EXHAUSTED_GATE_KIND,
         Job.DEFECT_GATE_KIND,
         Job.NO_USABLE_ENGINE_GATE_KIND,
+        Job.UNSTARTABLE_GATE_KIND,
     } == Job.QUEUE_GATE_KINDS
     assert (
         Job.ATTEMPTS_EXHAUSTED_GATE_KIND,

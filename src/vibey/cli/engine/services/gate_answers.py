@@ -120,6 +120,9 @@ class GateAnswers(GateAnswersInterface):
                 # A defect (worker, in place of a grant): `requeue` once a fix has landed, or
                 # `abandon`. Its options are printed first-first, so the suggestion is `requeue`.
                 Job.DEFECT_GATE_KIND: GateAnswers.choice(),
+                # A gate command that never started (BUILD, REVIEW): `requeue` once the program
+                # is there, or `abandon`.
+                Job.UNSTARTABLE_GATE_KIND: GateAnswers.choice(),
                 # Spec consent (deploy_acceptance_handler). Its declared default is `reject`, and
                 # that is what is printed: accepting also takes explicit mutation consent, which no
                 # flag sends and this command never suggests (docs/reference/cli.md, `vibey gates`).

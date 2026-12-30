@@ -22,6 +22,7 @@ from tests.fakes.build import (
     InMemoryIntegrationLock,
     InMemoryWorktrees,
     RecordingProvisioner,
+    ScriptedGatePrograms,
     ScriptedGateRunner,
     ScriptedSkillsContext,
 )
@@ -284,6 +285,9 @@ from vibey.application.engine.services.interfaces.forge_record_sink_interface im
 )
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
     GateNoticeStoreInterface,
+)
+from vibey.application.engine.services.interfaces.gate_programs_interface import (
+    GateProgramsInterface,
 )
 from vibey.application.engine.services.interfaces.gate_runner_interface import (
     GateRunnerInterface,
@@ -1489,6 +1493,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VerifyWorktreesInterface, build=partial(InMemoryWorktrees, Path("worktrees"))
     ),
     FakeRegistration(port=GateRunnerInterface, build=ScriptedGateRunner),
+    FakeRegistration(port=GateProgramsInterface, build=ScriptedGatePrograms),
     FakeRegistration(
         port=IntegrationBranchInterface,
         build=partial(InMemoryIntegrationBranch, Path("worktrees")),
@@ -1785,6 +1790,8 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.ConductorPreflightInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ConformanceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DefectGateInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.GatePreflightInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.UnstartableGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DefectTriageInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeferringHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeliveryExhaustedGateInterface": ExemptReason.CLASS_CONTRACT,

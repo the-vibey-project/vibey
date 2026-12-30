@@ -15,3 +15,8 @@ class GateResult:
     returncode: int
     stdout: str
     stderr: str
+    # False when the command never started (program not found, not permitted, not an
+    # executable). Never inferred from the exit code: a command that ran can exit 127 too.
+    started: bool = True
+    # The program that could not be started; empty when it started.
+    program: str = ""

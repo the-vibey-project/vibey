@@ -30,6 +30,7 @@ from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.models.unstarted_command import UnstartedCommand
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.interfaces.build_integrate_handler_interface import (
     BuildIntegrateHandlerInterface,
@@ -58,6 +59,7 @@ from vibey.application.engine.services.interfaces.project_transitioner_interface
 from vibey.application.engine.services.interfaces.retired_worktrees_interface import (
     RetiredWorktreesInterface,
 )
+from vibey.application.engine.services.unstartable_gate import UnstartableGate
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -67,6 +69,7 @@ from vibey.domain.engine.models.item_evidence import ItemEvidence
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.correlation import Correlation
+from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
 )
@@ -147,6 +150,22 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         runs: list[GateRun] = []
         for command in commands:
             result = await self._gates.run(tuple(shlex.split(str(command))), cwd=integration_path)
+            if not result.started and not GateProgram.made_by_the_work(
+                result.program, str(integration_path)
+            ):
+                return Park(
+                    UnstartableGate().request(
+                        (
+                            UnstartedCommand(
+                                subject=f"work item {work_item_id!r}",
+                                command=str(command),
+                                program=result.program,
+                                directory=str(integration_path),
+                                reason=result.stderr,
+                            ),
+                        )
+                    )
+                )
             if result.returncode != 0:
                 detail = (
                     f"gate failed after merging {job.work_item_id!r}: {command}: "

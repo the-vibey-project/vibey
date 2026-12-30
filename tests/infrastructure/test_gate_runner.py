@@ -13,6 +13,7 @@ without the reap itself becoming the next unbounded wait."""
 
 import asyncio
 import contextlib
+import errno
 import math
 import os
 import shlex
@@ -461,3 +462,60 @@ def test_from_config_refuses_a_gate_allow_list_that_names_vibeys_own(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         SubprocessGateRunner.from_config({"gates": gates})
+
+
+async def test_a_missing_program_is_marked_as_never_started(tmp_path: Path) -> None:
+    result = await SubprocessGateRunner().run(("no-such-program-vibey",), cwd=tmp_path)
+
+    assert (result.started, result.program) == (False, "no-such-program-vibey")
+
+
+@pytest.mark.parametrize(
+    ("body", "mode"),
+    [("echo hi\n", 0o644), ("\x7fnot an executable\n", 0o755)],
+    ids=["not permitted", "bad executable format"],
+)
+async def test_a_program_the_system_cannot_execute_never_started(
+    tmp_path: Path, body: str, mode: int
+) -> None:
+    program = tmp_path / "tool"
+    program.write_text(body)
+    program.chmod(mode)
+
+    result = await SubprocessGateRunner().run((str(program),), cwd=tmp_path)
+
+    assert (result.started, result.program) == (False, str(program))
+
+
+async def test_a_command_that_started_and_exits_127_did_start(tmp_path: Path) -> None:
+    result = await SubprocessGateRunner().run(("sh", "-c", "no-such-program-vibey"), cwd=tmp_path)
+
+    assert (result.returncode, result.started) == (127, True)
+
+
+async def test_programs_are_resolved_on_the_path_the_gate_is_given(tmp_path: Path) -> None:
+    tool = tmp_path / "only-here"
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(0o755)
+    without = SubprocessGateRunner(environ={"PATH": "/usr/bin:/bin"})
+    with_it = SubprocessGateRunner(environ={"PATH": str(tmp_path)})
+
+    assert without.unresolved(("only-here", "sh", str(tool))) == ("only-here",)
+    assert with_it.unresolved(("only-here",)) == ()
+
+
+async def test_an_unrelated_spawn_error_is_not_read_as_a_missing_program(tmp_path: Path) -> None:
+    async def no_more_files(*argv: str, **kwargs: object) -> asyncio.subprocess.Process:
+        raise OSError(errno.EMFILE, "too many open files")
+
+    with pytest.raises(OSError, match="too many open files"):
+        await SubprocessGateRunner(spawn=no_more_files).run(("true",), cwd=tmp_path)
+
+
+def test_a_contained_gate_is_not_looked_up_on_the_host_and_says_so() -> None:
+    runner = SubprocessGateRunner().with_launcher(object())  # type: ignore[arg-type]
+
+    with capture_logs() as logs:
+        assert runner.unresolved(("no-such-program-vibey",)) == ()
+
+    assert [entry["event"] for entry in logs] == ["gate_preflight_skipped"]
