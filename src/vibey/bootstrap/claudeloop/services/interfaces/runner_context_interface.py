@@ -48,6 +48,7 @@ class RunnerContextInterface(Protocol):
         wind_down_at: datetime | None = ...,
         capabilities: Path | None = ...,
         allow_api_key: bool = ...,
+        strict_mcp: bool = ...,
     ) -> RunnerContextInterface: ...
 
     @staticmethod

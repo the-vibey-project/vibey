@@ -30,7 +30,7 @@ description: "How vibey chooses the engine for each job: five engines in two tie
 > - There are **five** engine ids over three runner packages (`src/vibey/domain/claudeloop`,
 >   `codex`, `qwen`, plus the shared `common`). Three are paid-side: `claudeloop`, `codexloop` and
 >   the declared-only `claudeloop-local` (the claudeloop binary on a local backend profile, ADR-0137).
->   Two are local, **preferred first** (ADR-0015, ADR-0038, ADR-0064): `gptossloop` (the
+>   Two are local, **chosen by name** (ADR-0015, ADR-0064, ADR-0143): `gptossloop` (the
 >   local runner on GPT-OSS 20B, the sovereign failover, opt-in behind its switch),
 >   `qwenloop` (the same runner on a Qwen model, opt-in). gptossloop's model is also the
 >   sovereign DESIGN/DECOMPOSE provider (ADR-0027). `cursorloop` and `agyloop` were retired
@@ -531,7 +531,7 @@ records the reason in `last_error`, and gives back the attempt. The job
 becomes claimable again once `run_after` passes. No `NOTIFY` is sent when a
 circuit half-opens; half-open is evaluated lazily at the next selection.
 
-### 5.5 The local tier, preferred first
+### 5.5 The local tier, by name
 
 *Was "the qwenloop standby tier"; amended 2026-09-18 by ADR-0038.*
 
@@ -555,14 +555,12 @@ enabled local engine in its pool and refreshes its health row with
 `conformance_ok = installed and auth_ok`, so a local engine needs no recorded
 `vibey doctor --conformance` run.
 
-Selection then prefers the LOCAL tier (sub-doctrine 8.a): `EngineSelector`
-builds a candidate for every eligible engine, and `domain/rotation.py::
-preferred_tier` offers SWRR only the candidates of the first tier in
-`TIER_PREFERENCE = (LOCAL, PAID)` that holds one with a positive effective
-weight. A paid engine is selected only when no local engine is eligible — or, under
-hybrid dispatch, as capped overflow onto a saturated local tier (§5.6). The
-provider passes its pool as the allow-list, so a stale health row for a local
-engine switched off since can never be preferred.
+Selection prefers the PAID tier (ADR-0143): `domain/rotation.py::preferred_tier` offers SWRR only
+the candidates of the first tier in `TIER_PREFERENCE = (PAID, LOCAL)` that holds one with a
+positive effective weight. A local engine that is switched on but named by neither `--engines` nor
+`[engines].enabled` is not a candidate at all; only a declared failover reaches it. When every
+engine in the pool is out for a lasting reason the job parks at `no_usable_engine`. Hybrid
+dispatch (§5.6) keeps its local-first order.
 
 Separately, gptossloop's model is the sovereign DESIGN and DECOMPOSE provider
 (ADR-0027, ADR-0064): `vibey work` and `vibey worker` use it when no `--provider`
@@ -574,8 +572,7 @@ qwenloop` is read as gptossloop.
 LOCAL engine and `Loop.PAIDLOOP = "paidloop"` every PAID one (`LOOP_BY_TIER`).
 `DEFAULT_LOOP` is the paid loop, whose default adapter is `claudeloop` (ADR-0107), and `PAID_DEFAULT_ENGINE` is `claudeloop`, the paid
 engine a paid declaration reaches unless it names another. Both constants state the canon;
-the selector does not read either yet. It prefers the local tier, falls back to a paid
-engine whenever no local one is eligible, and rotates paid engines by weight.
+the selector follows the same order (`TIER_PREFERENCE`), and rotates paid engines by weight.
 `RENAMED_ENGINES` carries one note, for `qwenloop` (it runs a Qwen model since ADR-0064;
 the gpt-oss engine it used to be is `gptossloop`), and `REPEALED_FROM_LOOPS` is empty
 since OpenCode was deleted.

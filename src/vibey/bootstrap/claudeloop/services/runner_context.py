@@ -118,6 +118,7 @@ class RunnerContext(RunnerContextInterface):
         wind_down_at: datetime | None = None,
         capabilities: Path | None = None,
         allow_api_key: bool = False,
+        strict_mcp: bool = False,
     ) -> RunnerContext:
         # Resolve the backend before anything touches disk: a profile whose
         # auth_token_env is unset must fail as a usage error, not leave a run behind.
@@ -144,6 +145,11 @@ class RunnerContext(RunnerContextInterface):
             applier.check_flags(
                 applied, connectors=list(connectors or {}), web_search=config.web_search
             )
+        # Asked now, or by an earlier run of the session being resumed (read before this
+        # run has a directory of its own).
+        strict_mcp = strict_mcp or (
+            resume is not None and RunBackendHistory(cwd).asked_strict_mcp(resume)
+        )
         run_dir = RunDirectory.create(
             Rundir.runs_root_for(cwd), cwd=cwd, plan_path=plan_path, run_id=run_id
         )
@@ -152,6 +158,7 @@ class RunnerContext(RunnerContextInterface):
             profile=config.backend.name,
             # Names only, so a mid-run `connector add` can refuse a clash before it is queued (R12).
             snapshot_mcp_servers=list(applied.mcp_servers) if applied is not None else [],
+            strict_mcp=strict_mcp,
         )
         run_id = run_dir.read_meta().run_id
         trace_id = str(uuid.uuid4())
@@ -258,6 +265,7 @@ class RunnerContext(RunnerContextInterface):
                 tool_approval_timeout=config.tool_approval_timeout_seconds,
                 backend=backend_runtime,
                 applied=applied,
+                strict_mcp=strict_mcp,
             )
             probe = ClaudeCapacityProbe(
                 cwd=str(cwd),

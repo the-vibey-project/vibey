@@ -135,11 +135,11 @@ def test_configured_mcp_servers_no_claude_cli(tmp_path: Path) -> None:
     ],
     ids=["non-zero", "timeout", "oserror"],
 )
-def test_configured_mcp_servers_is_empty_when_the_listing_fails(
+def test_configured_mcp_servers_is_unknown_when_the_listing_fails(
     tmp_path: Path, outcome: dict[str, object]
 ) -> None:
     host = ScriptedHostCommands(installed="/usr/bin/claude", **outcome)  # type: ignore[arg-type]
-    assert _env(tmp_path, host).configured_mcp_servers() == []
+    assert _env(tmp_path, host).configured_mcp_servers() is None
     assert host.runs == [["/usr/bin/claude", "mcp", "list"]]
 
 

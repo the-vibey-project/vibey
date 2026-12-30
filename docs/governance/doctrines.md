@@ -156,7 +156,10 @@ recovery on refunding needs no human beyond the funding itself.
 merge that carried this entry)*: the 100% purely sovereign path is **the preferred way
 to run this code on every surface the operator has not declared otherwise**. Paid platforms are
 never prioritized by vibey itself. The one declared exception is the engine surface, whose default
-is the Claude Code CLI and whose sovereign failover is `gptossloop` (ADR-0107). When in doubt, opt
+is the Claude Code CLI and whose sovereign failover is `gptossloop` (ADR-0107). On the engine surface a local engine takes
+work only when the operator names it (`--engines`, `[engines].enabled`) or a declared failover
+confines a job to it: its switch makes it available, not chosen (ADR-0143; under Article II.3 a
+ratification-ready draft until the operator's merge carries it). When in doubt, opt
 for the freest and most sovereign option available, on every surface the operator has not declared
 otherwise.
 
@@ -320,7 +323,7 @@ never by starting another.
 
 **Rotation has two layers, and both run on the bus.** The outer layer chooses the
 loop: `paidloop` by default, through its default adapter `claudeloop` (ADR-0107);
-`sovereignloop` when its switch is on, and as the failover when `paidloop` cannot carry the work, and
+`sovereignloop` when the operator names one of its engines, and as the failover when `paidloop` cannot carry the work, and
 where a human has declared a paid relay (8.b). The inner layer is each loop's own weighted round robin across the adapters
 and models it holds, mindful that a machine keeps one model resident. At both
 layers the work travels as messages on queues with **dead-letter queues** and

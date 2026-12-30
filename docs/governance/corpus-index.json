@@ -59,36 +59,36 @@
   {
    "anchor": "8 — Local authority",
    "document": "doctrines.md",
-   "sha256": "f5eaa259194f50595c015984eadec3b8c10d0f3b2f4a8b2d9fad110dd7eea351",
+   "sha256": "9cc3dbdc734762f30f53b5af9e5f5bb35d872514713410cdd0366ee5d192b6c3",
    "start_line": 149,
-   "text_lines": 381
+   "text_lines": 384
   },
   {
    "anchor": "9 — The vibe",
    "document": "doctrines.md",
    "sha256": "b0cc57733d1ab23d1a9b6031b553d44b9ffc1ca47510643a0e0b5cec279e8445",
-   "start_line": 530,
+   "start_line": 533,
    "text_lines": 51
   },
   {
    "anchor": "10 — No guarantees",
    "document": "doctrines.md",
    "sha256": "fa4613ca7316703d1e7cbb340c9c4f3955de38a04d8368b1dfd5cdb05ad3f63e",
-   "start_line": 581,
+   "start_line": 584,
    "text_lines": 85
   },
   {
    "anchor": "11 — The living roadmap",
    "document": "doctrines.md",
    "sha256": "2b7af17bfc318721c526df138ff45715828a18d9f4892ca8a80d194c4328548d",
-   "start_line": 666,
+   "start_line": 669,
    "text_lines": 7
   },
   {
    "anchor": "12 — Humans first",
    "document": "doctrines.md",
    "sha256": "e718f38f06bf3a0067709f9a11c57aea0c10d6f581e0f5b747bea55ea7cea40d",
-   "start_line": 673,
+   "start_line": 676,
    "text_lines": 271
   },
   {
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "87aac03eedaf5f186bee59e67a517778fa567f22b3dfaf308887da956b7e1ee9",
+ "corpus_sha256": "e9383a5fba03b7d006830afc92841f1598b3d0ff989309461a6db72d8cda3dd7",
  "documents": [
   "doctrines.md",
   "constitution.md",

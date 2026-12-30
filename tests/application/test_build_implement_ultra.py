@@ -94,6 +94,9 @@ class FakeCheckpoint:
         self.commits.append((worktree_path, message))
         return "c0ffee"
 
+    async def changes(self, worktree_path: Path) -> tuple[str, ...] | None:
+        return None
+
 
 def _handler(
     tmp_path: Path,

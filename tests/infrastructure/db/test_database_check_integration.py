@@ -28,4 +28,4 @@ async def test_a_version_the_database_has_not_seen_is_named(tmp_path: Path) -> N
         (tmp_path / sql.name).write_text(sql.read_text())
     (tmp_path / "9999_from_a_newer_image.sql").write_text("SELECT 1;")
     checks = await DatabaseCheck().run(dsn, tmp_path)
-    assert checks[1].detail == "pending: 9999_from_a_newer_image"
+    assert checks[1].detail == "pending: 9999_from_a_newer_image; run `vibey migrate`"

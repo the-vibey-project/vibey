@@ -10,6 +10,7 @@ import platform
 import sys
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final, cast
@@ -245,6 +246,7 @@ from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
+from vibey.domain.engine.models.dispatch_mode import DispatchMode
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.models.evidence_config import EvidenceConfig
@@ -256,6 +258,9 @@ from vibey.domain.engine.models.queue_defect_config import (
 from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
 from vibey.domain.engine.models.supervisor import Supervisor
 from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.models.surface_transport_not_configured import (
+    SurfaceTransportNotConfigured,
+)
 from vibey.domain.engine.models.telemetry_config import TelemetryConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
@@ -692,11 +697,12 @@ class BootstrapSupport(BootstrapSupportInterface):
         )
 
     _KIND_LEASES: Mapping[str, timedelta] = {
-        # Engine-driven jobs run for hours; control-plane jobs for minutes.
+        # Engine-driven jobs run for hours, renewing their lease as they go, so the lease
+        # only has to outlast a missed heartbeat or two; control-plane jobs take minutes.
         # Everything unlisted gets a 2-minute lease (still >> the heartbeat
         # interval of lease/3, so a healthy worker never loses one).
-        "build.implement": timedelta(hours=2),
-        "build.verify": timedelta(hours=2),
+        "build.implement": timedelta(minutes=30),
+        "build.verify": timedelta(minutes=30),
         "build.decompose": timedelta(minutes=15),
         "build.plan": timedelta(minutes=15),
         "build.integrate": timedelta(minutes=15),
@@ -736,6 +742,28 @@ class BootstrapSupport(BootstrapSupportInterface):
     """The longest engine run deadline, in minutes, that arithmetic can carry: half of what a
 `timedelta` holds, so the sweep's margin added to it cannot overflow either. The arithmetic
 limit, not a policy limit -- about 1.4 million years."""
+
+    @staticmethod
+    def _standby_engines(
+        project: ProjectRecord,
+        local: LocalEngineSettings,
+        allow_list: frozenset[EngineId] | None,
+        environ: Mapping[str, str] = os.environ,
+    ) -> frozenset[EngineId]:
+        """The local engines switched on but not chosen (ADR-0143): in neither `--engines`
+        nor `[engines].enabled`. Declaring `hybrid` dispatch (ADR-0079) chooses them all,
+        since it declares local slots. `auto`, the default, chooses nothing."""
+        dispatch = ConfigLoader.engine_dispatch_config().load(project.config, environ)
+        if dispatch.mode == DispatchMode.HYBRID:
+            return frozenset()
+        descriptors = ClaudeloopLocalDescriptors.by_engine_id()
+        return frozenset(
+            engine
+            for engine in local.enabled_engines
+            if descriptors[engine].tier is EngineTier.LOCAL
+            and engine not in (allow_list or frozenset())
+            and not local.named(engine)
+        )
 
     @staticmethod
     def _engine_dispatch(
@@ -1074,6 +1102,7 @@ limit, not a policy limit -- about 1.4 million years."""
         dispatch = BootstrapSupport._engine_dispatch(
             resources, project, local.enabled_engines, adapters, allow_list
         )
+        standby = BootstrapSupport._standby_engines(project, local, allow_list)
         engine_provider: SelectingEngineProvider | SelectingLoopProvider
         if service is None:
             engine_provider = SelectingEngineProvider(
@@ -1092,6 +1121,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 dispatch=dispatch,
                 failover=failover.guard,
                 failover_prober=failover.prober,
+                standby=standby,
             )
         else:
             engine_provider = service.provider(
@@ -1105,6 +1135,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 dispatch=dispatch,
                 failover=failover.guard,
                 failover_prober=failover.prober,
+                standby=standby,
             )
         # The runaway brake: caps come from the project's own config
         # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by
@@ -1219,6 +1250,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapter = await engine_provider.select_for(job)
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildVerifyHandler(
+                checkpoint=GitCheckpoint(),
                 worktrees=GitWorktreeManager(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
                 ),
@@ -1532,6 +1564,7 @@ limit, not a policy limit -- about 1.4 million years."""
         resources_factory: ResourcesFactoryInterface | None = None,
         loop_amqp_factory: Callable[[AmqpSettings], AmqpClientInterface] = AmqpClient,
         config_resolver: StartupConfigResolverInterface | None = None,
+        surfaces_required: bool = True,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
             database_url=BootstrapSupport.database_url
@@ -1684,7 +1717,23 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=SystemClock(),
                 logger=StructlogAppLogger(component="surfaces"),
             )
-            selected = surface_composition.select(bus_port)
+            try:
+                selected = surface_composition.select(bus_port)
+            except SurfaceTransportNotConfigured:
+                if surfaces_required:
+                    raise
+                # A reader sends nothing, so it composes in-process adapters it never calls.
+                direct = resolved_config and replace(
+                    resolved_config,
+                    surfaces=replace(resolved_config.surfaces, transport="direct"),
+                )
+                surface_composition = SurfaceComposition(
+                    config=direct,
+                    environ={**os.environ, "VIBEY_SURFACES_TRANSPORT": "direct"},
+                    clock=SystemClock(),
+                    logger=StructlogAppLogger(component="surfaces"),
+                )
+                selected = surface_composition.select(bus_port)
             # One meter for every caller of every surface, the notifier's included.
             surfaces = SurfaceMeter(clock=SystemClock(), instance=platform.node())
 

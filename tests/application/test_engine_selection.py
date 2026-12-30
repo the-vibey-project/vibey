@@ -27,6 +27,7 @@ from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
@@ -492,6 +493,8 @@ def _local_provider(
     *,
     local_engines: tuple[EngineId, ...],
     allow_list: frozenset[EngineId] | None = None,
+    standby: frozenset[EngineId] = frozenset(),
+    clock: "FixedClock | _WallClock | None" = None,
 ) -> SelectingEngineProvider:
     return SelectingEngineProvider(
         selector=EngineSelector(
@@ -503,16 +506,17 @@ def _local_provider(
         adapters=adapters,
         jobs=FakeJobRepository(),
         ledger=_ledger(),
-        clock=FixedClock(),
+        clock=clock or FixedClock(),
         owner="w1",
         allow_list=allow_list,
         local_engines=local_engines,
+        standby=standby,
     )
 
 
-async def test_an_enabled_local_engine_is_preflighted_then_preferred() -> None:
+async def test_an_enabled_local_engine_is_preflighted_and_backs_the_paid_one() -> None:
     """No cron records a local engine's health, so each selection refreshes it -- and
-    once its `doctor` passes it is preferred over a healthy paid engine (8.a)."""
+    the paid engine is still chosen first (ADR-0143)."""
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
     await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
@@ -528,7 +532,7 @@ async def test_an_enabled_local_engine_is_preflighted_then_preferred() -> None:
         replace(make_job(project_id, attempts=1), project_id=project_id)
     )
 
-    assert selected is local
+    assert selected is not local
     assert local.preflights == 1
     record = await health.get_or_create(project_id, EngineId.QWENLOOP)
     assert record.installed and record.conformance_ok
@@ -1545,16 +1549,17 @@ async def test_a_fresh_login_is_not_rechecked() -> None:
     assert paid.preflights == 0
 
 
-async def test_a_failing_login_is_rechecked_at_most_once_per_interval() -> None:
-    """An engine whose login keeps failing must not be probed on every claim."""
+async def test_a_failing_login_asks_a_person_and_is_checked_again_next_time() -> None:
+    """A failed login is not fixed by waiting, so each job that meets it parks; the next
+    selection, after the answer, checks the login again."""
     paid = _PaidAdapter(EngineId.CLAUDELOOP, auth_ok=False)
     provider, _health, project_id = await _paid_provider(paid, auth_age=timedelta(hours=25))
 
     for _ in range(3):
-        with pytest.raises(CapacityDeferred):
+        with pytest.raises(NoUsableEngine):
             await provider.select_for(_job_for(project_id))
 
-    assert paid.preflights == 1
+    assert paid.preflights == 3
 
 
 async def test_local_engines_are_not_rechecked_twice() -> None:
@@ -1669,3 +1674,47 @@ async def test_a_selection_event_is_vibeys_own_in_the_build_phase_with_no_capaci
     assert event.payload["attempt"] == job.attempts
     text = json.dumps(dict(event.payload))
     assert not any(key in text for key in ("resets_at", "capacity_state", "credits"))
+
+
+async def test_a_switched_on_engine_nobody_named_is_not_chosen_and_the_gate_says_so() -> None:
+    """ADR-0143: with the paid engine's login broken, the sovereign engine that was only
+    switched on does not take the job, and the reason names how to choose it."""
+    paid = _PaidAdapter(EngineId.CLAUDELOOP, auth_ok=False)
+    local = _LocalAdapter(EngineId.QWENLOOP)
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    stale = datetime.now(UTC) - timedelta(hours=25)
+    await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP, auth_ok_at=stale))
+    provider = _local_provider(
+        EngineHealthService(repo),
+        {EngineId.CLAUDELOOP: paid, EngineId.QWENLOOP: local},
+        local_engines=(EngineId.QWENLOOP,),
+        standby=frozenset({EngineId.QWENLOOP}),
+    )
+
+    assert provider.pool == frozenset({EngineId.CLAUDELOOP})
+    with pytest.raises(NoUsableEngine, match="qwenloop is switched on but not chosen"):
+        await provider.select_for(_job_for(project_id))
+
+
+async def test_a_login_that_still_fails_is_not_probed_again_within_the_interval() -> None:
+    """While another engine only has an open circuit the job defers, and the failing login
+    is not probed on every claim."""
+    paid = _PaidAdapter(EngineId.CLAUDELOOP, auth_ok=False)
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    stale = datetime.now(UTC) - timedelta(hours=25)
+    await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP, auth_ok_at=stale))
+    await repo.upsert(_healthy_record(project_id, EngineId.CODEXLOOP, circuit="open"))
+    provider = _local_provider(
+        EngineHealthService(repo),
+        {EngineId.CLAUDELOOP: paid, EngineId.CODEXLOOP: _Adapter(EngineId.CODEXLOOP)},
+        local_engines=(),
+        clock=_WallClock(),
+    )
+
+    for _ in range(3):
+        with pytest.raises(CapacityDeferred):
+            await provider.select_for(_job_for(project_id))
+
+    assert paid.preflights == 1

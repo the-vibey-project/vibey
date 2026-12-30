@@ -34,6 +34,10 @@ class DoctorCheck(DoctorCheckInterface):
     name: str
     passed: bool
     detail: str
+    # False for advice: shown when it fails, but never a failed pre-flight. An
+    # engine's login is read from doctor's exit code, so advice that failed it
+    # ruled the engine out as "not logged in".
+    blocking: bool = True
 
     @staticmethod
     def run_doctor(
@@ -60,21 +64,7 @@ class DoctorCheck(DoctorCheckInterface):
                 )
             )
 
-        mcp_servers = env.configured_mcp_servers()
-        if mcp_servers:
-            checks.append(
-                DoctorCheck(
-                    name="mcp-servers",
-                    passed=False,
-                    detail=(
-                        f"{len(mcp_servers)} MCP server(s) configured ({', '.join(mcp_servers)}) — "
-                        "MCP OAuth cannot complete unattended; verify these are already "
-                        "authorized before starting a long run."
-                    ),
-                )
-            )
-        else:
-            checks.append(DoctorCheck(name="mcp-servers", passed=True, detail="none configured"))
+        checks.append(DoctorCheck._mcp_check(env.configured_mcp_servers()))
 
         sdk_version = env.anthropic_sdk_version()
         checks.append(
@@ -107,7 +97,8 @@ class DoctorCheck(DoctorCheckInterface):
                 )
             )
 
-        is_git_repo = (cwd / ".git").is_dir()
+        # `.git` is a folder in a clone and a file in a linked worktree.
+        is_git_repo = (cwd / ".git").exists()
         checks.append(
             DoctorCheck(
                 name="working-directory",
@@ -117,10 +108,27 @@ class DoctorCheck(DoctorCheckInterface):
                     if is_git_repo
                     else f"{cwd} is NOT a git repository — bypassing permissions here is riskier"
                 ),
+                blocking=False,
             )
         )
 
         return checks
+
+    @staticmethod
+    def _mcp_check(servers: list[str] | None) -> DoctorCheck:
+        """A warning, never a failure: a configured server is no reason to think the
+        login is bad. ``None`` means the listing did not answer, which is not "none"."""
+        if servers is None:
+            detail = "could not be checked — `claude mcp list` did not answer"
+        elif servers:
+            detail = (
+                f"{len(servers)} MCP server(s) configured ({', '.join(servers)}) — "
+                "MCP OAuth cannot complete unattended; verify these are already "
+                "authorized before starting a long run."
+            )
+        else:
+            return DoctorCheck(name="mcp-servers", passed=True, detail="none configured")
+        return DoctorCheck(name="mcp-servers", passed=False, detail=detail, blocking=False)
 
     @staticmethod
     def _cli_check(
@@ -291,4 +299,4 @@ class DoctorCheck(DoctorCheckInterface):
 
     @staticmethod
     def all_passed(checks: list[DoctorCheck]) -> bool:
-        return all(c.passed for c in checks)
+        return all(c.passed or not c.blocking for c in checks)

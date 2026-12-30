@@ -2954,6 +2954,9 @@ unless the worker runs with `--cloud cli`.
 
 ## `vibey doctor`
 
+Its log lines are warnings and errors only; `-d` or `--log-level` brings the rest back. A pending
+migration is a `FAIL migrations` line.
+
 Check local PostgreSQL readiness, engine installs and auth; optionally install
 PostgreSQL, run the conformance suite, or run the in-cluster preflight instead.
 
@@ -3247,6 +3250,9 @@ vibey operator --namespace vibey
 | `--namespace NS` | unset (cluster-wide) | Watch a single namespace instead of the whole cluster. |
 
 ## `vibey worker`
+
+Without `--project` it serves the newest project that is not `done` or `abandoned`, and prints which
+one before doing anything.
 
 Long-running worker: listens on `vibey_job_ready` and dispatches jobs across
 every phase for one project, or with `--all-projects` for every project.

@@ -82,7 +82,7 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
     def enabled(self, engine_id: EngineId) -> bool:
         if engine_id is EngineId.CLAUDELOOP_LOCAL:
             self._report_ignored_switch()
-            return self._declared(engine_id)
+            return self.named(engine_id)
         switch = self._switches.get(engine_id)
         if switch is None:
             return False
@@ -110,7 +110,7 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
             return (*switched, EngineId.CLAUDELOOP_LOCAL)
         return switched
 
-    def _declared(self, engine_id: EngineId) -> bool:
+    def named(self, engine_id: EngineId) -> bool:
         """Whether the project's config names `engine_id`: `[engines].enabled` from
         vibey.toml, or the VibeyProject CR's `engines` list. Any other shape, a bare string
         included, declares nothing."""

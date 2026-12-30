@@ -44,7 +44,7 @@ appends to say so. A configuration, flag or allow-list that still names one is r
 loud, naming the decision -- never read as a typo and never dropped quietly (12.e). A stored
 row that names one stays valid history and reads as an `UnrecognizedEngineId`."""
 
-    TIER_PREFERENCE: tuple[EngineTier, ...] = (EngineTier.LOCAL, EngineTier.PAID)
+    TIER_PREFERENCE: tuple[EngineTier, ...] = (EngineTier.PAID, EngineTier.LOCAL)
 
     LOOP_BY_TIER: Final[Mapping[EngineTier, Loop]] = MappingProxyType(
         {EngineTier.LOCAL: Loop.SOVEREIGNLOOP, EngineTier.PAID: Loop.PAIDLOOP}
@@ -55,9 +55,10 @@ operator's own hardware, the paid loop every paid engine."""
 
     DEFAULT_LOOP: Final = Loop.PAIDLOOP
 
-    """The default loop: the Claude Code CLI (claudeloop), by the operator's direction; every other loop is reached only by declaration. This
-states the rule. The selector does not read a paid declaration yet: it prefers the local tier
-(`TIER_PREFERENCE`) and falls back to a paid engine whenever no local engine is eligible."""
+    """The default loop: the Claude Code CLI (claudeloop), by the operator's direction; every
+other loop is reached only by declaration. `TIER_PREFERENCE` states the same order to the
+selector (ADR-0143): a local engine is chosen only when the operator named it, or a declared
+failover confines the job to it."""
 
     @classmethod
     @functools.cache
@@ -67,8 +68,7 @@ states the rule. The selector does not read a paid declaration yet: it prefers t
         return EngineId.CLAUDELOOP
 
     """The canon's paid default (8.b): Claude, through claudeloop, the paid engine a paid
-declaration reaches unless it names another. It never makes paid a default over sovereign.
-The selector does not act on it yet: within the paid tier it rotates by weight."""
+declaration reaches unless it names another. Within the paid tier the selector rotates by weight."""
 
     @classmethod
     def expand_loop_keywords(cls, names: Iterable[str]) -> tuple[str, ...]:

@@ -14,6 +14,7 @@ from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
@@ -223,12 +224,28 @@ class WorkerLoop(WorkerLoopInterface):
                 try:
                     with self._scope.bound(job):
                         outcome = await self._handler.handle(job)
+                except asyncio.CancelledError:
+                    # Stopped, not failed: hand the job back now instead of leaving it
+                    # leased until the lease expires.
+                    await self._release(job)
+                    raise
                 except CapacityDeferred as exc:
                     outcome = Defer(
                         exc.retry_at,
                         exc.detail,
                         capacity=True,
                         capacity_state=exc.capacity_state,
+                    )
+                except NoUsableEngine as exc:
+                    outcome = Park(
+                        HumanGateRequest(
+                            kind=Job.NO_USABLE_ENGINE_GATE_KIND,
+                            prompt=(
+                                f"No engine can take this job, and waiting will not change that. "
+                                f"{exc.detail}. Fix the cause (an engine's own login, or `vibey "
+                                "doctor --conformance --record`), then answer anything to retry."
+                            ),
+                        )
                     )
                 except EngineQueueSaturated as exc:
                     # Busy is not a capacity signal (ADR-0046 §5): no circuit, no attempt.
@@ -250,6 +267,18 @@ class WorkerLoop(WorkerLoopInterface):
         self._record_phase_duration(job, started_at)
 
         await self._settle(job, outcome)
+
+    async def _release(self, job: JobRecord) -> None:
+        """Releases a cancelled job's lease without consuming an attempt. A database that
+        cannot be reached leaves the lease to expire, as before."""
+        with contextlib.suppress(Exception):
+            released = await self._jobs.defer(
+                job.id,
+                owner=self._owner,
+                retry_at=datetime.now(UTC),
+                error={"class": FailureClass.VIBEY.value, "detail": "the worker was stopped"},
+            )
+            self._landed(released, event="job.release_rejected", job=job)
 
     async def _settle(self, job: JobRecord, outcome: Queue.Outcome) -> None:
         if isinstance(outcome, Success):

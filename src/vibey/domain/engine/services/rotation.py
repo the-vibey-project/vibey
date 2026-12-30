@@ -67,7 +67,11 @@ class Rotation(RotationInterface):
             if not runtime.conformance_ok:
                 reasons.append("not conformant (run `vibey doctor --conformance`)")
             if not runtime.auth_valid:
-                reasons.append("its login check is stale or failed")
+                reasons.append(
+                    f"its login check failed ({runtime.auth_detail})"
+                    if runtime.auth_detail
+                    else "its login check is stale or failed"
+                )
             if runtime.circuit.state is CircuitState.OPEN:
                 reasons.append("its circuit is open")
             if runtime.engine_id in requirement.excluded:
@@ -81,22 +85,29 @@ class Rotation(RotationInterface):
         return tuple(out)
 
     @staticmethod
-    def preferred_tier(candidates: Sequence[Candidate]) -> tuple[Candidate, ...]:
-        """The candidates of the most-preferred tier that can win a round (ADR-0038).
+    def lasting(
+        runtimes: Sequence[EngineRuntime], *, allow_list: frozenset[EngineId] | None = None
+    ) -> bool:
+        """Whether every engine in the pool is out for a cause waiting cannot fix: not
+        installed, not conformant, or a failed login. An open circuit, a full capacity or
+        a forced rotation clears by itself. An empty pool says nothing."""
+        pooled = [r for r in runtimes if allow_list is None or r.engine_id in allow_list]
+        return bool(pooled) and not any(
+            r.installed and r.conformance_ok and r.auth_valid for r in pooled
+        )
 
-        Sub-doctrine 8.a: the sovereign path is the preference, not the fallback. So
-        tiers are tried in `TIER_PREFERENCE` order, and SWRR runs *within* the first
-        one holding a candidate with a positive effective weight -- a local engine is
-        chosen whenever one can be, and a paid engine only when none can. Weight is
-        the test, not mere presence, so a tier whose every member has decayed to
-        zero cannot strand a job that a healthy paid engine could take.
+    @staticmethod
+    def preferred_tier(candidates: Sequence[Candidate]) -> tuple[Candidate, ...]:
+        """The candidates of the most-preferred tier that can win a round (ADR-0143).
+
+        Tiers are tried in `TIER_PREFERENCE` order, and SWRR runs *within* the first one
+        holding a candidate with a positive effective weight. Which local engines are
+        candidates at all is decided before this: only those the operator named. Weight is
+        the test, not mere presence, so a tier whose every member has decayed to zero
+        cannot strand a job that a healthy engine of the other tier could take.
 
         When no tier qualifies, every candidate is returned unchanged and `select`
         raises its own NoEligibleEngine, which is the truthful answer.
-
-        Module-level, like `eligible` and `select` beside it: a pure function of its
-        argument, with no collaborators and no state. Converging this module onto
-        classes is its own change (ADR-0016's existing-tree clause).
         """
         for tier in Engine.TIER_PREFERENCE:
             in_tier = tuple(c for c in candidates if c.tier is tier)

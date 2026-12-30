@@ -8,6 +8,7 @@ from datetime import timedelta
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.weighted_candidates import WeightedCandidates
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.selection_inputs import SelectionInputs
 from vibey.application.engine.services.bounded_preflight import BoundedPreflight
 from vibey.application.engine.services.engine_health_service import EngineHealthService
@@ -79,6 +80,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         preflight_timeout: float = BoundedPreflight.DEFAULT_PREFLIGHT_TIMEOUT_SECONDS,
         failover: EngineFailoverGuardInterface | None = None,
         failover_prober: EngineFailoverProberInterface | None = None,
+        standby: frozenset[EngineId] = frozenset(),
     ) -> None:
         self._preflight_timeout = preflight_timeout
         # Engine failover (ADR-0070). None for both is today's selection, unconditionally.
@@ -94,14 +96,19 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         self._owner = owner
         self._backoff = backoff
         self._metrics = metrics
-        self._pool = frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list
+        reachable = frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list
+        # `standby` engines are switched on but nobody named them: only a declared
+        # failover reaches one (ADR-0143).
+        self._pool = reachable - standby
+        self._reachable = reachable
+        self._standby = reachable & standby
         # Local engines have no cron that records their health, so each selection
         # refreshes theirs first -- only for those this worker can dispatch to.
-        self._local_engines = tuple(engine for engine in local_engines if engine in self._pool)
+        self._local_engines = tuple(engine for engine in local_engines if engine in reachable)
         self._logins = LoginRefresher(
             health=health,
             adapters=adapters,
-            pool=self._pool,
+            pool=reachable,
             local_engines=self._local_engines,
             clock=clock,
             refresh_after=auth_refresh_after,
@@ -157,6 +164,9 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             await self._recorder.record(
                 job, inputs, None, (), outcome="no_eligible_engine", detail=str(exc)
             )
+            if exc.lasting:
+                self._logins.forget(job.project_id)
+                raise NoUsableEngine(self._with_standby(str(exc))) from exc
             raise CapacityDeferred(self._clock.now() + self._backoff, str(exc)) from exc
         adapter = self._adapters.get(engine_id)
         if adapter is None:
@@ -188,6 +198,13 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         await self._jobs.assign_engine(job.id, owner=self._owner, engine_id=engine_id)
         await self._declare_paid_fallback(job, inputs, adapter, weighted)
         return adapter
+
+    def _with_standby(self, detail: str) -> str:
+        """`detail`, naming the engines that are switched on and were not asked."""
+        if not self._standby:
+            return detail
+        names = ",".join(sorted(engine.value for engine in self._standby))
+        return f"{detail}. {names} is switched on but not chosen: name it with --engines"
 
     async def _declare_paid_fallback(
         self,
@@ -252,7 +269,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         """
         if self._failover is not None:
             restriction = await self._failover.restriction(job.project_id)
-            if restriction is not None and restriction.target in self._pool:
+            if restriction is not None and restriction.target in self._reachable:
                 confined = replace(
                     inputs,
                     requirement=replace(inputs.requirement, effort=restriction.effort),

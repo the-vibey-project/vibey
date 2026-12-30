@@ -703,3 +703,23 @@ def test_the_persons_own_vibey_toml_is_the_one_in_their_configuration_folder() -
     from vibey.infrastructure.engine.services.user_config_folder import UserConfigFolder
 
     assert _PERSONAL_CONFIG() == UserConfigFolder().path() / "vibey.toml"
+
+
+def test_an_unexpected_failure_is_one_tool_error_not_a_dead_server() -> None:
+    class _Broken(_StubGateway):
+        def call(self, call: HubCall) -> HubGatewayResponse:
+            raise RuntimeError("boom")
+
+    server = McpStdioServer(gateway=_Broken(), request_id_factory=lambda: "req-fixed")
+
+    reply = server.handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "vibey_projects", "arguments": {}},
+        }
+    )
+
+    assert reply is not None and reply["result"]["isError"] is True
+    assert "RuntimeError: boom" in reply["result"]["content"][0]["text"]

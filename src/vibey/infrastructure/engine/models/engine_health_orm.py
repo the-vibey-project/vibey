@@ -82,3 +82,4 @@ class EngineHealthOrm(VibeyOrmModel, table=True):
         default=0,
         sa_column=Column(BigInteger, nullable=False, server_default=text("0")),
     )
+    auth_detail: str | None = Field(default=None, sa_column=Column(Text))

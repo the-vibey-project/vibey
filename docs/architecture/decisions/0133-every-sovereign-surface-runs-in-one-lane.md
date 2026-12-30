@@ -135,3 +135,9 @@ measured cost is owed.
   operator does not accept means taking that default again.
 - **Rule status.** This records mechanism under 8.f, not a new rule, so it owes no sub-doctrine
   (ADR-0020).
+
+## Note, 2026-12-29
+
+A command that only reads the database (`projects`, `queue list`, `status`, `gates`, `cost`,
+`ledger show`, `ledger search`) no longer fails when the transport is `queue` and no AMQP URL is
+set: it sends nothing, so it needs no lane. `worker` and `serve` still refuse at start.

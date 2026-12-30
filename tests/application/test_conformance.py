@@ -1,11 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from vibey.application.engine.contracts.conformance_report import ConformanceReport
+from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.services.conformance import Conformance
 from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
 from vibey.domain.engine.models.engine_id import EngineId
@@ -565,3 +567,34 @@ async def test_unreadable_meta_json_is_treated_as_no_evidence_not_a_crash(tmp_pa
     report = await _conformance(engine)
 
     assert next(c for c in report.checks if c.name == "done_marker").ok is False
+
+
+@pytest.mark.parametrize("from_event", [True, False])
+async def test_a_failed_scripted_run_quotes_what_the_engine_said(
+    tmp_path: Path, from_event: bool
+) -> None:
+    """ "no done marker" alone hid a `model_not_found`; the run's own words say what to fix."""
+
+    class _FailingAdapter(ScriptedEngine):
+        async def tail(self, handle):  # type: ignore[no-untyped-def, override]
+            meta = handle.run_dir / "meta.json"
+            meta.write_text('{"status": "failed"}')
+            if from_event:
+                yield EngineEvent(
+                    kind="finished",
+                    at=datetime.now(UTC),
+                    payload={"success": False, "reason": "model_not_found: claude-x"},
+                )
+
+        def diagnostic_tail(self, handle):  # type: ignore[no-untyped-def]
+            return "[stderr] model_not_found: claude-x"
+
+    report = await _conformance(
+        _FailingAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path),
+        capacity_fixtures=_fixtures_for(EngineId.CLAUDELOOP),
+    )
+
+    details = {c.name: c.detail for c in report.checks}
+    for name in ("done_marker", "structured_verdict"):
+        assert "the run said:" in details[name]
+        assert "model_not_found: claude-x" in details[name]

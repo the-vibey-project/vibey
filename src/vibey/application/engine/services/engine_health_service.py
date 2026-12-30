@@ -146,6 +146,7 @@ class EngineHealthService(EngineHealthServiceInterface):
             ewma_failure=record.ewma_failure,
             cost_usd_cycle=record.cost_usd_cycle,
             selected_count=record.selected_count,
+            auth_detail=None if preflight.auth_ok else (preflight.detail or None),
         )
         return await self._repository.upsert(updated)
 
@@ -181,6 +182,7 @@ class EngineHealthService(EngineHealthServiceInterface):
             ewma_failure=record.ewma_failure,
             cost_usd_cycle=record.cost_usd_cycle,
             selected_count=record.selected_count,
+            auth_detail=None if preflight.auth_ok else (preflight.detail or None),
         )
 
         return await self._repository.upsert(updated)
@@ -242,6 +244,7 @@ class EngineHealthService(EngineHealthServiceInterface):
             ewma_failure=min(1.0, record.ewma_failure * 0.9 + 0.1),  # EWMA update
             cost_usd_cycle=record.cost_usd_cycle,
             selected_count=record.selected_count,
+            auth_detail=record.auth_detail,
         )
 
         return await self._repository.upsert(updated)
@@ -269,6 +272,7 @@ class EngineHealthService(EngineHealthServiceInterface):
             ewma_failure=record.ewma_failure,
             cost_usd_cycle=record.cost_usd_cycle,
             selected_count=record.selected_count + 1,
+            auth_detail=record.auth_detail,
         )
 
         return await self._repository.upsert(updated)
@@ -336,6 +340,7 @@ class EngineHealthService(EngineHealthServiceInterface):
             ewma_failure=record.ewma_failure * 0.9,  # Decay EWMA toward 0
             cost_usd_cycle=record.cost_usd_cycle,
             selected_count=record.selected_count,
+            auth_detail=record.auth_detail,
         )
 
         return await self._repository.upsert(updated)

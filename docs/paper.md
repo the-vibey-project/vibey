@@ -1661,9 +1661,8 @@ carry cost rates, not caps. An exhausted budget parks the item on a `budget_exha
 gate before a session starts, never after, and a per-item turn cap exists only as a
 configuration key nothing reads.
 
-Local engines are preferred (sub-doctrine 8.a); paid engines are the fallback when none
-is eligible, and the selector does not yet read the paid declaration sub-doctrine 8.b
-asks for ([Fig. 18](#fig:engine-pool)). Within a tier the eligible engines are ranked by
+Paid engines are chosen first; a local engine takes work only when the operator names it or a
+declared failover does (ADR-0143) ([Fig. 18](#fig:engine-pool)). Within a tier the eligible engines are ranked by
 smooth weighted round robin under
 $w_i = \max(1, \mathrm{round}(b_i h_i f_i c_i a_i))$, its cost factor fixed at 1 in the
 current implementation; the sequence is deterministic and spreads load in proportion to
@@ -1690,14 +1689,14 @@ ledger under the project row's lock, so it holds across restarts and workers.
   eng/.style={minimum height=.85cm,inner xsep=3pt},
   lab/.style={font=\sffamily\scriptsize,text=vibeygray,inner sep=1.5pt,align=center},
   redlab/.style={lab,text=vibeyred}]
-  % ------------------------------------------------ local tier (preferred first)
+  % ------------------------------------------------ local tier (by name)
   \node[vibeytealbox,eng,minimum width=2.5cm] (qwen) at (1.35,2.1)
     {\textbf{gptossloop}\\local Ollama\\sovereign default};
   \node[vibeytealbox,eng,minimum width=2.5cm] (qwen2) at (4.0,2.1)
     {\textbf{qwenloop}\\local Ollama\\opt-in};
   \node[vibeytealbox,eng,minimum width=2.6cm] (cll) at (6.65,2.1)
     {\textbf{claudeloop-local}\\claudeloop on a\\local backend profile};
-  % ------------------------------------------------ paid tier (fallback)
+  % ------------------------------------------------ paid tier (chosen first)
   \node[vibeysoft,eng,minimum width=1.75cm] (claude) at (1.05,-0.7) {\textbf{claudeloop}\\Anthropic};
   \node[vibeysoft,eng,minimum width=1.75cm] (codex)  at (3.0,-0.7)  {\textbf{codexloop}\\OpenAI};
   % lane extents: shared x-range, headroom for the lane label
@@ -1707,8 +1706,8 @@ ledger under the project row's lock, so it holds across restarts and workers.
     \node[vibeylane,fit=(qwen)(qwen2)(cll)(p1a)(p1b)] (L1) {};
     \node[vibeylane,fit=(claude)(codex)(p2a)(p2b)] (L2) {};
   \end{scope}
-  \node[vibeylanelabel] at (L1.north west) {Local tier: eligible local engines are chosen first (sub-doctrine 8.a)};
-  \node[vibeylanelabel] at (L2.north west) {Paid tier: never default; chosen only when no local engine is eligible};
+  \node[vibeylanelabel] at (L1.north west) {Local tier: chosen only when named, or by declared failover};
+  \node[vibeylanelabel] at (L2.north west) {Paid tier: chosen first (ADR-0143)};
   % ------------------------------------------------ the selector
   \node[vibeycore,minimum width=4.0cm] (sel) at (11.1,0.7)
     {Engine selector\\smooth weighted round robin\\$w_i=\max(1,\mathrm{round}(b_i h_i f_i c_i a_i))$};
@@ -1730,7 +1729,7 @@ ledger under the project row's lock, so it holds across restarts and workers.
     {rotation fires only at a boundary, never inside a turn:\\
      new item $\cdot$ capacity rejection $\cdot$ wind-down $\cdot$ effort escalation $\cdot$ crash $\cdot$ phase transition};
 \end{tikzpicture}
-\caption{Choosing an engine. Local engines (teal) are preferred; paid engines (blue) are the fallback, and the selector does not yet read the paid declaration sub-doctrine 8.b asks for. Under the hybrid dispatch mode of ADR-0079 (4.0.0) a paid engine may also take a BUILD job once every declared local slot is occupied, the job has waited its overflow delay and the day's paid cap is not reached; \texttt{cursorloop} and \texttt{agyloop}, retired by ADR-0078, are no longer drawn. The selector ranks eligible engines by smooth weighted round robin. A graceful wind-down (exit 75, out of window capacity mid-item) sends a handoff brief through the no-loss gate to the next engine, excluding the one that wound down; a capacity rejection instead defers the job and opens that engine's circuit, and no brief is produced on that path yet (ADR-0007). Rotation happens only at a boundary, so each handoff has a well-defined ledger range $\rho$.}
+\caption{Choosing an engine. Paid engines (blue) are chosen first; local engines (teal) only when named or by declared failover. Under the hybrid dispatch mode of ADR-0079 (4.0.0) a paid engine may also take a BUILD job once every declared local slot is occupied, the job has waited its overflow delay and the day's paid cap is not reached; \texttt{cursorloop} and \texttt{agyloop}, retired by ADR-0078, are no longer drawn. The selector ranks eligible engines by smooth weighted round robin. A graceful wind-down (exit 75, out of window capacity mid-item) sends a handoff brief through the no-loss gate to the next engine, excluding the one that wound down; a capacity rejection instead defers the job and opens that engine's circuit, and no brief is produced on that path yet (ADR-0007). Rotation happens only at a boundary, so each handoff has a well-defined ledger range $\rho$.}
 \label{fig:engine-pool}
 \end{figure*}
 ```

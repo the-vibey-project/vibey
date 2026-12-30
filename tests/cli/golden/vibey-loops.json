@@ -152,6 +152,7 @@
             "{plan}",
             "--run-id",
             "{run_id}",
+            "--strict-mcp",
             "{effort_argv...}",
             "--cwd",
             "{cwd}"
@@ -431,6 +432,7 @@
             "{plan}",
             "--run-id",
             "{run_id}",
+            "--strict-mcp",
             "{effort_argv...}",
             "--cwd",
             "{cwd}"

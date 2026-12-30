@@ -245,7 +245,7 @@ Both commands take these flags:
 | `--cwd DIR` | current directory | Working directory for the run. |
 | `--max-turns`, `--max-dollars`, `--max-wait SECONDS` | none | Caps on turns, reported USD cost, and capacity waiting. |
 | `--profile NAME` | Anthropic | A backend profile (`[profiles.NAME]`). |
-| `--model NAME` | alias `low` (`claude-sonnet-4-5`) | An alias (`low`, `medium`, `high`) or a raw model id. |
+| `--model NAME` | alias `low` (`claude-sonnet-5-6`) | An alias (`low`, `medium`, `high`) or a raw model id. |
 | `--effort LEVEL` | `medium` | `low`, `medium`, `high`, `xhigh`, `max`. |
 | `--preset NAME` | none | `low`, `medium` or `high` sets model and effort. |
 | `--auto-model` / `--no-auto-model` | on | Automatic escalation and cost-aware downgrade. |
@@ -257,7 +257,7 @@ Both commands take these flags:
 | `--stream-ui` | off | The full-screen stream view. |
 | `--wind-down-at WHEN` | none | Wind down at an ISO 8601 time, or after `+2h`, `+90m`. |
 
-`resume` refuses a session that last ran on another backend. The `high` preset is `claude-fable-5` at
+`resume` refuses a session that last ran on another backend. The `high` preset is `claude-fable-5-2` at
 `max`.
 
 Only `run` takes these:
@@ -275,6 +275,7 @@ Only `run` takes these:
 | `--allow-api-key` | off | Let the run use an API key from the environment. |
 | `--max-buffer-size BYTES` | 52428800 (50 MiB) | The SDK's JSON message buffer. |
 | `--capabilities PATH` | none | The run's locked capability document. |
+| `--strict-mcp` | off | Use only the MCP servers this run is given, none from your settings, plugins or claude.ai connectors. Kept on `resume`. vibey always passes it. |
 
 vibey writes the `--capabilities` document (ADR-0103). It names the run's plugins, skills and folders.
 No user, project or local settings are loaded beside it. A refused document exits 78 before the

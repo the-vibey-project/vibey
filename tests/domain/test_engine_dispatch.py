@@ -235,7 +235,7 @@ def test_at_the_cap_the_job_waits_for_local_as_it_always_has() -> None:
         _policy(cap=2),
         DispatchLoad(in_flight={LOCAL: 1}, waited_seconds=10_000, paid_overflow_today=2),
     )
-    assert plan == DispatchPlan(Rotation.preferred_tier(candidates))
+    assert plan == DispatchPlan((LOCAL_C,))
 
 
 def test_a_zero_cap_means_no_overflow_at_all() -> None:

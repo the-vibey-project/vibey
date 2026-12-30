@@ -51,6 +51,7 @@ class PostgresEngineHealthRepository(PostgresEngineHealthRepositoryInterface):
         "ewma_failure",
         "cost_usd_cycle",
         "selected_count",
+        "auth_detail",
     )
 
     def __init__(
@@ -109,6 +110,7 @@ class PostgresEngineHealthRepository(PostgresEngineHealthRepositoryInterface):
             ewma_failure=record.ewma_failure,
             cost_usd_cycle=record.cost_usd_cycle,
             selected_count=record.selected_count,
+            auth_detail=record.auth_detail,
         )
         statement = insert.on_conflict_do_update(
             index_elements=[health.c["project_id"], health.c["engine_id"]],

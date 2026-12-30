@@ -54,6 +54,7 @@ class ClaudeAgentGateway(ClaudeAgentGatewayInterface):
         tool_approval_timeout: float = 30.0,
         backend: BackendRuntimeInterface | None = None,
         applied: AppliedCapabilitiesInterface | None = None,
+        strict_mcp: bool = False,
         client_factory: Callable[..., ClaudeSDKClient] = ClaudeSDKClient,
     ) -> None:
         self._client_factory = client_factory
@@ -61,6 +62,7 @@ class ClaudeAgentGateway(ClaudeAgentGatewayInterface):
         # The run's capability snapshot, held for the session's life and laid over every
         # connect's options, so a mid-run resource change can never drop it.
         self._applied = applied
+        self._strict_mcp = strict_mcp
         # The resolved backend profile; the default is plain Anthropic.
         self._backend: BackendRuntimeInterface = backend or BackendRuntime()
         self._session_id = session_id
@@ -119,6 +121,7 @@ class ClaudeAgentGateway(ClaudeAgentGatewayInterface):
             env=self._backend.environment(),
             cli_path=self._backend.cli_path,
             applied=self._applied,
+            strict_mcp=self._strict_mcp,
         )
 
     async def _reconnect(self) -> None:

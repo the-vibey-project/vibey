@@ -39,8 +39,9 @@ deadline or misconfigured, an item with no criteria -- records none.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from vibey.application.engine.contracts.engine_event import EngineEvent
@@ -57,6 +58,9 @@ from vibey.application.engine.models.success import Success
 from vibey.application.engine.models.verify_independence_policy import VerifyIndependencePolicy
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 from vibey.application.engine.services.engine_selection import EngineSelection
+from vibey.application.engine.services.interfaces.build_checkpoint_interface import (
+    BuildCheckpointInterface,
+)
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
 from vibey.application.engine.services.interfaces.build_verify_handler_interface import (
     BuildVerifyHandlerInterface,
@@ -179,8 +183,10 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
         run_deadline: timedelta | None = None,
         trajectories: TrajectoryClassifierInterface = Cdd.trajectories(),
+        checkpoint: BuildCheckpointInterface | None = None,
     ) -> None:
         self._trajectories = trajectories
+        self._checkpoint = checkpoint
         self._correlation = correlation
         self._worktrees = worktrees
         self._gates = gates
@@ -265,14 +271,14 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 "by its verification",
             )
 
-        diff = await self._gates.run(("git", "diff", "HEAD"), cwd=worktree)
+        diff, outside = await self._review_subject(job, worktree)
 
         handle = await self._reviewer.start(
             RunSpec(
                 run_id=uuid4(),
                 worktree_path=worktree,
                 prompt=BuildVerifyHandler._render_review_prompt(
-                    job.work_item_id, criteria_checked, diff.stdout
+                    job.work_item_id, criteria_checked, diff, outside
                 ),
                 effort=Effort.LOW,
                 isolation=self._isolation,
@@ -632,11 +638,40 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 ),
             )
 
+    async def _review_subject(self, job: JobRecord, worktree: Path) -> tuple[str, tuple[str, ...]]:
+        """The diff the reviewer judges, and the changed files the item did not declare.
+        The engine's work is committed by now, so the diff is the branch against its base;
+        without a recorded base, what is left uncommitted."""
+        if self._checkpoint is not None:
+            diff = await self._checkpoint.diff(worktree)
+            if diff is not None:
+                hints = job.payload.get("files_touched_hint", ())
+                declared = (
+                    [str(hint).rstrip("/") for hint in hints]
+                    if isinstance(hints, (list, tuple))
+                    else []
+                )
+                outside = tuple(
+                    path
+                    for path in await self._checkpoint.changes(worktree) or ()
+                    if declared and not any(path == d or path.startswith(f"{d}/") for d in declared)
+                )
+                return diff, outside
+        return (await self._gates.run(("git", "diff", "HEAD"), cwd=worktree)).stdout, ()
+
     @staticmethod
-    def _render_review_prompt(item_id: str, criteria_checked: Iterable[object], diff: str) -> str:
+    def _render_review_prompt(
+        item_id: str,
+        criteria_checked: Iterable[object],
+        diff: str,
+        outside: Sequence[str] = (),
+    ) -> str:
         items = list(criteria_checked)
         criteria = ", ".join(str(c) for c in items) if items else "(none)"
+        undeclared = (
+            f"Changed files this item did not declare: {', '.join(outside)}\n\n" if outside else ""
+        )
         return (
             f"Review work item {item_id} against acceptance criteria: {criteria}\n\n"
-            f"Diff:\n{diff or '(no diff)'}\n"
+            f"{undeclared}Diff:\n{diff or '(no diff)'}\n"
         )

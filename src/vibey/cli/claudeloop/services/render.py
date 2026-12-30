@@ -13,7 +13,7 @@ class Render(RenderInterface):
     def render_doctor_checks(checks: list[DoctorCheck]) -> str:
         lines = []
         for check in checks:
-            mark = "✓" if check.passed else "✗"
+            mark = "✓" if check.passed else ("✗" if check.blocking else "!")
             lines.append(f"  {mark} {check.name}: {check.detail}")
         return "\n".join(lines)
 

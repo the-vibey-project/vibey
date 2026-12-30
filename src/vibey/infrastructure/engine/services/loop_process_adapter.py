@@ -49,6 +49,7 @@ from vibey.infrastructure.engine.services.asyncio_process_spawner import Asyncio
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 from vibey.infrastructure.engine.services.classify_support import ClassifySupport
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
+from vibey.infrastructure.engine.services.doctor_failure_text import DoctorFailureText
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_process_launcher import EngineProcessLauncher
 from vibey.infrastructure.engine.services.events_tail import EventsTail
@@ -525,7 +526,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             )
             auth_ok = returncode == 0
             if not auth_ok:
-                detail = (stderr or stdout).decode().strip()[:500]
+                detail = DoctorFailureText().of((stdout or stderr).decode())
         except (TimeoutError, Exception) as e:
             LoopProcessAdapter.logger.warning(
                 "doctor_check_failed",

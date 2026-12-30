@@ -9,12 +9,15 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
+import pytest
+
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.engine_dispatch_service import EngineDispatchService
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 
 NOW = datetime(2026, 10, 3, tzinfo=UTC)
 
@@ -82,3 +85,25 @@ def test_a_declared_claudeloop_local_is_not_measured_as_a_local_slot() -> None:
         resources, _project({}), engines, _adapters(*engines), None, environ={}
     )
     assert service is not None and service._local_engines == (EngineId.GPTOSSLOOP,)
+
+
+@pytest.mark.parametrize(
+    ("config", "allow_list", "expected"),
+    [
+        ({}, None, {EngineId.GPTOSSLOOP}),
+        ({}, frozenset({EngineId.GPTOSSLOOP}), set()),
+        ({"engines": {"enabled": ["gptossloop"]}}, None, set()),
+        ({"engines": {"mode": "hybrid"}}, None, set()),
+        ({"engines": {"mode": "auto"}}, None, {EngineId.GPTOSSLOOP}),
+    ],
+)
+def test_a_switched_on_engine_stands_by_unless_something_chooses_it(
+    config: dict[str, object],
+    allow_list: frozenset[EngineId] | None,
+    expected: set[EngineId],
+) -> None:
+    """ADR-0143: `--engines`, `[engines].enabled` and hybrid dispatch each choose it."""
+    environ = {"VIBEY_FEATURE_GPTOSSLOOP": "1"}
+    local = LocalEngineSettings(environ=environ, config=config)
+    standby = BootstrapSupport._standby_engines(_project(config), local, allow_list, environ)
+    assert standby == expected

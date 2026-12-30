@@ -41,6 +41,7 @@ from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.domain.engine.services.interfaces.loop_config_interface import LoopConfigInterface
 from vibey.infrastructure.engine.models.process_error import ProcessError
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
+from vibey.infrastructure.engine.services.doctor_failure_text import DoctorFailureText
 from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
     LoopClientInterface,
 )
@@ -245,7 +246,7 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
             )
         words = ((version_run.stdout or version_run.stderr) or "").split()
         auth_ok = doctor.exit_code == 0
-        said = (doctor.stderr or doctor.stdout or doctor.detail).strip()[:500]
+        said = DoctorFailureText().of(doctor.stdout or doctor.stderr or doctor.detail or "")
         return PreflightResult(
             installed=True,
             version=words[-1] if words else None,

@@ -207,3 +207,17 @@ def test_parse_question_answers_rejects_unkeyed_text() -> None:
     a sentence instead of an asyncio traceback."""
     with pytest.raises(InvalidAnswer, match="QUESTION_ID=ANSWER"):
         Main._parse_question_answers(("Ship it",))
+
+
+@pytest.mark.parametrize(("argv", "quiet"), [(["doctor"], True), (["-d", "doctor"], False)])
+def test_doctor_logs_warnings_only_unless_asked_for_more(argv: list[str], quiet: bool) -> None:
+    seen: list[bool] = []
+    real = EngineVerbosity.resolve_log_plan
+
+    def spy(*, verbose: int, quiet: bool, log_level: str | None) -> object:
+        seen.append(quiet)
+        return real(verbose=verbose, quiet=quiet, log_level=log_level)
+
+    result = runner.invoke(Main.app, [*argv, "--help"], obj=CliComposition(log_plan=spy))
+
+    assert seen == [quiet], result.output

@@ -22,21 +22,29 @@ from pathlib import Path
 from vibey.infrastructure.engine.controllers.interfaces.hub_processes_interface import (
     HubProcessesInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.ps_process_table_interface import (
+    PsProcessTableInterface,
+)
+from vibey.infrastructure.engine.services.ps_process_table import PsProcessTable
 
 
 class HubProcesses(HubProcessesInterface):
     """Starting, probing and stopping the hub process."""
 
+    def __init__(self, *, table: PsProcessTableInterface | None = None) -> None:
+        self._table = table if table is not None else PsProcessTable()
+
     def alive(self, pid: int) -> bool:
         """Whether a process with this id exists. A process owned by another account is
-        alive but not ours to signal, so it reads as alive."""
+        alive but not ours to signal, so it reads as alive. A zombie answers the signal but
+        has exited: a hub that died while starting is one until its parent reaps it."""
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
             return False
         except PermissionError:
-            return True
-        return True
+            pass
+        return all(row.alive for row in self._table.snapshot() if row.pid == pid)
 
     def terminate(self, pid: int) -> bool:
         """Asks the process to stop (SIGTERM). False when it is already gone."""

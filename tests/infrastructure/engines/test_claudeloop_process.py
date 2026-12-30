@@ -28,6 +28,16 @@ class FakeExecutor:
         return self.result
 
 
+class FakeLocator:
+    """Finds programs where it is told to, whatever this machine has installed."""
+
+    def __init__(self, found: str | None = None) -> None:
+        self.found = found
+
+    def which(self, name: str) -> str | None:
+        return self.found
+
+
 _PRINT_ENV = "import json, os; print(json.dumps(dict(os.environ)))"
 
 
@@ -81,7 +91,9 @@ async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
         + "\n"
     )
     executor = FakeExecutor(CommandResult(0, "", f"Run id: {run_id}\nTrace id: trace-1\n"))
-    process = ClaudeLoopProcess(executor=executor, max_turns=1, max_dollars=0.25)
+    process = ClaudeLoopProcess(
+        executor=executor, max_turns=1, max_dollars=0.25, locator=FakeLocator()
+    )
 
     result = await process.run(spec(tmp_path), web_search=True)
 
@@ -94,6 +106,7 @@ async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
             str(plan),
             "--run-id",
             "00000000-0000-0000-0000-000000000123",
+            "--strict-mcp",
             "--preset",
             "medium",
             "--effort",
@@ -665,3 +678,19 @@ async def test_a_run_not_asked_for_web_search_is_not_given_it(tmp_path: Path) ->
 
     assert "--web-search" not in executor.calls[0]
     assert "--deep-research" not in executor.calls[0]
+
+
+async def test_the_session_runs_the_claudeloop_vibey_itself_finds(tmp_path: Path) -> None:
+    """The session's PATH has vibey's virtualenv removed, so a bare name ran whatever older
+    install came next: not the one `vibey doctor` checked and BUILD runs."""
+    executor = FakeExecutor(CommandResult(0, "", "Run id: 20260814T120000Z-abcd1234\n"))
+    process = ClaudeLoopProcess(
+        executor=executor,
+        max_turns=1,
+        max_dollars=0.1,
+        locator=FakeLocator("/venv/bin/claudeloop"),
+    )
+
+    await process.run(spec(tmp_path))
+
+    assert executor.calls[0][0] == "/venv/bin/claudeloop"

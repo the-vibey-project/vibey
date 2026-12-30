@@ -40,6 +40,10 @@ class LocalEngineSettingsInterface(Protocol):
     @property
     def enabled_engines(self) -> tuple[EngineId, ...]: ...
 
+    def named(self, engine_id: EngineId) -> bool:
+        """Whether `[engines].enabled`, or the VibeyProject `engines` list, names it."""
+        ...
+
     @property
     def any_enabled(self) -> bool: ...
 

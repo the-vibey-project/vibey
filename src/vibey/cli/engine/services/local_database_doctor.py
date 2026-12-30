@@ -45,6 +45,7 @@ class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
         self._probe = probe
 
     async def security_lines(self) -> tuple[list[str], bool]:
+        from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
         from vibey.infrastructure.engine.services.database_check import DatabaseCheck
         from vibey.infrastructure.engine.services.database_security_checks import (
             DatabaseSecurityChecks,
@@ -55,7 +56,7 @@ class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
             return [f"UNKNOWN {'ledger-guard':<20} VIBEY_PG_URL is not set; nothing to check"], True
         database = self._database or DatabaseCheck()
         security = (self._checks or DatabaseSecurityChecks)()
-        results = await database.run(dsn, None, security=security)
+        results = await database.run(dsn, BootstrapSupport.migrations_dir(), security=security)
         found = [check for check in results if check.name != "database"]
         if not found:
             return [f"FAIL {'ledger-guard':<20} {results[0].detail}"], False

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Final
 import typer
 
 from vibey.cli.engine.services.interfaces.hub_engine_interface import HubEngineInterface
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
 if TYPE_CHECKING:
     from vibey.cli.engine.services.hub_engine_command import HubEngineCommand
@@ -50,7 +51,7 @@ class HubEngine(HubEngineInterface):
 
     """The exit code of `status` when no hub runs, as `vibey hub pair` uses for the same fact."""
 
-    LOG_FILE: Final = "hub.log"
+    LOG_FILE: Final = HubGateway.HUB_LOG_FILE
 
     POLL_SECONDS: Final = 0.1
 

@@ -18,8 +18,10 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
+from vibey.cli.engine.services.errors import Errors
 from vibey.domain.engine.models.hub_call import HubCall
 from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.models.schema_not_migrated import SchemaNotMigrated
 from vibey.infrastructure.engine.models.serving_record import ServingRecord
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 from vibey.infrastructure.engine.services.hub_gateway import HubGateway
@@ -150,3 +152,46 @@ def test_a_hub_that_dies_between_the_calls_is_never_sent_the_retry(
     with pytest.raises(HubGatewayError, match="no hub is running after `vibey hub start`"):
         gateway.call(CALL)
     assert sends == ["/api/v1/projects"]
+
+
+def test_a_hub_that_would_not_start_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only what this start logged: an older failure in the same file is not repeated."""
+    log = tmp_path / "state" / "hub.log"
+
+    def start() -> bool:
+        with log.open("a") as out:
+            # A warning logged before the error, and a message too long to quote whole.
+            out.write('{"level": "warning", "event": "ignoring a file"}\n')
+            out.write(Errors.render(SchemaNotMigrated([f"{n:04}_x" for n in range(60)])) + "\n")
+        return False
+
+    gateway, _, _, _ = _setup(tmp_path, monkeypatch, starter=start)
+    log.write_text("an old failure\n(E0099: run `vibey explain E0099`)\n")
+
+    with pytest.raises(
+        HubGatewayError, match="The hub said: Error: 60 migration.*pending"
+    ) as raised:
+        gateway.call(CALL)
+
+    said = str(raised.value)
+    assert said.endswith("(E0060: run `vibey explain E0060`)")
+    assert "E0099" not in said and "ignoring a file" not in said
+
+
+@pytest.mark.parametrize("logged", [None, "started, then nothing coded\n"])
+def test_a_hub_that_logged_no_reason_is_reported_without_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged: str | None
+) -> None:
+    def start() -> bool:
+        if logged is not None:
+            (tmp_path / "state" / "hub.log").write_text(logged)
+        return False
+
+    gateway, _, _, _ = _setup(tmp_path, monkeypatch, starter=start)
+
+    with pytest.raises(HubGatewayError, match="no hub is running") as raised:
+        gateway.call(CALL)
+
+    assert "The hub said" not in str(raised.value)

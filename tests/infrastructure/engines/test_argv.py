@@ -245,11 +245,11 @@ def test_the_template_names_the_plan_flag_only_where_the_runner_takes_one() -> N
         RunArgvTemplate.run_argv_template().template(flagged), flagged, Effort.STANDARD
     ) == RunArgvTemplate.build_argv(flagged, _spec(Effort.STANDARD))
     assert RunArgvTemplate.run_argv_template().template(flagged) == (
-        "{binary}", "run", "{plan_flag?}", "{plan}", "--run-id", "{run_id}", "{effort_argv...}",
+        "{binary}", "run", "{plan_flag?}", "{plan}", "--run-id", "{run_id}", "--strict-mcp", "{effort_argv...}",
         "--cwd", "{cwd}",
     )  # fmt: skip
     assert RunArgvTemplate.run_argv_template().template(by_id["claudeloop"]) == (
-        "{binary}", "run", "{plan}", "--run-id", "{run_id}", "{effort_argv...}", "--cwd", "{cwd}",
+        "{binary}", "run", "{plan}", "--run-id", "{run_id}", "--strict-mcp", "{effort_argv...}", "--cwd", "{cwd}",
     )  # fmt: skip
 
 
@@ -286,7 +286,7 @@ def test_launch_flags_no_longer_carry_web_search(engine: str, effort: Effort) ->
     descriptor = next(
         d for d in ClaudeloopLocalDescriptors.all_descriptors() if d.engine_id.value == engine
     )
-    assert descriptor.launch_flags == ()
+    assert descriptor.launch_flags == ("--strict-mcp",)
     resumed = replace(_spec(effort), session_id="sess-abc123")
     for spec in (_spec(effort), replace(_spec(effort), capabilities_file=DOCUMENT), resumed):
         argv = RunArgvTemplate.build_argv(descriptor, spec)

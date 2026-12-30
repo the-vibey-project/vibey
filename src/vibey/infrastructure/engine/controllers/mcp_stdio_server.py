@@ -162,6 +162,10 @@ class McpStdioServer(McpStdioServerInterface):
             response = self._gateway.call(call)
         except VibeyError as exc:
             return self._tool_result(msg_id, str(exc), is_error=True)
+        except Exception as exc:  # noqa: BLE001 -- one failed call must not end the server
+            return self._tool_result(
+                msg_id, f"the call failed ({type(exc).__name__}: {exc})", is_error=True
+            )
 
         if not response.ok:
             return self._tool_result(
