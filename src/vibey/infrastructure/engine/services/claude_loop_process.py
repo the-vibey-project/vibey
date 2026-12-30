@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import shutil
+from collections.abc import Sequence
 from contextlib import suppress
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
 )
 from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
+from vibey.infrastructure.engine.services.executable_locator import ExecutableLocator
 from vibey.infrastructure.engine.services.interfaces.child_environment_interface import (
     ChildEnvironmentInterface,
 )
@@ -24,6 +25,9 @@ from vibey.infrastructure.engine.services.interfaces.command_executor_interface 
 )
 from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface import (
     EngineLauncherInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
+    ExecutableLocatorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
     WorktreeFilesInterface,
@@ -44,6 +48,7 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
         spend_recorder: ClaudeloopProcess.SpendRecorder | None = None,
         launcher: EngineLauncherInterface | None = None,
         environment: ChildEnvironmentInterface | None = None,
+        locator: ExecutableLocatorInterface | None = None,
     ) -> None:
         if (launcher is None) != (environment is None):
             raise ValueError(
@@ -63,6 +68,7 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
         # worktree is read without following a link the session could have planted.
         self._launcher = launcher
         self._environment = environment
+        self._locator = locator or ExecutableLocator()
         self._isolation = IsolationLevel.WORKTREE if launcher is None else launcher.level
 
     def _files(self, worktree: Path) -> WorktreeFilesInterface:
@@ -72,21 +78,24 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
 
     async def _execute(self, argv: tuple[str, ...], spec: RunSpec) -> CommandResult:
         if self._launcher is None or self._environment is None:
-            return await self._executor.execute(argv)
+            # Found on vibey's own PATH, as `doctor` and BUILD find it. The session's PATH has
+            # vibey's virtualenv removed, so the bare name would run whatever came next.
+            return await self._executor.execute(self._resolved(argv))
         run_id = f"design-{spec.run_id.hex[:12]}"
         wrapped = await self._launcher.wrap(
             argv, run_id=run_id, worktree=spec.worktree_path, env=self._environment.build()
         )
         # The runtime client is found on the host, never inside the image.
         try:
-            return await self._executor.execute(
-                (shutil.which(wrapped[0]) or wrapped[0], *wrapped[1:])
-            )
+            return await self._executor.execute(self._resolved(wrapped))
         finally:
             # Ending the client does not stop its container: remove it by name (a no-op once
             # `--rm` has).
             with suppress(Exception):
                 await self._launcher.kill(run_id)
+
+    def _resolved(self, argv: Sequence[str]) -> tuple[str, ...]:
+        return (self._locator.which(argv[0]) or argv[0], *argv[1:])
 
     async def run(self, spec: RunSpec, *, web_search: bool = False) -> ClaudeLoopResult:
         if spec.isolation is not self._isolation:
