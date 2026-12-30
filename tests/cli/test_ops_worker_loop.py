@@ -1469,3 +1469,27 @@ def test_worker_refuses_a_bad_eternity_table(
     res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
     assert res.exit_code == 2, res.output
     assert "no key 'speed'" in res.output
+
+
+def test_worker_skips_a_finished_project_and_names_the_one_it_serves(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    """The newest project used to be served even when it had ended."""
+
+    async def seed() -> None:
+        async with app.open_app() as resources:
+            await resources.projects.create("live-one", tmp_path / "a", max_cycles=1, config={})
+            ended = await resources.projects.create(
+                "ended-one", tmp_path / "b", max_cycles=1, config={}
+            )
+            await resources.projects.transition(
+                ended.project_id, expected=ended.phase, to=Phase.DONE
+            )
+
+    asyncio.run(seed())
+    wired = _ComposedWithFakeWakeup(app)
+
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    assert "serving project live-one" in res.output

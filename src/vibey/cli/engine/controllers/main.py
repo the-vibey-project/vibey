@@ -397,6 +397,10 @@ class Main(MainInterface):
             raise typer.Exit(code=2)
         try:
             resolve = CliComposition.current().log_plan or EngineVerbosity.resolve_log_plan
+            # `doctor` prints its own report; its log lines, each written twice (for a
+            # person and as JSON), buried it. `-d` and `--log-level` bring them back.
+            if ctx.invoked_subcommand == "doctor" and not verbose and log_level is None:
+                quiet = True
             plan = resolve(verbose=verbose, quiet=quiet, log_level=log_level)
         except ValueError as exc:
             typer.echo(f"Error: {exc}", err=True)
@@ -1743,7 +1747,7 @@ kept under this name for the same reason as `_database_security_section`."""
         from vibey.tui.engine.controllers.dashboard import Dashboard
 
         async def get_status() -> None:
-            async with CliComposition.current().open_app() as resources:
+            async with CliComposition.current().open_reader() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1940,7 +1944,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 typer.echo(note, err=True)
 
         async def show_events() -> None:
-            async with CliComposition.current().open_app() as resources:
+            async with CliComposition.current().open_reader() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -3703,7 +3707,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     async def _resolve_project() -> ProjectRecord | None:
                         if project_opt is not None:
                             return await resources.projects.get(project_opt)
-                        return await resources.projects.get_latest()
+                        # The newest project with work left: serving an abandoned or
+                        # finished one only spends preflights on it.
+                        ended = (Phase.DONE, Phase.ABANDONED)
+                        every = await resources.projects.list_all()
+                        return next((p for p in every if p.phase not in ended), None)
 
                     project = await _resolve_project()
                     # A one-shot CLI run should fail fast when there is nothing to
@@ -3718,6 +3726,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     if project is None:
                         typer.echo("no projects found; create one with `vibey new` first")
                         raise typer.Exit(1)
+                    typer.echo(f"serving project {project.name} ({project.project_id})")
                     loops = await loops_for(project, None)
                     deploy_note = f"deploy_target={Main._declared_deploy(project).target} "
                     runs = [

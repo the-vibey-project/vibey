@@ -178,6 +178,8 @@ def test_the_default_starter_runs_with_stdin_closed_and_output_captured(
     seen: dict[str, Any] = {}
 
     def run(argv: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        if "slow" in seen:
+            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
         seen.update(kwargs)
         return subprocess.CompletedProcess(argv, 0)
 
@@ -187,6 +189,9 @@ def test_the_default_starter_runs_with_stdin_closed_and_output_captured(
     assert seen["stdin"] is subprocess.DEVNULL
     assert seen["capture_output"] is True
     assert seen["cwd"] is None
+    # A start slower than its limit is a failed start, never a crash of the MCP server.
+    seen["slow"] = True
+    assert HubGateway._default_starter() is False
 
 
 def test_the_default_starter_starts_the_hub_in_the_folder_given_making_it_private(

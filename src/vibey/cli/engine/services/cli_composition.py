@@ -341,6 +341,13 @@ class CliComposition(CliCompositionInterface):
         # Looked up here rather than bound at construction, so this is today's build_app.
         return (self._open_app or BootstrapSupport.build_app)()
 
+    def open_reader(self) -> AbstractAsyncContextManager[AppResources]:
+        """`open_app` for a command that only reads the database: an unconfigured surface
+        transport does not stop it, since it uses no surface (#7, ADR-0133)."""
+        if self._open_app is not None:
+            return self._open_app()
+        return BootstrapSupport.build_app(surfaces_required=False)
+
     def compose_surfaces(self) -> SurfaceCompositionInterface:
         # Resolved as `build_app` resolves it: ./vibey.toml, else the environment.
         return self._surface_composition(
@@ -365,3 +372,7 @@ class CliComposition(CliCompositionInterface):
     @classmethod
     def composed(cls) -> AbstractAsyncContextManager[AppResources]:
         return cls.current().open_app()
+
+    @classmethod
+    def reading(cls) -> AbstractAsyncContextManager[AppResources]:
+        return cls.current().open_reader()

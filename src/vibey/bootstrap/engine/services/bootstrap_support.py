@@ -10,6 +10,7 @@ import platform
 import sys
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final, cast
@@ -257,6 +258,9 @@ from vibey.domain.engine.models.queue_defect_config import (
 from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
 from vibey.domain.engine.models.supervisor import Supervisor
 from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.models.surface_transport_not_configured import (
+    SurfaceTransportNotConfigured,
+)
 from vibey.domain.engine.models.telemetry_config import TelemetryConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
@@ -693,11 +697,12 @@ class BootstrapSupport(BootstrapSupportInterface):
         )
 
     _KIND_LEASES: Mapping[str, timedelta] = {
-        # Engine-driven jobs run for hours; control-plane jobs for minutes.
+        # Engine-driven jobs run for hours, renewing their lease as they go, so the lease
+        # only has to outlast a missed heartbeat or two; control-plane jobs take minutes.
         # Everything unlisted gets a 2-minute lease (still >> the heartbeat
         # interval of lease/3, so a healthy worker never loses one).
-        "build.implement": timedelta(hours=2),
-        "build.verify": timedelta(hours=2),
+        "build.implement": timedelta(minutes=30),
+        "build.verify": timedelta(minutes=30),
         "build.decompose": timedelta(minutes=15),
         "build.plan": timedelta(minutes=15),
         "build.integrate": timedelta(minutes=15),
@@ -1559,6 +1564,7 @@ limit, not a policy limit -- about 1.4 million years."""
         resources_factory: ResourcesFactoryInterface | None = None,
         loop_amqp_factory: Callable[[AmqpSettings], AmqpClientInterface] = AmqpClient,
         config_resolver: StartupConfigResolverInterface | None = None,
+        surfaces_required: bool = True,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
             database_url=BootstrapSupport.database_url
@@ -1711,7 +1717,23 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=SystemClock(),
                 logger=StructlogAppLogger(component="surfaces"),
             )
-            selected = surface_composition.select(bus_port)
+            try:
+                selected = surface_composition.select(bus_port)
+            except SurfaceTransportNotConfigured:
+                if surfaces_required:
+                    raise
+                # A reader sends nothing, so it composes in-process adapters it never calls.
+                direct = resolved_config and replace(
+                    resolved_config,
+                    surfaces=replace(resolved_config.surfaces, transport="direct"),
+                )
+                surface_composition = SurfaceComposition(
+                    config=direct,
+                    environ={**os.environ, "VIBEY_SURFACES_TRANSPORT": "direct"},
+                    clock=SystemClock(),
+                    logger=StructlogAppLogger(component="surfaces"),
+                )
+                selected = surface_composition.select(bus_port)
             # One meter for every caller of every surface, the notifier's included.
             surfaces = SurfaceMeter(clock=SystemClock(), instance=platform.node())
 

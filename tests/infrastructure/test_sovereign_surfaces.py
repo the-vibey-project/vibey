@@ -39,6 +39,9 @@ from vibey.application.engine.services.interfaces.siem_port_interface import Sie
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.surface_transport_not_configured import (
+    SurfaceTransportNotConfigured,
+)
 from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
@@ -1317,3 +1320,22 @@ async def test_the_environment_still_beats_a_skipped_vibey_toml(
     monkeypatch.setenv("VIBEY_QUEUE_REAP_ENABLED", "false")
     reaper = await _reaper_from(tmp_path, monkeypatch, "[tracker]\nurl = 3\n")
     assert await reaper.run_if_due(uuid.uuid4()) is None
+
+
+@pytest.mark.asyncio
+async def test_a_reader_composes_without_a_broker_and_a_worker_still_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`vibey projects` sends nothing, so a queue transport with no AMQP URL does not stop it."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("VIBEY_SURFACES_TRANSPORT", "queue")
+    monkeypatch.delenv("VIBEY_BUS_AMQP_URL", raising=False)
+
+    with pytest.raises(SurfaceTransportNotConfigured):
+        async with BootstrapSupport.build_app(resources_factory=InMemoryResourcesFactory()):
+            pass  # pragma: no cover -- the start fails
+
+    async with BootstrapSupport.build_app(
+        resources_factory=InMemoryResourcesFactory(), surfaces_required=False
+    ) as resources:
+        assert resources.projects is not None

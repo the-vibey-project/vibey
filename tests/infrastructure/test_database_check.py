@@ -95,7 +95,7 @@ async def test_migrations_without_any_files_fail(tmp_path: Path) -> None:
 async def test_a_pending_version_is_named(tmp_path: Path) -> None:
     (tmp_path / "9999_from_a_newer_image.sql").write_text("SELECT 1;")
     found = await _run(InMemoryDatabaseEngines(), tmp_path)
-    assert found["migrations"].detail == "pending: 9999_from_a_newer_image"
+    assert found["migrations"].detail == "pending: 9999_from_a_newer_image; run `vibey migrate`"
 
 
 async def test_an_unreadable_schema_migration_fails() -> None:

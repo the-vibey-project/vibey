@@ -4,7 +4,9 @@
 import contextlib
 import os
 import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -70,3 +72,16 @@ def test_spawn_runs_the_program_detached_in_its_folder_with_its_output_in_the_lo
     assert f"hub says hi in {os.path.realpath(folder)}" in log.read_text()
     assert (tmp_path / "state").stat().st_mode & 0o077 == 0
     assert folder.stat().st_mode & 0o777 == 0o700
+
+
+def test_an_exited_child_nobody_reaped_is_not_alive() -> None:
+    """A zombie still answers signal 0; `vibey hub start` waited its whole timeout on one."""
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    try:
+        deadline = time.monotonic() + 30
+        while HubProcesses().alive(child.pid) and time.monotonic() < deadline:
+            time.sleep(0.01)  # it exits at once; nothing here reaps it
+        assert HubProcesses().alive(child.pid) is False
+        assert child.returncode is None
+    finally:
+        child.wait()

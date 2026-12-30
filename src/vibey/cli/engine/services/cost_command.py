@@ -23,7 +23,7 @@ class CostCommand(CostCommandInterface):
         *,
         presenter: CostPresenterInterface | None = None,
         target: ProjectTargetInterface = ProjectTarget.project_target(),
-        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.reading,
     ) -> None:
         from vibey.cli.engine.services.cost import Cost
 
