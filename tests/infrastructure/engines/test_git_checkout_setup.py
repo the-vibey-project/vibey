@@ -4,6 +4,7 @@
 import subprocess
 from pathlib import Path
 
+from tests.fakes.build import ScriptedGateRunner
 from vibey.infrastructure.engine.services.git_checkout_setup import GitCheckoutSetup
 from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
@@ -79,3 +80,26 @@ async def test_a_checkout_made_again_at_the_same_commit_is_set_up_again(tmp_path
     await setup.ensure(again, COUNT)
 
     assert _runs(again) == 1
+
+
+async def test_a_runners_subdirectory_is_part_of_its_checkout(tmp_path: Path) -> None:
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "commit", "-qm", "a", "--allow-empty")
+    mobile = tmp_path / "mobile"
+    mobile.mkdir()
+    setup = GitCheckoutSetup(SubprocessGateRunner())
+
+    await setup.ensure(mobile, COUNT)
+    await setup.ensure(mobile, COUNT)
+
+    assert _runs(mobile) == 1
+
+
+async def test_a_directory_with_no_git_pointer_is_set_up_every_time(tmp_path: Path) -> None:
+    gates = ScriptedGateRunner()
+    setup = GitCheckoutSetup(gates)
+
+    await setup.ensure(tmp_path, "true")
+    await setup.ensure(tmp_path, "true")
+
+    assert gates.argvs.count(("true",)) == 2
