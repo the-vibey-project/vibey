@@ -87,3 +87,13 @@ def test_an_unclosed_fence_and_a_non_object_are_named() -> None:
         _read("M_DONE", f"```json\n{BODY}")
     with pytest.raises(ValueError, match="must be an object"):
         _read("M_DONE", "[1]\nM_DONE")
+
+
+def test_a_fence_whose_json_is_broken_says_what_broke() -> None:
+    with pytest.raises(ValueError, match="did not return valid JSON"):
+        _read("M_DONE", "```json\n{oops}\n```")
+
+
+def test_a_reply_cut_off_inside_its_fence_is_called_unclosed() -> None:
+    with pytest.raises(ValueError, match="fence is not closed"):
+        _read("M_DONE", '```json\n{"items": [')

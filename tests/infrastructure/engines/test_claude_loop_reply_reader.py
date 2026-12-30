@@ -9,11 +9,14 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.engines import ScriptedBoundedLoop
+from tests.fakes.host import FakeCommandExecutor
 from vibey.application.engine.models.design_stage import DesignStage
 from vibey.application.engine.models.model_reply_unreadable import ModelReplyUnreadable
+from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
 )
+from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
 
 TAIL = '\n\nCLAUDELOOP_TASK_FULLY_COMPLETE\n{"complete": true, "summary": "s"}'
 QUESTIONS = {"questions": [{"question_id": "q", "text": "t?", "default": "d", "blocking": False}]}
@@ -71,3 +74,16 @@ async def test_two_unreadable_replies_stop_and_are_kept(tmp_path: Path) -> None:
         assert str(kept) in said
         assert kept.read_text(encoding="utf-8") == reply
     assert len(loop.calls) == 2
+
+
+def test_the_process_keeps_a_reply_beside_its_run(tmp_path: Path) -> None:
+    process = ClaudeLoopProcess(
+        executor=FakeCommandExecutor(on_path=()), max_turns=1, max_dollars=1
+    )
+    run_dir = tmp_path / ".claudeloop/runs/r"
+    result = ClaudeLoopResult("r", run_dir, "not json")
+
+    kept = process.keep_reply(tmp_path, result)
+
+    assert kept == run_dir / "unparsed-reply.txt"
+    assert kept.read_text(encoding="utf-8") == "not json"
