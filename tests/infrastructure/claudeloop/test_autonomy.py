@@ -90,3 +90,7 @@ async def test_a_confined_session_writes_only_inside_its_roots(tmp_path: Path) -
 
 def test_an_unconfined_session_has_no_write_hook() -> None:
     assert [m.matcher for m in Autonomy.build_hooks()["PreToolUse"]] == ["AskUserQuestion"]
+
+
+async def test_a_file_tool_that_names_no_file_is_left_to_the_tool(tmp_path: Path) -> None:
+    assert await _decide(tmp_path, "Edit", "other", "x") == "allow"
