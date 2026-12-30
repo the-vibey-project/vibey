@@ -22,6 +22,7 @@ from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
@@ -35,6 +36,7 @@ from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.projections import Projections
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -501,3 +503,41 @@ async def test_an_item_that_ran_no_command_is_named_unmeasured(
     assert outcome.result["evidence_measured"] is False
     assert 'skipped="1"' in artifacts.files["evidence/test-report.xml"]
     assert "no verification commands ran for: wi-2" in artifacts.files["DEMO.md"]
+
+
+async def test_the_demo_names_the_gates_and_runners_the_build_really_had(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
+    spec = DesignSpec(
+        objective="o",
+        criteria=(AcceptanceCriterion("AC-1", "g", "w", "t", "f"),),
+        nfrs=(),
+        constraints=(),
+        non_goals=(),
+        walking_skeleton="s",
+    )
+    job = _make_job()
+    item = replace(
+        _make_job(kind="build.implement", phase=Phase.BUILD, work_item_id="wi-1"),
+        payload={"acceptance_ids": ["AC-1"]},
+    )
+    ledger = InMemoryLedgerRepository(
+        None, stored=(_gate_results_event(job, "wi-1", ("uv run pytest a.py", 0, "")),)
+    )
+    handler = ReviewDemoHandler(
+        specs=_specs(spec),
+        ledger=LedgerViews.review(ledger),
+        artifacts=artifacts,
+        jobs=FakeJobRepository([item, replace(item, id=uuid4(), payload={})]),
+        clock=FixedClock(),
+        declared=DeclaredRunner.from_config(
+            {"gates": {"test_command": "uv run pytest", "working_directory": "backend"}}
+        ),
+    )
+
+    assert isinstance(await handler.handle(job), Success)
+
+    assert "`uv run pytest a.py` passed" in artifacts.files["DEMO.md"]
+    assert "(cd backend && uv run pytest)" in artifacts.files["run-it.sh"]
+    tree = WorktreeNaming(PROJECT, 1).worktree_subpath("integration")
+    assert tree in artifacts.files["run-it.sh"]

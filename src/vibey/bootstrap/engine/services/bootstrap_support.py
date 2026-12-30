@@ -1362,6 +1362,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 artifacts=FileReviewArtifactWriter(resources.projects),
                 jobs=resources.jobs,
                 clock=clock,
+                declared=declared_runner,
                 # REVIEW's automated checks are the project's own, not vibey's
                 # guess: `review.security_commands` / `review.code_review_commands`
                 # in the stored config JSON, read the same way the spend caps above

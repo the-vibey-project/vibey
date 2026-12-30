@@ -111,6 +111,10 @@ class ScriptedGateRunner:
     def argvs(self) -> list[tuple[str, ...]]:
         return [argv for argv, _ in self.ran]
 
+    @property
+    def cwds(self) -> list[Path]:
+        return [cwd for _, cwd in self.ran]
+
     async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
         self.ran.append((argv, cwd))
         return self.results.get(argv, self.default)

@@ -1,7 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -9,7 +10,9 @@ from tests.fakes.build import ScriptedGateRunner
 from tests.fakes.projects import InMemoryProjectRepository
 from vibey.application.engine.models.gate_result import GateResult
 from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.engine.services.interfaces.configurable_automated_review_runner_interface import (
     ConfigurableAutomatedReviewRunnerInterface,
 )
@@ -222,3 +225,113 @@ async def test_configured_security_command_is_the_one_that_runs(tmp_path: Path) 
     assert finding.severity == Severity.HIGH
     assert "semgrep --error" in finding.text
     assert "B105 hardcoded password" in finding.text
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ("-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null")
+    return subprocess.run(
+        ("git", "-C", str(repo), *identity, *args), check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+async def _built(tmp_path: Path, *files: str) -> tuple[InMemoryProjectRepository, UUID, Path]:
+    """A repository with old files, and an integration tree in which `files` were built."""
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "old.py").write_text("old\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "base")
+    projects = InMemoryProjectRepository()
+    project = await projects.create("p1", tmp_path, max_cycles=5, config={})
+    naming = WorktreeNaming(project.project_id, 1)
+    tree = tmp_path / naming.worktree_subpath("integration")
+    base = _git(tmp_path, "rev-parse", "HEAD")
+    _git(tmp_path, "worktree", "add", "-q", "-b", naming.integration_branch, str(tree))
+    _git(tmp_path, "config", f"branch.{naming.integration_branch}.vibey-base", base)
+    for name in files:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (tree / name).write_text("new\n")
+    _git(tree, "add", "-A")
+    _git(tree, "commit", "-qm", "built", "--allow-empty")
+    return projects, project.project_id, tree
+
+
+def _ruff(*files: str) -> tuple[str, ...]:
+    return ("ruff", "check", "--force-exclude", "--", *files)
+
+
+async def test_the_default_check_reads_only_what_the_build_changed(tmp_path: Path) -> None:
+    projects, project, tree = await _built(tmp_path, "new.py", "notes.md")
+    gates = ScriptedGateRunner()
+
+    await SubprocessAutomatedReviewRunner(projects=projects, gates=gates).run_automated_reviews(
+        project, 1
+    )
+
+    assert gates.argvs == [_ruff("new.py")]
+    assert gates.cwds == [tree]
+
+
+async def test_each_changed_file_is_checked_in_its_runners_directory(tmp_path: Path) -> None:
+    projects, project, tree = await _built(tmp_path, "backend/a.py", "tools.py")
+    gates = ScriptedGateRunner()
+    declared = DeclaredRunner.from_config(
+        {"gates": {"test_command": "uv run pytest", "working_directory": "backend"}}
+    )
+
+    await SubprocessAutomatedReviewRunner(
+        projects=projects, gates=gates, declared=declared
+    ).run_automated_reviews(project, 1)
+
+    assert list(zip(gates.cwds, gates.argvs, strict=True)) == [
+        (tree, _ruff("tools.py")),
+        (tree / "backend", _ruff("a.py")),
+    ]
+
+
+async def test_a_build_that_changed_no_python_is_not_checked(tmp_path: Path) -> None:
+    projects, project, _ = await _built(tmp_path, "app.ts")
+    gates = ScriptedGateRunner()
+
+    await SubprocessAutomatedReviewRunner(projects=projects, gates=gates).run_automated_reviews(
+        project, 1
+    )
+
+    assert gates.argvs == []
+
+
+async def test_a_configured_check_runs_as_written_on_the_built_tree(tmp_path: Path) -> None:
+    projects, project, tree = await _built(tmp_path, "new.py")
+    gates = ScriptedGateRunner()
+
+    await SubprocessAutomatedReviewRunner(
+        projects=projects, gates=gates, code_review_commands=(("make", "lint"),)
+    ).run_automated_reviews(project, 1)
+
+    assert (gates.argvs, gates.cwds) == ([("make", "lint")], [tree])
+
+
+async def test_an_unrecorded_base_checks_the_whole_built_tree(tmp_path: Path) -> None:
+    projects, project, tree = await _built(tmp_path, "new.py")
+    branch = WorktreeNaming(project, 1).integration_branch
+    _git(tmp_path, "config", "--unset", f"branch.{branch}.vibey-base")
+    gates = ScriptedGateRunner()
+
+    await SubprocessAutomatedReviewRunner(projects=projects, gates=gates).run_automated_reviews(
+        project, 1
+    )
+
+    assert gates.argvs[0][:3] == ("ruff", "check", ".")
+    assert gates.cwds == [tree]
+
+
+async def test_a_diff_that_fails_checks_the_whole_built_tree(tmp_path: Path) -> None:
+    projects, project, tree = await _built(tmp_path, "new.py")
+    branch = WorktreeNaming(project, 1).integration_branch
+    _git(tmp_path, "config", f"branch.{branch}.vibey-base", "0" * 40)
+    gates = ScriptedGateRunner()
+
+    await SubprocessAutomatedReviewRunner(projects=projects, gates=gates).run_automated_reviews(
+        project, 1
+    )
+
+    assert (gates.argvs[0][:3], gates.cwds) == (("ruff", "check", "."), [tree])
