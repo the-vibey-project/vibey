@@ -23,3 +23,6 @@ class Defer:
     state records as `AuthenticationFailed` (circuit OPEN, no probe),
     so the next selection rotates away from this engine instead of
     re-queuing the same Forbidden loop."""
+    waiting: bool = False
+    """Ordinary waiting, such as for an item this one builds on. Nothing went wrong, so
+    the job's `last_error` is left as it was."""

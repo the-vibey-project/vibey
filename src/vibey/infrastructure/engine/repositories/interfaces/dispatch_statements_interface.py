@@ -28,6 +28,7 @@ class DispatchStatementsInterface(Protocol):
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> Any: ...
 
     def claim_dispatched(self, dispatch: Any, *, owner: str, lease: timedelta) -> Any: ...

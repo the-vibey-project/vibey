@@ -76,6 +76,7 @@ async def test_a_waiting_job_gets_a_defer_that_is_not_an_engine_signal() -> None
     assert deferral.capacity is False
     assert deferral.retry_at == FixedClock().now() + timedelta(seconds=9)
     assert deferral.detail == "waiting for ws to be integrated, so this item builds on their code"
+    assert deferral.waiting
 
 
 async def test_a_job_whose_dependencies_are_integrated_does_not_wait() -> None:

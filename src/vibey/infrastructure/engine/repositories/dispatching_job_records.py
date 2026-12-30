@@ -106,9 +106,10 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
         statement = self._dispatches.defer_redispatch(
-            job_id, owner=owner, retry_at=retry_at, error=error
+            job_id, owner=owner, retry_at=retry_at, error=error, keep_last_error=keep_last_error
         )
         return await self._settle_and_redispatch(
             statement,

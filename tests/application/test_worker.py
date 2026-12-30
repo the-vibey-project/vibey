@@ -697,7 +697,7 @@ async def test_a_defer_the_queue_refused_is_never_announced_as_one() -> None:
     """
 
     class LostLeaseJobRepository(FakeJobRepository):
-        async def defer(self, job_id, *, owner, retry_at, error) -> bool:
+        async def defer(self, job_id, *, owner, retry_at, error, keep_last_error=False) -> bool:
             self.calls.append("defer")
             return False
 
@@ -1289,6 +1289,23 @@ async def test_a_failure_with_attempts_left_unlike_the_others_is_nacked_whatever
 
     assert triage.triaged == ["attempts_exhausted"]
     assert jobs.calls[-1] == "nack"
+
+
+async def test_ordinary_waiting_does_not_overwrite_the_jobs_last_error() -> None:
+    earlier = {"class": "work", "detail": "the check failed"}
+    job = replace(make_job(PROJECT_ID), last_error=earlier)
+    jobs = FakeJobRepository([job])
+    loop = WorkerLoop(
+        jobs=jobs,
+        gates=FakeHumanGateRepository(),
+        handler=_FixedHandler(Defer(retry_at=datetime.now(UTC), detail="waiting", waiting=True)),
+        owner="w1",
+    )
+
+    await loop.run_once(PROJECT_ID)
+
+    kept = await jobs.get(job.id)
+    assert kept is not None and kept.last_error == earlier
 
 
 async def test_an_injected_notice_service_announces_every_raised_gate() -> None:

@@ -201,10 +201,18 @@ class RefundlessDeferJobRepository(FakeJobRepository):
     leaves behind is wrong, so only the job-table comparison can see it."""
 
     async def defer(
-        self, job_id: UUID, *, owner: str, retry_at: datetime, error: Mapping[str, object]
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
         job = self._jobs.get(job_id)
-        done = await super().defer(job_id, owner=owner, retry_at=retry_at, error=error)
+        done = await super().defer(
+            job_id, owner=owner, retry_at=retry_at, error=error, keep_last_error=keep_last_error
+        )
         if done and job is not None:
             self._jobs[job_id] = replace(self._jobs[job_id], attempts=job.attempts)
         return done

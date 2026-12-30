@@ -330,6 +330,7 @@ class WorkerLoop(WorkerLoopInterface):
                 owner=self._owner,
                 retry_at=outcome.retry_at,
                 error={"class": FailureClass.CAPACITY.value, "detail": outcome.detail},
+                keep_last_error=outcome.waiting,
             )
             if not self._landed(deferred, event="job.defer_rejected", job=job):
                 return

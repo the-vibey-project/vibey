@@ -461,6 +461,7 @@ class FakeJobRepository:
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
         self.calls.append("defer")
         job = self._jobs.get(job_id)
@@ -473,7 +474,7 @@ class FakeJobRepository:
             lease_expires_at=None,
             attempts=max(job.attempts - 1, 0),
             run_after=retry_at,
-            last_error=dict(error),
+            last_error=job.last_error if keep_last_error else dict(error),
         )
         await self.store.ledger.append(
             self.store.drafts.deferred(deferred, owner=owner, error=error)

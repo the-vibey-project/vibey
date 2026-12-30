@@ -121,9 +121,17 @@ class RabbitMqJobRepository(RabbitMqJobRepositoryInterface):
         return await self._landed("nack", job_id, written)
 
     async def defer(
-        self, job_id: UUID, *, owner: str, retry_at: datetime, error: Mapping[str, object]
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool:
-        written = await self._records.defer(job_id, owner=owner, retry_at=retry_at, error=error)
+        written = await self._records.defer(
+            job_id, owner=owner, retry_at=retry_at, error=error, keep_last_error=keep_last_error
+        )
         return await self._landed("defer", job_id, written)
 
     async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:

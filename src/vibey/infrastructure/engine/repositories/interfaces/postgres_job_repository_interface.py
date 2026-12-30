@@ -54,7 +54,13 @@ class PostgresJobRepositoryInterface(Protocol):
         ...
 
     async def defer(
-        self, job_id: UUID, *, owner: str, retry_at: datetime, error: Mapping[str, object]
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> bool: ...
 
     async def reap(self) -> int:

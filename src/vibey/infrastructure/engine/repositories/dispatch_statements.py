@@ -84,10 +84,11 @@ class DispatchStatements(DispatchStatementsInterface):
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> ReturningUpdate[Any]:
         job = self._job
         statement: ReturningUpdate[Any] = self._statements.defer(
-            job_id, owner=owner, retry_at=retry_at, error=error
+            job_id, owner=owner, retry_at=retry_at, error=error, keep_last_error=keep_last_error
         ).values(dispatch_seq=job.c["dispatch_seq"] + 1, dispatched_at=None)
         return statement
 

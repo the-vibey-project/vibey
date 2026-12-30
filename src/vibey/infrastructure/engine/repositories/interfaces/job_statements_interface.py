@@ -83,6 +83,7 @@ class JobStatementsInterface(Protocol):
         owner: str,
         retry_at: datetime,
         error: Mapping[str, object],
+        keep_last_error: bool = False,
     ) -> Any: ...
 
     def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> Any: ...
