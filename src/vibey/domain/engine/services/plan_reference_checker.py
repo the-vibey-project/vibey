@@ -36,6 +36,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         items: Sequence[ReferencingItemInterface],
         *,
         exists: Callable[[str], bool],
+        directory: str = "",
     ) -> tuple[UnresolvedReference, ...]:
         by_id = {item.item_id: item for item in items}
         missing: list[UnresolvedReference] = []
@@ -43,7 +44,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
             declared = self._declared(item, by_id)
             written: set[str] = set()
             for command in item.verification.commands:
-                for reference in self.references(command):
+                for reference in self._references_from(command, directory):
                     if reference.use is ReferenceUse.CREATES:
                         written.add(reference.path)
                         continue
@@ -66,6 +67,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         declared: Sequence[str],
         *,
         exists: Callable[[str], bool],
+        directory: str = "",
     ) -> tuple[str, ...]:
         """The files `commands` run or read that the item said it would write (they are,
         or sit under, one of `declared`) and that are still not there. A path the item
@@ -75,7 +77,7 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
             dict.fromkeys(
                 reference.path
                 for command in commands
-                for reference in self.references(command)
+                for reference in self._references_from(command, directory)
                 if reference.use is not ReferenceUse.CREATES
                 and self._declares(hints, reference.path)
                 and not exists(reference.path)
@@ -87,11 +89,22 @@ class PlanReferenceChecker(PlanReferenceCheckerInterface):
         items: Sequence[ReferencingItemInterface],
         *,
         exists: Callable[[str], bool],
+        directory: str = "",
     ) -> tuple[str, ...]:
         grouped: dict[str, list[UnresolvedReference]] = {}
-        for reference in self.unresolved(items, exists=exists):
+        for reference in self.unresolved(items, exists=exists, directory=directory):
             grouped.setdefault(reference.item_id, []).append(reference)
         return self._missing_messages(grouped) + self._pytest_messages(items)
+
+    def program_words(self, words: list[str]) -> list[str]:
+        """The command itself: leading assignments and pass-through runners removed."""
+        return self._unwrapped(words)
+
+    def _references_from(self, command: str, directory: str) -> Iterator[FileReference]:
+        """`references`, as checkout-relative paths for a command run in `directory`."""
+        for reference in self.references(command):
+            path = posixpath.normpath(posixpath.join(directory, reference.path))
+            yield FileReference(path, reference.use)
 
     def _pytest_messages(self, items: Sequence[ReferencingItemInterface]) -> tuple[str, ...]:
         """A plan whose pytest commands name a TypeScript or JavaScript file: pytest runs

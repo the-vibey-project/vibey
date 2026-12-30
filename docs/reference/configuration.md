@@ -2569,6 +2569,15 @@ by hand (sub-doctrines 12.c and 12.h).
 | `isolate_python_env` | bool | `true` | `false` passes vibey's own Python environment (`VIRTUAL_ENV`, `PYTHONPATH`, its venv on `PATH`) to gates that rely on tools installed beside vibey. |
 | `env_allow` | array of strings | `[]` | Environment variables a gate command may receive beyond the system basics listed under [`engine_environment`](#engine_environment). A trailing `*` names a prefix (`GRADLE_*`). A gate command is decomposer-produced argv running engine-written code, so nothing else in the worker's environment reaches it. `VIBEY_*`, `PG*`, `GIT_*` and `WEBSEARCH_*` (vibey's own web search settings, the SearXNG address's `WEBSEARCH_SEARXNG_URL` among them) can never be declared, nor vibey's Brave Search key under its other name, `BRAVE_SEARCH_API_KEY` (a breaking change for a gate that declared one: give the project's own key or address another name in its own environment, for example `PROJECT_BRAVE_API_KEY`). A project's own test database can be (`TEST_DATABASE_URL`). |
 
+| `test_command` | string | none | How this project runs its tests, for example `uv run pytest`. The planner is told to start every test command with it, a plan that runs the same tool without it is refused at DECOMPOSE, and the BUILD session is told to use it. |
+| `working_directory` | string | the repository root | Where BUILD's verify and integrate gates run, relative to the repository, for example `backend`. Commands name their files from there. REVIEW's checks still run at the root. |
+| `services` | array of strings | `[]` | Services already running that the tests need, for example `postgres`. They are named to the planner and the BUILD session, with `env_allow` as where their connection settings are. vibey does not start or check them. |
+
+With any of the last three declared, the rule that verification passes "with nothing
+installed, no network" is replaced by one that states what you declared; declare nothing
+and it stays. `vibey new` copies these into the project, so a project made earlier keeps
+the settings it was made with.
+
 A malformed or forbidden `gates` object is refused by `vibey new` and by the operator
 before the project is created, and raises when the worker is built.
 
@@ -2576,6 +2585,9 @@ before the project is created, and raises when the worker is built.
 [gates]
 timeout_seconds = 1800
 env_allow = ["JAVA_HOME", "GRADLE_*", "TEST_DATABASE_URL"]
+test_command = "uv run pytest"
+working_directory = "backend"
+services = ["postgres"]
 ```
 
 ## `[engine_environment]` { #engine_environment }

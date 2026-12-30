@@ -13,6 +13,7 @@ from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.phase import Phase
@@ -528,3 +529,39 @@ async def test_an_unsound_slicing_enqueues_nothing() -> None:
     assert outcome.failure_class is FailureClass.WORK
     assert "skeleton" in outcome.detail and "no story" in outcome.detail
     assert _fan_out(jobs) == []
+
+
+@pytest.mark.parametrize(
+    ("present", "hints", "command", "refused"),
+    [
+        (("backend",), (), "pytest", "without the project's runner"),
+        ((), (), "uv run pytest", "gates.working_directory 'backend' is not in the checkout"),
+        (("backend",), (), "uv run pytest", None),
+        ((), ("backend/app.py",), "uv run pytest", None),
+    ],
+)
+async def test_a_plan_is_held_to_the_declared_runner_and_directory(
+    present: tuple[str, ...], hints: tuple[str, ...], command: str, refused: str | None
+) -> None:
+    item = _item(
+        "ws",
+        acceptance_ids=("AC-1", "AC-2"),
+        files_touched_hint=hints,
+        verification=VerificationSpec(commands=(command,), criteria_checked=("AC-1",)),
+    )
+    jobs = FakeJobRepository()
+    handler = BuildDecomposeHandler(
+        specs=Specs(spec()),
+        decomposer=Decomposer((item,)),
+        jobs=jobs,
+        checkouts=Checkouts(Checkout(*present)),
+        declared=DeclaredRunner(test_command="uv run pytest", working_directory="backend"),
+    )
+
+    outcome = await handler.handle(replace(make_job(uuid4()), kind="build.decompose"))
+
+    if refused is None:
+        assert isinstance(outcome, Success), outcome
+    else:
+        assert isinstance(outcome, Failure) and refused in outcome.detail, outcome
+        assert _fan_out(jobs) == []

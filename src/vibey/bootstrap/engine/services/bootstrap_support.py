@@ -243,6 +243,7 @@ from vibey.domain.engine.models.build_config import BuildConfig
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.corpus_config import CorpusConfig
 from vibey.domain.engine.models.corpus_mode import CorpusMode
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
@@ -1186,6 +1187,9 @@ limit, not a policy limit -- about 1.4 million years."""
             SubprocessGateRunner.from_config(project.config)
         )
         run_deadline = BootstrapSupport._engine_run_deadline(project.config)
+        # `[gates] test_command`, `working_directory` and `services`: where BUILD's gates run
+        # and what the planner and the building session are told about them.
+        declared_runner = DeclaredRunner.from_config(project.config)
         # The person's locked capability snapshot, given to each BUILD run whose loop takes one
         # (SP-LOOPS Phase 4): `[loops]` and the lock are read at each run, never at the worker's start.
         loop_capabilities = BootstrapSupport.loop_capabilities_service(run_deadline)
@@ -1221,6 +1225,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapter = await engine_provider.select_for(job)
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildImplementHandler(
+                declared=declared_runner,
                 worktrees=GitWorktreeManager(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
                 ),
@@ -1254,6 +1259,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapter = await engine_provider.select_for(job)
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildVerifyHandler(
+                declared=declared_runner,
                 checkpoint=GitCheckpoint(),
                 worktrees=GitWorktreeManager(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
@@ -1278,6 +1284,7 @@ limit, not a policy limit -- about 1.4 million years."""
 
         async def _integrate(job: JobRecord) -> JobHandlerInterface:
             return BuildIntegrateHandler(
+                declared=declared_runner,
                 integration=IntegrationBranch(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
                 ),
@@ -1330,6 +1337,7 @@ limit, not a policy limit -- about 1.4 million years."""
             ),
             **media_handlers,
             "build.decompose": BuildDecomposeHandler(
+                declared=declared_runner,
                 specs=resources.design_specs,
                 decomposer=decomposer,
                 jobs=resources.jobs,

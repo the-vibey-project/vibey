@@ -12,7 +12,7 @@ class GateProgramInterface(Protocol):
         ...
 
     @staticmethod
-    def made_by_the_work(program: str, directory: str) -> bool:
-        """Whether the work in `directory` was to provide `program`, so its absence is
-        the work's fault and worth a repair."""
+    def made_by_the_work(program: str, checkout: str, cwd: str | None = None) -> bool:
+        """Whether the work in `checkout` was to provide `program`, run from `cwd`, so its
+        absence is the work's fault and worth a repair."""
         ...

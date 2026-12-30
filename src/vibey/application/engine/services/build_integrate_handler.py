@@ -60,6 +60,7 @@ from vibey.application.engine.services.interfaces.retired_worktrees_interface im
     RetiredWorktreesInterface,
 )
 from vibey.application.engine.services.unstartable_gate import UnstartableGate
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -96,7 +97,9 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         human_gates: HumanGateRepositoryInterface | None = None,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
         worktrees: RetiredWorktreesInterface | None = None,
+        declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
+        self._declared = declared
         self._correlation = correlation
         self._integration = integration
         self._gates = gates
@@ -148,10 +151,20 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         verification = job.payload.get("verification", {})
         commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
         runs: list[GateRun] = []
+        directory = integration_path / self._declared.working_directory
         for command in commands:
-            result = await self._gates.run(tuple(shlex.split(str(command))), cwd=integration_path)
+            if self._declared.working_directory and not directory.is_dir():
+                missing = self._declared.working_directory
+                return await self._fail_or_repair(
+                    job,
+                    work_item_id,
+                    f"gate failed after merging {job.work_item_id!r}: "
+                    f"gates.working_directory {missing!r} does not exist",
+                    merge_conflict=False,
+                )
+            result = await self._gates.run(tuple(shlex.split(str(command))), cwd=directory)
             if not result.started and not GateProgram.made_by_the_work(
-                result.program, str(integration_path)
+                result.program, str(integration_path), str(directory)
             ):
                 return Park(
                     UnstartableGate().request(
@@ -160,7 +173,7 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                                 subject=f"work item {work_item_id!r}",
                                 command=str(command),
                                 program=result.program,
-                                directory=str(integration_path),
+                                directory=str(directory),
                                 reason=result.stderr,
                             ),
                         )

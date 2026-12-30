@@ -8,6 +8,7 @@ from collections.abc import Mapping
 import pytest
 
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
 from vibey.domain.engine.services.design_spec import DesignSpec
@@ -572,3 +573,48 @@ async def test_an_item_the_model_double_encoded_is_read_as_the_item_without_a_re
 
     assert [item.item_id for item in items] == ["ws", "cli-parsing"]
     assert len(chat.asked) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("declared", "node_hint"),
+    [
+        (DeclaredRunner(test_command="npm run unit"), False),
+        (DeclaredRunner(services=("redis",)), True),
+    ],
+)
+async def test_the_planner_is_told_what_the_project_declares(
+    declared: DeclaredRunner, node_hint: bool
+) -> None:
+    class Node:
+        def exists(self, path: str) -> bool:
+            return path != "pyproject.toml"
+
+    chat = FakeChat(VALID)
+    producer = GptossloopWorkPlanProducer(chat=chat, declared=declared)
+
+    await producer.decompose(_spec("AC-1", "AC-2"), checkout=Node())
+
+    system = chat.asked[0][0]
+    assert "one pytest suite under tests/ shared by every item" not in system
+    assert "install nothing globally" in system
+    assert ("This repository is a Node project" in system) is node_hint
+
+
+@pytest.mark.asyncio
+async def test_a_plan_that_ignores_the_declared_runner_is_asked_again() -> None:
+    class Everything:
+        def exists(self, path: str) -> bool:
+            return True
+
+    good = {"items": [_item("ws", acceptance=["AC-1"], commands=["uv run pytest -q"])]}
+    bare = {"items": [_item("ws", acceptance=["AC-1"], commands=["pytest -q"])]}
+    chat = SequenceChat([bare, good])
+    producer = GptossloopWorkPlanProducer(
+        chat=chat, declared=DeclaredRunner(test_command="uv run pytest")
+    )
+
+    items = await producer.decompose(_spec("AC-1"), checkout=Everything())
+
+    assert items[0].verification.commands == ("uv run pytest -q",)
+    assert "without the project's runner" in chat.asked[1][1]

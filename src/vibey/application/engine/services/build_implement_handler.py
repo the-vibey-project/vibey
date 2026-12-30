@@ -122,6 +122,7 @@ from vibey.application.engine.services.wind_down_orchestrator import WindDownOrc
 from vibey.capabilities.runners.models.capability_resolution_error import CapabilityResolutionError
 from vibey.capabilities.runners.models.snapshot_document_error import SnapshotDocumentError
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.escalation_exhausted import EscalationExhausted
 from vibey.domain.engine.models.event_kind import EventKind
@@ -137,6 +138,7 @@ from vibey.domain.engine.models.ultra_verdict import UltraVerdict
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.services.budget_ledger import BudgetLedger
 from vibey.domain.engine.services.correlation import Correlation
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.effort_support import EffortSupport
 from vibey.domain.engine.services.engine import Engine
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
@@ -189,7 +191,9 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         rotation_seed: RotationSeedServiceInterface | None = None,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
         preflight: GatePreflightInterface | None = None,
+        declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
+        self._declared = declared
         # Seeds the engine that takes a retried job over from another one (ADR-0070). None
         # is today's handling: the item's own prompt alone.
         self._rotation_seed = rotation_seed
@@ -470,7 +474,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         prompt = BuildImplementHandler._render_prompt(
             item,
             job.payload,
-            BuildImplementHandler._house_rules_for(worktree_path),
+            self._rules_for(worktree_path),
             BuildBrief.render_work_item_brief(spec, job.payload),
         )
         # A wind-down seed is a gate-verified no-loss brief and must reach the
@@ -822,6 +826,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             [str(command) for command in commands],
             [str(hint) for hint in hints],
             exists=lambda path: (worktree_path / path).exists(),
+            directory=self._declared.working_directory,
         )
         if not missing:
             return None
@@ -857,6 +862,18 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         "- Never commit generated files (build output, caches, coverage data, "
         ".next, node_modules) or scratch notes; the deliverable files only.\n"
     )
+
+    def _rules_for(self, worktree_path: Path) -> str:
+        """The stack's house rules, with the verification rule replaced by the project's
+        own when `[gates]` declares how its tests run."""
+        rules = BuildImplementHandler._house_rules_for(worktree_path)
+        if not self._declared.declared:
+            return rules
+        lines = rules.splitlines(keepends=True)
+        verification = f"- {DeclaredRunnerRules().house_rule(self._declared)}\n"
+        return "".join(
+            verification if line.startswith("- Verification must pass") else line for line in lines
+        )
 
     @staticmethod
     def _house_rules_for(worktree_path: Path) -> str:

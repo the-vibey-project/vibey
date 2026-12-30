@@ -40,9 +40,11 @@ from dataclasses import replace
 from vibey.application.engine.services.interfaces.checkout_view_interface import (
     CheckoutViewInterface,
 )
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
 from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.engine_plan import EnginePlan
 from vibey.domain.engine.services.interfaces.plan_reference_checker_interface import (
@@ -69,6 +71,12 @@ from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecod
 class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
     """DECOMPOSE on a local model, over the shared Ollama client in JSON mode, checked."""
 
+    DEFAULT_VERIFICATION_RULE = (
+        "Commands must be self-contained and pass in a clean checkout with nothing installed "
+        "(no pip install, no network); prefer one pytest suite under tests/ shared by every "
+        "item over inventing per-item test styles."
+    )
+
     DECOMPOSE_SYSTEM = (
         "You decompose an accepted software design spec into a dependency-ordered graph of "
         "work items that autonomous engines will build one branch at a time.\n"
@@ -81,9 +89,7 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
         '- item_id is lowercase letters, digits and hyphens (e.g. "ws", "cli-parsing"); it '
         "becomes a git branch name.\n"
         "- Every item's verification names the criteria it checks and at least one shell "
-        "command that proves them. Commands must be self-contained and pass in a clean "
-        "checkout with nothing installed (no pip install, no network); prefer one pytest "
-        "suite under tests/ shared by every item over inventing per-item test styles.\n"
+        "command that proves them. " + DEFAULT_VERIFICATION_RULE + "\n"
         "- files_touched_hint lists the paths the item expects to change or create.\n"
         "- epic names the feature set the item serves, a short phrase. Items that serve one "
         "feature set share the name and are listed together.\n"
@@ -154,7 +160,9 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
         decoder: WorkPlanDecoderInterface | None = None,
         asker: ValidatedAskInterface | None = None,
         references: PlanReferenceCheckerInterface = PlanReferences.plan_reference_checker(),
+        declared: DeclaredRunner = DeclaredRunner(),
     ) -> None:
+        self._declared = declared
         self._chat = chat if chat is not None else OllamaChatClient()
         self._decoder = decoder if decoder is not None else WorkPlanDecoder()
         self._ask = asker if asker is not None else ValidatedAsk(self._chat)
@@ -227,6 +235,19 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
             "required": ["item_id"],
         }
 
+    def _system(self, checkout: CheckoutViewInterface | None) -> str:
+        """The planner's instructions: what the project declares about its tests replaces
+        the default rule, and with it any guess from the files about its test runner."""
+        system = GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
+        if self._declared.declared:
+            system = system.replace(
+                GptossloopWorkPlanProducer.DEFAULT_VERIFICATION_RULE,
+                DeclaredRunnerRules().plan_rule(self._declared),
+            )
+        if self._declared.test_command:
+            return system
+        return system + GptossloopWorkPlanProducer.stack_hint(checkout)
+
     async def decompose(
         self, spec: DesignSpec, *, checkout: CheckoutViewInterface | None = None
     ) -> tuple[WorkItem, ...]:
@@ -236,8 +257,7 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
             # map onto could never pass validate_decomposition's first rule anyway.
             raise ValueError("a spec with no acceptance criteria cannot be decomposed")
         items = await self._ask.ask(
-            GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
-            + GptossloopWorkPlanProducer.stack_hint(checkout),
+            self._system(checkout),
             f"Spec: {json.dumps(self._decoder.spec_json(spec), default=str)}",
             self.schema(criteria_ids),
             subject="the work plan",
@@ -271,7 +291,9 @@ class GptossloopWorkPlanProducer(GptossloopWorkPlanProducerInterface):
             items, [criterion for criterion in criteria_ids if criterion in claimed], strict=True
         )
         if checkout is not None:
-            missing = self._references.violations(items, exists=checkout.exists)
+            missing = self._references.violations(
+                items, exists=checkout.exists, directory=self._declared.working_directory
+            ) + DeclaredRunnerRules().violations(self._declared, items)
             if missing:
                 # ValueError is what ValidatedAsk re-asks on, naming it to the model.
                 raise ValueError("; ".join(missing))

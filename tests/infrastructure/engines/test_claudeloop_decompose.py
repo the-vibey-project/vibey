@@ -8,6 +8,7 @@ import pytest
 
 from tests.fakes.engines import ScriptedBoundedLoop
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.infrastructure.engine.services.claude_loop_work_plan_producer import (
@@ -328,3 +329,18 @@ async def test_the_decomposer_asks_its_process_for_the_isolation_it_was_given(
     with pytest.raises(ValueError):
         await producer.decompose(_spec())
     assert process.calls[0][0].isolation is IsolationLevel.CONTAINER
+
+
+async def test_the_prompt_states_what_the_project_declares(tmp_path: Path) -> None:
+    loop = ScriptedBoundedLoop([_valid_items()])
+    producer = ClaudeLoopWorkPlanProducer(
+        process=loop,
+        worktree_path=tmp_path,
+        declared=DeclaredRunner(test_command="uv run pytest", working_directory="backend"),
+    )
+
+    await producer.decompose(_spec())
+
+    prompt = loop.calls[0][0].prompt
+    assert "`uv run pytest`" in prompt and "`backend/`" in prompt
+    assert "nothing installed" not in prompt and "one pytest suite" not in prompt

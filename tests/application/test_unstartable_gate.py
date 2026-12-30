@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -114,6 +115,7 @@ def _verify(
     gates: ScriptedGateRunner,
     jobs: FakeJobRepository,
     ledger: InMemoryLedgerRepository,
+    **extra: Any,
 ) -> BuildVerifyHandler:
     return BuildVerifyHandler(
         worktrees=InMemoryWorktrees(tmp_path),
@@ -125,6 +127,7 @@ def _verify(
         jobs=jobs,
         clock=_Clock(),
         repair=VerifyRepairPolicy(ledger_reader=_Reader(), clock=_Clock(), backoff=timedelta(1)),
+        **extra,
     )
 
 
@@ -133,6 +136,7 @@ def _integrate(
     gates: ScriptedGateRunner,
     jobs: FakeJobRepository,
     ledger: InMemoryLedgerRepository,
+    **extra: Any,
 ) -> BuildIntegrateHandler:
     return BuildIntegrateHandler(
         integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
@@ -141,6 +145,7 @@ def _integrate(
         jobs=jobs,
         clock=_Clock(),
         ledger_reader=_Reader(),
+        **extra,
     )
 
 
@@ -228,6 +233,7 @@ def _implement(
     jobs: FakeJobRepository,
     programs: ScriptedGatePrograms,
     ledger: InMemoryLedgerRepository,
+    **extra: Any,
 ) -> tuple[BuildImplementHandler, InMemoryWorktrees]:
     worktrees = InMemoryWorktrees(tmp_path)
     handler = BuildImplementHandler(
@@ -240,6 +246,7 @@ def _implement(
         jobs=jobs,
         clock=_Clock(),
         preflight=GatePreflight(programs=programs, jobs=jobs, checkout=tmp_path),
+        **extra,
     )
     return handler, worktrees
 
