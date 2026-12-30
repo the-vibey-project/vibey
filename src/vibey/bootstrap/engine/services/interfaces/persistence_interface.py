@@ -52,6 +52,9 @@ from vibey.application.engine.services.interfaces.project_abandonment_store_inte
 from vibey.application.engine.services.interfaces.project_budget_store_interface import (
     ProjectBudgetStoreInterface,
 )
+from vibey.application.engine.services.interfaces.project_config_store_interface import (
+    ProjectConfigStoreInterface,
+)
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
@@ -152,6 +155,9 @@ class PersistenceInterface(Protocol):
 
     @property
     def abandonments(self) -> ProjectAbandonmentStoreInterface: ...
+
+    @property
+    def settings_store(self) -> ProjectConfigStoreInterface: ...
 
     @property
     def ultra_controls(self) -> UltraControlStoreInterface: ...

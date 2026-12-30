@@ -2575,8 +2575,8 @@ by hand (sub-doctrines 12.c and 12.h).
 
 With any of the last three declared, the rule that verification passes "with nothing
 installed, no network" is replaced by one that states what you declared; declare nothing
-and it stays. `vibey new` copies these into the project, so a project made earlier keeps
-the settings it was made with.
+and it stays. `vibey new` copies these into the project; to change them later, run
+`vibey config refresh` ([CLI reference](cli.md)).
 
 A malformed or forbidden `gates` object is refused by `vibey new` and by the operator
 before the project is created, and raises when the worker is built.

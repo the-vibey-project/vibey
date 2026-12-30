@@ -1038,3 +1038,10 @@ the sealed segments in the database are untouched. Archive to a new bucket
 (`[ledger] archive_bucket`), or restore the damaged object from the blob
 store's own copies; do not overwrite it by hand.
 '''
+
+[[error]]
+code = "E0131"
+class = "vibey.domain.engine.models.config_refresh_refused.ConfigRefreshRefused"
+title = "The project's settings cannot be refreshed as asked"
+cause = "A table that may not be refreshed was named, the project has no `vibey.toml`, a worker or job of it is running, unfinished work was planned for other settings, or `--replan` has no BUILD cycle, spec or reason to work with. Nothing was changed."
+fix = "The message says which. `vibey config refresh PROJECT_ID` without `--yes` shows what would change and everything in the way."

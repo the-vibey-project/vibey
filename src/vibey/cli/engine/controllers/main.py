@@ -71,6 +71,7 @@ from vibey.cli.engine.services.acp_command import AcpCommand
 from vibey.cli.engine.services.budget_support import BudgetSupport
 from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.command_examples import CommandExamples
+from vibey.cli.engine.services.config_support import ConfigSupport
 from vibey.cli.engine.services.connect_command import ConnectCommand
 from vibey.cli.engine.services.corpus_command import CorpusCommand
 from vibey.cli.engine.services.cost import Cost
@@ -318,6 +319,8 @@ class Main(MainInterface):
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)
+
+    app.add_typer(ConfigSupport.config_app, name="config")
 
     # One `test` app: each operator command registers on it when its module is imported.
     (test_app,) = {

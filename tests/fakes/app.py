@@ -26,6 +26,7 @@ from tests.fakes.operations import (
     InMemoryJobPriorityStore,
     InMemoryProjectAbandonmentStore,
     InMemoryProjectBudgetStore,
+    InMemoryProjectConfigStore,
     InMemoryUltraControlStore,
 )
 from tests.fakes.orm import FakeOrm
@@ -128,6 +129,7 @@ class InMemoryResourcesFactory:
             job_priorities=InMemoryJobPriorityStore(events, queue),
             budgets=InMemoryProjectBudgetStore(events),
             abandonments=InMemoryProjectAbandonmentStore(events, queue),
+            settings_store=InMemoryProjectConfigStore(events, queue),
             ultra_controls=InMemoryUltraControlStore(events),
             queue_reap_store=InMemoryQueueReapStore(
                 events, queue, gates, thresholds=reap_thresholds

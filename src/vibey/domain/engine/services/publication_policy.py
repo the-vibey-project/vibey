@@ -126,6 +126,7 @@ that field, so it is withheld rather than published."""
     DEFAULT_ALLOWLIST: Final[Mapping[EventKind, frozenset[str]]] = MappingProxyType(
         {
             EventKind.PHASE_TRANSITIONED: frozenset({"from", "to", "cycle", "guard"}),
+            EventKind.PROJECT_CONFIG_REFRESHED: frozenset({"replanned", "cycle"}),
             EventKind.DECISION_RECORDED: frozenset(
                 {
                     "decision_id",

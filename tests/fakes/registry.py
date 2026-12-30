@@ -391,6 +391,9 @@ from vibey.application.engine.services.interfaces.project_abandonment_store_inte
 from vibey.application.engine.services.interfaces.project_budget_store_interface import (
     ProjectBudgetStoreInterface,
 )
+from vibey.application.engine.services.interfaces.project_config_store_interface import (
+    ProjectConfigStoreInterface,
+)
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
@@ -1099,6 +1102,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(
         port=ProjectBudgetStoreInterface, build=lambda: InMemoryResourcesFactory.wired().budgets
+    ),
+    FakeRegistration(
+        port=ProjectConfigStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().settings_store,
     ),
     FakeRegistration(
         port=ProjectAbandonmentStoreInterface,
@@ -1868,6 +1875,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.MultiProjectWorkerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.OperatorProjectionInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectAbandonmentInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.ProjectConfigRefreshInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectBudgetServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectKickoffInterface": ExemptReason.CLASS_CONTRACT,
     "engine.QuestionBatchInterface": ExemptReason.CLASS_CONTRACT,

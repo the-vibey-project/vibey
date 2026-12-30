@@ -74,7 +74,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `corpus`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `config`…, `ledger`…, `measure`…, `corpus`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `eternity`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -1628,6 +1628,31 @@ its prompt, and the `vibey answer` command that answers it;
 `vibey gates PROJECT_ID` lists one project's. The worker also sends
 `NOTIFY vibey_gate_raised` with the gate id when one is raised, for a program
 that would rather listen than poll.
+
+## `vibey config refresh PROJECT_ID`
+
+Reads the project's `vibey.toml` again into its stored settings, which `vibey new` copied and
+nothing else re-reads. Without `--yes` it only shows what would change.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--table NAME` | `gates` | A table to re-read; repeatable. One of `gates`, `build`, `design`, `visual`, `notifications`, `telemetry`. A named table becomes what the file says, removal included. |
+| `--replan` | off | Also cancel this BUILD cycle's unfinished jobs, withdraw its gates, and plan BUILD again as the next cycle with the accepted spec. |
+| `--reason TEXT` | none | Why; required with `--replan --yes`. |
+| `--by NAME` | the account | The name the change is recorded under. |
+| `--yes` | off | Apply. |
+| `--json` | off | Print the report as JSON. |
+
+```bash
+vibey config refresh 3f2a... --replan --reason "tests run from backend/" --yes
+```
+
+It refuses, changing nothing, while a `vibey worker` is running for the project or for no named one (stop it with
+`vibey recover --stop-workers`), when the project has no `vibey.toml`, and when unfinished
+jobs have test commands the new `[gates]` declaration rules out (add `--replan`). `--replan`
+needs a project in BUILD with a cycle left under `max_cycles`. The new cycle starts with the
+whole spend cap again, and builds from your checkout: the old cycle's branches are kept but
+not carried over. Start a worker afterwards.
 
 ## `vibey abandon PROJECT_ID --reason TEXT`
 

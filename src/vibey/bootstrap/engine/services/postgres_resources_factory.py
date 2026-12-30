@@ -74,6 +74,9 @@ from vibey.infrastructure.engine.repositories.postgres_project_abandonment_store
 from vibey.infrastructure.engine.repositories.postgres_project_budget_store import (
     PostgresProjectBudgetStore,
 )
+from vibey.infrastructure.engine.repositories.postgres_project_config_store import (
+    PostgresProjectConfigStore,
+)
 from vibey.infrastructure.engine.repositories.postgres_project_repository import (
     PostgresProjectRepository,
 )
@@ -181,6 +184,9 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                 job_priorities=PostgresJobPriorityStore(orm),
                 budgets=PostgresProjectBudgetStore(orm),
                 abandonments=PostgresProjectAbandonmentStore(orm, projects=projects),
+                settings_store=PostgresProjectConfigStore(
+                    orm, projects=projects, queue=PostgresJobRepository(orm)
+                ),
                 ultra_controls=PostgresUltraControlStore(orm),
                 queue_reap_store=PostgresQueueReapStore(orm, thresholds=reap_thresholds),
                 engine_dispatch_store=PostgresEngineDispatchStore(orm),

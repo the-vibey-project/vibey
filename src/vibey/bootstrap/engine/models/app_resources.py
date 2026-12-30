@@ -95,6 +95,9 @@ from vibey.application.engine.services.interfaces.project_abandonment_interface 
 from vibey.application.engine.services.interfaces.project_budget_service_interface import (
     ProjectBudgetServiceInterface,
 )
+from vibey.application.engine.services.interfaces.project_config_refresh_interface import (
+    ProjectConfigRefreshInterface,
+)
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
@@ -223,6 +226,7 @@ class AppResources:
     # project into abandoned with everything it stops is built here and handed to nothing
     # else.
     project_abandonment: ProjectAbandonmentInterface
+    project_config_refresh: ProjectConfigRefreshInterface
     ultra: UltraControlServiceInterface
     # Answering gates (`vibey answer`, the operator). The service names who answered and
     # which request; the repository answers each gate once and records it on the ledger.

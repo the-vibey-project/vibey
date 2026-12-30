@@ -63,6 +63,7 @@ class HelpLayout(HelpLayoutInterface):
                 Entry("models", "List local model families and what Ollama says each can do"),
                 Entry("cost", "Show this cycle's spend against its caps"),
                 Entry("budget", "See, set or remove a project's spending caps"),
+                Entry("config", "Re-read a project's vibey.toml, and plan again"),
                 Entry("ledger", "Search, export or publish the append-only ledger"),
                 Entry("measure", "Show what was measured, and ingest measurement logs"),
                 Entry("corpus", "Build, refresh and query the local, offline corpus"),
