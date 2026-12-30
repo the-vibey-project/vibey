@@ -216,7 +216,7 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
         # `--web-search` beside a snapshot that switches them off (R12).
         # `--strict-mcp`: every session vibey starts is unattended with permissions bypassed,
         # so none is offered the person's own connectors (mail, chat, drive, browser).
-        launch_flags=("--strict-mcp",),
+        launch_flags=("--strict-mcp", "--confine-writes"),
         # `run --capabilities PATH` (claudeloop cli/commands/run.py): the run's locked snapshot
         # document, which BUILD writes before the session starts (SP-LOOPS Phase 4, R1).
         capabilities_flag="--capabilities",

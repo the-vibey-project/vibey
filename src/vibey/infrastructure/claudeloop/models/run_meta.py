@@ -36,6 +36,9 @@ class RunMeta:
     # Read back by `resume`, so a session never gains the person's connectors later.
     strict_mcp: bool = False
 
+    # Whether file tools are held inside the run's own folders (`--confine-writes`).
+    confine_writes: bool = False
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -60,4 +63,5 @@ class RunMeta:
             profile=data.get("profile"),
             snapshot_mcp_servers=[str(name) for name in data.get("snapshot_mcp_servers") or ()],
             strict_mcp=bool(data.get("strict_mcp", False)),
+            confine_writes=bool(data.get("confine_writes", False)),
         )

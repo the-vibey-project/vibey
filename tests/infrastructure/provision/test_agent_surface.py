@@ -170,3 +170,15 @@ async def test_provision_excludes_generated_artifacts_from_every_worktree(repo: 
         ("git", "-C", str(worktree), "status", "--porcelain")
     )
     assert status.stdout.strip() == ""
+
+
+async def test_a_router_file_the_repository_tracks_is_left_alone(repo: Path) -> None:
+    """The repository's own drift check reads it, and the brief forbids editing it."""
+    (repo / "CLAUDE.md").write_text("# Mine\n", encoding="utf-8")
+    await _run("git", "-C", str(repo), "add", "CLAUDE.md")
+
+    written = await AgentSurfaceProvisioner().provision(repo, ProvisionSpec((), ()))
+
+    assert (repo / "CLAUDE.md").read_text(encoding="utf-8") == "# Mine\n"
+    assert "CLAUDE.md" not in {path.name for path in written}
+    assert written

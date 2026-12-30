@@ -7,6 +7,7 @@ import json
 import subprocess  # nosec B404 — argv lists are fixed git subcommands, never shell=True
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from vibey.domain.codexloop.models.configuration_error import ConfigurationError
 from vibey.domain.codexloop.models.save_point_ref import SavePointRef
@@ -56,9 +57,7 @@ class GitSavePointStore(GitSavePointStoreInterface):
                 changed_paths=changed_paths,
                 label=label,
             )
-            self._run(
-                ["git", "commit", "--no-verify", "-m", subject, "-m", body],
-            )
+            self._commit(f"{subject}\n\n{body}")
         sha = self._run(["git", "rev-parse", "HEAD"]).stdout.strip()
         n = self._next_n(run_id)
         ref = f"refs/codexloop/{run_id}/{n}"
@@ -79,6 +78,18 @@ class GitSavePointStore(GitSavePointStoreInterface):
             path_count=len(changed_paths),
         )
         return point
+
+    def _commit(self, message: str) -> None:
+        """Commits with the repository's `commit-msg` hook run over the message, so a rule
+        it adds (a provenance trailer) holds here too. The commit gates stay off: a save
+        point is a record of work in progress, and a hook that refuses it loses nothing."""
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "COMMIT_EDITMSG"
+            path.write_text(message, encoding="utf-8")
+            hook = ["git", "hook", "run", "--ignore-missing", "commit-msg", "--", str(path)]
+            if self._run(hook, check=False).returncode != 0:
+                path.write_text(message, encoding="utf-8")
+            self._run(["git", "commit", "--no-verify", "-F", str(path)])
 
     def list_points(self, run_id: str) -> list[SavePointRef]:
         if not self._index_path.is_file():

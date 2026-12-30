@@ -40,6 +40,7 @@ class OptionsInterface(Protocol):
         cli_path: str | None = ...,
         applied: AppliedCapabilitiesInterface | None = ...,
         strict_mcp: bool = ...,
+        confine_writes: bool = ...,
     ) -> Any:
         """``applied`` is the run's capability snapshot, laid over everything else on every connect (``capability_overlay.py``). Without one nothing is narrowed: a standalone run keeps what the SDK and Claude Code load by default (R5)."""
         ...
