@@ -126,8 +126,12 @@ class RabbitMqJobRepository(RabbitMqJobRepositoryInterface):
         written = await self._records.defer(job_id, owner=owner, retry_at=retry_at, error=error)
         return await self._landed("defer", job_id, written)
 
-    async def park(self, job_id: UUID, *, owner: str) -> bool:
-        return await self._landed("park", job_id, await self._records.park(job_id, owner=owner))
+    async def park(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object] | None = None
+    ) -> bool:
+        return await self._landed(
+            "park", job_id, await self._records.park(job_id, owner=owner, error=error)
+        )
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:
         return await self._records.grant_attempts(job_id, owner=owner, max_attempts=max_attempts)

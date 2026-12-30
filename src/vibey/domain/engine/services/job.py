@@ -77,8 +77,14 @@ cause (`vibey loops marketplace update NAME`, or their `[loops]`) and answers to
 executable. Only the operator can fix that, so no repair is bought; `requeue` runs the job
 again and `abandon` cancels it."""
 
+    UNREADABLE_REPLY_GATE_KIND: Final = "model_reply_unreadable"
+
+    """A model was asked twice for JSON and neither reply could be read. The replies are kept
+and named in the prompt; `requeue` buys another pair of sessions and `abandon` cancels."""
+
     QUEUE_GATE_KINDS: Final = frozenset(
         {
+            UNREADABLE_REPLY_GATE_KIND,
             UNSTARTABLE_GATE_KIND,
             ATTEMPTS_EXHAUSTED_GATE_KIND,
             DELIVERY_EXHAUSTED_GATE_KIND,

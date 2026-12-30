@@ -14,6 +14,7 @@ from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.model_reply_unreadable import ModelReplyUnreadable
 from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
@@ -63,6 +64,7 @@ from vibey.application.engine.services.standard_library_logger import StandardLi
 from vibey.domain.engine.models.classified_failure import ClassifiedFailure
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.domain.engine.services.gate_notice import GateNotice
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
@@ -247,6 +249,19 @@ class WorkerLoop(WorkerLoopInterface):
                             ),
                         )
                     )
+                except ModelReplyUnreadable as exc:
+                    outcome = Park(
+                        HumanGateRequest(
+                            kind=Job.UNREADABLE_REPLY_GATE_KIND,
+                            prompt=(
+                                f"{exc}. No further session is bought until you answer: "
+                                f"--choice {Defect.DEFECT_REQUEUE} to ask again, or "
+                                f"--choice {Defect.DEFECT_ABANDON} to cancel this job."
+                            ),
+                            options=Defect.DEFECT_OPTIONS,
+                        ),
+                        error={"class": FailureClass.ENGINE.value, "detail": str(exc)},
+                    )
                 except EngineQueueSaturated as exc:
                     # Busy is not a capacity signal (ADR-0046 §5): no circuit, no attempt.
                     outcome = Defer(exc.retry_at, exc.detail, capacity=False)
@@ -295,7 +310,7 @@ class WorkerLoop(WorkerLoopInterface):
                 if outcome.gate is not None
                 else await self._triaged(job, outcome.request)
             )
-            await self._raise_and_park(job, request, created_gate=outcome.gate)
+            await self._raise_and_park(job, request, created_gate=outcome.gate, error=outcome.error)
         elif isinstance(outcome, Defer):
             # A defer used to leave no trace outside `job.last_error`: the
             # queue showed 0 failed, 0 parked and a job quietly sliding its
@@ -438,6 +453,7 @@ class WorkerLoop(WorkerLoopInterface):
         request: HumanGateRequest,
         *,
         created_gate: HumanGateRecord | None = None,
+        error: Mapping[str, object] | None = None,
     ) -> None:
         # The gate is raised before the lease is released, so there is
         # never a window where the job looks claimable again before the
@@ -456,7 +472,7 @@ class WorkerLoop(WorkerLoopInterface):
             await self._gate_notices.deliver(
                 gate, notice=GateNotice.RAISED_NOTICE, config=self._notification_config
             )
-        parked = await self._jobs.park(job.id, owner=self._owner)
+        parked = await self._jobs.park(job.id, owner=self._owner, error=error)
         self._landed(parked, event="job.park_rejected", job=job)
 
     def _record_queue_latency(self, job: JobRecord, claimed_at: datetime) -> None:

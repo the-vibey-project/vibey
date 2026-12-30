@@ -379,3 +379,23 @@ async def test_an_unknown_project_has_no_settings_to_refresh(stores: Persistence
         await stores.settings_store.preview(
             uuid4(), declared=DECLARED, tables=("gates",), replan=False
         )
+
+
+async def test_a_park_records_its_error_only_when_given_one(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _project(stores, tmp_path)
+    for key in ("a", "b"):
+        await _enqueue(stores, project, key)
+    given = {"class": "engine", "detail": "kept at /a"}
+
+    recorded = []
+    for error in (given, None):
+        job = await stores.jobs.claim(project.project_id, owner="w", lease=timedelta(minutes=1))
+        assert job is not None
+        assert await stores.jobs.park(job.id, owner="w", error=error)
+        parked = await stores.jobs.get(job.id)
+        assert parked is not None
+        recorded.append(parked.last_error)
+
+    assert recorded == [given, None]

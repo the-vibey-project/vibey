@@ -18,7 +18,12 @@ class DefectAnswerPolicy(DefectAnswerPolicyInterface):
         from vibey.domain.engine.services.defect import Defect
 
         return (
-            gate_kind in (Job.DEFECT_GATE_KIND, Job.UNSTARTABLE_GATE_KIND)
+            gate_kind
+            in (
+                Job.DEFECT_GATE_KIND,
+                Job.UNSTARTABLE_GATE_KIND,
+                Job.UNREADABLE_REPLY_GATE_KIND,
+            )
             and answer is not None
             and answer.get("choice") == Defect.DEFECT_ABANDON
         )

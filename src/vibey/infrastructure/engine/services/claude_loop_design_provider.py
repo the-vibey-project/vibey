@@ -7,7 +7,6 @@ is still forced to untrusted provenance by the application handler.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from pathlib import Path
 from uuid import uuid4
@@ -27,6 +26,7 @@ from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.non_functional_requirement import NonFunctionalRequirement
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.infrastructure.engine.services.claude_loop_reply_reader import ClaudeLoopReplyReader
 from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interface import (
     BoundedClaudeLoopInterface,
 )
@@ -47,7 +47,7 @@ class ClaudeLoopDesignProvider(ClaudeLoopDesignProviderInterface):
         worktree_path: Path,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
     ) -> None:
-        self._process = process
+        self._reader = ClaudeLoopReplyReader(process)
         self._worktree_path = worktree_path
         self._isolation = isolation
 
@@ -61,8 +61,7 @@ class ClaudeLoopDesignProvider(ClaudeLoopDesignProviderInterface):
             '"text":str,"default":str,"blocking":bool}]}.\n'
             f"Stage: {stage.value}\nPrior ledger events: {WorkPlanDecoder.events_json(prior_events)}"
         )
-        raw = await self._invoke(prompt, effort=Effort.LOW)
-        questions_raw = ClaudeLoopDesignProvider._object(raw).get("questions")
+        questions_raw = (await self._invoke(prompt, effort=Effort.LOW)).get("questions")
         if not isinstance(questions_raw, list) or not questions_raw:
             raise ValueError("DESIGN question output requires a non-empty questions list")
         try:
@@ -91,8 +90,7 @@ class ClaudeLoopDesignProvider(ClaudeLoopDesignProviderInterface):
             "and content.\n"
             f"Topic: {topic}"
         )
-        raw = await self._invoke(prompt, effort=Effort.STANDARD, web_search=True)
-        data = ClaudeLoopDesignProvider._object(raw)
+        data = await self._invoke(prompt, effort=Effort.STANDARD, web_search=True)
         try:
             result = ResearchResult(
                 title=str(data["title"]),
@@ -116,7 +114,7 @@ class ClaudeLoopDesignProvider(ClaudeLoopDesignProviderInterface):
             "findings about it and cite nothing for it.\n"
             f"Ledger events: {WorkPlanDecoder.events_json(events)}"
         )
-        data = ClaudeLoopDesignProvider._object(await self._invoke(prompt, effort=Effort.HIGH))
+        data = await self._invoke(prompt, effort=Effort.HIGH)
         try:
             constraints = WorkPlanDecoder.as_object_list(data.get("constraints", []), "constraints")
             criteria = WorkPlanDecoder.as_object_list(data.get("criteria"), "criteria")
@@ -156,8 +154,10 @@ class ClaudeLoopDesignProvider(ClaudeLoopDesignProviderInterface):
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"invalid DesignSpec JSON: {exc}") from exc
 
-    async def _invoke(self, prompt: str, *, effort: Effort, web_search: bool = False) -> str:
-        result = await self._process.run(
+    async def _invoke(
+        self, prompt: str, *, effort: Effort, web_search: bool = False
+    ) -> dict[str, object]:
+        return await self._reader.ask(
             RunSpec(
                 run_id=uuid4(),
                 worktree_path=self._worktree_path,
@@ -167,21 +167,3 @@ class ClaudeLoopDesignProvider(ClaudeLoopDesignProviderInterface):
             ),
             web_search=web_search,
         )
-        return result.response
-
-    @staticmethod
-    def _object(text: str) -> dict[str, object]:
-        stripped = text.strip()
-        fence = stripped.find("```json")
-        if fence >= 0:
-            closing_fence = stripped.find("```", fence + 7)
-            if closing_fence < 0:
-                raise ValueError("provider JSON fence is not closed")
-            stripped = stripped[fence + 7 : closing_fence].strip()
-        try:
-            value = json.loads(stripped)
-        except json.JSONDecodeError as exc:
-            raise ValueError("provider did not return valid JSON") from exc
-        if not isinstance(value, dict):
-            raise ValueError("provider JSON must be an object")
-        return value

@@ -123,6 +123,8 @@ class GateAnswers(GateAnswersInterface):
                 # A gate command that never started (BUILD, REVIEW): `requeue` once the program
                 # is there, or `abandon`.
                 Job.UNSTARTABLE_GATE_KIND: GateAnswers.choice(),
+                # An unreadable model reply (worker): `requeue` to ask again, or `abandon`.
+                Job.UNREADABLE_REPLY_GATE_KIND: GateAnswers.choice(),
                 # Spec consent (deploy_acceptance_handler). Its declared default is `reject`, and
                 # that is what is printed: accepting also takes explicit mutation consent, which no
                 # flag sends and this command never suggests (docs/reference/cli.md, `vibey gates`).

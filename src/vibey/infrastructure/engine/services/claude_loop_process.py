@@ -153,6 +153,12 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
         await self._record(result)
         return result
 
+    def keep_reply(self, worktree: Path, result: ClaudeLoopResult) -> Path:
+        """Writes the reply as plain text beside its run's records, for the operator."""
+        path = result.run_dir / "unparsed-reply.txt"
+        self._files(worktree).write_text(path, result.response)
+        return path
+
     async def _record(self, result: ClaudeLoopResult) -> None:
         """Report a completed run's spend, if anyone is listening.
 

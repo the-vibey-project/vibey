@@ -71,6 +71,7 @@ class HubChat(HubChatInterface):
             "deploy_rollback_needs_consent",
             "deploy_rollback_no_target",
             "gate_command_unstartable",
+            "model_reply_unreadable",
         }
     )
 
