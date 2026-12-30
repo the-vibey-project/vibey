@@ -51,9 +51,10 @@ Narrow with `isinstance(loop_id, Loop)` before using it as a key of a `Mapping[L
     """The parser every reader of a stored loop id shares. Stateless. `Loop` has no legacy
 spellings, so it takes no aliases."""
 
-    LOOP_PREFERENCE: Final[tuple[Loop, ...]] = (Loop.SOVEREIGNLOOP, Loop.PAIDLOOP)
+    LOOP_PREFERENCE: Final[tuple[Loop, ...]] = (Loop.PAIDLOOP, Loop.SOVEREIGNLOOP)
 
-    """Which loop the outer rotation layer prefers (8.a, 8.c): the sovereign one, always."""
+    """Which loop the outer rotation layer prefers (8.c, ADR-0143): the paid one, which the
+    sovereign loop backs when the operator named it or a failover declared it."""
 
     DEFAULT_ADAPTER: Final[Mapping[Loop, EngineId]] = MappingProxyType(
         {Loop.SOVEREIGNLOOP: EngineId.GPTOSSLOOP, Loop.PAIDLOOP: Engine.paid_default_engine()}

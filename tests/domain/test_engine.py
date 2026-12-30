@@ -92,12 +92,12 @@ def test_job_requirement_excluded_carries_the_must_differ_constraint() -> None:
     assert EngineId.CLAUDELOOP in requirement.excluded
 
 
-def test_local_engines_are_preferred_before_paid_ones() -> None:
-    """Sub-doctrine 8.a, as data: the sovereign tier is tried first (ADR-0038)."""
+def test_paid_engines_are_preferred_before_local_ones() -> None:
+    """The order as data: the paid tier first (ADR-0143)."""
     from vibey.domain.engine.models.engine_tier import EngineTier
     from vibey.domain.engine.services.engine import Engine
 
-    assert Engine.TIER_PREFERENCE == (EngineTier.LOCAL, EngineTier.PAID)
+    assert Engine.TIER_PREFERENCE == (EngineTier.PAID, EngineTier.LOCAL)
 
 
 def test_claudeloop_local_is_its_own_engine_id_not_a_flag() -> None:

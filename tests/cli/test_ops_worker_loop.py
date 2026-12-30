@@ -582,7 +582,7 @@ def test_worker_sweeps_qwenloop_when_the_feature_is_on(
     app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With the feature on, qwenloop is an engine this worker really runs, so it has to
-    be preflighted and warned about like every other one. It was the single engine the
+    be preflighted like every other one. It was the single engine the
     startup sweep could not see: the worker selected it while its health row stayed
     empty, so the operator depending on it had no way to learn it was ineligible."""
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "1")
@@ -599,7 +599,8 @@ def test_worker_sweeps_qwenloop_when_the_feature_is_on(
     )
     assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
-    assert "no recorded conformance for qwenloop" in res.output
+    # Its health is read again at every selection, so "will not select" would be false.
+    assert "no recorded conformance for qwenloop" not in res.output
     assert "no ready job" in res.output
 
     async def check() -> tuple[str, ...]:
@@ -637,7 +638,8 @@ def test_worker_sweeps_claudeloop_local_when_the_project_declares_it(
     )
     assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
-    assert "no recorded conformance for claudeloop-local" in res.output
+    # Its health is read again at every selection, so "will not select" would be false.
+    assert "no recorded conformance for claudeloop-local" not in res.output
     assert "provider=claudeloop" in res.output
 
 

@@ -18,3 +18,4 @@ class WeightedCandidates:
     candidates: tuple[Candidate, ...]
     exclusions: tuple[AdapterExclusion, ...]
     rejections: tuple[str, ...] = ()
+    lasting: bool = False

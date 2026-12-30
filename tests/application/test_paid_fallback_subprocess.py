@@ -140,7 +140,6 @@ def _times_or_deadlines(value: object) -> bool:
 async def test_a_sovereign_selection_writes_nothing(tmp_path: Path) -> None:
     worker = Worker(tmp_path, BOTH)
     await worker.row(SOVEREIGN)
-    await worker.row(EngineId.CLAUDELOOP)
 
     assert await worker.selected() is SOVEREIGN
     assert worker.ledger.events == ()

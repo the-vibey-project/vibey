@@ -483,7 +483,7 @@ async def test_a_singleton_policy_is_todays_selection() -> None:
     store = FakeDispatchStore()
     store.taken = {LOCAL: 5}
     provider, adapters, job, _ = await _provider(_hybrid_policy(mode=DispatchMode.SINGLETON), store)
-    assert await provider.select_for(job) is adapters[LOCAL]
+    assert await provider.select_for(job) is adapters[PAID]
     assert store.wait_payloads == [] and store.overflows == []
 
 

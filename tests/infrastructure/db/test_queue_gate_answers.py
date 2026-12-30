@@ -67,20 +67,23 @@ class _Projects:
         self.transitions.append(to)
 
 
-def test_the_queue_gate_kinds_are_the_two_exhaustion_gates_and_the_defect_gate() -> None:
+def test_the_queue_gate_kinds_are_the_exhaustion_defect_and_no_engine_gates() -> None:
     assert {
         Job.ATTEMPTS_EXHAUSTED_GATE_KIND,
         Job.DELIVERY_EXHAUSTED_GATE_KIND,
         Job.DEFECT_GATE_KIND,
+        Job.NO_USABLE_ENGINE_GATE_KIND,
     } == Job.QUEUE_GATE_KINDS
     assert (
         Job.ATTEMPTS_EXHAUSTED_GATE_KIND,
         Job.DELIVERY_EXHAUSTED_GATE_KIND,
         Job.DEFECT_GATE_KIND,
+        Job.NO_USABLE_ENGINE_GATE_KIND,
     ) == (
         "attempts_exhausted",
         "delivery_exhausted",
         "defect",
+        "no_usable_engine",
     )
 
 

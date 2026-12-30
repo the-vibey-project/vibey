@@ -66,8 +66,18 @@ R9): a marketplace not locked or not what its lock says, a `[loops]` table that 
 a document that cannot be written. The run never starts without its snapshot; a person fixes the
 cause (`vibey loops marketplace update NAME`, or their `[loops]`) and answers to retry."""
 
+    NO_USABLE_ENGINE_GATE_KIND: Final = "no_usable_engine"
+
+    """The worker's gate when no engine can take a job and waiting cannot change that
+    (ADR-0143): the prompt gives each engine's reason."""
+
     QUEUE_GATE_KINDS: Final = frozenset(
-        {ATTEMPTS_EXHAUSTED_GATE_KIND, DELIVERY_EXHAUSTED_GATE_KIND, DEFECT_GATE_KIND}
+        {
+            ATTEMPTS_EXHAUSTED_GATE_KIND,
+            DELIVERY_EXHAUSTED_GATE_KIND,
+            DEFECT_GATE_KIND,
+            NO_USABLE_ENGINE_GATE_KIND,
+        }
     )
 
     """The gates the queue raises on a job's behalf, never the job itself.

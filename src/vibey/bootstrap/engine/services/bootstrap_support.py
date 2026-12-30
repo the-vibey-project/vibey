@@ -246,6 +246,7 @@ from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
+from vibey.domain.engine.models.dispatch_mode import DispatchMode
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.models.evidence_config import EvidenceConfig
@@ -743,6 +744,28 @@ class BootstrapSupport(BootstrapSupportInterface):
 limit, not a policy limit -- about 1.4 million years."""
 
     @staticmethod
+    def _standby_engines(
+        project: ProjectRecord,
+        local: LocalEngineSettings,
+        allow_list: frozenset[EngineId] | None,
+        environ: Mapping[str, str] = os.environ,
+    ) -> frozenset[EngineId]:
+        """The local engines switched on but not chosen (ADR-0143): in neither `--engines`
+        nor `[engines].enabled`. Declaring `hybrid` dispatch (ADR-0079) chooses them all,
+        since it declares local slots. `auto`, the default, chooses nothing."""
+        dispatch = ConfigLoader.engine_dispatch_config().load(project.config, environ)
+        if dispatch.mode == DispatchMode.HYBRID:
+            return frozenset()
+        descriptors = ClaudeloopLocalDescriptors.by_engine_id()
+        return frozenset(
+            engine
+            for engine in local.enabled_engines
+            if descriptors[engine].tier is EngineTier.LOCAL
+            and engine not in (allow_list or frozenset())
+            and not local.named(engine)
+        )
+
+    @staticmethod
     def _engine_dispatch(
         resources: AppResources,
         project: ProjectRecord,
@@ -1079,6 +1102,7 @@ limit, not a policy limit -- about 1.4 million years."""
         dispatch = BootstrapSupport._engine_dispatch(
             resources, project, local.enabled_engines, adapters, allow_list
         )
+        standby = BootstrapSupport._standby_engines(project, local, allow_list)
         engine_provider: SelectingEngineProvider | SelectingLoopProvider
         if service is None:
             engine_provider = SelectingEngineProvider(
@@ -1097,6 +1121,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 dispatch=dispatch,
                 failover=failover.guard,
                 failover_prober=failover.prober,
+                standby=standby,
             )
         else:
             engine_provider = service.provider(
@@ -1110,6 +1135,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 dispatch=dispatch,
                 failover=failover.guard,
                 failover_prober=failover.prober,
+                standby=standby,
             )
         # The runaway brake: caps come from the project's own config
         # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by

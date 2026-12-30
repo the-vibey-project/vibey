@@ -70,7 +70,7 @@ class EngineDispatcher(EngineDispatcherInterface):
         )
         if not paid_free or grounds.cap_remaining == 0:
             # Overflow cannot happen: the job waits for local, as it always has.
-            return DispatchPlan(Rotation.preferred_tier(candidates))
+            return DispatchPlan(local)
         if load.waited_seconds < policy.overflow_after_seconds:
             remaining = math.ceil(policy.overflow_after_seconds - load.waited_seconds)
             return SlotHold(

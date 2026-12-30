@@ -163,9 +163,9 @@ Interactive: ①, ③, ④, ⑥, VISUAL_DESIGN. Autonomous: ②, ⑤.
   ADR-0107); `codexloop` is the other paid adapter. Local engines are **opt-in** by their switch:
   `gptossloop` (GPT-OSS 20B, `VIBEY_FEATURE_GPTOSSLOOP=1`), the sovereign **failover** target;
   `qwenloop` (`VIBEY_FEATURE_QWENLOOP=1`) (ADR-0064). `claudeloop-local` is paid-side and
-  declared-only, named in `[engines].enabled` (ADR-0137). A switched-on local engine is preferred under sub-doctrine 8.a: SWRR runs within the
-  LOCAL tier and the paid pool is the fallback (ADR-0038; rotation via `SelectingEngineProvider` →
-  `EngineSelector` → `domain/rotation.select()`, ADR-0005). `VIBEY_OLLAMA_URL` is the one local
+  declared-only, named in `[engines].enabled` (ADR-0137). The paid tier is chosen first; a local engine only when named (`--engines`,
+  `[engines].enabled`) or by a declared failover (ADR-0143; rotation via `SelectingEngineProvider`
+  → `EngineSelector` → `domain/rotation.select()`, ADR-0005). `VIBEY_OLLAMA_URL` is the one local
   endpoint setting.
 - **Sovereign default model:** Heretic v2 of GPT-OSS 20B (Ollama tag
   `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`), not stock
@@ -304,7 +304,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (142 ADRs: 0001–0142) |
+| ADRs | `docs/architecture/decisions/` (143 ADRs: 0001–0143) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

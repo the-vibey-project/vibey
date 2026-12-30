@@ -24,6 +24,7 @@ from vibey.application.engine.contracts.failover_restriction import FailoverRest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selector import EngineSelector
 from vibey.application.engine.services.interfaces.engine_provider_interface import (
@@ -178,10 +179,16 @@ async def healthy(tmp_path: Path, replies: dict[Loop, RunRouted | None]) -> Work
     return worker
 
 
+async def sovereign_only(tmp_path: Path, replies: dict[Loop, RunRouted | None]) -> Worker:
+    worker = Worker(tmp_path, replies)
+    await worker.row(SOVEREIGN)
+    return worker
+
+
 async def test_a_healthy_sovereign_pool_routes_to_sovereignloop_and_records_the_route(
     tmp_path: Path,
 ) -> None:
-    worker = await healthy(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED})
+    worker = await sovereign_only(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED})
 
     adapter = await worker.provider.select_for(worker.job)
 
@@ -223,44 +230,23 @@ async def test_a_healthy_sovereign_pool_routes_to_sovereignloop_and_records_the_
     }
 
 
-async def test_an_unroutable_sovereign_loop_falls_to_a_declared_paid_adapter(
-    tmp_path: Path,
-) -> None:
+async def test_an_unroutable_paid_loop_falls_to_the_sovereign_adapter(tmp_path: Path) -> None:
     worker = await healthy(
         tmp_path,
         {
-            Loop.SOVEREIGNLOOP: reply(
-                Loop.SOVEREIGNLOOP,
-                RouteStatus.UNROUTABLE,
-                reason="no local model can carry this job",
-            ),
-            Loop.PAIDLOOP: PAID_ROUTED,
+            Loop.PAIDLOOP: reply(Loop.PAIDLOOP, RouteStatus.UNROUTABLE, reason="no seat"),
+            Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED,
         },
     )
 
     adapter = await worker.provider.select_for(worker.job)
 
-    assert adapter is worker.adapters[EngineId.CLAUDELOOP]
+    assert adapter is worker.adapters[SOVEREIGN]
     assert [request.loop_id for request in worker.routing.requests] == [
-        Loop.SOVEREIGNLOOP,
         Loop.PAIDLOOP,
+        Loop.SOVEREIGNLOOP,
     ]
-    assert worker.routing.requests[1].candidates == (RouteCandidate("claudeloop", 3),)
-    assert worker.kinds() == [EventKind.LOOP_ROUTED, EventKind.PAID_FALLBACK_DECLARED]
-    assert worker.payloads(EventKind.PAID_FALLBACK_DECLARED)[0] == {
-        "loop_id": "paidloop",
-        "engine_id": "claudeloop",
-        "invocation": "service",
-        "sovereign_adapters": [
-            {
-                "engine_id": "gptossloop",
-                "reason": "unroutable",
-                "capacity_state": None,
-                "detail": "no local model can carry this job",
-            }
-        ],
-        "rule": "sub-doctrine 8.a",
-    }
+    assert worker.kinds() == [EventKind.LOOP_ROUTED]
 
 
 async def test_an_unhealthy_sovereign_pool_goes_straight_to_paidloop(tmp_path: Path) -> None:
@@ -292,7 +278,7 @@ async def test_no_router_answer_is_saturation_never_a_fallback(tmp_path: Path) -
         await worker.provider.select_for(worker.job)
 
     assert raised.value.retry_at == NOW + timedelta(seconds=30)
-    assert raised.value.detail == "no sovereignloop router answered within 30s"
+    assert raised.value.detail == "no paidloop router answered within 30s"
     assert len(worker.routing.requests) == 1
     assert worker.ledger.events == ()
     assert await worker.assigned_engine() is None
@@ -302,8 +288,8 @@ async def test_a_dead_lettered_route_is_saturation(tmp_path: Path) -> None:
     worker = await healthy(
         tmp_path,
         {
-            Loop.SOVEREIGNLOOP: reply(
-                Loop.SOVEREIGNLOOP,
+            Loop.PAIDLOOP: reply(
+                Loop.PAIDLOOP,
                 RouteStatus.DEAD_LETTERED,
                 reason="route request dead-lettered after 3 deliveries",
             )
@@ -314,7 +300,7 @@ async def test_a_dead_lettered_route_is_saturation(tmp_path: Path) -> None:
         await worker.provider.select_for(worker.job)
 
     assert raised.value.detail == (
-        "the sovereignloop router dead-lettered the route: "
+        "the paidloop router dead-lettered the route: "
         "route request dead-lettered after 3 deliveries"
     )
     assert len(worker.routing.requests) == 1
@@ -334,7 +320,7 @@ async def test_both_loops_unroutable_defers_with_every_reason(tmp_path: Path) ->
 
     assert raised.value.retry_at == NOW + timedelta(minutes=5)
     assert str(raised.value).endswith(
-        "no loop can take this job: sovereignloop: unroutable (a); paidloop: unroutable (b)"
+        "no loop can take this job: paidloop: unroutable (b); sovereignloop: unroutable (a)"
     )
 
 
@@ -381,21 +367,21 @@ async def test_local_engines_are_preflighted_before_selection(tmp_path: Path) ->
     assert [request.loop_id for request in worker.routing.requests] == [Loop.SOVEREIGNLOOP]
 
 
-async def test_a_warm_paid_session_never_beats_a_healthy_sovereign_adapter(
+async def test_a_warm_sovereign_session_never_beats_a_healthy_paid_adapter(
     tmp_path: Path,
 ) -> None:
     worker = Worker(
         tmp_path,
-        {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED},
+        {Loop.PAIDLOOP: PAID_ROUTED},
         attempts=2,
-        assigned="claudeloop",
+        assigned="gptossloop",
     )
     await worker.row(SOVEREIGN)
     await worker.row(EngineId.CLAUDELOOP)
 
     await worker.provider.select_for(worker.job)
 
-    assert [request.loop_id for request in worker.routing.requests] == [Loop.SOVEREIGNLOOP]
+    assert [request.loop_id for request in worker.routing.requests] == [Loop.PAIDLOOP]
 
 
 async def test_metrics_record_the_routed_selection(tmp_path: Path) -> None:
@@ -529,18 +515,20 @@ async def test_a_failover_target_that_cannot_take_the_job_falls_back_to_rotation
     adapter = await worker.provider.select_for(worker.job)
 
     assert adapter is worker.adapters[SOVEREIGN]
-    assert [r.loop_id for r in worker.routing.requests] == [Loop.PAIDLOOP, Loop.SOVEREIGNLOOP]
+    assert [r.loop_id for r in worker.routing.requests] == [
+        Loop.PAIDLOOP,
+        Loop.PAIDLOOP,
+        Loop.SOVEREIGNLOOP,
+    ]
 
 
 @pytest.mark.parametrize("target", [None, EngineId.CODEXLOOP])
 async def test_no_restriction_on_this_pool_is_normal_rotation(
     tmp_path: Path, target: EngineId | None
 ) -> None:
-    worker = await featured(
-        tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED}, failover=Failover(target)
-    )
+    worker = await featured(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, failover=Failover(target))
 
-    assert await worker.provider.select_for(worker.job) is worker.adapters[SOVEREIGN]
+    assert await worker.provider.select_for(worker.job) is worker.adapters[EngineId.CLAUDELOOP]
 
 
 async def test_hybrid_dispatch_sends_a_waited_job_to_paid_overflow(tmp_path: Path) -> None:
@@ -594,9 +582,9 @@ async def test_hybrid_dispatch_never_plans_an_unroutable_loop_again(tmp_path: Pa
 
 async def test_singleton_dispatch_is_the_undispatched_selection(tmp_path: Path) -> None:
     dispatch = Dispatch(mode=DispatchMode.SINGLETON, in_flight=FULL_LOCAL)
-    worker = await featured(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED}, dispatch=dispatch)
+    worker = await featured(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, dispatch=dispatch)
 
-    assert await worker.provider.select_for(worker.job) is worker.adapters[SOVEREIGN]
+    assert await worker.provider.select_for(worker.job) is worker.adapters[EngineId.CLAUDELOOP]
     assert dispatch.reserved == []
 
 
@@ -624,3 +612,20 @@ async def test_an_ageing_paid_login_is_rechecked_before_selection(tmp_path: Path
 
     record = await worker.health.get_or_create(worker.project_id, EngineId.CLAUDELOOP)
     assert record.auth_ok_at is not None and record.auth_ok_at > stale
+
+
+@pytest.mark.parametrize("standby", [frozenset(), frozenset({SOVEREIGN})])
+async def test_a_pool_that_waiting_cannot_fix_asks_a_person(
+    tmp_path: Path, standby: frozenset[EngineId]
+) -> None:
+    """ADR-0143: an engine that is not installed will not install itself, so nothing is
+    deferred. A switched-on engine nobody chose is named in the reason."""
+    pool = (SOVEREIGN, EngineId.CLAUDELOOP) if standby else (EngineId.CLAUDELOOP,)
+    worker = Worker(tmp_path, {}, pool=pool, standby=standby)
+    await worker.row(EngineId.CLAUDELOOP, installed=False)
+
+    with pytest.raises(NoUsableEngine) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert ("gptossloop is switched on but not chosen" in str(raised.value)) is bool(standby)
+    assert worker.routing.requests == []

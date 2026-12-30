@@ -500,7 +500,7 @@ def test_the_selector_satisfies_its_declared_seam() -> None:
 # ── tiers: sovereign before paid (sub-doctrine 8.a, ADR-0038) ────────────────
 
 
-async def test_a_healthy_local_engine_is_preferred_over_every_paid_one() -> None:
+async def test_a_healthy_paid_engine_is_preferred_over_every_local_one() -> None:
     selector, project_id = await _setup(
         engines=[EngineId.CLAUDELOOP, EngineId.CODEXLOOP, EngineId.QWENLOOP]
     )
@@ -509,9 +509,12 @@ async def test_a_healthy_local_engine_is_preferred_over_every_paid_one() -> None
         engine_id, selection = await selector.select_engine(
             project_id, JobRequirement(effort=Effort.STANDARD)
         )
-        assert engine_id is EngineId.QWENLOOP
-        # SWRR ran over the local tier alone: no paid engine was a candidate.
-        assert {c.engine_id for c in selection.candidates} == {EngineId.QWENLOOP}
+        assert engine_id in (EngineId.CLAUDELOOP, EngineId.CODEXLOOP)
+        # SWRR ran over the paid tier alone: no local engine was a candidate.
+        assert {c.engine_id for c in selection.candidates} == {
+            EngineId.CLAUDELOOP,
+            EngineId.CODEXLOOP,
+        }
 
 
 async def test_claudeloop_local_is_paid_side_and_never_shares_the_sovereign_tier() -> None:
@@ -524,7 +527,7 @@ async def test_claudeloop_local_is_paid_side_and_never_shares_the_sovereign_tier
         for _ in range(4)
     ]
 
-    assert set(picked) == {EngineId.QWENLOOP}
+    assert set(picked) == {EngineId.CLAUDELOOP, EngineId.CLAUDELOOP_LOCAL}
 
 
 async def test_paid_engines_are_the_fallback_when_no_local_engine_is_eligible() -> None:
@@ -733,12 +736,12 @@ async def test_evidence_factors_shift_the_round_robin() -> None:
     ]
 
 
-async def test_evidence_never_overrides_the_sovereign_tier() -> None:
+async def test_evidence_never_overrides_the_tier_order() -> None:
     selector, project_id, _ = await _weighted_setup(
-        {EngineId.CLAUDELOOP: 1.5, EngineId.GPTOSSLOOP: 0.5}, other=EngineId.GPTOSSLOOP
+        {EngineId.CLAUDELOOP: 0.5, EngineId.GPTOSSLOOP: 1.5}, other=EngineId.GPTOSSLOOP
     )
 
-    assert await _picks(selector, project_id, 3) == [EngineId.GPTOSSLOOP] * 3
+    assert await _picks(selector, project_id, 3) == [EngineId.CLAUDELOOP] * 3
 
 
 async def test_factors_are_read_once_per_selection() -> None:

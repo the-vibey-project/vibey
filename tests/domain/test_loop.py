@@ -76,8 +76,8 @@ def test_a_stored_loop_id_reads_forward_compatibly() -> None:
         UnrecognizedLoopId("paidloop")
 
 
-def test_loop_preference_is_sovereign_first() -> None:
-    assert EngineLoop.LOOP_PREFERENCE == (Loop.SOVEREIGNLOOP, Loop.PAIDLOOP)
+def test_loop_preference_is_paid_first() -> None:
+    assert EngineLoop.LOOP_PREFERENCE == (Loop.PAIDLOOP, Loop.SOVEREIGNLOOP)
 
 
 def test_every_tier_belongs_to_exactly_one_loop() -> None:
