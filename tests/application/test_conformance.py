@@ -19,11 +19,8 @@ from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 async def _conformance(adapter: Any, **kwargs: Any) -> ConformanceReport:
-    """`run_conformance` with its two bounded waits cut down: the re-tail for a late verdict (default
-    10 s) to a tenth of a second, and the poll for the run directory to fill (default 30 s) to one.
-    Those defaults are what a real engine gets; against a scripted one that never writes the
-    file they are ten and thirty seconds of nothing, per test. A test of a window passes its own."""
-    kwargs.setdefault("verdict_poll_seconds", 0.1)
+    """`run_conformance` with its wait for the run directory to fill (default 30 s) cut to
+    a second: a real engine gets the default."""
     kwargs.setdefault("run_dir_poll_seconds", 1.0)
     return await Conformance.run_conformance(adapter, **kwargs)
 
@@ -357,7 +354,7 @@ async def test_structured_verdict_claimed_but_missing_fails_that_check(tmp_path:
         ],
     )
 
-    report = await _conformance(engine, verdict_poll_seconds=0.1)
+    report = await _conformance(engine)
 
     check = next(c for c in report.checks if c.name == "structured_verdict")
     assert check.ok is False
@@ -449,8 +446,8 @@ async def test_late_verdict_is_found_by_the_bounded_re_tail(tmp_path: Path) -> N
     )
 
     class _LateVerdict:
-        """First drain sees no verdict; the file gains one before the
-        re-tail -- the exact race shape from the live flake."""
+        """A verdict that only a second look would see. BUILD looks once, so this
+        engine's every BUILD run would fail: conformance must not look twice."""
 
         def __init__(self) -> None:
             self.drains = 0
@@ -479,20 +476,18 @@ async def test_late_verdict_is_found_by_the_bounded_re_tail(tmp_path: Path) -> N
                 yield event
 
     adapter = _LateVerdict()
-    report = await _conformance(adapter, verdict_poll_seconds=5.0)  # type: ignore[arg-type]
+    report = await _conformance(adapter)  # type: ignore[arg-type]
 
     verdict = next(c for c in report.checks if c.name == "structured_verdict")
-    assert verdict.ok is True
+    assert verdict.ok is False
     marker = next(c for c in report.checks if c.name == "done_marker")
-    assert marker.ok is True
-    assert adapter.drains >= 2
+    assert marker.ok is False
+    assert adapter.drains == 1
 
 
-async def test_terminal_meta_status_is_accepted_as_completion_evidence(tmp_path: Path) -> None:
-    """A verdict event is the richer signal but not the only honest
-    evidence a run finished: meta.json's terminal status is what tail()
-    itself trusts to stop reading. Requiring the event alone once marked a
-    fully working engine ineligible for rotation."""
+async def test_a_finished_meta_status_without_a_verdict_is_not_completion(tmp_path: Path) -> None:
+    """BUILD requires the verdict event, so conformance does too: an engine that only
+    writes "finished" would pass here and then fail every BUILD run."""
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
@@ -505,8 +500,7 @@ async def test_terminal_meta_status_is_accepted_as_completion_evidence(tmp_path:
     report = await _conformance(engine)
 
     done_marker_check = next(c for c in report.checks if c.name == "done_marker")
-    assert done_marker_check.ok is True
-    assert "meta.json" in done_marker_check.detail
+    assert done_marker_check.ok is False
 
 
 async def test_a_non_finished_meta_status_is_not_completion_evidence(tmp_path: Path) -> None:

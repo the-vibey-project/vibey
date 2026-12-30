@@ -59,6 +59,7 @@ from vibey.infrastructure.engine.services.plain_files import PlainFiles
 from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
 from vibey.infrastructure.engine.services.run_dir_tailer import RunDirTailer
+from vibey.infrastructure.engine.services.run_status_file import RunStatusFile
 from vibey.infrastructure.engine.services.session_log import SessionLog
 from vibey.infrastructure.engine.services.stop_summary_reader import StopSummaryReader
 
@@ -83,6 +84,7 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         caller: str,
         probe_cwd: Path,
         events_wait_seconds: float = 10.0,
+        verdict_grace_seconds: float = 5.0,
         stop_summary_wait_seconds: float = 30.0,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
         profile: RunProfileRef | None = None,
@@ -99,6 +101,7 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         self._clock = clock
         self._caller = caller
         self._events_wait_seconds = events_wait_seconds
+        self._verdict_grace_seconds = verdict_grace_seconds
         self._probe_cwd = probe_cwd
         self._stop_summary_wait_seconds = stop_summary_wait_seconds
         self._isolation = isolation
@@ -210,6 +213,7 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
             self.descriptor,
             files=self._files_of(handle.run_dir),
             events_wait_seconds=self._events_wait_seconds,
+            verdict_grace_seconds=self._verdict_grace_seconds,
         )
         async for event in tailer.tail(
             Path(handle.run_dir),
@@ -230,6 +234,10 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
             return self.NO_EXIT_CODE
         code = task.result().exit_code
         return self.NO_EXIT_CODE if code is None else code
+
+    def run_status(self, handle: RunHandle) -> str | None:
+        """The status in the run's `meta.json`, for a person diagnosing the run."""
+        return RunStatusFile(self._files_of(handle.run_dir)).read(Path(handle.run_dir))
 
     def release_diagnostics(self, handle: RunHandle) -> None:
         self._runs.pop(handle.run_id, None)

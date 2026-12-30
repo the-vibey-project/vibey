@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 from dataclasses import dataclass
 from datetime import timedelta
+from uuid import UUID
 
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -55,6 +56,19 @@ class RunOutcome(RunOutcomeInterface):
     timed_out_after: timedelta | None = None
     """The wall-clock limit the run exceeded, when it did. The run was then
     stopped mid-flight, so whatever it had said, it did not finish."""
+    run_id: UUID | None = None
+    terminal_status: str | None = None
+    """The status the run directory ended on, when the adapter exposes the optional
+    ``run_status`` capability."""
+    verdict_seen: bool = False
+
+    def incomplete_detail(self) -> str:
+        """Why this run does not count as complete, with what a person needs to find it."""
+        verdict = "says incomplete" if self.verdict_seen else "none"
+        return (
+            f"engine run did not report completion (run {self.run_id}, "
+            f"status {self.terminal_status or 'unknown'}, verdict {verdict})"
+        )
 
     def deadline_detail(self, descriptor: EngineDescriptor) -> str | None:
         """The failure detail for a run stopped at its wall-clock limit, or None.
@@ -133,6 +147,7 @@ class RunOutcome(RunOutcomeInterface):
         # directory the engine wrote.
         correlation_id = correlation.for_project(job.project_id).value
         complete = False
+        verdict_seen = False
         capacity_rejected = False
         capacity_state: str | None = None
         diagnostics: list[str] = []
@@ -170,10 +185,9 @@ class RunOutcome(RunOutcomeInterface):
                         meter.observe(event)
                     if event.kind == EventKind.TURN_COMPLETED.value:
                         turn_number += 1
-                    if event.kind == EventKind.VERDICT_RENDERED.value and bool(
-                        event.payload.get("complete")
-                    ):
-                        complete = True
+                    if event.kind == EventKind.VERDICT_RENDERED.value:
+                        verdict_seen = True
+                        complete = complete or bool(event.payload.get("complete"))
                     if event.kind == EventKind.CAPACITY_REJECTED.value:
                         capacity_rejected = True
                         raw_state = event.payload.get("capacity_state")
@@ -210,6 +224,12 @@ class RunOutcome(RunOutcomeInterface):
             raw = read_exit_code(handle)
             if isinstance(raw, int):
                 exit_code = raw
+        terminal_status: str | None = None
+        read_status = getattr(engine, "run_status", None)
+        if callable(read_status):
+            raw_status = read_status(handle)
+            if isinstance(raw_status, str):
+                terminal_status = raw_status
         read_diagnostics = getattr(engine, "diagnostic_tail", None)
         if callable(read_diagnostics):
             raw_diagnostics = read_diagnostics(handle)
@@ -226,6 +246,9 @@ class RunOutcome(RunOutcomeInterface):
             diagnostic_tail=diagnostic_tail,
             capacity_state=capacity_state,
             timed_out_after=timed_out_after,
+            run_id=handle.run_id,
+            terminal_status=terminal_status,
+            verdict_seen=verdict_seen,
         )
         if meter is not None and measurements is not None and clock is not None:
             for measurement in meter.measurements(

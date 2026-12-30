@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -67,7 +66,6 @@ class Conformance(ConformanceInterface):
         ] = (),
         trivial_worktree: str | None = None,
         run_dir_poll_seconds: float = DEFAULT_RUN_DIR_POLL_SECONDS,
-        verdict_poll_seconds: float = 10.0,
     ) -> ConformanceReport:
         descriptor: EngineDescriptor = adapter.descriptor
         checks: list[ConformanceCheckResult] = []
@@ -292,45 +290,13 @@ class Conformance(ConformanceInterface):
             )
 
         # 7. done_marker
-        # The tail can drain in a race with the engine's final verdict write
-        # (observed live: a real claudeloop run false-failed structured_verdict
-        # once, marking the engine ineligible until a manual re-run). When the
-        # descriptor claims a structured verdict and none arrived, re-tail for
-        # a bounded window before judging -- tail() re-reads events.jsonl from
-        # the start, so this is idempotent and adds no latency when the
-        # verdict is already there.
-        done_marker_found = False
+        # Read as BUILD reads it: one tail, and only a verdict event counts. A second
+        # look, or accepting meta.json's status, passed an engine whose every BUILD
+        # run was then failed as "did not report completion".
         events = [e async for e in adapter.tail(handle)]
-        if Capability.STRUCTURED_VERDICT in descriptor.capabilities:
-            deadline = asyncio.get_running_loop().time() + verdict_poll_seconds
-            while (
-                not any(e.kind == "VerdictRendered" for e in events)
-                and asyncio.get_running_loop().time() < deadline
-            ):
-                await asyncio.sleep(0.5)
-                events = [e async for e in adapter.tail(handle)]
-        for event in events:
-            if str(event.payload.get("done_marker", "")) == descriptor.done_marker:
-                done_marker_found = True
-        # Second, independent path to the same fact. A verdict event is the
-        # richer signal, but it is not the only honest evidence a run
-        # finished: meta.json's terminal status is what tail() itself trusts
-        # to stop reading. An engine that records "finished" there without
-        # publishing a verdict event is complete, not non-conformant -- and
-        # requiring the event alone once marked a fully working engine
-        # ineligible for rotation. Only "finished" counts: "failed" and
-        # "stopped" are terminal but are not completion.
-        evidence = "verdict event"
-        if not done_marker_found:
-            meta_path = handle.run_dir / "meta.json"
-            if meta_path.exists():
-                try:
-                    meta = json.loads(meta_path.read_text())
-                except json.JSONDecodeError:
-                    meta = {}
-                if meta.get("status") == "finished":
-                    done_marker_found = True
-                    evidence = "meta.json status=finished"
+        done_marker_found = any(
+            str(event.payload.get("done_marker", "")) == descriptor.done_marker for event in events
+        )
         # What the engine itself said went wrong, so a failed run names its cause.
         said = Conformance._run_error(adapter, handle, events)
 
@@ -338,14 +304,9 @@ class Conformance(ConformanceInterface):
             ConformanceCheckResult(
                 "done_marker",
                 ok=done_marker_found,
-                detail=f"via {evidence}"
-                if done_marker_found and evidence != "verdict event"
-                else ""
+                detail=""
                 if done_marker_found
-                else (
-                    f"expected {descriptor.done_marker!r} in a verdict event, "
-                    "and meta.json carries no terminal 'finished' status" + said
-                ),
+                else f"expected {descriptor.done_marker!r} in a verdict event" + said,
             )
         )
 

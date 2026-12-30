@@ -22,5 +22,4 @@ class ConformanceInterface(Protocol):
         capacity_fixtures: Sequence[tuple[str, dict[str, object], type[Any]]] = ...,
         trivial_worktree: str | None = ...,
         run_dir_poll_seconds: float = ...,
-        verdict_poll_seconds: float = ...,
     ) -> ConformanceReport: ...
