@@ -22,6 +22,7 @@ from tests.fakes.build import (
     InMemoryIntegrationLock,
     InMemoryWorktrees,
     RecordingProvisioner,
+    ScriptedCheckoutServices,
     ScriptedCheckoutSetup,
     ScriptedGatePrograms,
     ScriptedGateRunner,
@@ -201,6 +202,9 @@ from vibey.application.engine.services.interfaces.bus_inspector_port_interface i
 )
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
+from vibey.application.engine.services.interfaces.checkout_services_interface import (
+    CheckoutServicesInterface,
+)
 from vibey.application.engine.services.interfaces.checkout_setup_interface import (
     CheckoutSetupInterface,
 )
@@ -1509,6 +1513,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(port=GateRunnerInterface, build=ScriptedGateRunner),
     FakeRegistration(port=CheckoutSetupInterface, build=ScriptedCheckoutSetup),
+    FakeRegistration(port=CheckoutServicesInterface, build=ScriptedCheckoutServices),
     FakeRegistration(
         port=BuildPlanReviewHandlerInterface,
         build=lambda: BuildPlanReviewHandler(

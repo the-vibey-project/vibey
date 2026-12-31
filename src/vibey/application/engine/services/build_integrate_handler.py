@@ -36,6 +36,9 @@ from vibey.application.engine.services.interfaces.build_integrate_handler_interf
     BuildIntegrateHandlerInterface,
 )
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.checkout_services_interface import (
+    CheckoutServicesInterface,
+)
 from vibey.application.engine.services.interfaces.checkout_setup_interface import (
     CheckoutSetupInterface,
 )
@@ -103,7 +106,9 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         worktrees: RetiredWorktreesInterface | None = None,
         declared: DeclaredRunner = DeclaredRunner(),
         setup: CheckoutSetupInterface | None = None,
+        services: CheckoutServicesInterface | None = None,
     ) -> None:
+        self._services = services
         self._declared = declared
         self._setup = setup
         self._correlation = correlation
@@ -156,6 +161,16 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         integration_path = await self._integration.ensure()
         verification = job.payload.get("verification", {})
         commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
+        if (
+            commands
+            and self._services is not None
+            and (failed := await self._services.ensure(integration_path))
+        ):
+            return Park(
+                UnstartableGate().services_request(
+                    str(integration_path), failed.stderr or failed.stdout
+                )
+            )
         runs: list[GateRun] = []
         for command in commands:
             runner = DeclaredRunnerRules().runner_for(self._declared, str(command))
@@ -226,11 +241,17 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         job's result says so, and a later integrate or a person can retry it."""
         if self._worktrees is None:
             return {}
+        report: dict[str, object] = {}
+        # Its services go first: the command may need the checkout's own files.
+        if self._services is not None and (
+            failed := await self._services.release(self._worktrees.path_for(work_item_id))
+        ):
+            report["services_error"] = (failed.stderr or failed.stdout)[:500]
         try:
             await self._worktrees.remove(work_item_id)
         except Exception as exc:  # noqa: BLE001 - reported in the result, never swallowed
-            return {"worktree_removed": False, "worktree_error": str(exc)[:500]}
-        return {"worktree_removed": True}
+            return {**report, "worktree_removed": False, "worktree_error": str(exc)[:500]}
+        return {**report, "worktree_removed": True}
 
     async def _record_gate_evidence(self, job: JobRecord, item: ItemEvidence) -> None:
         await self._ledger.record(

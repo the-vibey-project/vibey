@@ -66,6 +66,9 @@ from vibey.application.engine.services.interfaces.build_ledger_interface import 
 from vibey.application.engine.services.interfaces.build_verify_handler_interface import (
     BuildVerifyHandlerInterface,
 )
+from vibey.application.engine.services.interfaces.checkout_services_interface import (
+    CheckoutServicesInterface,
+)
 from vibey.application.engine.services.interfaces.checkout_setup_interface import (
     CheckoutSetupInterface,
 )
@@ -195,7 +198,9 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         checkpoint: BuildCheckpointInterface | None = None,
         declared: DeclaredRunner = DeclaredRunner(),
         setup: CheckoutSetupInterface | None = None,
+        services: CheckoutServicesInterface | None = None,
     ) -> None:
+        self._services = services
         self._declared = declared
         self._setup = setup
         self._trajectories = trajectories
@@ -268,6 +273,15 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             verification.get("criteria_checked", ()) if isinstance(verification, Mapping) else ()
         )
         n_criteria = len(criteria_checked)
+
+        if (
+            commands
+            and self._services is not None
+            and (failed := await self._services.ensure(worktree))
+        ):
+            return Park(
+                UnstartableGate().services_request(str(worktree), failed.stderr or failed.stdout)
+            )
 
         for command in commands:
             runner = DeclaredRunnerRules().runner_for(self._declared, str(command))

@@ -357,6 +357,9 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.corpus_location import CorpusLocation
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
+from vibey.infrastructure.engine.services.declared_checkout_services import (
+    DeclaredCheckoutServices,
+)
 from vibey.infrastructure.engine.services.direct_surface_factory import DirectSurfaceFactory
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
@@ -1197,6 +1200,8 @@ limit, not a policy limit -- about 1.4 million years."""
         # and what the planner and the building session are told about them.
         declared_runner = DeclaredRunner.from_config(project.config)
         checkout_setup = GitCheckoutSetup(gate_runner)
+        # `[gates] services_up` and friends: each checkout's own database or container.
+        checkout_services = DeclaredCheckoutServices(gate_runner, declared_runner)
         # The person's locked capability snapshot, given to each BUILD run whose loop takes one
         # (SP-LOOPS Phase 4): `[loops]` and the lock are read at each run, never at the worker's start.
         loop_capabilities = BootstrapSupport.loop_capabilities_service(run_deadline)
@@ -1266,6 +1271,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapter = await engine_provider.select_for(job)
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildVerifyHandler(
+                services=checkout_services,
                 declared=declared_runner,
                 setup=checkout_setup,
                 checkpoint=GitCheckpoint(),
@@ -1292,6 +1298,7 @@ limit, not a policy limit -- about 1.4 million years."""
 
         async def _integrate(job: JobRecord) -> JobHandlerInterface:
             return BuildIntegrateHandler(
+                services=checkout_services,
                 declared=declared_runner,
                 setup=checkout_setup,
                 integration=IntegrationBranch(

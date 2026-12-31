@@ -14,3 +14,7 @@ class UnstartableGateInterface(Protocol):
     def request(self, commands: Sequence[UnstartedCommand]) -> HumanGateRequest:
         """The gate asking the operator to make these commands startable."""
         ...
+
+    def services_request(self, directory: str, detail: str) -> HumanGateRequest:
+        """The gate asking the operator to fix services that would not come up."""
+        ...

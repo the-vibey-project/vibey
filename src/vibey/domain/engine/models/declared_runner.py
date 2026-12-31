@@ -20,6 +20,12 @@ class DeclaredRunner:
     setup: str = ""
     """Run once in each clean checkout before this runner's gates."""
     area: str = ""
+    services_up: str = ""
+    """Starts this checkout's own services; run once per commit, so it must be idempotent."""
+    services_health: str = ""
+    """Exits zero when those services answer; run before the gates each time."""
+    services_down: str = ""
+    """Removes them, before an integrated item's checkout is deleted."""
     others: tuple["DeclaredRunner", ...] = ()
     """`[[gates.runners]]`: further runners, each for its own part of the repository."""
 
@@ -60,8 +66,21 @@ class DeclaredRunner:
                 "gates.runners: two runners share a test_command, so a command "
                 "could not be matched to one"
             )
+        commands_for_services = {}
+        for key in ("services_up", "services_health", "services_down"):
+            value = gates.get(key, "")
+            if not isinstance(value, str):
+                raise ValueError(f"gates.{key} must be a string")
+            try:
+                shlex.split(value)
+            except ValueError as exc:
+                raise ValueError(f"gates.{key} cannot be split: {exc}") from exc
+            commands_for_services[key] = value.strip()
         return replace(
             base,
+            services_up=commands_for_services["services_up"],
+            services_health=commands_for_services["services_health"],
+            services_down=commands_for_services["services_down"],
             services=tuple(services),
             env_allow=tuple(str(name) for name in env_allow)
             if isinstance(env_allow, (list, tuple))

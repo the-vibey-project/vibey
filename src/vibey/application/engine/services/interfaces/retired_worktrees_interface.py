@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 
@@ -11,3 +12,5 @@ class RetiredWorktreesInterface(Protocol):
     kept; only the checkout goes. Idempotent: an item with no worktree is a no-op."""
 
     async def remove(self, item_id: str) -> None: ...
+
+    def path_for(self, item_id: str) -> Path: ...

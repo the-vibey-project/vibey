@@ -69,6 +69,10 @@ class InMemoryWorktrees:
             self.created.append((item_id, base_ref))
         return path
 
+    async def remove(self, item_id: str) -> None:
+        """Forgets the checkout; its files stay for a test to read."""
+        self.created = [made for made in self.created if made[0] != item_id]
+
 
 class RecordingProvisioner:
     """Implements `BuildProvisionerInterface`: the real router block, written without git."""
@@ -196,4 +200,21 @@ class ScriptedCheckoutSetup:
 
     async def ensure(self, directory: Path, command: str) -> GateResult | None:
         self.calls.append((directory, command))
+        return self.failure
+
+
+class ScriptedCheckoutServices:
+    """Services that answer with `failure`, and say which checkouts were asked."""
+
+    def __init__(self, failure: GateResult | None = None) -> None:
+        self.failure = failure
+        self.ensured: list[Path] = []
+        self.released: list[Path] = []
+
+    async def ensure(self, directory: Path) -> GateResult | None:
+        self.ensured.append(directory)
+        return self.failure
+
+    async def release(self, directory: Path) -> GateResult | None:
+        self.released.append(directory)
         return self.failure

@@ -42,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import errno
+import hashlib
 import math
 import os
 import shlex
@@ -201,6 +202,12 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             raise ValueError(f"{name} must be a finite number of seconds greater than zero")
         return float(value)
 
+    @staticmethod
+    def _service_scope(cwd: Path) -> str:
+        """A name for the checkout `cwd` is in, safe as a database or container name."""
+        root = next((f for f in (cwd, *cwd.parents) if (f / ".git").exists()), cwd)
+        return f"v{hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:12]}"
+
     async def _remove_container(self, run_id: str, contained: bool) -> None:
         """Killing the runtime client does not stop its container: remove it by name."""
         if contained and self._launcher is not None:
@@ -234,7 +241,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
 
     async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
         run_id = f"gate-{uuid4().hex[:12]}"
-        env = self._environment.build()
+        env = {**self._environment.build(), "VIBEY_SERVICE_SCOPE": self._service_scope(cwd)}
         launcher = None if argv in SubprocessGateRunner._HOST_COMMANDS else self._launcher
         contained = launcher is not None
         program = argv[0]
