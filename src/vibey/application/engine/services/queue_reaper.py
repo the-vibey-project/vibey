@@ -97,6 +97,7 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
         self._log = logger
         self._policy = policy
         self._last_pass: datetime | None = None
+        self._still_stuck = 0
 
     async def run_if_due(self, project_id: UUID) -> QueueReapReport | None:
         if not self._config.enabled:
@@ -312,9 +313,8 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
             fresh = [(report.project_id, verdict) for verdict in report.surfaced]
         for owner, verdict in fresh:
             self._log.warning("queue.stuck", project_id=str(owner), **verdict.payload())
-        known = len(report.surfaced) - len(fresh)
-        if known:
-            self._log.info("queue.still_stuck", count=known)
+        if not report.dry_run:
+            self._log_still_stuck(len(report.surfaced) - len(fresh))
         for verdict in report.cleared:
             self._log.info("queue.unstuck", project_id=project, **verdict.payload())
         for source in report.unreadable:
@@ -325,3 +325,11 @@ read cannot skip because they sit at the head, plus `dead_letter_peek_limit` new
                 policy=report.policy.policy,
                 detail=report.policy.detail,
             )
+
+    def _log_still_stuck(self, known: int) -> None:
+        """Said only when the number of already-recorded sightings changes: a worker with
+        84 old ones logged the same line 686 times. The count names nothing, so the line
+        says which command lists them."""
+        if known and known != self._still_stuck:
+            self._log.info("queue.still_stuck", count=known, list_with="vibey queue reap --dry-run")
+        self._still_stuck = known

@@ -3420,7 +3420,9 @@ most once per `[queue.reap] interval_seconds` across all of the worker's loops, 
 worker surfaces claimable, unclaimed work in every project and -- with a broker
 configured -- reaps the broker, as `vibey queue reap` does. Its findings go to the ledger
 (`QueueReaped`) and to stderr (`queue.reaped`, `queue.stuck`, `queue.unstuck`,
-`queue.reap_unreadable`). A reap that fails is reported (`lease reap failed:`, `queue reap
+`queue.reap_unreadable`). A condition is warned about once; after that the worker logs
+`queue.still_stuck` with a count, only when the count changes. `vibey queue reap --dry-run`
+lists what is behind it. A reap that fails is reported (`lease reap failed:`, `queue reap
 failed:`) and the worker carries on.
 
 Shutdown (ADR-0026): SIGTERM drains the worker — it finishes the job in
