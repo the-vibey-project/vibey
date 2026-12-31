@@ -21,6 +21,7 @@ from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.no_usable_engine import NoUsableEngine
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
@@ -1396,3 +1397,53 @@ async def test_a_handler_exception_still_leaves_the_scope() -> None:
 
     assert len(scope.bound_ids) == 1
     assert scope.active is False
+
+
+async def test_jobs_blocked_by_one_cause_share_one_gate() -> None:
+    """Five ready items raised five identical gates, each answered separately."""
+    jobs_list = [make_job(PROJECT_ID) for _ in range(3)]
+    jobs = FakeJobRepository(jobs_list)
+    gates = FakeHumanGateRepository()
+    handler = _FixedHandler(NoUsableEngine("claudeloop: not conformant"))
+    loop = WorkerLoop(jobs=jobs, gates=gates, handler=handler, owner="w1")
+
+    for _ in jobs_list:
+        await loop.run_once(PROJECT_ID)
+
+    assert len(gates.raised) == 1
+    states = [(await jobs.get(job.id)).state for job in jobs_list]
+    assert states.count(JobState.AWAITING_HUMAN) == 1
+    assert states.count(JobState.READY) == 2
+
+
+async def test_a_different_cause_raises_its_own_gate() -> None:
+    jobs = FakeJobRepository([make_job(PROJECT_ID), make_job(PROJECT_ID)])
+    gates = FakeHumanGateRepository()
+    handler = _FixedHandler(NoUsableEngine("claudeloop: not conformant"))
+    loop = WorkerLoop(jobs=jobs, gates=gates, handler=handler, owner="w1")
+
+    await loop.run_once(PROJECT_ID)
+    handler._outcome = NoUsableEngine("claudeloop: login failed")
+    await loop.run_once(PROJECT_ID)
+
+    assert len(gates.raised) == 2
+
+
+async def test_loops_that_block_at_once_still_raise_one_gate() -> None:
+    jobs = FakeJobRepository([make_job(PROJECT_ID) for _ in range(3)])
+    gates = FakeHumanGateRepository()
+    lock = asyncio.Lock()
+    loops = [
+        WorkerLoop(
+            jobs=jobs,
+            gates=gates,
+            handler=_FixedHandler(NoUsableEngine("claudeloop: not conformant")),
+            owner=f"w{n}",
+            gate_lock=lock,
+        )
+        for n in range(3)
+    ]
+
+    await asyncio.gather(*(loop.run_once(PROJECT_ID) for loop in loops))
+
+    assert len(gates.raised) == 1
