@@ -1813,6 +1813,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.AcpSessionServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BoundedPreflightInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildBriefInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DesignSkipServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildDecomposeHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildDependencyWaitInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildImplementHandlerInterface": ExemptReason.CLASS_CONTRACT,
