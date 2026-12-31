@@ -138,3 +138,34 @@ async def test_another_projects_item_branch_is_never_merged(repo: Path) -> None:
         await integration.merge_item("item-1")
 
     assert not (repo / _naming().worktree_subpath("integration")).exists()
+
+
+async def _merge_messages(repo: Path, trailer: str | None) -> str:
+    if trailer is not None:
+        (repo / ".vibey-gh.toml").write_text(f'[fingerprint]\ntrailer = "{trailer}"\n')
+        await _run("git", "-C", str(repo), "add", ".vibey-gh.toml")
+        await _run("git", "-C", str(repo), "commit", "-q", "-m", "declare provenance")
+    await _make_item_branch(repo, 1, "item-1", "a.txt")
+    await _make_item_branch(repo, 1, "item-2", "b.txt")
+    integration = IntegrationBranch(repo, naming=_naming())
+    assert (await integration.merge_item("item-1")).ok
+    assert (await integration.merge_item("item-2")).ok
+    log = await CleanGitEnvSubprocessExecutor().execute(
+        ("git", "-C", str(await integration.ensure()), "log", "--merges", "--format=%B")
+    )
+    return log.stdout
+
+
+async def test_a_merge_commit_carries_the_trailer_the_repository_declares(repo: Path) -> None:
+    """Repository hooks do not run for vibey's merges, so the trailer is vibey's to add."""
+    message = await _merge_messages(repo, "Made-With: vibey")
+
+    assert message.startswith("Merge branch 'vibey/")
+    assert message.rstrip().endswith("\n\nMade-With: vibey")
+
+
+async def test_a_repository_that_declares_no_trailer_keeps_gits_own_message(repo: Path) -> None:
+    message = await _merge_messages(repo, None)
+
+    assert message.startswith("Merge branch 'vibey/")
+    assert "Made-With" not in message
