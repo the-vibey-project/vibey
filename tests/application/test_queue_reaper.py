@@ -360,6 +360,53 @@ async def test_a_stuck_entry_is_warned_about_once_under_its_own_project() -> Non
     assert still["count"] == 1
 
 
+def _still_stuck(logger: RecordingLogger) -> list[dict]:
+    return [fields for event, fields in logger.lines if event == "queue.still_stuck"]
+
+
+async def test_the_still_stuck_count_is_logged_only_when_it_changes() -> None:
+    """One worker logged `queue.still_stuck count=84` 686 times, naming no job."""
+    store = FakeStore(ready=(_stale(OTHER),))
+    reaper, _, logger = _reaper(store)
+    for _ in range(4):
+        await reaper.run(PROJECT)
+
+    (still,) = _still_stuck(logger)
+    assert still["count"] == 1
+    assert still["list_with"] == "vibey queue reap --dry-run"
+
+    store.ready = (_stale(OTHER), _stale(PROJECT))
+    for _ in range(3):
+        await reaper.run(PROJECT)
+
+    assert [fields["count"] for fields in _still_stuck(logger)] == [1, 2]
+
+
+async def test_a_condition_that_clears_and_returns_is_counted_again() -> None:
+    store = FakeStore(ready=(_stale(OTHER),))
+    reaper, _, logger = _reaper(store)
+    await reaper.run(PROJECT)
+    await reaper.run(PROJECT)
+    store.ready = ()
+    await reaper.run(PROJECT)
+    store.ready = (_stale(OTHER),)
+    await reaper.run(PROJECT)
+    await reaper.run(PROJECT)
+
+    assert [fields["count"] for fields in _still_stuck(logger)] == [1, 1]
+
+
+async def test_a_dry_run_between_passes_does_not_repeat_the_count() -> None:
+    store = FakeStore(ready=(_stale(OTHER),))
+    reaper, _, logger = _reaper(store)
+    await reaper.run(PROJECT)
+    await reaper.run(PROJECT)
+    await reaper.run(PROJECT, dry_run=True)
+    await reaper.run(PROJECT)
+
+    assert len(_still_stuck(logger)) == 1
+
+
 async def test_p3_one_sighting_is_recorded_once_by_every_pod_and_the_cli() -> None:
     """Finding 4 (P3): two pods and `vibey queue reap` recorded one continuous sighting
     three times, because each process remembered only its own. The ledger remembers."""
