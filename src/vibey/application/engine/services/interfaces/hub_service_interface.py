@@ -75,10 +75,28 @@ class HubServiceInterface(Protocol):
         """Searches a project's ledger. Needs `view`."""
         ...
 
-    async def create_project(self, principal: HubPrincipal, name: str, intake: str) -> HubDocument:
+    async def create_project(
+        self,
+        principal: HubPrincipal,
+        name: str,
+        intake: str,
+        *,
+        build: bool = False,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> HubDocument:
         """Starts a project from a name and what to build; the host chooses the folder
         (ADR-0091). Needs `run`."""
         ...
+
+    async def skip_design(
+        self,
+        principal: HubPrincipal,
+        project_id: UUID,
+        *,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> HubDocument: ...
 
     async def start_work(self, principal: HubPrincipal, project_id: UUID) -> HubDocument:
         """Starts the project's own worker. Needs `run`."""

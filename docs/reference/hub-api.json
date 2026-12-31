@@ -1562,6 +1562,35 @@
         "title": "ProjectAbandonBody",
         "type": "object"
       },
+      "ProjectBuildBody": {
+        "additionalProperties": false,
+        "description": "The body of `POST /api/v1/projects/{project_id}/build`: how to skip DESIGN.",
+        "properties": {
+          "check": {
+            "description": "Commands that prove the work.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Check",
+            "type": "array"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your own work plan; without it the intake and answers are built.",
+            "title": "Plan"
+          }
+        },
+        "title": "ProjectBuildBody",
+        "type": "object"
+      },
       "ProjectList": {
         "items": {
           "properties": {
@@ -1608,6 +1637,20 @@
         "additionalProperties": false,
         "description": "The body of `POST /api/v1/projects`: a name and what to build, and never a path.",
         "properties": {
+          "build": {
+            "default": false,
+            "description": "Skip DESIGN and build the intake as one item (ADR-0145).",
+            "title": "Build",
+            "type": "boolean"
+          },
+          "check": {
+            "description": "With build: commands that prove the work.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Check",
+            "type": "array"
+          },
           "intake": {
             "default": "",
             "description": "What the person wants built, in their own words.",
@@ -1618,6 +1661,19 @@
             "description": "The project's name; it becomes a folder name on the host.",
             "title": "Name",
             "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your own work plan, built without DESIGN.",
+            "title": "Plan"
           }
         },
         "required": [
@@ -3662,6 +3718,87 @@
         "summary": "A project's caps and spend (read only).",
         "tags": [
           "budget"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/build": {
+      "post": {
+        "operationId": "skip_design",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectBuildBody",
+                "default": {
+                  "check": []
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The request proves no principal."
+          },
+          "403": {
+            "description": "The principal's scopes do not permit this."
+          },
+          "409": {
+            "description": "The project is not in DESIGN, or a DESIGN job is running."
+          },
+          "411": {
+            "description": "A body was sent without a Content-Length."
+          },
+          "413": {
+            "description": "The body is larger than the hub reads."
+          },
+          "421": {
+            "description": "The Host header is not one this hub answers."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Skip the rest of DESIGN and start BUILD (ADR-0145).",
+        "tags": [
+          "projects"
         ]
       }
     },

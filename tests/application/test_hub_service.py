@@ -32,6 +32,7 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.hub_forbidden import HubForbidden
 from vibey.domain.engine.models.hub_scope import HubScope
 from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.lifecycle_unavailable import LifecycleUnavailable
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.models.unknown_project import UnknownProject
@@ -240,9 +241,30 @@ class Lifecycle:
     def __init__(self, world: World) -> None:
         self._world = world
 
-    async def create(self, name: str, intake: str) -> Mapping[str, object]:
+    async def create(
+        self,
+        name: str,
+        intake: str,
+        *,
+        build: bool = False,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> Mapping[str, object]:
         self._world.asked.append(("create", (name, intake)))
+        if build or checks or plan is not None:
+            self._world.asked.append(("direct", (build, tuple(checks), plan)))
         return {"project_id": "p", "name": name, "outcome": "design job j"}
+
+    async def skip_design(
+        self,
+        project_id: UUID,
+        *,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+        by: str,
+    ) -> Mapping[str, object]:
+        self._world.asked.append(("skip_design", (project_id, tuple(checks), plan, by)))
+        return {"message": "design skipped"}
 
     async def start_work(self, project_id: UUID) -> Mapping[str, object]:
         self._world.asked.append(("start_work", project_id))
@@ -259,7 +281,7 @@ class Lifecycle:
         return {"dry_run": dry_run}
 
 
-def _service(world: World) -> HubService:
+def _service(world: World, *, device_commands: bool = False) -> HubService:
     return HubService(
         projects=world,
         gates=world,  # type: ignore[arg-type]  # the reads the hub makes, nothing more
@@ -272,6 +294,7 @@ def _service(world: World) -> HubService:
         documents=Documents(),
         probes=Probes(),
         lifecycle=Lifecycle(world),
+        device_commands=device_commands,
     )
 
 
@@ -683,7 +706,15 @@ async def test_chat_executes_every_intent_and_enforces_scopes() -> None:
     )
 
     class UuidLifecycle(Lifecycle):
-        async def create(self, name: str, intake: str) -> Mapping[str, object]:
+        async def create(
+            self,
+            name: str,
+            intake: str,
+            *,
+            build: bool = False,
+            checks: Sequence[str] = (),
+            plan: Mapping[str, object] | None = None,
+        ) -> Mapping[str, object]:
             return {"project_id": str(valid_new_pid), "name": name, "outcome": "design"}
 
     service_with_uuid = HubService(
@@ -712,3 +743,63 @@ async def test_chat_executes_every_intent_and_enforces_scopes() -> None:
     assert (await service.chat(EVERYTHING, "/abandon obsolete", project_id=pid))["tool_calls"][0][
         "name"
     ] == "vibey_abandon_project"
+
+
+async def test_a_direct_start_and_a_skip_reach_the_host() -> None:
+    world = World()
+    project = _project("one")
+    world.projects = [project]
+    service = _service(world, device_commands=True)
+
+    await service.create_project(EVERYTHING, "greeter", "a page", build=True, checks=["make"])
+    await service.skip_design(EVERYTHING, project.project_id, plan={"items": []})
+
+    assert ("direct", (True, ("make",), None)) in world.asked
+    assert ("skip_design", (project.project_id, (), {"items": []}, "host")) in world.asked
+
+
+async def test_a_direct_start_is_bounded_and_needs_the_run_scope() -> None:
+    world = World()
+    project = _project("one")
+    world.projects = [project]
+    service = _service(world, device_commands=True)
+
+    for checks in (["x"] * 11, ["x" * 1_001], [" "]):
+        with pytest.raises(LifecycleInvalid):
+            await service.skip_design(EVERYTHING, project.project_id, checks=checks)
+    with pytest.raises(LifecycleInvalid):
+        await service.create_project(EVERYTHING, "p", "t", plan={"items": ["x" * 70_000]})
+    with pytest.raises(Exception, match="run"):
+        await service.skip_design(NOTHING, project.project_id)
+    assert world.asked == []
+
+
+async def test_the_chat_builds_and_skips() -> None:
+    world = World()
+    project = _project("one")
+    world.projects = [project]
+    service = _service(world)
+
+    await service.chat(EVERYTHING, "/build greeter a page", project_id=None)
+    await service.chat(EVERYTHING, "/build", project_id=project.project_id)
+
+    assert ("direct", (True, (), None)) in world.asked
+    assert ("skip_design", (project.project_id, (), None, "host")) in world.asked
+
+
+async def test_a_device_names_no_command_unless_the_host_allows_it() -> None:
+    world = World()
+    project = _project("one")
+    world.projects = [project]
+    service = _service(world)
+
+    for given in ({"checks": ["make"]}, {"plan": {"items": []}}):
+        with pytest.raises(LifecycleUnavailable, match=r"\[hub\] device_commands"):
+            await service.skip_design(EVERYTHING, project.project_id, **given)
+        with pytest.raises(LifecycleUnavailable, match=r"\[hub\] device_commands"):
+            await service.create_project(EVERYTHING, "p", "a page", **given)
+    assert world.asked == []
+
+    await service.create_project(EVERYTHING, "p", "a page", build=True)
+    await service.skip_design(EVERYTHING, project.project_id)
+    assert [name for name, _ in world.asked] == ["create", "direct", "skip_design"]

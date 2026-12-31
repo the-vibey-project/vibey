@@ -91,6 +91,9 @@ class HubSettingsLoader(HubSettingsLoaderInterface):
                 "hub.projects_root",
                 "must be an absolute path (or start with ~): a device must never reach a folder by a relative one",
             )
+        device_commands = table.get("device_commands", False)
+        if not isinstance(device_commands, bool):
+            raise ConfigError("hub.device_commands", "must be true or false")
         agent_scopes = self._agent_scopes(table.get("agent_scopes"))
         defaults = HubSettings()
         return HubSettings(
@@ -101,6 +104,7 @@ class HubSettingsLoader(HubSettingsLoaderInterface):
             lane_roots=tuple(Path(root).expanduser() for root in lane_roots),
             projects_root=Path(projects_root).expanduser() if projects_root else None,
             agent_scopes=agent_scopes,
+            device_commands=device_commands,
         )
 
     @staticmethod

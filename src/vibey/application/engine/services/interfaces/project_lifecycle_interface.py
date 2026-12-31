@@ -9,7 +9,7 @@ this is what it offers the hub service."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
@@ -19,10 +19,31 @@ class ProjectLifecycleInterface(Protocol):
     """Starts, pauses, resumes and unwinds projects on this host. Every method raises a
     `LifecycleRefused` subclass (never a bare error) when the host will not or cannot."""
 
-    async def create(self, name: str, intake: str) -> Mapping[str, object]:
+    async def create(
+        self,
+        name: str,
+        intake: str,
+        *,
+        build: bool = False,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> Mapping[str, object]:
         """Make a folder for `name` where the host allows devices to start projects, create the
         project there with `intake` as what to build, and start its worker. The document is
-        `vibey new --json`'s: `project_id`, `name`, `outcome`."""
+        `vibey new --json`'s: `project_id`, `name`, `outcome`. `build`, or a `plan`, starts it
+        straight in BUILD, as `vibey new --build` and `--plan` do (ADR-0145)."""
+        ...
+
+    async def skip_design(
+        self,
+        project_id: UUID,
+        *,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+        by: str,
+    ) -> Mapping[str, object]:
+        """Move a project in DESIGN straight to BUILD, as `vibey design skip` does, and start
+        its worker; `{"message": ...}`."""
         ...
 
     async def start_work(self, project_id: UUID) -> Mapping[str, object]:

@@ -25,6 +25,7 @@ export class Operations {
     answer_gate: { method: "POST", path: "/api/v1/gates/{gate_id}/answer" },
     list_inputs: { method: "GET", path: "/api/v1/projects/{project_id}/inputs" },
     add_input: { method: "POST", path: "/api/v1/projects/{project_id}/inputs" },
+    skip_design: { method: "POST", path: "/api/v1/projects/{project_id}/build" },
     start_work: { method: "POST", path: "/api/v1/projects/{project_id}/work/start" },
     pause_work: { method: "POST", path: "/api/v1/projects/{project_id}/work/pause" },
     abandon_project: { method: "POST", path: "/api/v1/projects/{project_id}/abandon" },

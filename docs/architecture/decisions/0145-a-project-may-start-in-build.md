@@ -1,7 +1,7 @@
 # 0145 — A project may start in BUILD
 
 **Status:** proposed — needs operator ratification · **Date:** 2026-12-31 ·
-**Cites:** sub-doctrines 9.c, 10.f · **Related:** ADR-0016, ADR-0092, ADR-0144
+**Cites:** sub-doctrines 9.c, 10.f · **Related:** ADR-0016, ADR-0092, ADR-0144 · **Amends:** ADR-0108
 
 ## Context
 
@@ -28,7 +28,22 @@ elsewhere, both steps cost time and money and add nothing.
 6. **The request survives a new cycle.** A REVIEW loop-back and `config refresh --replan` carry
    it to the next cycle's plan, with what REVIEW found.
 
+7. **A project in DESIGN may skip the rest of it.** `vibey design skip` builds the intake and
+   the answers already given, or the person's plan, through the same guard.
+8. **Editors and AI tools may do both, without a confirmation turn**, under the `run` scope,
+   through the hub running the same commands: `build`, `check` and `plan` on a project start,
+   `POST /projects/{id}/build`, `vibey_skip_design` and `/build`. This amends ADR-0108, whose
+   chat starts needed no confirmation because DESIGN asked first. The tools say to skip only
+   when the person asks, and plain words in chat never skip.
+
 ## Consequences
+
+- A check or a plan names commands that run on the host exactly as written, with no model in
+  between to refuse one. The hub therefore refuses both unless the host sets
+  `[hub] device_commands = true`, which is off by default. Building and skipping DESIGN need no
+  such setting: vibey chooses the check.
+- A model that misreads a person can start paid work with no question asked. A hub-started
+  project has a spending cap only when `vibey.toml` sets one.
 
 - Nothing asks a question before paid work starts. The spending cap limits it only when one is
   set.

@@ -412,16 +412,23 @@ host lists and the refusal of every non-public address bound that; they do not r
 
 ## Projects
 
-Four routes, each needing `run`, start and steer a project. Each runs the command the CLI already
+Five routes, each needing `run`, start and steer a project. Each runs the command the CLI already
 offers, on the host, so they cannot drift from it or route around a check it makes
 ([ADR-0091](../architecture/decisions/0091-devices-may-start-pause-and-unwind-projects.md)).
 
 | Route | Body | Does |
 |---|---|---|
-| `POST /api/v1/projects` | `{"name": "...", "intake": "..."}` | Starts a project and its worker; answers 201 with `vibey new --json`'s document. |
+| `POST /api/v1/projects` | `{"name": "...", "intake": "..."}`, optionally `build`, `check`, `plan` | Starts a project and its worker; answers 201 with `vibey new --json`'s document. `build: true` or a `plan` starts it straight in BUILD, as [`vibey new --build`](cli.md#vibey-new-name) and `--plan` do. |
+| `POST /api/v1/projects/{id}/build` | none, or `{"check": [...], "plan": {...}}` | Skips the rest of DESIGN as [`vibey design skip`](cli.md#vibey-design) does, then starts the project's worker. 409 outside DESIGN or while a DESIGN job runs. |
 | `POST /api/v1/projects/{id}/work/start` | none | Starts, or starts again, that project's own worker. |
 | `POST /api/v1/projects/{id}/work/pause` | none | Stops that project's own workers and no one else's. A worker serving every project is left running and the answer says so (409). |
 | `POST /api/v1/projects/{id}/abandon` | `{"reason": "...", "dry_run": false}` | Unwinds the project for good, recorded under the device's name; with `dry_run`, only what it would cancel. |
+
+`check` and `plan` are refused (503) unless the host sets
+[`[hub] device_commands = true`](configuration.md#hub), which is off by default. With it on, `check`
+commands (at most 10, 1,000 characters each) and a `plan`'s commands (the whole plan at most
+64,000 characters) run on the host as the work's gates, with the gates' restricted environment. Holding
+`run` already starts an agent that runs commands there; these name some of them exactly.
 
 A device never names a path. A name is letters, digits, dots, dashes and underscores (at most 64,
 starting with a letter or digit), and the folder is `<[hub] projects_root>/<name>`, made by the
