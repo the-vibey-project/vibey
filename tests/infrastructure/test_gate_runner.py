@@ -524,3 +524,14 @@ def test_a_contained_gate_is_not_looked_up_on_the_host_and_says_so() -> None:
 def test_a_bad_runner_declaration_is_refused_with_the_rest_of_gates() -> None:
     with pytest.raises(ValueError, match="gates.working_directory"):
         SubprocessGateRunner.from_config({"gates": {"working_directory": "/etc"}})
+
+
+async def test_a_missing_working_directory_is_not_blamed_on_the_program(tmp_path: Path) -> None:
+    """A retired worktree: the program is fine, the directory it was to run in is gone."""
+    gone = tmp_path / "gone"
+
+    result = await SubprocessGateRunner().run(("true",), cwd=gone)
+
+    assert not result.started
+    assert result.program == ""
+    assert result.stderr == f"gate command could not start: {gone} is not a directory"

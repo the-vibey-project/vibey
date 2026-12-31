@@ -23,6 +23,7 @@ from vibey.application.engine.services.build_verify_handler import BuildVerifyHa
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
 from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
@@ -1672,3 +1673,32 @@ async def test_the_review_is_told_the_gates_passed_and_its_scratch_files_go(
     assert "These checks already ran and passed: `pytest`" in _Reviewer.prompt
     assert "background" in _Reviewer.prompt
     assert checkpoint.discarded == [("probe_test.py",)]
+
+
+async def test_a_superseded_verify_runs_no_gate_and_no_review(tmp_path: Path) -> None:
+    """The leftover of a repair: its item is integrated and its worktree retired."""
+    gates = ScriptedGateRunner()
+    job = _job()
+    integrate = replace(
+        make_job(job.project_id, kind="build.integrate", state=JobState.SUCCEEDED),
+        work_item_id="item-1",
+        created_at=job.created_at + timedelta(minutes=1),
+    )
+    jobs = FakeJobRepository([job, integrate])
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=gates,
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+    )
+
+    outcome = await handle_leased(handler, job)
+
+    assert outcome == Success(
+        {"work_item_id": "item-1", "superseded": "the item is already integrated"}
+    )
+    assert gates.argvs == []

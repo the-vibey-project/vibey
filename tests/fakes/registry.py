@@ -1814,6 +1814,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.DefectGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.GatePreflightInterface": ExemptReason.CLASS_CONTRACT,
     "engine.UnstartableGateInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.VerifyStandingInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DefectTriageInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeferringHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeliveryExhaustedGateInterface": ExemptReason.CLASS_CONTRACT,
