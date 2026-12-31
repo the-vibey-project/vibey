@@ -20,6 +20,7 @@ from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.observability import RecordingNotificationSink
 from tests.fakes.operations import (
+    InMemoryDeploymentStartStore,
     InMemoryDesignSkipStore,
     InMemoryFailoverStore,
     InMemoryGateNoticeStore,
@@ -132,6 +133,7 @@ class InMemoryResourcesFactory:
             abandonments=InMemoryProjectAbandonmentStore(events, queue),
             settings_store=InMemoryProjectConfigStore(events, queue),
             design_skips=InMemoryDesignSkipStore(events, queue),
+            deployment_starts=InMemoryDeploymentStartStore(events, queue),
             ultra_controls=InMemoryUltraControlStore(events),
             queue_reap_store=InMemoryQueueReapStore(
                 events, queue, gates, thresholds=reap_thresholds

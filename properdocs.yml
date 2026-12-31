@@ -271,4 +271,5 @@ nav:
           - "0143 — Claude first; a local engine only when named": architecture/decisions/0143-claude-first-local-engines-by-name.md
           - "0144 — Refreshing a project's settings, and planning BUILD again": architecture/decisions/0144-refreshing-a-projects-settings-and-planning-build-again.md
           - "0145 — A project may start in BUILD": architecture/decisions/0145-a-project-may-start-in-build.md
+          - "0146 — Existing code may start at REVIEW or deployment": architecture/decisions/0146-existing-code-may-start-at-review-or-deployment.md
   - Research paper: paper.md

@@ -643,3 +643,12 @@ def test_visual_design_may_route_back_to_design_only_on_a_rejected_direction() -
     )
     assert isinstance(denied, Denied)
     assert any("visual direction" in v for v in denied.violations)
+
+
+def test_intake_moves_to_review_only_for_code_that_already_exists() -> None:
+    state = PhaseState(Phase.INTAKE, 1, 10, datetime(2026, 1, 1, tzinfo=UTC))
+    request = TransitionRequest(
+        Phase.REVIEW, "existing code", TransitionEvidence(existing_code=True)
+    )
+
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED

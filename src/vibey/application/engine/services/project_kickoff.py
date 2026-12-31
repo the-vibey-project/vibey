@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 from uuid import UUID
 
@@ -24,13 +25,17 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
+from vibey.domain.engine.contracts.transition_request import TransitionRequest
 from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.phase_state import PhaseState
+from vibey.domain.engine.models.transition_evidence import TransitionEvidence
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.models.wrong_phase import WrongPhase
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.phase_support import PhaseSupport
 
 
 class ProjectKickoff(ProjectKickoffInterface):
@@ -132,3 +137,58 @@ class ProjectKickoff(ProjectKickoffInterface):
             accepted_by=accepted_by,
             direct=direct,
         )
+
+    @staticmethod
+    async def start_in_review(
+        *,
+        projects: ProjectStoreInterface,
+        specs: DesignSpecRepositoryInterface,
+        jobs: JobRepositoryInterface,
+        project_id: UUID,
+        spec: DesignSpec,
+        run_commands: Sequence[str],
+    ) -> ProjectRecord:
+        """Start at REVIEW for code that already exists (ADR-0146): nothing to design or build.
+
+        `spec` says what the code is for, so REVIEW has criteria to show and a loop back has
+        something to carry. From here the ordinary REVIEW routing applies: accept finishes the
+        project, requested changes reopen DESIGN, and a failing automated check reopens BUILD.
+        """
+        project: ProjectRecord | None = await projects.get(project_id)
+        if project is None:
+            raise UnknownProject(f"unknown project {project_id}")
+        # Saved before the move, so a project in REVIEW always has a spec to review against.
+        await specs.save(project_id, project.cycle, spec)
+        if project.phase is Phase.INTAKE:
+            outcome = PhaseSupport.evaluate_transition(
+                PhaseState(project.phase, project.cycle, project.max_cycles, project.updated_at),
+                TransitionRequest(
+                    Phase.REVIEW,
+                    "review of existing code",
+                    TransitionEvidence(existing_code=True),
+                ),
+            )
+            if outcome != PhaseSupport.ALLOWED:
+                raise WrongPhase("; ".join(outcome.violations))
+            project = await projects.transition(
+                project_id,
+                expected=Phase.INTAKE,
+                to=Phase.REVIEW,
+                guard="review of existing code",
+            )
+        if project.phase is not Phase.REVIEW:
+            raise WrongPhase(f"project is in {project.phase.value}, not review")
+        await jobs.enqueue(
+            EnqueueRequest(
+                project_id=project_id,
+                cycle=project.cycle,
+                phase=Phase.REVIEW,
+                kind="review.demo",
+                idempotency_key=Job.idempotency_key(
+                    project_id, project.cycle, "review.demo", "entry"
+                ),
+                payload={"existing_code": True, "run_commands": list(run_commands)},
+                requirement={"effort": "high"},
+            )
+        )
+        return project

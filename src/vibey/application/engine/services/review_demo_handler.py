@@ -122,8 +122,13 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
             criteria = item.payload.get("acceptance_ids")
             if item.work_item_id is not None and isinstance(criteria, list | tuple):
                 covers[item.work_item_id] = tuple(str(c) for c in criteria)
-        tree = WorktreeNaming(job.project_id, job.cycle).worktree_subpath(
-            Worktree.INTEGRATION_ITEM_ID
+        # Code that was there before the project has no built tree: it runs in the checkout.
+        tree = (
+            ""
+            if job.payload.get("existing_code")
+            else WorktreeNaming(job.project_id, job.cycle).worktree_subpath(
+                Worktree.INTEGRATION_ITEM_ID
+            )
         )
         summary = str(job.payload.get("summary", ""))
 

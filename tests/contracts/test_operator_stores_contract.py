@@ -28,7 +28,9 @@ from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresR
 from vibey.domain.engine.contracts.cap_request import CapRequest
 from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
 from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.checkout_held import CheckoutHeld
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.deployment_start_refused import DeploymentStartRefused
 from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
 from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.engine_id import EngineId
@@ -471,3 +473,81 @@ async def test_a_skip_the_phase_guard_refuses_leaves_the_interview_queued(
     unchanged = await stores.projects.get(project.project_id)
     assert interview.state is JobState.READY
     assert unchanged is not None and unchanged.phase is Phase.DESIGN
+
+
+async def _finished(
+    stores: Persistence, tmp_path: Path, config: dict[str, object] | None = None
+) -> ProjectRecord:
+    project = await stores.projects.create("greeter", tmp_path, max_cycles=3, config=config or {})
+    for expected, to in (
+        (Phase.INTAKE, Phase.DESIGN),
+        (Phase.DESIGN, Phase.BUILD),
+        (Phase.BUILD, Phase.REVIEW),
+        (Phase.REVIEW, Phase.DONE),
+    ):
+        project = await stores.projects.transition(project.project_id, expected=expected, to=to)
+    return project
+
+
+@pytest.mark.parametrize("finished", [True, False], ids=["finished", "new"])
+async def test_starting_deployment_opts_in_and_queues_its_interview(
+    stores: Persistence, tmp_path: Path, finished: bool
+) -> None:
+    config: dict[str, object] = {"deploy": {"target": "azure", "skip": True}}
+    project = (
+        await _finished(stores, tmp_path, config)
+        if finished
+        else await stores.projects.create("greeter", tmp_path, max_cycles=3, config=config)
+    )
+
+    settled = await stores.deployment_starts.start(project.project_id, by="op")
+
+    assert settled.phase is Phase.DEPLOY
+    stored = await stores.projects.get(project.project_id)
+    assert stored is not None and stored.config["deploy"] == {"target": "azure"}
+    (job,) = await stores.jobs.list_for_cycle(project.project_id, cycle=1, kind="deploy.design")
+    assert (job.phase, job.state) == (Phase.DEPLOY, JobState.READY)
+    (event,) = [
+        e
+        for e in await stores.ledger.all_for_project(project.project_id)
+        if e.kind is EventKind.DEPLOYMENT_OPTED_IN
+    ]
+    assert dict(event.payload) == {"choice": "deploy", "source": "deploy.start", "by": "op"}
+
+
+async def test_a_table_that_only_skipped_is_removed_when_deployment_starts(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _finished(stores, tmp_path, {"deploy": {"skip": True}})
+
+    settled = await stores.deployment_starts.start(project.project_id, by="op")
+
+    assert "deploy" not in settled.config
+
+
+async def test_deployment_starts_only_for_a_new_or_finished_project(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _in_design(stores, tmp_path)
+
+    with pytest.raises(DeploymentStartRefused, match="design"):
+        await stores.deployment_starts.start(project.project_id, by="op")
+    with pytest.raises(DeploymentStartRefused):
+        await stores.deployment_starts.start(uuid4(), by="op")
+
+    assert EventKind.DEPLOYMENT_OPTED_IN not in await _kinds(stores, project)
+
+
+async def test_a_finished_project_is_not_reopened_over_a_live_one(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _finished(stores, tmp_path)
+    await stores.projects.create("next", tmp_path, max_cycles=3, config={})
+
+    with pytest.raises(CheckoutHeld):
+        await stores.deployment_starts.start(project.project_id, by="op")
+
+    stored = await stores.projects.get(project.project_id)
+    assert stored is not None and stored.phase is Phase.DONE
+    assert EventKind.DEPLOYMENT_OPTED_IN not in await _kinds(stores, project)
+    assert await stores.jobs.list_for_cycle(project.project_id, cycle=1, kind="deploy.design") == ()

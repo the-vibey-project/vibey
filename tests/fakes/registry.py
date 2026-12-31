@@ -243,6 +243,9 @@ from vibey.application.engine.services.interfaces.deployment_consent_store_inter
 from vibey.application.engine.services.interfaces.deployment_spec_store_interface import (
     DeploymentSpecStoreInterface,
 )
+from vibey.application.engine.services.interfaces.deployment_start_store_interface import (
+    DeploymentStartStoreInterface,
+)
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
@@ -1125,6 +1128,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=ProjectAbandonmentStoreInterface,
         build=lambda: InMemoryResourcesFactory.wired().abandonments,
+    ),
+    FakeRegistration(
+        port=DeploymentStartStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().deployment_starts,
     ),
     FakeRegistration(
         port=DesignSkipStoreInterface,

@@ -97,7 +97,7 @@ Each claim links to its proof.
   You can [browse a real one](https://the-vibey-project.github.io/vibey/main/explorer/).
 - **vibey meets the same standard.** Eight of its nine layers need 100% branch coverage
   ([ADR-0023](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0023-four-layers-four-floors.md)).
-  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (145 ADRs).
+  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (146 ADRs).
 
 **Want to change vibey itself?** [Your first hour](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour)
 goes from clone to pull request. The project runs on written law, starting with

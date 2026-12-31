@@ -33,6 +33,9 @@ from vibey.infrastructure.engine.repositories.postgres_acp_session_repository im
 )
 from vibey.infrastructure.engine.repositories.postgres_advisory_lock import PostgresAdvisoryLock
 from vibey.infrastructure.engine.repositories.postgres_build_ledger import PostgresBuildLedger
+from vibey.infrastructure.engine.repositories.postgres_deployment_start_store import (
+    PostgresDeploymentStartStore,
+)
 from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
 from vibey.infrastructure.engine.repositories.postgres_design_skip_store import (
     PostgresDesignSkipStore,
@@ -191,6 +194,9 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     orm, projects=projects, queue=PostgresJobRepository(orm)
                 ),
                 design_skips=PostgresDesignSkipStore(
+                    orm, projects=projects, queue=PostgresJobRepository(orm)
+                ),
+                deployment_starts=PostgresDeploymentStartStore(
                     orm, projects=projects, queue=PostgresJobRepository(orm)
                 ),
                 ultra_controls=PostgresUltraControlStore(orm),

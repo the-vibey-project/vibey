@@ -6,6 +6,9 @@ from vibey.application.engine.services.interfaces.acp_session_repository_interfa
     AcpSessionRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.deployment_start_store_interface import (
+    DeploymentStartStoreInterface,
+)
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
@@ -123,6 +126,7 @@ class Persistence:
     abandonments: ProjectAbandonmentStoreInterface
     settings_store: ProjectConfigStoreInterface
     design_skips: DesignSkipStoreInterface
+    deployment_starts: DeploymentStartStoreInterface
     ultra_controls: UltraControlStoreInterface
     queue_reap_store: QueueReapStoreInterface
     engine_dispatch_store: EngineDispatchStorePortInterface

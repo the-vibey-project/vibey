@@ -36,6 +36,8 @@ class MainInterface(Protocol):
         skills_context_budget: int = ...,
         design_default_scope: str | None = ...,
         no_deploy: bool = ...,
+        review: bool = ...,
+        deploy: bool = ...,
         accept_spec_json: Path | None = ...,
         build: bool = ...,
         plan: Path | None = ...,
@@ -237,6 +239,9 @@ class MainInterface(Protocol):
     def deploy(ctx: Any) -> None:
         """Manage and inspect Phase ④, ⑤, ⑥ deployments."""
         ...
+
+    @staticmethod
+    def deploy_start(project_id: UUID, by: str | None = ...) -> None: ...
 
     @staticmethod
     def deploy_status(project_id: UUID | None = ...) -> None:

@@ -154,6 +154,20 @@ The surface-specific guides: [Use vibey from another tool](drive-from-an-llm.md)
 Codex, Cursor, VS Code's own chat, Claude Desktop and Gemini CLI;
 and [Drive vibey from Zed (ACP)](acp.md).
 
+### Code you already have
+
+These are terminal commands, because one of them opts into deployment.
+
+| You want | Run |
+|---|---|
+| Have vibey review it, then finish or change it | `vibey new NAME --review --intake "what it is for"` |
+| Deploy it | `vibey new NAME --deploy` |
+| Deploy a project that finished without deploying | `vibey deploy start PROJECT_ID` |
+
+Then run `vibey worker --project PROJECT_ID`. At REVIEW, accept to finish, or ask for changes and
+vibey designs and builds them. Deployment interviews you and waits for your consent before it
+changes anything, and today it ships a stock image rather than your code.
+
 ### Before a device or an LLM can start a project
 
 A device never names a folder on your computer. You say, once, which folder projects may be made

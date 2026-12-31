@@ -6,6 +6,9 @@ from vibey.application.engine.services.interfaces.acp_session_repository_interfa
     AcpSessionRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.deployment_start_store_interface import (
+    DeploymentStartStoreInterface,
+)
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
@@ -164,6 +167,9 @@ class PersistenceInterface(Protocol):
 
     @property
     def design_skips(self) -> DesignSkipStoreInterface: ...
+
+    @property
+    def deployment_starts(self) -> DeploymentStartStoreInterface: ...
 
     @property
     def ultra_controls(self) -> UltraControlStoreInterface: ...

@@ -219,3 +219,5 @@ A project whose `[deploy] skip` is `true` is not asked the deployment question: 
 `DeploymentDeclined` with `source: deploy.skip` and finishes locally, publishing first where
 `[publish]` says so. The rule above is unchanged, because the setting can only decline. Opting
 in still takes a person's explicit answer to the gate, and a gate already raised stays theirs.
+ADR-0146 adds host commands (`vibey new --deploy`, `vibey deploy start`) by which a person opts in
+without a gate.

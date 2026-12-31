@@ -74,7 +74,7 @@ When a project parks on a human gate:
    - A `budget_exhausted` gate spends money, and its answer covers that one job only: the next work item parks a new gate until the project cap is raised with `vibey budget set PROJECT_ID --max-cycle-dollars N`, after which `vibey answer GATE_ID --raw '{}'` resumes.
    - A DESIGN spec is accepted on the host, with no chat tool: `vibey design accept PROJECT_ID --no-visual`. `vibey_digest` says so when a project is in DESIGN with no question open.
    - DESIGN asks one question per turn; relay each gate and answer only from what the person says.
-   - REVIEW's deployment choice (`local_only` or `deploy`) is the person's decision: relay it, never pick for them, and name `vibey answer GATE_ID --choice local_only` or `--choice deploy`. ACP refuses it; over MCP only your instructions stop you.
+   - REVIEW's deployment choice (`local_only` or `deploy`) is the person's decision: relay it, never pick for them, and name `vibey answer GATE_ID --choice local_only` or `--choice deploy`. ACP refuses it; over MCP only your instructions stop you. For code that already exists, or to deploy a finished project, give the person the command to run themselves: `vibey new NAME --review --intake "..."`, `vibey new NAME --deploy` or `vibey deploy start PROJECT_ID`. There is no tool for these.
 
 ### Step 4: Inspect the Queue, Ledger, and Health
 - `vibey_queue(project_id="<uuid>")` — see queued and leased jobs in claim order.

@@ -55,7 +55,8 @@ does not. Narrow with `isinstance(phase, Phase)` before using `name` or a
         # A project can stall before DESIGN (a dispatch whose interview never started), and
         # the operator must be able to end it like any other: every non-terminal phase has
         # an edge to ABANDONED.
-        Phase.INTAKE: frozenset({Phase.DESIGN, Phase.ABANDONED}),
+        # REVIEW and DEPLOY from here are projects over existing code (ADR-0146).
+        Phase.INTAKE: frozenset({Phase.DESIGN, Phase.REVIEW, Phase.DEPLOY, Phase.ABANDONED}),
         Phase.DESIGN: frozenset({Phase.BUILD, Phase.VISUAL_DESIGN, Phase.ABANDONED}),
         Phase.VISUAL_DESIGN: frozenset({Phase.BUILD, Phase.DESIGN, Phase.ABANDONED}),
         Phase.BUILD: frozenset({Phase.REVIEW, Phase.DESIGN, Phase.ABANDONED}),
@@ -237,7 +238,14 @@ does not. Narrow with `isinstance(phase, Phase)` before using `name` or a
             return ("DEPLOY_REVIEW -> DONE requires deployment demo to be accepted",)
         return ()
 
+    @staticmethod
+    def _guard_intake_to_review(evidence: TransitionEvidence) -> tuple[str, ...]:
+        if not evidence.existing_code:
+            return ("INTAKE -> REVIEW requires code that already exists",)
+        return ()
+
     _GUARDS = {
+        (Phase.INTAKE, Phase.REVIEW): _guard_intake_to_review,
         (Phase.DESIGN, Phase.BUILD): _guard_design_to_build,
         (Phase.DESIGN, Phase.VISUAL_DESIGN): _guard_design_to_visual_design,
         (Phase.VISUAL_DESIGN, Phase.BUILD): _guard_visual_design_to_build,
@@ -246,6 +254,7 @@ does not. Narrow with `isinstance(phase, Phase)` before using `name` or a
         (Phase.BUILD, Phase.DESIGN): _guard_build_to_design,
         (Phase.REVIEW, Phase.DONE): _guard_review_to_done,
         (Phase.REVIEW, Phase.DEPLOY_DESIGN): _guard_review_to_deploy_design,
+        (Phase.INTAKE, Phase.DEPLOY): _guard_done_to_deploy,
         (Phase.DONE, Phase.DEPLOY): _guard_done_to_deploy,
         (Phase.DONE, Phase.DEPLOY_DESIGN): _guard_done_to_deploy_design,
         (Phase.DEPLOY_DESIGN, Phase.DEPLOY_EXECUTE): _guard_deploy_design_to_deploy_execute,

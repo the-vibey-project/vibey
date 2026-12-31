@@ -230,6 +230,7 @@ from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatCl
 from vibey.infrastructure.engine.services.ollama_residency_sampler import OllamaResidencySampler
 from vibey.infrastructure.engine.services.postgres import Postgres
 from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
+from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
@@ -749,6 +750,22 @@ class Main(MainInterface):
                 "worker runs it. Stored as deploy.skip = true",
             ),
         ] = False,
+        review: Annotated[
+            bool,
+            typer.Option(
+                "--review",
+                help="For code that already exists: skip design and build and start at review. "
+                "Accept to finish, or ask for changes to design and build them",
+            ),
+        ] = False,
+        deploy: Annotated[
+            bool,
+            typer.Option(
+                "--deploy",
+                help="For code that already exists: skip design, build and review and start "
+                "at the deployment interview",
+            ),
+        ] = False,
         accept_spec_json: Annotated[
             Path | None,
             typer.Option(
@@ -839,11 +856,36 @@ class Main(MainInterface):
         """Create a project and enqueue its first DESIGN interview (or, with a spec, skip DESIGN)."""
         Sabbath.sabbath().decline_if_resting("new", ignore=ignore_sabbath)
         checks = tuple(check or ())
-        direct_requested = build or plan is not None
+        direct_requested = build or review or plan is not None
+        if review:
+            if build or plan is not None:
+                Main._usage("--review skips the build: drop --build and --plan")
+            if accept_spec_json is None and not intake and intake_file is None:
+                Main._usage(
+                    "--review needs to know what the code is for: give --intake, "
+                    "--intake-file or --accept-spec-json"
+                )
+        if deploy:
+            ignored = {
+                "--intake": intake,
+                "--intake-file": intake_file,
+                "--build": build,
+                "--review": review,
+                "--plan": plan,
+                "--check": checks,
+                "--accept-spec-json": accept_spec_json,
+                "--no-deploy": no_deploy,
+            }
+            if given := [flag for flag, value in ignored.items() if value]:
+                Main._usage(
+                    f"--deploy starts at deployment, so it takes no {', '.join(given)}: there "
+                    "is nothing to design or build, and the deployment interview asks its own "
+                    "questions"
+                )
         Main._refuse_contradictions(
             intake=intake,
             intake_file=intake_file,
-            build=build,
+            build=build or review,
             plan=plan,
             checks=checks,
             accept_spec_json=accept_spec_json,
@@ -907,8 +949,8 @@ class Main(MainInterface):
                 config["design"] = design
             if no_deploy:
                 # Added to a declared [deploy] table, so its target and iac stay as written.
-                deploy = dict(cast(Mapping[str, object], config.get("deploy", {})))
-                config["deploy"] = {**deploy, "skip": True}
+                table = dict(cast(Mapping[str, object], config.get("deploy", {})))
+                config["deploy"] = {**table, "skip": True}
             if direct_requested:
                 # Before a project exists: a request BUILD could not run leaves none behind.
                 start = Main._direct_start(
@@ -940,6 +982,28 @@ class Main(MainInterface):
                             produced_at=datetime.now(UTC),
                             payload={"text": intake, "source": "github-issue"},
                         ),
+                    )
+                if deploy:
+                    opted = await resources.deployment_starts.start(
+                        project.project_id, by=ProcessCaller().current().name
+                    )
+                    return (
+                        str(project.project_id),
+                        f"design, build and review skipped; entered {opted.phase.value}",
+                    )
+                if review:
+                    existing = cast(DirectStart, start)
+                    reviewed = await ProjectKickoff.start_in_review(
+                        projects=resources.projects,
+                        specs=resources.design_specs,
+                        jobs=resources.jobs,
+                        project_id=project.project_id,
+                        spec=cast(DesignSpec, supplied or existing.spec),
+                        run_commands=existing.checks,
+                    )
+                    return (
+                        str(project.project_id),
+                        f"design and build skipped; entered {reviewed.phase.value}",
                     )
                 if start is not None or supplied is not None:
                     # Only a supplied spec has none of its own, and then `supplied` is it.
@@ -986,6 +1050,8 @@ class Main(MainInterface):
             typer.echo(json.dumps(document, sort_keys=True))
             return
         typer.echo(f"project {project_id}\n{outcome}")
+        if deploy:
+            typer.echo(Main._deploy_next(project_id))
         if start is not None:
             typer.echo(f"check: {'; '.join(start.checks)} ({Main.CHECK_SOURCES[start.source]})")
             typer.echo(f"next: vibey worker --project {project_id}")
@@ -2222,6 +2288,38 @@ kept under this name for the same reason as `_database_security_section`."""
         if ctx.invoked_subcommand is None:
             typer.echo(ctx.get_help())
             raise typer.Exit()
+
+    @staticmethod
+    @deploy_app.command("start")
+    def deploy_start(
+        project_id: Annotated[UUID, typer.Argument(help="A finished or new project")],
+        by: Annotated[
+            str | None,
+            typer.Option("--by", help="Who is opting in; recorded on the ledger"),
+        ] = None,
+    ) -> None:
+        """Deploy a project that finished without deploying: you are opting in (ADR-0146)."""
+
+        async def start() -> None:
+            async with CliComposition.current().open_app() as resources:
+                account = ProcessCaller().current().name
+                await resources.deployment_starts.start(
+                    project_id, by=(by or "").strip() or account
+                )
+
+        with Errors.guard():
+            asyncio.run(start())
+        typer.echo(f"deployment started for {project_id}\n{Main._deploy_next(project_id)}")
+
+    @staticmethod
+    def _deploy_next(project_id: UUID | str) -> str:
+        """What to run next, and what deployment does not do yet (10.f)."""
+        return (
+            f"next: vibey worker --project {project_id}\n"
+            "it interviews you, then waits for your consent before changing anything; "
+            "deployment is simulated unless the worker runs with --cloud cli, and it ships "
+            "a stock image, not your project's code"
+        )
 
     @staticmethod
     @deploy_app.command("status")
