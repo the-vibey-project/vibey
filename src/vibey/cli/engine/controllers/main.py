@@ -12,7 +12,7 @@ import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated, NoReturn, cast
 from uuid import UUID
 
 import typer
@@ -66,6 +66,7 @@ from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.cli.engine.controllers.interfaces.main_interface import MainInterface
+from vibey.cli.engine.models.direct_start import DirectStart
 from vibey.cli.engine.services.abandon import Abandon
 from vibey.cli.engine.services.acp_command import AcpCommand
 from vibey.cli.engine.services.budget_support import BudgetSupport
@@ -77,6 +78,7 @@ from vibey.cli.engine.services.corpus_command import CorpusCommand
 from vibey.cli.engine.services.cost import Cost
 from vibey.cli.engine.services.deploy_plan_presenter import DeployPlanPresenter
 from vibey.cli.engine.services.design_auto_accept_support import DesignAutoAcceptSupport
+from vibey.cli.engine.services.direct_start_reader import DirectStartReader
 from vibey.cli.engine.services.doctor_format import DoctorFormat
 from vibey.cli.engine.services.doctor_probes import DoctorProbes
 from vibey.cli.engine.services.driver import Driver
@@ -614,6 +616,64 @@ class Main(MainInterface):
             )
         )
 
+    DIRECT_BUILD_ACTOR = "new-direct-build"
+
+    CHECK_SOURCES = {
+        "flag": "from --check",
+        "gates": "from [gates]",
+        "detected": "found in the repository",
+        "written": "the work must write it",
+        "plan": "from your plan",
+    }
+
+    @staticmethod
+    def _usage(message: str) -> NoReturn:
+        typer.echo(message, err=True)
+        raise typer.Exit(Errors.EXIT_USAGE)
+
+    @staticmethod
+    def _refuse_contradictions(
+        *,
+        intake: str | None,
+        intake_file: Path | None,
+        build: bool,
+        plan: Path | None,
+        checks: tuple[str, ...],
+        accept_spec_json: Path | None,
+    ) -> None:
+        if intake is not None and intake_file is not None:
+            Main._usage("--intake and --intake-file both give the task: give one")
+        if plan is not None:
+            if checks:
+                Main._usage("--plan's items carry their own commands: drop --check")
+            if accept_spec_json is not None or intake or intake_file is not None:
+                Main._usage("--plan is the whole request: drop --accept-spec-json and the intake")
+            return
+        if checks and not build:
+            Main._usage("--check belongs to --build: add that flag, or drop it")
+        if build and accept_spec_json is None and not intake and intake_file is None:
+            Main._usage("--build needs a task: give --intake, --intake-file or --accept-spec-json")
+
+    @staticmethod
+    def _direct_start(
+        *,
+        plan: Path | None,
+        supplied: DesignSpec | None,
+        intake: str | None,
+        checks: tuple[str, ...],
+        repo: Path,
+        config: Mapping[str, object],
+    ) -> DirectStart:
+        reader = DirectStartReader()
+        try:
+            if plan is not None:
+                return reader.plan(plan, config=config)
+            if supplied is not None:
+                return reader.supplied(supplied, checks=checks, repo=repo, config=config)
+            return reader.task(intake or "", checks=checks, repo=repo, config=config)
+        except (OSError, ValueError, KeyError) as exc:
+            Main._usage(f"{'--plan ' + str(plan) if plan is not None else '--build'}: {exc}")
+
     @staticmethod
     @app.command("new")
     def new_project(
@@ -693,6 +753,47 @@ class Main(MainInterface):
                 ),
             ),
         ] = None,
+        build: Annotated[
+            bool,
+            typer.Option(
+                "--build",
+                rich_help_panel="Skip planning",
+                help=(
+                    "Start straight in BUILD: the task from --intake or --intake-file is the "
+                    "design, built as one item. No interview, research or planning call."
+                ),
+            ),
+        ] = False,
+        plan: Annotated[
+            Path | None,
+            typer.Option(
+                "--plan",
+                rich_help_panel="Skip planning",
+                help=(
+                    'Start straight in BUILD from your own work plan: JSON with "items" (and '
+                    'optionally "objective" and "criteria"), each item with a verification command.'
+                ),
+            ),
+        ] = None,
+        check: Annotated[
+            list[str] | None,
+            typer.Option(
+                "--check",
+                rich_help_panel="Skip planning",
+                help=(
+                    "With --build: a command that proves the work; repeatable. Without it, the "
+                    "[gates] test command, one found in the repository, or a script the work writes."
+                ),
+            ),
+        ] = None,
+        intake_file: Annotated[
+            Path | None,
+            typer.Option(
+                "--intake-file",
+                rich_help_panel="Skip planning",
+                help="Read the task text from a file, such as a Markdown spec, instead of --intake.",
+            ),
+        ] = None,
         source_url: Annotated[
             str | None,
             typer.Option(
@@ -728,6 +829,21 @@ class Main(MainInterface):
     ) -> None:
         """Create a project and enqueue its first DESIGN interview (or, with a spec, skip DESIGN)."""
         Sabbath.sabbath().decline_if_resting("new", ignore=ignore_sabbath)
+        checks = tuple(check or ())
+        direct_requested = build or plan is not None
+        Main._refuse_contradictions(
+            intake=intake,
+            intake_file=intake_file,
+            build=build,
+            plan=plan,
+            checks=checks,
+            accept_spec_json=accept_spec_json,
+        )
+        if intake_file is not None:
+            try:
+                intake = intake_file.read_text(encoding="utf-8")
+            except (OSError, ValueError) as exc:
+                Main._usage(f"--intake-file {intake_file}: {exc}")
         supplied: DesignSpec | None = None
         if accept_spec_json is not None:
             try:
@@ -739,7 +855,10 @@ class Main(MainInterface):
         # Before a project exists: a source that cannot be recorded must not leave one behind.
         source = Main._intake_source(source_url, source_kind, offer)
 
+        start: DirectStart | None = None
+
         async def create() -> tuple[str, str]:
+            nonlocal start
             if skills_context_mode not in {"off", "shadow", "inject"}:
                 raise typer.BadParameter(
                     "must be off, shadow, or inject", param_hint="--skills-context-mode"
@@ -777,6 +896,16 @@ class Main(MainInterface):
                 interview["default_scope"] = design_default_scope
                 design["interview"] = interview
                 config["design"] = design
+            if direct_requested:
+                # Before a project exists: a request BUILD could not run leaves none behind.
+                start = Main._direct_start(
+                    plan=plan,
+                    supplied=supplied,
+                    intake=intake,
+                    checks=checks,
+                    repo=repo,
+                    config=config,
+                )
             async with CliComposition.current().open_app() as resources:
                 project = await resources.projects.create(
                     name,
@@ -799,7 +928,9 @@ class Main(MainInterface):
                             payload={"text": intake, "source": "github-issue"},
                         ),
                     )
-                if supplied is not None:
+                if start is not None or supplied is not None:
+                    spec = start.spec if start is not None else supplied
+                    assert spec is not None
                     accepted = await ProjectKickoff.accept_supplied_design(
                         projects=resources.projects,
                         specs=resources.design_specs,
@@ -811,7 +942,13 @@ class Main(MainInterface):
                             clock=SystemClock(),
                         ),
                         project_id=project.project_id,
-                        spec=supplied,
+                        spec=spec,
+                        accepted_by=(
+                            ProjectKickoff.SUPPLIED_SPEC_ACTOR
+                            if start is None
+                            else Main.DIRECT_BUILD_ACTOR
+                        ),
+                        direct=None if start is None else start.direct,
                     )
                     return str(
                         project.project_id
@@ -823,13 +960,19 @@ class Main(MainInterface):
         with Errors.guard():
             project_id, outcome = asyncio.run(create())
         if as_json:
-            typer.echo(
-                json.dumps(
-                    {"project_id": project_id, "name": name, "outcome": outcome}, sort_keys=True
-                )
-            )
+            document: dict[str, object] = {
+                "project_id": project_id,
+                "name": name,
+                "outcome": outcome,
+            }
+            if start is not None:
+                document["check"] = list(start.checks)
+            typer.echo(json.dumps(document, sort_keys=True))
             return
         typer.echo(f"project {project_id}\n{outcome}")
+        if start is not None:
+            typer.echo(f"check: {'; '.join(start.checks)} ({Main.CHECK_SOURCES[start.source]})")
+            typer.echo(f"next: vibey worker --project {project_id}")
 
     app.command("serve")(Serve.serve)
 
