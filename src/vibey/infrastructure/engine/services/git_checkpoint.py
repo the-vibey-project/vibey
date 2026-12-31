@@ -20,11 +20,14 @@ from vibey.infrastructure.engine.services.interfaces.command_executor_interface 
 from vibey.infrastructure.engine.services.interfaces.git_checkpoint_interface import (
     GitCheckpointInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.provenance_trailer_interface import (
+    ProvenanceTrailerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.repository_config_guard_interface import (
     RepositoryConfigGuardInterface,
 )
+from vibey.infrastructure.engine.services.provenance_trailer import ProvenanceTrailer
 from vibey.infrastructure.engine.services.repository_config_guard import RepositoryConfigGuard
-from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
 class GitCheckpoint(GitCheckpointInterface):
@@ -36,7 +39,9 @@ class GitCheckpoint(GitCheckpointInterface):
         self,
         executor: CommandExecutorInterface | None = None,
         guard: RepositoryConfigGuardInterface | None = None,
+        trailer: ProvenanceTrailerInterface | None = None,
     ) -> None:
+        self._trailer = trailer or ProvenanceTrailer()
         self._executor = executor or CleanGitEnvSubprocessExecutor()
         self._guard = guard if guard is not None else RepositoryConfigGuard(self._executor)
 
@@ -61,22 +66,10 @@ class GitCheckpoint(GitCheckpointInterface):
                 "commit",
                 "--no-verify",
                 "-m",
-                self._signed(worktree_path, message),
+                self._trailer.signed(worktree_path, message),
             )
         )
         return (await self._run((*where, "rev-parse", "HEAD"))).strip()
-
-    @staticmethod
-    def _signed(worktree_path: Path, message: str) -> str:
-        """`message` with the provenance trailer the repository declares in
-        `.vibey-gh.toml`. Its hooks do not run here, so vibey adds the line itself."""
-        if not (worktree_path / ".vibey-gh.toml").is_file():
-            return message
-        try:
-            trailer = InfrastructureGhConfig.load_config(root=worktree_path).trailer
-        except (OSError, ValueError):
-            return message
-        return f"{message}\n\n{trailer}"
 
     async def untracked(self, worktree_path: Path) -> tuple[str, ...]:
         await self._guard.check(worktree_path)

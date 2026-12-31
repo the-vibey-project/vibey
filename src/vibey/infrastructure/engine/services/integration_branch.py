@@ -34,9 +34,13 @@ from vibey.infrastructure.engine.services.interfaces.git_branch_ownership_interf
 from vibey.infrastructure.engine.services.interfaces.integration_branch_interface import (
     IntegrationBranchInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.provenance_trailer_interface import (
+    ProvenanceTrailerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.repository_config_guard_interface import (
     RepositoryConfigGuardInterface,
 )
+from vibey.infrastructure.engine.services.provenance_trailer import ProvenanceTrailer
 from vibey.infrastructure.engine.services.repository_config_guard import RepositoryConfigGuard
 
 
@@ -49,7 +53,9 @@ class IntegrationBranch(IntegrationBranchInterface):
         executor: CommandExecutorInterface | None = None,
         guard: RepositoryConfigGuardInterface | None = None,
         ownership: GitBranchOwnershipInterface | None = None,
+        trailer: ProvenanceTrailerInterface | None = None,
     ) -> None:
+        self._trailer = trailer or ProvenanceTrailer()
         self._naming = naming
         self._executor = executor or CleanGitEnvSubprocessExecutor()
         self._guard = guard if guard is not None else RepositoryConfigGuard(self._executor)
@@ -81,8 +87,13 @@ class IntegrationBranch(IntegrationBranchInterface):
         # internal merge plumbing, where an engine could have written them from its
         # linked worktree. The executor's `core.hooksPath=/dev/null` already does; this
         # says so at the call, and holds if the executor ever changes (clean_env.py).
+        # With the hooks off, the trailer one of them would add is vibey's to write.
+        trailer = self._trailer.of(path)
+        message = (
+            ("--no-edit",) if trailer is None else ("-m", f"Merge branch '{branch}'", "-m", trailer)
+        )
         result = await self._executor.execute(
-            ("git", "-C", str(path), "merge", "--no-edit", "--no-verify", branch)
+            ("git", "-C", str(path), "merge", *message, "--no-verify", branch)
         )
         if result.returncode == 0:
             return MergeOutcome(ok=True, detail="")
