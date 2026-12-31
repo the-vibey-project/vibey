@@ -126,3 +126,25 @@ def test_a_derived_request_id_is_the_domain_policy_s() -> None:
     assert service.derived_request_id("operator", gate_id, {"a": 1}) == service.derived_request_id(
         "operator", gate_id, {"a": 1}
     )
+
+
+async def test_a_plan_review_gate_refuses_anything_but_choice_build() -> None:
+    """`--verdict accept` was recorded, then the same gate was raised with no reason."""
+    gates = FakeHumanGateRepository()
+    raised = await gates.raise_gate(
+        uuid4(), uuid4(), HumanGateRequest(kind="plan_review", prompt="go?", options=("build",))
+    )
+    service = _service(gates)
+
+    for wrong in ({"verdict": "accept"}, {"choice": "accept"}):
+        with pytest.raises(InvalidAnswer, match="--choice build"):
+            await service.answer(raised.gate_id, wrong)
+
+    outcome = await service.answer(raised.gate_id, {"choice": "build"}, request_id="r-1")
+    assert outcome.record.answer == {"choice": "build"}
+    assert (await service.answer(raised.gate_id, {"choice": "build"}, request_id="r-1")).replayed
+
+
+async def test_an_unknown_gate_is_still_reported_as_unknown() -> None:
+    with pytest.raises(UnknownGate):
+        await _service(FakeHumanGateRepository()).answer(uuid4(), {"verdict": "accept"})
