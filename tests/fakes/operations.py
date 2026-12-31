@@ -26,6 +26,7 @@ from vibey.domain.engine.contracts.transition_request import TransitionRequest
 from vibey.domain.engine.models.abandonment_verdict import AbandonmentVerdict
 from vibey.domain.engine.models.checkout_held import CheckoutHeld
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.deployment_decision import DeploymentDecision
 from vibey.domain.engine.models.deployment_start_refused import DeploymentStartRefused
 from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
 from vibey.domain.engine.models.direct_build import DirectBuild
@@ -556,6 +557,17 @@ class InMemoryDeploymentStartStore:
                 f"{'unknown' if project is None else 'in ' + project.phase.value}: deployment "
                 "can be started only for a new project or a finished one"
             )
+        assert isinstance(project.phase, Phase)
+        outcome = PhaseSupport.evaluate_transition(
+            PhaseState(project.phase, project.cycle, project.max_cycles, datetime.now(UTC)),
+            TransitionRequest(
+                Phase.DEPLOY,
+                "deploy start",
+                TransitionEvidence(deployment_decision=DeploymentDecision.OPTED_IN),
+            ),
+        )
+        if outcome != PhaseSupport.ALLOWED:
+            raise DeploymentStartRefused("; ".join(outcome.violations))
         for other in await self._events.projects.list_all():
             if (
                 other.project_id != project_id

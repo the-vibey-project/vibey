@@ -235,3 +235,17 @@ async def test_accepting_leaves_a_check_failure_open() -> None:
 
     (finding,) = Projections.build_deltas(await ledger.all_for_project(job.project_id)).findings
     assert not finding.resolved
+
+
+async def test_a_change_already_closed_is_not_closed_again() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    first = _make_job()
+    handler, gates = _handler(ledger, FakeJobRepository())
+    await _answered(handler, gates, first, {"verdict": "changes", "feedback": ["Greet by name"]})
+
+    for cycle in (2, 3):
+        later = replace(_make_job(), project_id=first.project_id, cycle=cycle)
+        handler, gates = _handler(ledger, FakeJobRepository())
+        await _answered(handler, gates, later, {"verdict": "accept"})
+
+    assert [e.kind for e in ledger.events].count(EventKind.FINDING_RESOLVED) == 1

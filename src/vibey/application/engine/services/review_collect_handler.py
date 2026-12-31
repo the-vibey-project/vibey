@@ -156,15 +156,14 @@ class ReviewCollectHandler(ReviewCollectHandlerInterface):
     async def _close_requests(self, job: JobRecord) -> None:
         """Accepting closes the changes the person asked for earlier: they have seen what
         came back, and nothing else ever closes them. Failed checks are not theirs to close."""
-        open_requests: dict[str, None] = {}
-        for event in await self._ledger.all_for_project(job.project_id):
-            finding_id = str(event.payload.get("finding_id", "")) if event.interpretable else ""
-            if not finding_id.startswith("f_user_"):
-                continue
-            if event.kind is EventKind.FINDING_RAISED:
-                open_requests[finding_id] = None
-            elif event.kind is EventKind.FINDING_RESOLVED:
-                open_requests.pop(finding_id, None)
+        events = [e for e in await self._ledger.all_for_project(job.project_id) if e.interpretable]
+        raised, resolved = (
+            dict.fromkeys(
+                str(event.payload.get("finding_id", "")) for event in events if event.kind is kind
+            )
+            for kind in (EventKind.FINDING_RAISED, EventKind.FINDING_RESOLVED)
+        )
+        open_requests = [i for i in raised if i.startswith("f_user_") and i not in resolved]
         for finding_id in open_requests:
             await self._ledger.append_event(
                 project_id=job.project_id,

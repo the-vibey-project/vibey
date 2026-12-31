@@ -551,3 +551,19 @@ async def test_a_finished_project_is_not_reopened_over_a_live_one(
     assert stored is not None and stored.phase is Phase.DONE
     assert EventKind.DEPLOYMENT_OPTED_IN not in await _kinds(stores, project)
     assert await stores.jobs.list_for_cycle(project.project_id, cycle=1, kind="deploy.design") == ()
+
+
+async def test_a_project_past_its_cycle_cap_is_not_deployed(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await stores.projects.create("greeter", tmp_path, max_cycles=1, config={})
+    for expected, to, cycle in (
+        (Phase.INTAKE, Phase.DESIGN, 1),
+        (Phase.DESIGN, Phase.BUILD, 1),
+        (Phase.BUILD, Phase.REVIEW, 1),
+        (Phase.REVIEW, Phase.DONE, 2),
+    ):
+        await stores.projects.transition(project.project_id, expected=expected, to=to, cycle=cycle)
+
+    with pytest.raises(DeploymentStartRefused, match="max_cycles"):
+        await stores.deployment_starts.start(project.project_id, by="op")
