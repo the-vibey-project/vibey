@@ -123,6 +123,8 @@ this:
 }
 ```
 
+List each item after the ones it depends on; the first depends on nothing.
+
 Nothing asks you a question before the money is spent, so set a cap with
 `--max-cycle-dollars` if you want one.
 

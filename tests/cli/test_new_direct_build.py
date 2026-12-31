@@ -170,3 +170,12 @@ def test_a_plan_is_judged_by_the_projects_own_test_runner(tmp_path: Path) -> Non
     result = _new(InMemoryApp(), tmp_path, "--plan", plan)
 
     assert result.exit_code == 2 and "uv run pytest" in result.output, result.output
+
+
+def test_a_plan_out_of_order_says_how_to_fix_it(tmp_path: Path) -> None:
+    later = {**ITEM, "item_id": "two", "depends_on": ["one"]}
+
+    result = _new(InMemoryApp(), tmp_path, "--plan", _plan(tmp_path, later, ITEM))
+
+    assert result.exit_code == 2 and "after the ones it depends on" in result.output
+    assert "model" not in result.output

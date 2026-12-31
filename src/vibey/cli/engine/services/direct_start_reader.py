@@ -7,6 +7,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import Final
 
 from vibey.cli.engine.models.direct_start import DirectStart
 from vibey.cli.engine.services.interfaces.direct_start_reader_interface import (
@@ -24,6 +25,9 @@ from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecod
 
 
 class DirectStartReader(DirectStartReaderInterface):
+    PLANNER_PREFIX: Final = "model produced an invalid decomposition: "
+    """The decoder speaks of a model; a person wrote this plan."""
+
     def task(
         self,
         text: str,
@@ -68,8 +72,18 @@ class DirectStartReader(DirectStartReaderInterface):
         spec, items = DirectBuildRules().planned(
             str(document.get("objective", "")), items, criteria
         )
-        decoder.require_unique(items)
-        decoder.require_valid(items, tuple(c.criterion_id for c in spec.criteria), strict=True)
+        try:
+            decoder.require_unique(items)
+        except ValueError as exc:
+            raise ValueError(str(exc).removeprefix(DirectStartReader.PLANNER_PREFIX)) from exc
+        criteria_ids = tuple(c.criterion_id for c in spec.criteria)
+        if found := decoder.violations(items, criteria_ids, strict=True):
+            hint = (
+                " (list each item after the ones it depends on; the first depends on nothing)"
+                if any("depend" in each for each in found)
+                else ""
+            )
+            raise ValueError("; ".join(found) + hint)
         if problems := DeclaredRunnerRules().violations(DeclaredRunner.from_config(config), items):
             raise ValueError("; ".join(problems))
         commands = tuple(c for item in items for c in item.verification.commands)
