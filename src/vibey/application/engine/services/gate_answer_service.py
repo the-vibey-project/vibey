@@ -11,6 +11,8 @@ This service decides the rest before anything is written:
   an authority: whoever can run vibey against this database can already answer any gate.
   The record is what makes every answer answerable. A label that cannot be recorded is
   refused (`InvalidActorLabel`).
+- **Whether it can act.** An answer an open gate would only ask again after is refused
+  (`InvalidAnswer`), with the answer it does read.
 - **Which request.** A caller that retries names a request id, and a retry with the same
   answer is a no-op; with none, this call is a new request. A request id that cannot be
   stored is refused (`InvalidAnswer`).
@@ -31,13 +33,18 @@ from vibey.application.engine.services.interfaces.gate_answer_service_interface 
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
     HumanGateRepositoryInterface,
 )
+from vibey.domain.engine.models.invalid_answer import InvalidAnswer
 from vibey.domain.engine.services.actor_label_policy import ActorLabelPolicy
 from vibey.domain.engine.services.gate_answer_request_ids import GateAnswerRequestIds
+from vibey.domain.engine.services.gate_answer_shape import GateAnswerShape
 from vibey.domain.engine.services.interfaces.actor_label_policy_interface import (
     ActorLabelPolicyInterface,
 )
 from vibey.domain.engine.services.interfaces.gate_answer_request_ids_interface import (
     GateAnswerRequestIdsInterface,
+)
+from vibey.domain.engine.services.interfaces.gate_answer_shape_interface import (
+    GateAnswerShapeInterface,
 )
 
 
@@ -51,11 +58,13 @@ class GateAnswerService(GateAnswerServiceInterface):
         caller: CallerIdentityInterface,
         actors: ActorLabelPolicyInterface = ActorLabelPolicy.actor_labels(),
         request_ids: GateAnswerRequestIdsInterface = GateAnswerRequestIds.gate_answer_request_ids(),
+        shapes: GateAnswerShapeInterface = GateAnswerShape(),
     ) -> None:
         self._gates = gates
         self._caller = caller
         self._actors = actors
         self._request_ids = request_ids
+        self._shapes = shapes
 
     async def answer(
         self,
@@ -68,6 +77,11 @@ class GateAnswerService(GateAnswerServiceInterface):
         account = self._caller.current().name
         answered_by = self._actors.resolve(by, account=account)
         request = self._request_ids.checked(request_id) if request_id is not None else str(uuid4())
+        gate = await self._gates.get(gate_id)
+        if gate is not None and gate.answered_at is None:
+            refusal = self._shapes.refusal(gate.kind, answer)
+            if refusal is not None:
+                raise InvalidAnswer(refusal)
         return await self._gates.answer_once(
             gate_id,
             answer=answer,
