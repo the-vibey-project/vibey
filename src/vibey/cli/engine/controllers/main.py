@@ -930,8 +930,11 @@ class Main(MainInterface):
                         ),
                     )
                 if start is not None or supplied is not None:
-                    spec = supplied if start is None or start.spec is None else start.spec
-                    assert spec is not None
+                    # Only a supplied spec has none of its own, and then `supplied` is it.
+                    spec = cast(
+                        DesignSpec,
+                        supplied if start is None or start.spec is None else start.spec,
+                    )
                     accepted = await ProjectKickoff.accept_supplied_design(
                         projects=resources.projects,
                         specs=resources.design_specs,
