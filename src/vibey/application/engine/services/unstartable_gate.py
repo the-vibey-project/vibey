@@ -40,3 +40,16 @@ class UnstartableGate(UnstartableGateInterface):
             ),
             options=Defect.DEFECT_OPTIONS,
         )
+
+    def services_request(self, directory: str, detail: str) -> HumanGateRequest:
+        return HumanGateRequest(
+            kind=Job.UNSTARTABLE_GATE_KIND,
+            prompt=(
+                f"`[gates] services_up` / `services_health` failed for {directory}, so nothing "
+                f"was tested and no repair was bought:\n{detail.strip()[-1500:]}\n"
+                "Fix the service or the command in `[gates]`, then answer "
+                f"--choice {Defect.DEFECT_REQUEUE} to run this job again, or "
+                f"--choice {Defect.DEFECT_ABANDON} to cancel it."
+            ),
+            options=Defect.DEFECT_OPTIONS,
+        )

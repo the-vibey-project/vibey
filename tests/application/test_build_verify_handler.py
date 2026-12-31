@@ -9,7 +9,12 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from tests.fakes.build import InMemoryWorktrees, ScriptedCheckoutSetup, ScriptedGateRunner
+from tests.fakes.build import (
+    InMemoryWorktrees,
+    ScriptedCheckoutServices,
+    ScriptedCheckoutSetup,
+    ScriptedGateRunner,
+)
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.measurement import InMemoryMeasurements
@@ -1701,4 +1706,31 @@ async def test_a_superseded_verify_runs_no_gate_and_no_review(tmp_path: Path) ->
     assert outcome == Success(
         {"work_item_id": "item-1", "superseded": "the item is already integrated"}
     )
+    assert gates.argvs == []
+
+
+async def test_services_that_cannot_start_park_verify_without_a_repair(tmp_path: Path) -> None:
+    from vibey.application.engine.models.park import Park
+
+    services = ScriptedCheckoutServices(GateResult(1, "", "no database"))
+    gates = ScriptedGateRunner()
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        services=services,
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=gates,
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+    )
+    job = _job()
+    jobs.seed_leased(job)
+
+    outcome = await handle_leased(handler, job)
+
+    assert isinstance(outcome, Park)
+    assert outcome.request.kind == "gate_command_unstartable"
     assert gates.argvs == []

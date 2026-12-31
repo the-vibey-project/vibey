@@ -2591,9 +2591,30 @@ by hand (sub-doctrines 12.c and 12.h).
 | `accepts` | array of strings | `[]` | When given, the only words that may follow `test_command`, for a wrapper that takes a fixed set of subcommands. A plan with any other is refused at DECOMPOSE. |
 | `setup` | string | none | A command run once in each clean checkout, per commit, before that runner's BUILD gates, for example `npm ci`. It runs like a gate: same environment, container and time limit. One that fails fails the gate. |
 | `runners` | array of tables | `[]` | `[[gates.runners]]`, one for each further part of the repository: `area` and `test_command` are required; `working_directory`, `usage`, `accepts` and `setup` are optional. A command belongs to the runner whose `test_command` it starts with and runs in that runner's directory; any other command is `[gates]`' own. |
-| `services` | array of strings | `[]` | Services already running that the tests need, for example `postgres`. They are named to the planner and the BUILD session, with `env_allow` as where their connection settings are. vibey does not start or check them. |
+| `services` | array of strings | `[]` | Services already running that the tests need, for example `postgres`. They are named to the planner and the BUILD session, with `env_allow` as where their connection settings are. Naming one neither starts nor checks it; the three commands below do. |
+| `services_up` | string | none | Starts a checkout's own services before its BUILD gates, once per commit, for example `./scripts/services.sh up`. It must be safe to run again. |
+| `services_health` | string | none | Exits zero when those services answer. It runs before the gates every time; if it fails and `services_up` is declared, the services are started once more. |
+| `services_down` | string | none | Removes an integrated work item's services before its checkout is deleted. |
 
-With any of the last three declared, the rule that verification passes "with nothing
+Each gate command, these three included, is given `VIBEY_SERVICE_SCOPE`: a short name unique to
+its checkout, safe as a database or container name. Use it so parallel work items do not share
+one database and see each other's migrations:
+
+```toml
+[gates]
+services_up = "sh scripts/services.sh up"        # createdb "app_$VIBEY_SERVICE_SCOPE" || true
+services_health = "sh scripts/services.sh check"
+services_down = "sh scripts/services.sh down"
+test_command = "sh scripts/test.sh"              # exports DATABASE_URL from the same name
+```
+
+Commands are run without a shell, so put anything that uses the variable in a script. Services
+that do not come up park the job at a `gate_command_unstartable` gate and buy no repair; declare
+them for a project that already has what the commands need. Limits: the engine session is not
+given the variable; an abandoned or cancelled item's services are not removed; and the
+integration branch's are kept for REVIEW.
+
+With any of `working_directory`, `setup` or `runners` declared, the rule that verification passes "with nothing
 installed, no network" is replaced by one that states what you declared; declare nothing
 and it stays. `vibey new` copies these into the project; to change them later, run
 `vibey config refresh` ([CLI reference](cli.md)).

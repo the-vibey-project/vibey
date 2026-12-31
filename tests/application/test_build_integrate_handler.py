@@ -10,6 +10,8 @@ from tests.application.fakes import FakeJobRepository, make_job
 from tests.fakes.build import (
     InMemoryIntegrationBranch,
     InMemoryIntegrationLock,
+    InMemoryWorktrees,
+    ScriptedCheckoutServices,
     ScriptedCheckoutSetup,
     ScriptedGateRunner,
 )
@@ -925,3 +927,50 @@ async def test_a_failing_setup_fails_the_integration_gate_without_running_it(
 
     assert isinstance(outcome, Defer) and "repair enqueued" in outcome.detail
     assert gates.argvs == []
+
+
+async def test_services_that_cannot_start_park_integration(tmp_path: Path) -> None:
+    gates = ScriptedGateRunner()
+    handler = BuildIntegrateHandler(
+        services=ScriptedCheckoutServices(GateResult(1, "", "no database")),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=gates,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+    )
+
+    outcome = await handler.handle(_job())
+
+    assert isinstance(outcome, Park)
+    assert gates.argvs == []
+
+
+@pytest.mark.parametrize("failure", [None, GateResult(1, "", "still in use")])
+async def test_an_integrated_items_services_are_removed_with_its_checkout(
+    tmp_path: Path, failure: GateResult | None
+) -> None:
+    class Services(ScriptedCheckoutServices):
+        async def ensure(self, directory: Path) -> GateResult | None:
+            return None
+
+    services = Services(failure)
+    worktrees = InMemoryWorktrees(tmp_path)
+    handler = BuildIntegrateHandler(
+        services=services,
+        worktrees=worktrees,
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+    )
+
+    outcome = await handler.handle(_job())
+
+    assert isinstance(outcome, Success)
+    assert services.released == [worktrees.path_for("item-1")]
+    assert outcome.result["worktree_removed"] is True
+    assert ("services_error" in outcome.result) is (failure is not None)
