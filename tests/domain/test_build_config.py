@@ -47,3 +47,28 @@ def test_review_plan_is_off_unless_declared() -> None:
     assert BuildConfig.from_data({"build": {"review_plan": True}}).review_plan
     with pytest.raises(ConfigError, match="review_plan"):
         BuildConfig.from_data({"build": {"review_plan": "yes"}})
+
+
+def test_shared_files_are_read_from_the_build_table() -> None:
+    config = BuildConfig.from_data(
+        {"build": {"shared_file_items": 5, "shared_files": ["app/routes.ts", "db/*"]}}
+    )
+
+    assert config.shared_file_items == 5
+    assert config.shared_files == ("app/routes.ts", "db/*")
+    assert BuildConfig.from_data({}).shared_file_items == BuildConfig.DEFAULT_SHARED_FILE_ITEMS
+
+
+@pytest.mark.parametrize(
+    ("table", "message"),
+    [
+        ({"shared_file_items": 0}, "at least 1"),
+        ({"shared_file_items": True}, "at least 1"),
+        ({"shared_files": "app/routes.ts"}, "list of strings"),
+        ({"shared_files": [1]}, "list of strings"),
+        ({"DEFAULT_SHARED_FILE_ITEMS": 9}, "not a \\[build\\] table"),
+    ],
+)
+def test_a_bad_shared_file_setting_is_refused(table: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        BuildConfig.from_data({"build": table})

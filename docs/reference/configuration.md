@@ -2014,6 +2014,19 @@ environment alone (`VIBEY_QUEUE_DEFECT_IDENTICAL_FAILURES`) in a pod with none.
 identical_failures = 4
 ```
 
+## `[build]` shared files { #buildshared }
+
+Every item is built on the walking skeleton, and two items planning the same file are built
+one after the other, so they do not conflict at merge. A file that everything adds a line to
+(routes, mocks, a migration list) would put the whole plan in one line, so it chains nothing:
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `shared_file_items` | integer, at least 1 | `3` | A file more than this many items plan is shared and chains none of them. |
+| `shared_files` | list of glob patterns | `[]` | Files that never chain items, however few plan them. `*` also matches `/`. |
+
+A merge that does conflict is repaired by the usual integration repair.
+
 ## `[build.slicing]` { #buildslicing }
 
 How `build.decompose` groups a large plan into the four CDD layers -- stories, epics, phases,

@@ -1,9 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
+from fnmatch import fnmatchcase
 from heapq import heapify, heappop, heappush
 
+from vibey.domain.engine.models.build_config import BuildConfig
 from vibey.domain.engine.models.work_item import WorkItem
 from vibey.domain.engine.services.interfaces.decomposition_planner_interface import (
     DecompositionPlannerInterface,
@@ -14,10 +17,19 @@ from vibey.domain.engine.services.interfaces.planned_item_interface import Plann
 class DecompositionPlanner(DecompositionPlannerInterface):
     """Judges a decomposition as a whole, then puts it in dependency order.
 
-    Stateless: one instance serves every caller, and a deployment that wants
-    different rules substitutes its own at the `DecompositionPlannerInterface`
-    seam rather than editing this.
+    Holds no state between calls, only the project's `[build]` shared-file settings; a
+    deployment that wants different rules substitutes its own at the
+    `DecompositionPlannerInterface` seam rather than editing this.
     """
+
+    def __init__(
+        self,
+        *,
+        shared_file_items: int = BuildConfig.DEFAULT_SHARED_FILE_ITEMS,
+        shared_files: Sequence[str] = (),
+    ) -> None:
+        self._shared_file_items = shared_file_items
+        self._shared_files = tuple(shared_files)
 
     def violations(
         self,
@@ -106,9 +118,20 @@ class DecompositionPlanner(DecompositionPlannerInterface):
         """The plan with the merges it would lose made sequential: every item is built on the
         walking skeleton, and items planning the same file are built one after another.
 
+        A file many items plan -- a route table, a registry of mocks -- is one each adds a
+        line to: chaining on it put 21 of 24 items in one line. It, and a declared
+        `shared_files` pattern, chain nothing; a merge that does conflict is repaired.
+
         Takes a plan already in dependency order, so a dependency only ever points back up
         the list and no cycle can be made.
         """
+        planned = Counter(path for item in items for path in set(item.files_touched_hint))
+        shared = {
+            path
+            for path, count in planned.items()
+            if count > self._shared_file_items
+            or any(fnmatchcase(path, pattern) for pattern in self._shared_files)
+        }
         behind: dict[str, set[str]] = {}
         serialized: list[WorkItem] = []
         for item in items:
@@ -117,7 +140,7 @@ class DecompositionPlanner(DecompositionPlannerInterface):
                 earlier.item_id
                 for earlier in serialized
                 if earlier.item_id == walking_skeleton_item_id
-                or set(earlier.files_touched_hint) & set(item.files_touched_hint)
+                or set(earlier.files_touched_hint) & set(item.files_touched_hint) - shared
             ]
             # Nearest first, so one edge to an item covers everything it was built on.
             reached = set(needed).union(*(behind.get(dep, set()) for dep in needed))
