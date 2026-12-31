@@ -336,7 +336,12 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
                 kind="build.implement",
                 idempotency_key=key,
                 work_item_id=job.work_item_id,
-                payload={**job.payload, Ultra.ULTRA_PAYLOAD_KEY: following.number},
+                # The repair this pass ran is finished: a pass that still named it would
+                # read as a live repair and hold the verify it waits on.
+                payload={
+                    **{k: v for k, v in job.payload.items() if k != "repair_finding_id"},
+                    Ultra.ULTRA_PAYLOAD_KEY: following.number,
+                },
                 depends_on=(UUID(str(verify_id)),) if verify_id else (job.id,),
             )
         )

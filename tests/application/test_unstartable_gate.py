@@ -31,12 +31,14 @@ from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.merge_outcome import MergeOutcome
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.models.unstarted_command import UnstartedCommand
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.gate_preflight import GatePreflight
 from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.application.engine.services.unstartable_gate import UnstartableGate
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.job_state import JobState
@@ -388,3 +390,21 @@ async def test_the_preflight_leaves_what_it_cannot_read_to_the_gate(
 
     assert await GatePreflight(programs=programs, jobs=jobs, checkout=tmp_path).check(job) is None
     assert programs.asked == []
+
+
+def test_a_missing_directory_asks_for_the_directory_not_a_program() -> None:
+    request = UnstartableGate().request(
+        (
+            UnstartedCommand(
+                subject="work item 'a'",
+                command="pytest",
+                program="",
+                directory="/w/a",
+                reason="gate command could not start: /w/a is not a directory",
+            ),
+        )
+    )
+
+    assert "could not start in /w/a" in request.prompt
+    assert "Restore the directory" in request.prompt
+    assert "Install the program" not in request.prompt

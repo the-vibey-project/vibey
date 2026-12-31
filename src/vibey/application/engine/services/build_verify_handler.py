@@ -88,6 +88,7 @@ from vibey.application.engine.services.interfaces.verify_worktrees_interface imp
 )
 from vibey.application.engine.services.run_outcome import RunOutcome
 from vibey.application.engine.services.unstartable_gate import UnstartableGate
+from vibey.application.engine.services.verify_standing import VerifyStanding
 from vibey.domain.engine.models.cdd_scope import CddScope
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
@@ -209,6 +210,13 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         # are optional, and a capacity rejection must defer whether or not
         # either is wired (build.implement takes its clock the same way).
         self._clock = clock
+        # The same wait a failing verify takes for its repair, so a redelivery defers
+        # to the time the first delivery did.
+        self._standing = (
+            VerifyStanding(jobs, clock)
+            if repair is None
+            else VerifyStanding(jobs, repair.clock, repair.backoff)
+        )
         self._capacity_backoff = capacity_backoff
         self._repair = repair
         self._independence = independence
@@ -222,6 +230,9 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             return Failure(FailureClass.VIBEY, "expected build.verify job")
         if job.work_item_id is None:
             return Failure(FailureClass.VIBEY, "build.verify job is missing work_item_id")
+        standing = await self._standing.outcome(job)
+        if standing is not None:
+            return standing
 
         implementer = job.requirement.get("implementer_engine_id")
         independent = True

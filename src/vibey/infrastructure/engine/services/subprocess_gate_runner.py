@@ -274,10 +274,14 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             # retry into a dead job, and not a failing test either. `started=False`
             # lets the caller say whose it is to fix; 127 is the shell's
             # command-not-found convention.
+            reason = str(exc)
+            if not cwd.is_dir():
+                # The same error as a missing program, and a different thing to fix.
+                reason, program = f"{cwd} is not a directory", ""
             return GateResult(
                 SubprocessGateRunner._EXIT_COULD_NOT_START,
                 "",
-                f"gate command could not start: {exc}",
+                f"gate command could not start: {reason}",
                 started=False,
                 program=program,
             )

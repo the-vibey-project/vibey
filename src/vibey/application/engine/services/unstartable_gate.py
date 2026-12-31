@@ -17,17 +17,23 @@ class UnstartableGate(UnstartableGateInterface):
     def request(self, commands: Sequence[UnstartedCommand]) -> HumanGateRequest:
         listed = "\n".join(
             f"- {command.subject}: `{command.command}` -- could not start "
-            f"{command.program!r} in {command.directory} ({command.reason})"
+            + (f"{command.program!r} " if command.program else "")
+            + f"in {command.directory} ({command.reason})"
             for command in commands
+        )
+        # No program named means the directory to run in was not there.
+        remedy = (
+            "Install the program on the worker's PATH (restart the worker if you change "
+            "PATH itself), make it executable, or change the command where it is declared."
+            if any(command.program for command in commands)
+            else "Restore the directory, or cancel the job if its work is already integrated."
         )
         return HumanGateRequest(
             kind=Job.UNSTARTABLE_GATE_KIND,
             prompt=(
                 "a gate command cannot start, so nothing was tested and no repair was "
                 f"bought:\n{listed}\n"
-                "No code change can fix this. Install the program on the worker's PATH "
-                "(restart the worker if you change PATH itself), make it executable, or "
-                "change the command where it is declared. Then answer "
+                f"No code change can fix this. {remedy} Then answer "
                 f"--choice {Defect.DEFECT_REQUEUE} to run this job again, or "
                 f"--choice {Defect.DEFECT_ABANDON} to cancel it (work that depends on it "
                 "will not run)."

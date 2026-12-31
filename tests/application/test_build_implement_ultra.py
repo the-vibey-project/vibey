@@ -128,7 +128,10 @@ async def test_an_active_run_passes_at_ultra_past_the_ladder_and_enqueues_the_ne
 ) -> None:
     handler, engine, ledger, jobs = _handler(tmp_path, EventsReader(STARTED))
     # Attempt 40 would exhaust any ladder; at ULTRA the ladder is not consulted.
-    job = _job(attempts=40, payload={"title": "improve", Ultra.ULTRA_PAYLOAD_KEY: 2})
+    job = _job(
+        attempts=40,
+        payload={"title": "improve", "repair_finding_id": "f", Ultra.ULTRA_PAYLOAD_KEY: 2},
+    )
 
     outcome = await handle_leased(handler, job)
 
@@ -143,6 +146,7 @@ async def test_an_active_run_passes_at_ultra_past_the_ladder_and_enqueues_the_ne
     assert following.idempotency_key == UltraPass("item-1", 3).job_key(job.project_id, job.cycle)
     assert passes[0].payload["next_job_key"] == following.idempotency_key
     assert following.payload["title"] == "improve"
+    assert "repair_finding_id" not in following.payload
 
 
 async def test_stop_ends_a_queued_pass_without_running_it(tmp_path: Path) -> None:
