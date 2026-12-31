@@ -296,7 +296,7 @@ class Cli(CliInterface):
     ) -> int:
         cfg = InfrastructureGhConfig.load_config()
         pin = (resolver or FallbackPinResolver()).resolve(cfg)
-        for action in Action.install(cfg, fallback_pin=pin):
+        for action in Action.install(cfg, fallback_pin=pin, hooks_only=args.hooks_only):
             print(f"  {action.hook}: {action.outcome}")
         for notice in (*Action.forge_notices(cfg), *Action.installation_notices(forge=forge)):
             print(f"  notice: {notice}")
@@ -2418,6 +2418,11 @@ class Cli(CliInterface):
         c.set_defaults(func=Cli._check)
 
         i = sub.add_parser("install", help="install the git hooks")
+        i.add_argument(
+            "--hooks-only",
+            action="store_true",
+            help="write only the git hooks, leaving workflows and other managed files as they are",
+        )
         i.set_defaults(func=Cli._install)
 
         st = sub.add_parser(

@@ -208,6 +208,9 @@ it ran:
 `vibey-gh install` on its own installs only step 4, the provenance hooks: commits then carry
 the `Made-With:` trailer, but no framework gate runs on commit or push. Use `setup`.
 
+A clone whose committed hooks predate the current template, and whose workflows are pinned by
+hand, takes the new hooks alone with `vibey-gh install --hooks-only`.
+
 It will not overwrite a `core.hooksPath` it did not set: a global, system or other
 local value is named and left alone. If you would rather run the steps yourself, they are:
 

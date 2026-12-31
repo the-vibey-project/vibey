@@ -109,3 +109,13 @@ def test_installed_flags_the_key_locally_and_ci_ignores_it(root):
     assert not ok and any(HooksSelfSource.KEY in p for p in problems)
     Action.install(cfg)
     assert Action.installed(cfg, local=True)[0] is True
+
+
+def test_hooks_only_still_wires_the_clone(root):
+    cfg = declared(root)
+
+    actions = Action.install(cfg, hooks_only=True)
+
+    assert HooksSelfSource().local(cfg) == "tool"
+    assert any(a.hook == HooksSelfSource.KEY for a in actions)
+    assert not (root / ".github").exists()

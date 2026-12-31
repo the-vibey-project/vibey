@@ -787,6 +787,23 @@ def test_install_places_hooks_and_reports_missing(repo):
     assert (repo / ".githooks" / "pre-push").exists()
 
 
+def test_install_hooks_only_replaces_an_old_hook_and_leaves_the_rest(repo):
+    """An old pre-push refused every push, and reinstalling rewrote pinned workflows too."""
+    cfg = cfg_for(repo)
+    Action.install(cfg, hooks_path=False)
+    hook = repo / ".githooks" / "pre-push"
+    hook.write_text("#!/bin/sh\n# Installed by `vibey-gh install`\nvibey-gh check\n")
+    pinned = next((repo / ".github" / "workflows").iterdir())
+    pinned.write_text("pinned by hand\n")
+
+    actions = Action.install(cfg, hooks_path=False, hooks_only=True)
+
+    assert {a.hook for a in actions} <= {"commit-msg", "pre-push", "vibey-gh.self-source"}
+    assert any(a.hook == "pre-push" and a.outcome == "updated" for a in actions)
+    assert "check --quiet" in hook.read_text()
+    assert pinned.read_text() == "pinned by hand\n"
+
+
 def test_install_chains_an_existing_hook_instead_of_discarding_it(repo):
     cfg = cfg_for(repo)
     hooks = repo / ".githooks"

@@ -850,11 +850,29 @@ class Action(ActionInterface):
         return outcome
 
     @staticmethod
+    def _wire_hooks(cfg: GhConfig) -> list[Action]:
+        """Point git at the hooks, and record where a self-hosted clone runs vibey-gh from."""
+        actions: list[Action] = []
+        subprocess.run(
+            ["git", "config", "core.hooksPath", Action.HOOKS_DIR],
+            cwd=cfg.root,
+            check=False,
+            capture_output=True,
+        )
+        # The hooks read this from local git config, not the tracked file (#1292).
+        # Reported only when the repository declares it: an adopter that never wrote
+        # `[install] self_source` sees no new line and no new local state.
+        if HooksSelfSource().declared(cfg) is not None:
+            actions.append(Action(HooksSelfSource.KEY, HooksSelfSource().reconcile(cfg)))
+        return actions
+
+    @staticmethod
     def install(
         cfg: GhConfig | None = None,
         hooks_path: bool = True,
         *,
         fallback_pin: FallbackPin | None = None,
+        hooks_only: bool = False,
     ) -> list[Action]:
         cfg = cfg or InfrastructureGhConfig.load_config()
         pin = fallback_pin or FallbackPinResolver().resolve(cfg)
@@ -890,6 +908,13 @@ class Action(ActionInterface):
             dest.write_text(wanted, encoding="utf-8")
             Action._executable(dest)
             actions.append(Action(hook, "installed"))
+
+        if hooks_only:
+            # For a clone whose workflows are pinned by hand: its old hook is replaced
+            # and nothing else in the repository is written.
+            if hooks_path:
+                actions.extend(Action._wire_hooks(cfg))
+            return actions
 
         # Workflows are copied, not chained: a workflow file is standalone and a stale copy
         # is worse than none, so an out-of-date one is replaced outright.
@@ -940,17 +965,7 @@ class Action(ActionInterface):
         actions.append(Action(Action.GITATTRIBUTES, attributes or "unchanged"))
 
         if hooks_path:
-            subprocess.run(
-                ["git", "config", "core.hooksPath", Action.HOOKS_DIR],
-                cwd=cfg.root,
-                check=False,
-                capture_output=True,
-            )
-            # The hooks read this from local git config, not the tracked file (#1292).
-            # Reported only when the repository declares it: an adopter that never wrote
-            # `[install] self_source` sees no new line and no new local state.
-            if HooksSelfSource().declared(cfg) is not None:
-                actions.append(Action(HooksSelfSource.KEY, HooksSelfSource().reconcile(cfg)))
+            actions.extend(Action._wire_hooks(cfg))
         return actions
 
     @staticmethod
