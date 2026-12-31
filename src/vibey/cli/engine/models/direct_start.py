@@ -9,7 +9,8 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 
 @dataclass(frozen=True, slots=True)
 class DirectStart:
-    spec: DesignSpec
+    spec: DesignSpec | None
+    """None when the person's own reviewed spec is the design."""
     direct: DirectBuild
     checks: tuple[str, ...]
     """Every command BUILD will prove the work with."""

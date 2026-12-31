@@ -67,7 +67,7 @@ def test_a_task_that_cannot_be_briefed_is_refused(raw: str) -> None:
 def test_one_item_carries_the_whole_task_and_its_check() -> None:
     rules = DirectBuildRules()
     spec = rules.spec("Add a --json flag to status\nwith tests")
-    (item,) = rules.items(spec, choose(explicit=["pytest tests/cli"]))
+    (item,) = rules.items(spec.objective, spec.criteria, choose(explicit=["pytest tests/cli"]))
     assert item.item_id == "task"
     assert item.title == "Add a --json flag to status"
     assert item.acceptance_ids == ("AC-1",)

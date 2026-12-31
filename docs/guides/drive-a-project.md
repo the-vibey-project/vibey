@@ -92,6 +92,40 @@ The terminal path, from nothing to a project you have paused and resumed. Each c
 
 7. **Watch it** (optional): `vibey status PROJECT_ID` once, or `vibey watch PROJECT_ID` live.
 
+## Skip the interview
+
+When you already know what you want, start the project straight in BUILD. There is no
+interview, no research and no planning call, so the first paid step is writing code.
+
+```bash
+vibey new greeter --intake "A command-line program that prints hello and the user's name." --build
+```
+
+| You have | Add to `vibey new NAME` | What is built |
+|---|---|---|
+| A short task | `--intake "..." --build` | One work item |
+| A Markdown spec | `--intake-file spec.md --build` | One work item (at most 12,000 characters) |
+| Your own work plan | `--plan plan.json` | Your items, in your order |
+
+Every item is proved by a command. Give your own with `--check "pytest tests/cli"`, or vibey
+takes the project's test command, one it finds in the repository, or has the work write
+`scripts/vibey-check.sh`. The command is printed when the project is made; read it before you
+start the worker, because a check you did not choose is the weaker proof. A plan looks like
+this:
+
+```json
+{
+  "items": [
+    {"item_id": "flag", "title": "Add a --json flag", "verification": {"commands": ["make test"]}},
+    {"item_id": "docs", "title": "Document it", "depends_on": ["flag"],
+     "verification": {"commands": ["grep -q -- --json README.md"]}}
+  ]
+}
+```
+
+Nothing asks you a question before the money is spent, so set a cap with
+`--max-cycle-dollars` if you want one.
+
 ## The details
 
 ### The same four actions on every surface

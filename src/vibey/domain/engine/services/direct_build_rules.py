@@ -45,12 +45,14 @@ class DirectBuildRules(DirectBuildRulesInterface):
             )
         return self._spec(objective, (self._criterion("AC-1", "the task above"),))
 
-    def items(self, spec: DesignSpec, choice: CheckChoice) -> tuple[WorkItem, ...]:
-        ids = tuple(criterion.criterion_id for criterion in spec.criteria)
+    def items(
+        self, objective: str, criteria: Sequence[AcceptanceCriterion], choice: CheckChoice
+    ) -> tuple[WorkItem, ...]:
+        ids = tuple(criterion.criterion_id for criterion in criteria)
         return (
             WorkItem(
                 item_id=DirectBuildRules.ITEM_ID,
-                title=self.title(spec.objective),
+                title=self.title(objective),
                 acceptance_ids=ids,
                 depends_on=(),
                 est_effort=Effort.STANDARD,

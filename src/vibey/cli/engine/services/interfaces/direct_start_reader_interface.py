@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.cli.engine.models.direct_start import DirectStart
-    from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 @runtime_checkable
@@ -27,13 +26,12 @@ class DirectStartReaderInterface(Protocol):
 
     def supplied(
         self,
-        spec: DesignSpec,
         *,
         checks: Sequence[str],
         repo: Path,
         config: Mapping[str, object],
     ) -> DirectStart:
-        """A reviewed spec, built as one item."""
+        """A reviewed spec the caller holds, built as one item."""
         ...
 
     def plan(self, path: Path, *, config: Mapping[str, object]) -> DirectStart:

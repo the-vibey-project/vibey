@@ -230,7 +230,7 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
             missing=programs.unresolved if programs is not None else lambda _names: (),
         )
         return (
-            self._direct_rules.items(spec, choice),
+            self._direct_rules.items(spec.objective, spec.criteria, choice),
             (*choice.notes, *direct.findings),
             choice.source != "flag",
         )

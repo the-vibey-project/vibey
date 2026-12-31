@@ -270,4 +270,5 @@ nav:
           - "0142 — vibey-engine wrappers on npm and crates.io": architecture/decisions/0142-vibey-engine-wrappers-on-npm-and-crates-io.md
           - "0143 — Claude first; a local engine only when named": architecture/decisions/0143-claude-first-local-engines-by-name.md
           - "0144 — Refreshing a project's settings, and planning BUILD again": architecture/decisions/0144-refreshing-a-projects-settings-and-planning-build-again.md
+          - "0145 — A project may start in BUILD": architecture/decisions/0145-a-project-may-start-in-build.md
   - Research paper: paper.md

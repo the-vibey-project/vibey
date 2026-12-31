@@ -5,6 +5,7 @@ Every refusal is a `ValueError`, so nothing is created for a request BUILD could
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from vibey.cli.engine.models.direct_start import DirectStart
@@ -16,7 +17,6 @@ from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.services.check_chooser import CheckChooser
 from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
-from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.direct_build_rules import DirectBuildRules
 from vibey.infrastructure.engine.services.filesystem_checkout import FilesystemCheckout
 from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
@@ -32,11 +32,11 @@ class DirectStartReader(DirectStartReaderInterface):
         repo: Path,
         config: Mapping[str, object],
     ) -> DirectStart:
-        return self.supplied(DirectBuildRules().spec(text), checks=checks, repo=repo, config=config)
+        spec = DirectBuildRules().spec(text)
+        return replace(self.supplied(checks=checks, repo=repo, config=config), spec=spec)
 
     def supplied(
         self,
-        spec: DesignSpec,
         *,
         checks: Sequence[str],
         repo: Path,
@@ -53,7 +53,7 @@ class DirectStartReader(DirectStartReaderInterface):
             read=checkout.read_text,
             missing=SubprocessGateRunner.from_config(config).unresolved,
         )
-        return DirectStart(spec, DirectBuild(checks=given), choice.commands, choice.source)
+        return DirectStart(None, DirectBuild(checks=given), choice.commands, choice.source)
 
     def plan(self, path: Path, *, config: Mapping[str, object]) -> DirectStart:
         document = json.loads(path.read_text(encoding="utf-8"))

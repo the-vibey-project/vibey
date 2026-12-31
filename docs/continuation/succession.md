@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 144, the newest 0144 — Refreshing a project's settings, and planning BUILD again.
+- **Decision records:** 145, the newest 0145 — A project may start in BUILD.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

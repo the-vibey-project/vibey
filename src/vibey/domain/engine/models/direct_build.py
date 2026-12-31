@@ -27,20 +27,20 @@ class DirectBuild:
     def to_payload(self) -> dict[str, object]:
         return {
             "checks": list(self.checks),
-            "items": [DirectBuild._item_payload(item) for item in self.items],
+            "items": [DirectBuild.to_item_payload(item) for item in self.items],
             "findings": list(self.findings),
         }
 
     @classmethod
     def from_payload(cls, payload: Mapping[str, object]) -> DirectBuild:
         return cls(
-            checks=cls._strings(payload.get("checks")),
-            items=tuple(cls._item(raw) for raw in cls._list(payload.get("items"))),
-            findings=cls._strings(payload.get("findings")),
+            checks=cls.from_strings(payload.get("checks")),
+            items=tuple(cls.from_item_payload(raw) for raw in cls.from_list(payload.get("items"))),
+            findings=cls.from_strings(payload.get("findings")),
         )
 
     @staticmethod
-    def _item_payload(item: WorkItem) -> dict[str, object]:
+    def to_item_payload(item: WorkItem) -> dict[str, object]:
         return {
             "item_id": item.item_id,
             "title": item.title,
@@ -56,7 +56,7 @@ class DirectBuild:
         }
 
     @staticmethod
-    def _item(raw: object) -> WorkItem:
+    def from_item_payload(raw: object) -> WorkItem:
         if not isinstance(raw, Mapping):
             raise ValueError("a direct build's item is not an object")
         verification = raw.get("verification")
@@ -64,21 +64,21 @@ class DirectBuild:
         return WorkItem(
             item_id=str(raw["item_id"]),
             title=str(raw["title"]),
-            acceptance_ids=DirectBuild._strings(raw.get("acceptance_ids")),
-            depends_on=DirectBuild._strings(raw.get("depends_on")),
+            acceptance_ids=DirectBuild.from_strings(raw.get("acceptance_ids")),
+            depends_on=DirectBuild.from_strings(raw.get("depends_on")),
             est_effort=Effort[str(raw["est_effort"])],
-            files_touched_hint=DirectBuild._strings(raw.get("files_touched_hint")),
+            files_touched_hint=DirectBuild.from_strings(raw.get("files_touched_hint")),
             verification=VerificationSpec(
-                commands=DirectBuild._strings(checked.get("commands")),
-                criteria_checked=DirectBuild._strings(checked.get("criteria_checked")),
+                commands=DirectBuild.from_strings(checked.get("commands")),
+                criteria_checked=DirectBuild.from_strings(checked.get("criteria_checked")),
             ),
             epic=str(raw.get("epic", "")),
         )
 
     @staticmethod
-    def _list(value: object) -> list[object]:
+    def from_list(value: object) -> list[object]:
         return list(value) if isinstance(value, (list, tuple)) else []
 
     @staticmethod
-    def _strings(value: object) -> tuple[str, ...]:
-        return tuple(str(each) for each in DirectBuild._list(value))
+    def from_strings(value: object) -> tuple[str, ...]:
+        return tuple(str(each) for each in DirectBuild.from_list(value))

@@ -669,7 +669,7 @@ class Main(MainInterface):
             if plan is not None:
                 return reader.plan(plan, config=config)
             if supplied is not None:
-                return reader.supplied(supplied, checks=checks, repo=repo, config=config)
+                return reader.supplied(checks=checks, repo=repo, config=config)
             return reader.task(intake or "", checks=checks, repo=repo, config=config)
         except (OSError, ValueError, KeyError) as exc:
             Main._usage(f"{'--plan ' + str(plan) if plan is not None else '--build'}: {exc}")
@@ -929,7 +929,7 @@ class Main(MainInterface):
                         ),
                     )
                 if start is not None or supplied is not None:
-                    spec = start.spec if start is not None else supplied
+                    spec = supplied if start is None or start.spec is None else start.spec
                     assert spec is not None
                     accepted = await ProjectKickoff.accept_supplied_design(
                         projects=resources.projects,
