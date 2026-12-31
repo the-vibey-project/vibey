@@ -129,6 +129,9 @@ class ReviewCollectHandler(ReviewCollectHandlerInterface):
                     },
                 )
 
+        if verdict_str == UserVerdict.ACCEPT.value:
+            await self._close_requests(job)
+
         # On accept or changes, advance to triage
         await self._jobs.enqueue(
             EnqueueRequest(
@@ -149,3 +152,24 @@ class ReviewCollectHandler(ReviewCollectHandlerInterface):
                 "findings_raised": findings_count,
             }
         )
+
+    async def _close_requests(self, job: JobRecord) -> None:
+        """Accepting closes the changes the person asked for earlier: they have seen what
+        came back, and nothing else ever closes them. Failed checks are not theirs to close."""
+        open_requests: dict[str, None] = {}
+        for event in await self._ledger.all_for_project(job.project_id):
+            finding_id = str(event.payload.get("finding_id", "")) if event.interpretable else ""
+            if not finding_id.startswith("f_user_"):
+                continue
+            if event.kind is EventKind.FINDING_RAISED:
+                open_requests[finding_id] = None
+            elif event.kind is EventKind.FINDING_RESOLVED:
+                open_requests.pop(finding_id, None)
+        for finding_id in open_requests:
+            await self._ledger.append_event(
+                project_id=job.project_id,
+                cycle=job.cycle,
+                job_id=job.id,
+                kind=EventKind.FINDING_RESOLVED,
+                payload={"finding_id": finding_id, "resolution": "accepted at REVIEW"},
+            )

@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -21,6 +22,7 @@ from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.projections import Projections
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -197,3 +199,39 @@ async def test_review_collect_handler_answers_why_questions_from_ledger() -> Non
     assert isinstance(outcome, Success)
     assert "dec-10" in str(outcome.result.get("answer"))
     assert "Offline-first local file storage" in str(outcome.result.get("answer"))
+
+
+async def test_accepting_closes_the_changes_asked_for_earlier() -> None:
+    """Nothing else closes a person's request, so an accepted project looped back into BUILD
+    until max_cycles."""
+    ledger = InMemoryLedgerRepository(None)
+    first = _make_job()
+    handler, gates = _handler(ledger, FakeJobRepository())
+    await _answered(handler, gates, first, {"verdict": "changes", "feedback": ["Greet by name"]})
+    (asked,) = _findings(ledger)
+
+    second = replace(_make_job(), project_id=first.project_id, cycle=2)
+    handler, gates = _handler(ledger, FakeJobRepository())
+    await _answered(handler, gates, second, {"verdict": "accept"})
+
+    deltas = Projections.build_deltas(await ledger.all_for_project(first.project_id))
+    assert [(f.finding_id, f.resolved) for f in deltas.findings] == [(asked["finding_id"], True)]
+
+
+async def test_accepting_leaves_a_check_failure_open() -> None:
+    """A person's verdict does not make a failing check pass."""
+    ledger = InMemoryLedgerRepository(None)
+    job = _make_job()
+    await LedgerViews.review(ledger).append_event(
+        project_id=job.project_id,
+        cycle=1,
+        job_id=job.id,
+        kind=EventKind.FINDING_RAISED,
+        payload={"finding_id": "f_auto_1", "text": "lint failed", "automated": True},
+    )
+    handler, gates = _handler(ledger, FakeJobRepository())
+
+    await _answered(handler, gates, job, {"verdict": "accept"})
+
+    (finding,) = Projections.build_deltas(await ledger.all_for_project(job.project_id)).findings
+    assert not finding.resolved
