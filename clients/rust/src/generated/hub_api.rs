@@ -1184,6 +1184,19 @@ pub struct ProjectAbandonBody {
     ///Why; recorded on the project's ledger with the move.
     pub reason: ::std::string::String,
 }
+///The body of `POST /api/v1/projects/{project_id}/build`: how to skip DESIGN.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectBuildBody {
+    ///Commands that prove the work.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub check: ::std::vec::Vec<::std::string::String>,
+    ///Your own work plan; without it the intake and answers are built.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub plan: ::std::option::Option<
+        ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    >,
+}
 ///`ProjectList`
 #[derive(
     ::serde::Deserialize,
@@ -1238,24 +1251,25 @@ pub struct ProjectListItem {
     pub repo_path: ::std::string::String,
 }
 ///The body of `POST /api/v1/projects`: a name and what to build, and never a path.
-#[derive(
-    ::serde::Deserialize,
-    ::serde::Serialize,
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd
-)]
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectStartBody {
+    ///Skip DESIGN and build the intake as one item (ADR-0145).
+    #[serde(default)]
+    pub build: bool,
+    ///With build: commands that prove the work.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub check: ::std::vec::Vec<::std::string::String>,
     ///What the person wants built, in their own words.
     #[serde(default, skip_serializing_if = "::std::string::String::is_empty")]
     pub intake: ::std::string::String,
     ///The project's name; it becomes a folder name on the host.
     pub name: ::std::string::String,
+    ///Your own work plan, built without DESIGN.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub plan: ::std::option::Option<
+        ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    >,
 }
 ///`ProjectStatus`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, PartialEq)]

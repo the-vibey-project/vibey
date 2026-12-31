@@ -44,6 +44,7 @@ def test_every_tool_stays_inside_the_agent_default_ceiling_and_never_bumps_or_sp
         "vibey_lanes",
         "vibey_doctor",
         "vibey_start_project",
+        "vibey_skip_design",
         "vibey_start_work",
         "vibey_add_input",
         "vibey_inputs",
@@ -443,3 +444,17 @@ def test_the_instructions_and_tools_name_what_a_chat_cannot_finish_and_the_host_
     assert "vibey_abandon_project" in start
     digest = by_name["vibey_digest"].description
     assert "vibey budget set" in digest and "vibey design accept" in digest
+
+
+def test_a_direct_start_and_a_skip_post_what_was_given_and_nothing_else() -> None:
+    catalog = HostTools.host_tool_catalog()
+    started = catalog.build_call("vibey_start_project", {"name": "g"}, request_id="r")
+    assert started.body == {"name": "g", "intake": ""}
+    built = catalog.build_call(
+        "vibey_start_project",
+        {"name": "g", "intake": "x", "build": True, "check": ["make"]},
+        request_id="r",
+    )
+    assert built.body == {"name": "g", "intake": "x", "build": True, "check": ["make"]}
+    skipped = catalog.build_call("vibey_skip_design", {"project_id": SAMPLE_UUID}, request_id="r")
+    assert skipped.route == f"/api/v1/projects/{SAMPLE_UUID}/build" and skipped.body is None

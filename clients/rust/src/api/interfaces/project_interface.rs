@@ -17,6 +17,8 @@ pub trait ProjectInterface {
     async fn gates(&self) -> Result<Vec<Gate>, Error>;
     async fn inputs(&self) -> Result<types::RunInputList, Error>;
     async fn add_input(&self, text: &str, name: Option<&str>) -> Result<types::RunInput, Error>;
+    /// Skips the rest of DESIGN: coding starts at once. Only when the person asks for that.
+    async fn skip_design(&self, body: &types::ProjectBuildBody) -> Result<types::Message, Error>;
     async fn start_work(&self) -> Result<types::Message, Error>;
     async fn pause_work(&self) -> Result<types::Message, Error>;
     /// What abandoning would do; nothing changes.

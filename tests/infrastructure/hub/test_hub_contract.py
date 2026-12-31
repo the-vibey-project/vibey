@@ -95,6 +95,7 @@ OPERATION_IDS = {
     ("get", "/api/metrics"): "get_metrics",
     ("get", "/api/v1/projects"): "list_projects",
     ("post", "/api/v1/projects"): "create_project",
+    ("post", "/api/v1/projects/{project_id}/build"): "skip_design",
     ("get", "/api/v1/projects/{project_id}/status"): "get_project_status",
     ("get", "/api/v1/digest"): "get_digest",
     ("get", "/api/v1/gates"): "list_gates",
@@ -433,6 +434,7 @@ def _requests(store: Store, tmp_path: Path, run_id: str) -> dict[tuple[str, str]
             path={"project_id": pid, "job_id": job}
         ),
         ("post", f"{v1}/projects/{{project_id}}/work/start"): one(path={"project_id": pid}),
+        ("post", f"{v1}/projects/{{project_id}}/build"): one(path={"project_id": pid}, json={}),
         ("post", f"{v1}/projects/{{project_id}}/work/pause"): one(path={"project_id": pid}),
         ("post", f"{v1}/projects/{{project_id}}/abandon"): one(
             path={"project_id": pid}, json={"reason": "r", "dry_run": True}

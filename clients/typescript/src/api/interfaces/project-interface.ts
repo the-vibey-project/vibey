@@ -29,6 +29,7 @@ export interface ProjectInterface {
   gates(): Promise<GateInterface[]>;
   inputs(): Promise<Schemas["RunInputList"]>;
   addInput(body: Schemas["InputBody"]): Promise<Schemas["RunInput"]>;
+  skipDesign(body?: Partial<Schemas["ProjectBuildBody"]>): Promise<Schemas["Message"]>;
   startWork(): Promise<Schemas["Message"]>;
   pauseWork(): Promise<Schemas["Message"]>;
   abandon(options: { reason: string; dryRun?: boolean }): Promise<Schemas["Abandonment"]>;

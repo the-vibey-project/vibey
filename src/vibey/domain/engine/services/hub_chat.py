@@ -53,6 +53,7 @@ class HubChat(HubChatInterface):
         "lanes",
         "doctor",
         "start_project",
+        "skip_design",
         "start_work",
         "pause_work",
         "abandon_project",
@@ -249,6 +250,13 @@ no selected project because it falls back to the newest one."""
             tool_name="vibey_start_project",
         ),
         ChatSlashSpec(
+            slash="build",
+            usage="/build <name> <what to build> | /build [project-id]",
+            title="Build without design",
+            description="Start coding at once: a new project, or one still in DESIGN.",
+            tool_name="vibey_skip_design",
+        ),
+        ChatSlashSpec(
             slash="start",
             usage="/start [project-id]",
             title="Resume project worker",
@@ -427,6 +435,8 @@ no selected project because it falls back to the newest one."""
             return self._parse_answer_slash(rest, project_id=project_id, open_gates=open_gates)
         if cmd in ("new", "ask"):
             return self._parse_new_slash(rest, is_ask=(cmd == "ask"))
+        if cmd == "build":
+            return self._parse_build_slash(rest, fallback=project_id)
         if cmd == "abandon":
             return self._parse_abandon_slash(rest, fallback=project_id)
         raise LifecycleInvalid(f"unknown command `/{cmd}`; type `/help` to list every command")
@@ -531,6 +541,23 @@ no selected project because it falls back to the newest one."""
             tool_name="vibey_start_project",
             name=name,
             intake=intake,
+        )
+
+    def _parse_build_slash(self, rest: str, *, fallback: UUID | None) -> ChatIntent:
+        from vibey.domain.engine.models.chat_intent import ChatIntent
+
+        if not rest or HostTools.UUID_RE.fullmatch(rest):
+            target = self._require_uuid(rest, fallback=fallback, command="/build")
+            return ChatIntent(kind="skip_design", tool_name="vibey_skip_design", project_id=target)
+        name, _, intake = rest.partition(" ")
+        if not intake.strip():
+            raise LifecycleInvalid("usage: `/build <project-name> <what to build>`")
+        return ChatIntent(
+            kind="start_project",
+            tool_name="vibey_start_project",
+            name=name,
+            intake=intake.strip(),
+            build=True,
         )
 
     def _parse_abandon_slash(self, rest: str, *, fallback: UUID | None) -> ChatIntent:
@@ -769,12 +796,19 @@ no selected project because it falls back to the newest one."""
                 )
                 return f"Hub checks — {summary}."
         if intent.kind == "start_project" and isinstance(result, Mapping):
+            if intent.build:
+                return (
+                    f"Started project `{result.get('name', intent.name)}`: DESIGN was skipped "
+                    "and BUILD has begun. `/pause` stops it; `/abandon` undoes it."
+                )
             return (
                 f"Started project `{result.get('name', intent.name)}` "
                 f"({result.get('outcome', 'queued')}). Design questions arrive here as gates; "
                 "`/abandon` undoes it."
             )
-        if intent.kind in ("start_work", "pause_work") and isinstance(result, Mapping):
+        if intent.kind in ("start_work", "pause_work", "skip_design") and isinstance(
+            result, Mapping
+        ):
             return str(result.get("message") or "Updated project worker.")
         if intent.kind == "abandon_project" and isinstance(result, Mapping):
             if intent.dry_run:

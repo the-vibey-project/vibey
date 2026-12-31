@@ -8,7 +8,7 @@ use crate::Error;
 use crate::hub::interfaces::transport_interface::TransportInterface;
 use crate::hub::operation::{CallOptions, Operation};
 use crate::hub::transport::Transport;
-use crate::types::{CreatedProject, ProjectList, ProjectListItem};
+use crate::types::{CreatedProject, ProjectList, ProjectListItem, ProjectStartBody};
 
 pub struct Projects {
     transport: Arc<Transport>,
@@ -34,7 +34,17 @@ impl ProjectsInterface for Projects {
     }
 
     async fn create(&self, name: &str, intake: &str) -> Result<Project, Error> {
-        let body = Some(json!({ "name": name, "intake": intake }));
+        self.create_from(json!({ "name": name, "intake": intake })).await
+    }
+
+    async fn create_with(&self, body: &ProjectStartBody) -> Result<Project, Error> {
+        self.create_from(json!(body)).await
+    }
+}
+
+impl Projects {
+    async fn create_from(&self, body: serde_json::Value) -> Result<Project, Error> {
+        let body = Some(body);
         let options = CallOptions {
             body,
             ..CallOptions::default()

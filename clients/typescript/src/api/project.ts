@@ -72,6 +72,11 @@ export class Project implements ProjectInterface {
     return this.#transport.call("add_input", { path: this.#path, body });
   }
 
+  /** Skips the rest of DESIGN: coding starts at once. Only when the person asks for that. */
+  skipDesign(body: Partial<Schemas["ProjectBuildBody"]> = {}): Promise<Schemas["Message"]> {
+    return this.#transport.call("skip_design", { path: this.#path, body });
+  }
+
   startWork(): Promise<Schemas["Message"]> {
     return this.#transport.call("start_work", { path: this.#path });
   }

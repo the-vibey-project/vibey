@@ -300,7 +300,7 @@ vibey worker --provider gptossloop --engines gptossloop
 `vibey connect` adds vibey to the tool you already use.
 
 - **Claude Code, Claude Desktop, Codex, Cursor, VS Code and Gemini CLI** connect over MCP, a
-  standard way to give an assistant tools. They get 19 tools.
+  standard way to give an assistant tools. They get 20 tools.
 - **Zed and other Agent Client Protocol editors** connect with `vibey acp`.
 
 You direct vibey from your session. The building runs in separate engine sessions, so yours stays

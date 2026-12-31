@@ -23,3 +23,4 @@ class ChatIntent:
     text: str | None = None
     reason: str = ""
     dry_run: bool = True
+    build: bool = False
