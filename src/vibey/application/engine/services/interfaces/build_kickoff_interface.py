@@ -10,11 +10,14 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.job_repository_interface import (
         JobRepositoryInterface,
     )
+    from vibey.domain.engine.models.direct_build import DirectBuild
 
 
 @runtime_checkable
 class BuildKickoffInterface(Protocol):
     @staticmethod
     async def enqueue_build_decompose(
-        jobs: JobRepositoryInterface, project: ProjectRecord
+        jobs: JobRepositoryInterface,
+        project: ProjectRecord,
+        direct: DirectBuild | None = None,
     ) -> None: ...

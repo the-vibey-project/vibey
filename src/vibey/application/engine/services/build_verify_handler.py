@@ -73,6 +73,9 @@ from vibey.application.engine.services.interfaces.checkout_setup_interface impor
     CheckoutSetupInterface,
 )
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
+    DesignSpecReaderInterface,
+)
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
@@ -104,6 +107,7 @@ from vibey.domain.engine.services.cdd import Cdd
 from vibey.domain.engine.services.cdd_distance import CddDistance
 from vibey.domain.engine.services.correlation import Correlation
 from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
+from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
@@ -199,7 +203,9 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         declared: DeclaredRunner = DeclaredRunner(),
         setup: CheckoutSetupInterface | None = None,
         services: CheckoutServicesInterface | None = None,
+        specs: DesignSpecReaderInterface | None = None,
     ) -> None:
+        self._specs = specs
         self._services = services
         self._declared = declared
         self._setup = setup
@@ -329,13 +335,20 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
 
         diff, outside = await self._review_subject(job, worktree)
 
+        spec = (
+            await self._specs.load(job.project_id, job.cycle) if self._specs is not None else None
+        )
+        brief = BuildVerifyHandler._task_brief(
+            spec, criteria_checked, bool(job.payload.get("self_checked"))
+        )
+
         before = await self._untracked(worktree)
         handle = await self._reviewer.start(
             RunSpec(
                 run_id=uuid4(),
                 worktree_path=worktree,
                 prompt=BuildVerifyHandler._render_review_prompt(
-                    job.work_item_id, criteria_checked, diff, outside, commands
+                    job.work_item_id, criteria_checked, diff, outside, commands, brief
                 ),
                 effort=Effort.LOW,
                 isolation=self._isolation,
@@ -761,6 +774,30 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             "run a time limit of two minutes, and do not create or change files.\n\n"
         )
 
+    _MAX_TASK_CHARS = 4_000
+
+    @staticmethod
+    def _task_brief(
+        spec: DesignSpec | None, criteria_checked: Iterable[object], self_checked: bool
+    ) -> str:
+        """The task and criteria in words: an id such as `AC-1` alone tells a reviewer
+        nothing about what was asked."""
+        if spec is None:
+            return ""
+        claimed = {str(each) for each in criteria_checked}
+        lines = [f"The task:\n{spec.objective[: BuildVerifyHandler._MAX_TASK_CHARS]}", ""]
+        lines += [
+            f"- {c.criterion_id}: {c.then}. Measured by: {c.fit}"
+            for c in spec.criteria
+            if c.criterion_id in claimed
+        ]
+        if self_checked:
+            lines.append(
+                "The verification command was chosen or written for this task, not given by a "
+                "person: reject the work unless a test in the diff would fail without the change."
+            )
+        return "\n".join(lines) + "\n\n"
+
     @staticmethod
     def _render_review_prompt(
         item_id: str,
@@ -768,6 +805,7 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         diff: str,
         outside: Sequence[str] = (),
         passed: Sequence[object] = (),
+        brief: str = "",
     ) -> str:
         items = list(criteria_checked)
         criteria = ", ".join(str(c) for c in items) if items else "(none)"
@@ -776,5 +814,6 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         )
         return (
             f"Review work item {item_id} against acceptance criteria: {criteria}\n\n"
+            f"{brief}"
             f"{BuildVerifyHandler._review_rules(passed)}{undeclared}Diff:\n{diff or '(no diff)'}\n"
         )

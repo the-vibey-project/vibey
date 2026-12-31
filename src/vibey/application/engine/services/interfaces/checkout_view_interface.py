@@ -13,3 +13,8 @@ class CheckoutViewInterface(Protocol):
         """Whether this checkout-relative path is a file or directory in the checkout.
         A path that escapes the checkout does not exist."""
         ...
+
+    def read_text(self, path: str) -> str | None:
+        """The text of this checkout-relative file, or None when there is none to read. Bounded:
+        only its beginning is returned."""
+        ...

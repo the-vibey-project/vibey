@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
         QueuePriorityServiceInterface,
     )
+    from vibey.domain.engine.models.direct_build import DirectBuild
 
 
 @runtime_checkable
@@ -48,6 +49,7 @@ class ProjectKickoffInterface(Protocol):
         project_id: UUID,
         spec: Any,
         accepted_by: str = ...,
+        direct: DirectBuild | None = ...,
     ) -> ProjectRecord:
         """Skip DESIGN: this reviewed spec is the design, so there is nothing to interview."""
         ...

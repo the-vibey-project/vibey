@@ -264,3 +264,67 @@ def test_a_changed_table_that_was_not_asked_for_is_named(tmp_path: Path) -> None
     assert "[build] also differs" in out and "--table build" in out
     code, out = _run(pid, "--json")
     assert json.loads(out.strip().splitlines()[-1])["not_refreshed"] == {"build": ["review_plan"]}
+
+
+async def _direct_job(pid: UUID, *checks: str) -> None:
+    """The finished decompose job of a `vibey new --build`, which carries its request."""
+    async with BootstrapSupport.build_app() as resources:
+        await resources.jobs.enqueue(
+            EnqueueRequest(
+                project_id=pid,
+                cycle=1,
+                phase=Phase.BUILD,
+                kind="build.decompose",
+                idempotency_key="direct-entry",
+                payload={"direct": {"checks": list(checks), "items": [], "findings": []}},
+            )
+        )
+    await _sql("UPDATE job SET state = 'succeeded' WHERE idempotency_key = 'direct-entry'")
+
+
+def test_replanning_a_direct_build_stays_a_direct_build(tmp_path: Path) -> None:
+    pid = asyncio.run(_create(tmp_path))
+    asyncio.run(_direct_job(pid, "uv run pytest tests/x.py"))
+
+    _apply(pid, replan=True, reason="gates could not start")
+
+    (row,) = asyncio.run(
+        _sql("SELECT payload FROM job WHERE kind = 'build.decompose' AND cycle = 2")
+    )
+    assert json.loads(row["payload"])["direct"]["checks"] == ["uv run pytest tests/x.py"]
+
+
+def test_the_persons_own_check_must_fit_the_new_settings(tmp_path: Path) -> None:
+    pid = asyncio.run(_create(tmp_path))
+    asyncio.run(_direct_job(pid, "pytest backend/tests/x.py"))
+
+    with pytest.raises(ConfigRefreshRefused, match="your own check"):
+        _apply(pid, replan=True, reason="r")
+
+    assert _stored(pid)[1] == 1
+
+
+def test_replanning_a_planned_build_carries_no_direct_request(tmp_path: Path) -> None:
+    pid = asyncio.run(_create(tmp_path))
+
+    async def planned() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.jobs.enqueue(
+                EnqueueRequest(
+                    project_id=pid,
+                    cycle=1,
+                    phase=Phase.BUILD,
+                    kind="build.decompose",
+                    idempotency_key="planned-entry",
+                )
+            )
+        await _sql("UPDATE job SET state = 'succeeded' WHERE idempotency_key = 'planned-entry'")
+
+    asyncio.run(planned())
+
+    _apply(pid, replan=True, reason="gates could not start")
+
+    (row,) = asyncio.run(
+        _sql("SELECT payload FROM job WHERE kind = 'build.decompose' AND cycle = 2")
+    )
+    assert "direct" not in json.loads(row["payload"])

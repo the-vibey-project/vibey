@@ -14,6 +14,7 @@ from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
@@ -136,7 +137,10 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
             )
             settled = self._record(project_id, (await conn.execute(write)).mappings().first())
             if replan:
-                settled = await self._replan(conn, settled, jobs, reason=reason, by=by)
+                direct = await self._direct(conn, project_id, before.cycle)
+                settled = await self._replan(
+                    conn, settled, jobs, reason=reason, by=by, direct=direct
+                )
             payload: dict[str, object] = {
                 "tables": {change.table: list(change.keys) for change in judged.changes},
                 "replanned": replan,
@@ -183,6 +187,7 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
         *,
         reason: str,
         by: str,
+        direct: DirectBuild | None,
     ) -> ProjectRecord:
         """Stop this cycle's work and queue the next cycle's plan, as the review
         loop-back does: a new cycle, so no job or item key is written twice."""
@@ -227,9 +232,26 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
                     project.project_id, cycle, "build.decompose", "entry"
                 ),
                 requirement={"effort": Effort.STANDARD.name.lower()},
+                payload={} if direct is None else {DirectBuild.PAYLOAD_KEY: direct.to_payload()},
             ),
         )
         return settled
+
+    async def _direct(
+        self, conn: AsyncConnection, project_id: UUID, cycle: int
+    ) -> DirectBuild | None:
+        """The request this cycle was built directly from (`vibey new --build`), if any."""
+        table = self._job_table
+        statement = select(table).where(
+            table.c["project_id"] == project_id,
+            table.c["cycle"] == cycle,
+            table.c["kind"].in_(("build.decompose", "build.plan")),
+        )
+        for row in (await conn.execute(statement)).mappings().all():
+            raw = self._jobs.to_record(dict(row)).payload.get(DirectBuild.PAYLOAD_KEY)
+            if isinstance(raw, Mapping):
+                return DirectBuild.from_payload(raw)
+        return None
 
     async def _judge(
         self,
@@ -269,6 +291,7 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
             planned=planned,
             leased=sum(job.state is JobState.LEASED for job in jobs),
             replan=replan,
+            kept=await self._kept_commands(conn, project_id, project.cycle) if replan else (),
         )
         report = ConfigRefreshReport(
             project=project,
@@ -279,6 +302,19 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
             replan=replan,
         )
         return report, jobs
+
+    async def _kept_commands(
+        self, conn: AsyncConnection, project_id: UUID, cycle: int
+    ) -> tuple[tuple[str, str], ...]:
+        """The commands a person gave a direct build: re-planning reuses them as written."""
+        direct = await self._direct(conn, project_id, cycle)
+        if direct is None:
+            return ()
+        return tuple(("direct", command) for command in direct.checks) + tuple(
+            (item.item_id, command)
+            for item in direct.items
+            for command in item.verification.commands
+        )
 
     async def _unsettled(
         self, conn: AsyncConnection, project_id: UUID, *, lock: bool

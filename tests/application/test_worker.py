@@ -1447,3 +1447,19 @@ async def test_loops_that_block_at_once_still_raise_one_gate() -> None:
     await asyncio.gather(*(loop.run_once(PROJECT_ID) for loop in loops))
 
     assert len(gates.raised) == 1
+
+
+async def test_a_replayed_job_parks_on_the_gate_it_already_raised() -> None:
+    """A worker that died between raising the gate and parking leaves both: no second gate."""
+    job = make_job(PROJECT_ID)
+    jobs = FakeJobRepository([job])
+    gates = FakeHumanGateRepository()
+    await gates.raise_gate(
+        PROJECT_ID, job.id, HumanGateRequest(kind="no_usable_engine", prompt="said before")
+    )
+    handler = _FixedHandler(NoUsableEngine("claudeloop: not conformant"))
+
+    await WorkerLoop(jobs=jobs, gates=gates, handler=handler, owner="w1").run_once(PROJECT_ID)
+
+    assert len(gates.raised) == 1
+    assert (await jobs.get(job.id)).state is JobState.AWAITING_HUMAN

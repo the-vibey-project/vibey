@@ -13,6 +13,7 @@ from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.models.visual_decision import VisualDecision
@@ -82,8 +83,10 @@ class Acceptor:
         *,
         visual_choice: VisualDecision = VisualDecision.DECLINED,
         accepted_by: str | None = None,
+        direct: DirectBuild | None = None,
     ) -> ProjectRecord:
         self.calls.append((visual_choice, accepted_by))
+        self.direct = direct
         if self._refuses is not None:
             raise ValueError(self._refuses)
         assert self._projects.project is not None
@@ -102,7 +105,10 @@ async def test_a_fresh_project_enters_design_takes_the_spec_and_is_accepted_into
         acceptor=acceptor,  # type: ignore[arg-type]
         project_id=projects.project.project_id,  # type: ignore[union-attr]
         spec=spec,
+        direct=DirectBuild(checks=("make check",)),
     )
+
+    assert acceptor.direct == DirectBuild(checks=("make check",))
 
     assert projects.transitions == [(Phase.INTAKE, Phase.DESIGN)]  # no interview job anywhere
     assert [(cycle, saved) for _, cycle, saved in specs.saved] == [(2, spec)]

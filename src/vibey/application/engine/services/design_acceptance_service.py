@@ -43,6 +43,7 @@ from vibey.application.engine.services.interfaces.project_store_interface import
     ProjectStoreInterface,
 )
 from vibey.domain.engine.contracts.transition_request import TransitionRequest
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
@@ -75,6 +76,7 @@ class DesignAcceptanceService(DesignAcceptanceServiceInterface):
         *,
         visual_choice: VisualDecision = VisualDecision.DECLINED,
         accepted_by: str | None = None,
+        direct: DirectBuild | None = None,
     ) -> ProjectRecord:
         project = await self._projects.get(project_id)
         if project is None:
@@ -113,7 +115,7 @@ class DesignAcceptanceService(DesignAcceptanceServiceInterface):
         if visual_choice is VisualDecision.OPTED_IN:
             await self._enqueue_visual_inventory(accepted)
         else:
-            await BuildKickoff.enqueue_build_decompose(self._jobs, accepted)
+            await BuildKickoff.enqueue_build_decompose(self._jobs, accepted, direct)
         return accepted
 
     async def _enqueue_visual_inventory(self, project: ProjectRecord) -> JobRecord:

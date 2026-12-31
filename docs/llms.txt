@@ -233,6 +233,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0142 — vibey-engine wrappers on npm and crates.io](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0142-vibey-engine-wrappers-on-npm-and-crates-io/)
 - [0143 — Claude first; a local engine only when named](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0143-claude-first-local-engines-by-name/)
 - [0144 — Refreshing a project's settings, and planning BUILD again](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0144-refreshing-a-projects-settings-and-planning-build-again/)
+- [0145 — A project may start in BUILD](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0145-a-project-may-start-in-build/)
 
 ## Governance
 

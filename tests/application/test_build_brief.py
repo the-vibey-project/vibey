@@ -156,3 +156,10 @@ def test_a_very_long_brief_is_cut_at_a_line_with_a_note() -> None:
     assert len(brief) <= BuildBrief.MAX_BRIEF_CHARS + 200
     assert "the rest of this brief was cut for length" in brief
     assert brief.index("Build it.") < brief.index("rule 0:")  # the objective always survives
+
+
+def test_notes_are_told_to_the_engine_as_also_required() -> None:
+    brief = BuildBrief.render_work_item_brief(SPEC, {**PAYLOAD, "notes": ["Add a failing test."]})
+
+    assert "## Also required\n\n- Add a failing test." in brief
+    assert "Also required" not in BuildBrief.render_work_item_brief(SPEC, PAYLOAD)

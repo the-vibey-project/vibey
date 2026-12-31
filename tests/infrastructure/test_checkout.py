@@ -39,6 +39,35 @@ def test_a_path_in_the_checkout_exists_and_one_outside_it_never_does(tmp_path: P
     assert not checkout.exists("../secret.txt")
 
 
+class Refusing(type(Path())):  # type: ignore[misc]
+    def open(self, *_: object, **__: object) -> None:
+        raise PermissionError("no")
+
+
+class Unreadable(FilesystemCheckout):
+    """A checkout whose files are there and cannot be opened."""
+
+    def _inside(self, path: str) -> Path:
+        return Refusing(self.root / path)
+
+
+def test_a_file_is_read_bounded_and_only_from_inside_the_checkout(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "Makefile").write_bytes(b"test:\n\xff" + b"x" * FilesystemCheckout.MAX_READ_CHARS)
+    (tmp_path / "secret.txt").write_text("x")
+    checkout = FilesystemCheckout(root)
+
+    text = checkout.read_text("Makefile")
+
+    assert text is not None and text.startswith("test:")
+    assert len(text) == FilesystemCheckout.MAX_READ_CHARS
+    assert checkout.read_text("scripts") is None
+    assert checkout.read_text("missing") is None
+    assert checkout.read_text("../secret.txt") is None
+    assert Unreadable(root).read_text("Makefile") is None
+
+
 class Projects:
     def __init__(self, repo_path: Path | None) -> None:
         self.repo_path = repo_path
