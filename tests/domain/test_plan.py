@@ -352,3 +352,33 @@ def test_items_planning_the_same_file_are_chained() -> None:
     serialized = DecompositionPlanner().serialized(items, walking_skeleton_item_id="ws")
 
     assert [item.depends_on for item in serialized] == [(), ("ws",), ("ws",), ("ws", "a")]
+
+
+def test_a_file_most_of_the_plan_touches_does_not_chain_it() -> None:
+    """A route table or mock registry chained 21 of 24 items one behind another."""
+    items = (_planned("ws"),) + tuple(
+        _planned(name, depends_on=("ws",), files=("app/routes.ts",)) for name in "abcd"
+    )
+
+    serialized = DecompositionPlanner().serialized(items, walking_skeleton_item_id="ws")
+
+    assert [item.depends_on for item in serialized][1:] == [("ws",)] * 4
+
+
+def test_the_shared_file_limit_and_the_declared_shared_files_are_configurable() -> None:
+    items = (
+        _planned("ws"),
+        _planned("a", depends_on=("ws",), files=("db/migrations/index.py", "app/x.py")),
+        _planned("b", depends_on=("ws",), files=("db/migrations/index.py", "app/x.py")),
+        _planned("c", depends_on=("ws",), files=("app/x.py",)),
+    )
+
+    declared = DecompositionPlanner(shared_files=("db/migrations/*",)).serialized(
+        items[:3], walking_skeleton_item_id="ws"
+    )
+    strict = DecompositionPlanner(shared_file_items=2).serialized(
+        items, walking_skeleton_item_id="ws"
+    )
+
+    assert declared[2].depends_on == ("ws", "a")  # app/x.py still chains them
+    assert strict[3].depends_on == ("ws",)  # three items plan app/x.py, more than two

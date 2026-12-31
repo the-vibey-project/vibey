@@ -274,6 +274,7 @@ from vibey.domain.engine.services.acp_settings import AcpSettings
 from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
 from vibey.domain.engine.services.auto_slicer import AutoSlicer
 from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.decomposition_planner import DecompositionPlanner
 from vibey.domain.engine.services.gate_permission_mapper import GatePermissionMapper
 from vibey.domain.engine.services.host_tools import HostTools
 from vibey.domain.engine.services.hub_chat import HubChat
@@ -1346,6 +1347,10 @@ limit, not a policy limit -- about 1.4 million years."""
             "build.plan_review": BuildPlanReviewHandler(jobs=resources.jobs, gates=resources.gates),
             "build.decompose": BuildDecomposeHandler(
                 review_plan=BuildConfig.from_data(project.config).review_plan,
+                planner=DecompositionPlanner(
+                    shared_file_items=BuildConfig.from_data(project.config).shared_file_items,
+                    shared_files=BuildConfig.from_data(project.config).shared_files,
+                ),
                 declared=declared_runner,
                 specs=resources.design_specs,
                 decomposer=decomposer,
