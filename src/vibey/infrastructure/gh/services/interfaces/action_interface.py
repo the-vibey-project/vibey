@@ -77,6 +77,7 @@ class ActionInterface(Protocol):
         hooks_path: bool = ...,
         *,
         fallback_pin: FallbackPin | None = ...,
+        hooks_only: bool = ...,
     ) -> Sequence[ActionInterface]: ...
 
     @staticmethod

@@ -111,12 +111,15 @@ FLOATING = FallbackPin(None, notice="[install] pin_version is set, but it floats
 
 def test_install_says_when_pin_version_cannot_pin(repo, capsys):
     """The key used to go silently inert; `install` now says so, beside its other notices."""
-    assert Cli._install(argparse.Namespace(), resolver=_Resolved(FLOATING)) == 0
+    assert Cli._install(argparse.Namespace(hooks_only=False), resolver=_Resolved(FLOATING)) == 0
     assert f"  notice: {FLOATING.notice}\n" in capsys.readouterr().out
 
 
 def test_install_renders_the_pin_it_resolved(repo, capsys):
-    assert Cli._install(argparse.Namespace(), resolver=_Resolved(FallbackPin("1.0.0"))) == 0
+    assert (
+        Cli._install(argparse.Namespace(hooks_only=False), resolver=_Resolved(FallbackPin("1.0.0")))
+        == 0
+    )
     out = capsys.readouterr().out
     assert "pin_version" not in out
     merge_train_yml = (repo / ".github" / "workflows" / "merge-train.yml").read_text()
@@ -1474,7 +1477,7 @@ def test_the_class_entry_prints_usage(capsys):
 def test_install_lists_secrets_through_the_forge_it_is_given(repo, capsys):
     forge = RecordingForge(secret_names=(frozenset({"ANTHROPIC_API_KEY"}), ""))
     resolver = _Resolved(FallbackPin("1.0.0"))
-    assert Cli._install(argparse.Namespace(), resolver=resolver, forge=forge) == 0
+    assert Cli._install(argparse.Namespace(hooks_only=False), resolver=resolver, forge=forge) == 0
     out = capsys.readouterr().out
     assert "  notice: configure repository secret AUTOMERGE_TOKEN\n" in out
     assert "configure repository secret ANTHROPIC_API_KEY" not in out
