@@ -302,3 +302,29 @@ def test_the_persons_own_check_must_fit_the_new_settings(tmp_path: Path) -> None
         _apply(pid, replan=True, reason="r")
 
     assert _stored(pid)[1] == 1
+
+
+def test_replanning_a_planned_build_carries_no_direct_request(tmp_path: Path) -> None:
+    pid = asyncio.run(_create(tmp_path))
+
+    async def planned() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.jobs.enqueue(
+                EnqueueRequest(
+                    project_id=pid,
+                    cycle=1,
+                    phase=Phase.BUILD,
+                    kind="build.decompose",
+                    idempotency_key="planned-entry",
+                )
+            )
+        await _sql("UPDATE job SET state = 'succeeded' WHERE idempotency_key = 'planned-entry'")
+
+    asyncio.run(planned())
+
+    _apply(pid, replan=True, reason="gates could not start")
+
+    (row,) = asyncio.run(
+        _sql("SELECT payload FROM job WHERE kind = 'build.decompose' AND cycle = 2")
+    )
+    assert "direct" not in json.loads(row["payload"])

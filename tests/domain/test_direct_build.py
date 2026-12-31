@@ -161,3 +161,8 @@ def test_a_declared_working_directory_is_where_the_check_is_looked_for() -> None
     declared = DeclaredRunner(working_directory="api")
     assert choose({"api/go.mod": ""}, declared=declared).commands == ("go test ./...",)
     assert choose(declared=declared).files == ("api/scripts/vibey-check.sh",)
+
+
+def test_an_item_that_is_not_an_object_is_refused() -> None:
+    with pytest.raises(ValueError, match="not an object"):
+        DirectBuild.from_payload({"items": ["a title"]})

@@ -179,3 +179,9 @@ def test_a_plan_out_of_order_says_how_to_fix_it(tmp_path: Path) -> None:
 
     assert result.exit_code == 2 and "after the ones it depends on" in result.output
     assert "model" not in result.output
+
+
+def test_a_blank_check_is_refused(tmp_path: Path) -> None:
+    result = _new(InMemoryApp(), tmp_path, "--intake", "x", "--build", "--check", "  ")
+
+    assert result.exit_code == 2 and "--check needs a command" in result.output, result.output
