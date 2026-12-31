@@ -27,7 +27,7 @@ class BudgetCommand(BudgetCommandInterface):
         *,
         presenter: BudgetPresenterInterface | None = None,
         planner: CapChangePlannerInterface = BudgetCaps.cap_change_planner(),
-        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.reading,
     ) -> None:
         from vibey.cli.engine.services.budget_support import BudgetSupport
 

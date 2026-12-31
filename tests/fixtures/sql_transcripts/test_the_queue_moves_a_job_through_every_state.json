@@ -1,5 +1,5 @@
 {
-  "schema_digest": "7a18c831a4da76499384e797aa6a4936d9d14f447c8aca4ed40093b9df531083",
+  "schema_digest": "17f19b14318270229fcf88c6fbe8d975b44bb6f988e7d036384e106c3496a4a1",
   "exchanges": [
     {
       "sql": "INSERT INTO project (name, repo_path, config) VALUES (%(name)s, %(repo_path)s, %(config)s::JSONB) RETURNING project.id",

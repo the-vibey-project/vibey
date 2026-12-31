@@ -402,19 +402,43 @@ async def test_a_live_projects_checkout_is_refused_naming_the_holder(
     assert len(await repo.list_all()) == 2
 
 
-async def test_a_done_project_still_holds_its_checkout(
+async def test_a_done_project_lets_its_checkout_go(
     owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    """Only abandoned lets a checkout go: done is a different ending, and still holds it."""
+    """Finished work does not have to be abandoned before the next project starts."""
     repo = PostgresProjectRepository(migrated_pool)
     finished = await repo.create("finished", tmp_path, max_cycles=3, config={})
     async with owner_pool.acquire() as conn:
         await conn.execute("UPDATE project SET phase = 'done' WHERE id = $1", finished.project_id)
 
-    with pytest.raises(CheckoutHeld) as refused:
-        await repo.create("again", tmp_path, max_cycles=3, config={})
+    again = await repo.create("again", tmp_path, max_cycles=3, config={})
 
-    assert (refused.value.holder_id, refused.value.holder_phase) == (finished.project_id, "done")
+    assert again.project_id != finished.project_id
+
+
+async def test_reopening_a_finished_project_in_a_checkout_since_taken_names_the_holder(
+    owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    repo = PostgresProjectRepository(migrated_pool)
+    finished = await repo.create("finished", tmp_path, max_cycles=3, config={})
+    async with owner_pool.acquire() as conn:
+        await conn.execute("UPDATE project SET phase = 'done' WHERE id = $1", finished.project_id)
+    holder = await repo.create("next", tmp_path, max_cycles=3, config={})
+
+    with pytest.raises(CheckoutHeld, match="not reopened") as refused:
+        await repo.transition(finished.project_id, expected=Phase.DONE, to=Phase.DEPLOY_DESIGN)
+
+    assert refused.value.holder_id == holder.project_id
+
+    async with owner_pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE project SET phase = 'abandoned' WHERE id = $1", holder.project_id
+        )
+    reopened = await repo.transition(
+        finished.project_id, expected=Phase.DONE, to=Phase.DEPLOY_DESIGN
+    )
+
+    assert reopened.phase is Phase.DEPLOY_DESIGN
 
 
 async def test_a_unique_violation_that_is_not_the_checkout_rule_is_raised_unchanged(
@@ -470,8 +494,8 @@ async def test_get_latest_breaks_a_created_at_tie_by_id(
 async def test_the_live_checkout_index_is_the_one_the_schema_declares(
     migrated_pool: asyncpg.Pool,
 ) -> None:
-    """The name the repository matches a refusal on is the index migration 0021 builds,
-    partial on every phase but abandoned; 0001's all-projects index is gone."""
+    """The name the repository matches a refusal on is the index the migrations build,
+    partial on every phase but abandoned and done; 0001's all-projects index is gone."""
     async with migrated_pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT indexname, indexdef FROM pg_indexes "
@@ -480,7 +504,9 @@ async def test_the_live_checkout_index_is_the_one_the_schema_declares(
 
     assert [row["indexname"] for row in rows] == [ProjectRepository.LIVE_CHECKOUT_INDEX]
     assert "UNIQUE" in rows[0]["indexdef"]
-    assert rows[0]["indexdef"].endswith("WHERE (phase <> 'abandoned'::phase)")
+    assert rows[0]["indexdef"].endswith(
+        "WHERE (phase <> ALL (ARRAY['abandoned'::phase, 'done'::phase]))"
+    )
 
 
 async def test_any_other_refused_insert_is_the_drivers_own_error(

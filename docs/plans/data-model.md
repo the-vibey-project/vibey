@@ -165,15 +165,20 @@ ALTER TYPE phase ADD VALUE IF NOT EXISTS 'deploy_review' BEFORE 'deploy';
 -- 0021_project_repo_live_uniq.sql
 DROP INDEX project_repo_uniq;
 CREATE UNIQUE INDEX project_repo_live_uniq ON project (repo_path) WHERE phase <> 'abandoned';
+
+-- 0030_project_repo_done_free.sql
+DROP INDEX project_repo_live_uniq;
+CREATE UNIQUE INDEX project_repo_live_uniq ON project (repo_path)
+    WHERE phase NOT IN ('abandoned', 'done');
 ```
 
 **One live project per checkout.** `project_repo_live_uniq` keeps two live projects out
-of one checkout: every phase but `abandoned` holds its `repo_path`, `done` included. 0001's
-index covered every row, so an abandoned project held its checkout for ever and nothing
-could start there again (live on #963); 0021 narrows it to the live rows. `abandoned` is
-terminal, so an abandoned row can never become live and collide. Any number of abandoned
-projects may share a path with at most one live one, and every reader goes by project id,
-so the abandoned rows stay readable. `PostgresProjectRepository.create` stores the
+of one checkout: every phase but `abandoned` and `done` holds its `repo_path`. 0001's
+index covered every row, so an abandoned project held its checkout for ever (live on
+#963); 0021 freed those, and 0030 frees finished ones too. `abandoned` is terminal; a
+`done` project can be reopened for deployment, and that move raises `CheckoutHeld` while
+another project holds the checkout. Every reader goes by project id, so earlier rows stay
+readable. `PostgresProjectRepository.create` stores the
 resolved path and turns a refusal by this index -- and only this one -- into
 `CheckoutHeld`, naming the live holder's id and phase; `vibey new` prints it as one
 `Error:` line and exits 3. The ORM declares the same partial index (`ProjectOrm`).

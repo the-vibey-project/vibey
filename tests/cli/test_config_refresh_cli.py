@@ -251,3 +251,16 @@ def test_an_unknown_project_is_said_plainly() -> None:
     code, out = _run("00000000-0000-0000-0000-000000000000")
 
     assert code == 1 and "unknown project" in out
+
+
+def test_a_changed_table_that_was_not_asked_for_is_named(tmp_path: Path) -> None:
+    """It said "nothing to change" while a new `[build] review_plan` sat in the file."""
+    pid = asyncio.run(_create(tmp_path))
+    (tmp_path / "vibey.toml").write_text(TOML + "\n[build]\nreview_plan = true\n")
+
+    code, out = _run(pid)
+
+    assert code == 0, out
+    assert "[build] also differs" in out and "--table build" in out
+    code, out = _run(pid, "--json")
+    assert json.loads(out.strip().splitlines()[-1])["not_refreshed"] == {"build": ["review_plan"]}

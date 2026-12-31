@@ -187,7 +187,7 @@ is on your disk. A project already abandoned is left as it is; a finished projec
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `checkout PATH is held by live project ID (phase ...); two live projects never share a checkout` | One folder holds one live project, and a finished (`done`) project still holds its folder. Devices make a new folder each time, so you meet this from a terminal. | Unwind the old project with `vibey abandon` if it is not finished, or start in another folder. |
+| `checkout PATH is held by live project ID (phase ...); two live projects never share a checkout` | One folder holds one live project; a finished (`done`) one lets it go. Devices make a new folder each time, so you meet this from a terminal. | Unwind the old project with `vibey abandon`, or start in another folder. |
 | "this host has not allowed projects to be started from a device: set [hub] projects_root ..." | No `projects_root` in your own `vibey.toml`, or the hub started before you added it. | Set it as above and restart the hub. |
 | "a folder named NAME already exists on the host; choose another name" | `projects_root` already has that folder. | Pick another name. |
 | "No hub answers." | No hub is running on the computer that hosts vibey. | `vibey hub start` (it does nothing if one already runs). |

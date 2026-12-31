@@ -1063,12 +1063,12 @@ Prints `project <id>` and `design job <id>`. The project id is the
 prints it again later.
 
 One checkout holds at most one live project. `--repo` is stored resolved to an
-absolute path, and a checkout a project in any phase but `abandoned` holds -- `done`
-included -- is refused: `Error: checkout <path> is held by live project <id> (phase
+absolute path, and a checkout a project in any phase but `abandoned` or `done` holds
+is refused: `Error: checkout <path> is held by live project <id> (phase
 <phase>); two live projects never share a checkout, so no project was created`, with a
 hint naming [`vibey abandon`](#vibey-abandon-project_id-reason-text), and exit 3.
-Nothing is created. A checkout whose every earlier project was abandoned is free:
-the new project is created beside them, and they stay readable by id.
+Nothing is created. A checkout whose every earlier project was abandoned or finished is
+free: the new project is created beside them, and they stay readable by id.
 
 ## `vibey inputs`
 
@@ -1643,6 +1643,9 @@ nothing else re-reads. Without `--yes` it only shows what would change.
 | `--by NAME` | the account | The name the change is recorded under. |
 | `--yes` | off | Apply. |
 | `--json` | off | Print the report as JSON. |
+
+A table that differs but was not named is listed as not refreshed (`not_refreshed` in the
+JSON), so a changed setting is never silently left behind.
 
 ```bash
 vibey config refresh 3f2a... --replan --reason "tests run from backend/" --yes

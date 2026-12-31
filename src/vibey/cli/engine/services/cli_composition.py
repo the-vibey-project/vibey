@@ -342,8 +342,8 @@ class CliComposition(CliCompositionInterface):
         return (self._open_app or BootstrapSupport.build_app)()
 
     def open_reader(self) -> AbstractAsyncContextManager[AppResources]:
-        """`open_app` for a command that only reads the database: an unconfigured surface
-        transport does not stop it, since it uses no surface (#7, ADR-0133)."""
+        """`open_app` for a command that only reads or writes the database: an unconfigured
+        surface transport does not stop it, since it sends nothing (#7, ADR-0133)."""
         if self._open_app is not None:
             return self._open_app()
         return BootstrapSupport.build_app(surfaces_required=False)

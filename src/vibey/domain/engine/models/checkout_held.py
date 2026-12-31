@@ -12,7 +12,7 @@ class CheckoutHeld(VibeyError):
     """A project was asked to start in a checkout a live project already holds.
 
     Two live projects never share a checkout (migration 0021's `project_repo_live_uniq`):
-    every phase but `abandoned` holds one, `done` included. Nothing was created. The
+    every phase but `abandoned` and `done` holds one. Nothing was created or reopened. The
     holder is named so the operator can decide: abandon it (`vibey abandon`), which lets
     the checkout go, or start the new project somewhere else.
 
@@ -21,7 +21,14 @@ class CheckoutHeld(VibeyError):
     in which case the checkout is free now and running the same command again succeeds.
     """
 
-    def __init__(self, repo_path: str, *, holder_id: UUID | None, holder_phase: str | None) -> None:
+    def __init__(
+        self,
+        repo_path: str,
+        *,
+        holder_id: UUID | None,
+        holder_phase: str | None,
+        reopening: bool = False,
+    ) -> None:
         self.repo_path = repo_path
         self.holder_id = holder_id
         self.holder_phase = holder_phase
@@ -34,5 +41,5 @@ class CheckoutHeld(VibeyError):
             held = f"is held by live project {holder_id} (phase {holder_phase})"
         super().__init__(
             f"checkout {repo_path} {held}; two live projects never share a checkout, "
-            "so no project was created"
+            f"so {'the project was not reopened' if reopening else 'no project was created'}"
         )

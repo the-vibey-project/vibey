@@ -57,6 +57,14 @@ class FakeEngineHealthRepository:
         key = engine_id.value if isinstance(engine_id, EngineId) else engine_id
         return self._records.get((project_id, key))
 
+    async def conformance_pass(self, engine_id: str, version: str) -> datetime | None:
+        passes = [
+            r.conformance_at
+            for r in self._records.values()
+            if r.engine_id.value == engine_id and r.version == version and r.conformance_ok
+        ]
+        return max((at for at in passes if at is not None), default=None)
+
     async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
         # Writers stay strict, as PostgreSQL's does: an unknown row is read (seed it
         # through the constructor) and never written.
