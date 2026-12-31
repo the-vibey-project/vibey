@@ -24,6 +24,7 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.models.visual_decision import VisualDecision
@@ -100,6 +101,7 @@ class ProjectKickoff(ProjectKickoffInterface):
         project_id: UUID,
         spec: DesignSpec,
         accepted_by: str = SUPPLIED_SPEC_ACTOR,
+        direct: DirectBuild | None = None,
     ) -> ProjectRecord:
         """Skip DESIGN: this reviewed spec is the design, so there is nothing to interview.
 
@@ -125,5 +127,8 @@ class ProjectKickoff(ProjectKickoffInterface):
             raise WrongPhase(f"project is in {project.phase.value}, not design")
         await specs.save(project_id, project.cycle, spec)
         return await acceptor.accept(
-            project_id, visual_choice=VisualDecision.DECLINED, accepted_by=accepted_by
+            project_id,
+            visual_choice=VisualDecision.DECLINED,
+            accepted_by=accepted_by,
+            direct=direct,
         )

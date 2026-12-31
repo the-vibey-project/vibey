@@ -44,6 +44,7 @@ the spec's rules and this item's criteria come first, so a cut loses the least."
             *BuildBrief._what_is_being_built(spec),
             *BuildBrief._rules(spec),
             *BuildBrief._this_item(spec, payload),
+            *BuildBrief._also_required(payload),
             *BuildBrief._how_to_work(spec, payload),
         ]
         if not sections:
@@ -113,6 +114,13 @@ the spec's rules and this item's criteria come first, so a cut loses the least."
                 + "."
             )
         return ["\n\n".join(parts)]
+
+    @staticmethod
+    def _also_required(payload: Mapping[str, object]) -> list[str]:
+        notes = BuildBrief._strings(payload.get("notes"))
+        if not notes:
+            return []
+        return ["## Also required\n\n" + "\n".join(f"- {note}" for note in notes)]
 
     @staticmethod
     def _criterion_line(criterion: AcceptanceCriterion | None, criterion_id: str) -> str:

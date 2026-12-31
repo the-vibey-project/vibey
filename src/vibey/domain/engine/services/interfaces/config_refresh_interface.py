@@ -47,6 +47,7 @@ class ConfigRefreshInterface(Protocol):
         planned: Sequence[tuple[str, str]],
         leased: int,
         replan: bool,
+        kept: Sequence[tuple[str, str]] = ...,
     ) -> tuple[str, ...]:
         """Why this refresh must not happen; empty when it may."""
         ...

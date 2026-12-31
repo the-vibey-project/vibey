@@ -1271,6 +1271,7 @@ limit, not a policy limit -- about 1.4 million years."""
             adapter = await engine_provider.select_for(job)
             meter = SpendMeteringLedger(resources.build_ledger, metrics=metrics)
             handler = BuildVerifyHandler(
+                specs=resources.design_specs,
                 services=checkout_services,
                 declared=declared_runner,
                 setup=checkout_setup,
@@ -1367,6 +1368,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 ),
                 declared=declared_runner,
                 specs=resources.design_specs,
+                programs=gate_runner,
                 decomposer=decomposer,
                 jobs=resources.jobs,
                 checkouts=ProjectCheckoutLocator(resources.projects),

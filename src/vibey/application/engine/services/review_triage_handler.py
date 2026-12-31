@@ -12,6 +12,9 @@ Performs severity x ambiguity classification on open findings:
 - Critical findings unconditionally require Effort.MAX.
 """
 
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.failure import Failure
@@ -34,8 +37,10 @@ from vibey.application.engine.services.interfaces.project_transitioner_interface
 from vibey.application.engine.services.interfaces.review_triage_handler_interface import (
     ReviewTriageHandlerInterface,
 )
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.finding_delta import FindingDelta
 from vibey.domain.engine.models.finding_ref import FindingRef
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.severity import Severity
@@ -149,12 +154,14 @@ class ReviewTriageHandler(ReviewTriageHandlerInterface):
             # design re-run produces a new spec.
             if self._spec_store is not None and spec is not None:
                 await self._spec_store.save(job.project_id, next_cycle, spec)
+            carried = await self._carried(job, open_findings)
             await self._jobs.enqueue(
                 EnqueueRequest(
                     project_id=job.project_id,
                     cycle=next_cycle,
                     phase=Phase.BUILD,
                     kind="build.plan",
+                    payload=carried,
                     idempotency_key=Job.idempotency_key(
                         job.project_id, next_cycle, "build.plan", str(job.id)
                     ),
@@ -169,3 +176,19 @@ class ReviewTriageHandler(ReviewTriageHandlerInterface):
                 "has_critical": has_critical,
             }
         )
+
+    async def _carried(self, job: JobRecord, findings: Sequence[FindingDelta]) -> dict[str, object]:
+        """A direct build (`vibey new --build`) stays one: its request goes to the next cycle
+        with what REVIEW found, since no planner will read the findings for it."""
+        for kind in ("build.plan", "build.decompose"):
+            for record in await self._jobs.list_for_cycle(
+                job.project_id, cycle=job.cycle, kind=kind
+            ):
+                raw = record.payload.get(DirectBuild.PAYLOAD_KEY)
+                if isinstance(raw, Mapping):
+                    direct = replace(
+                        DirectBuild.from_payload(raw),
+                        findings=tuple(f"REVIEW found: {each.text}" for each in findings),
+                    )
+                    return {DirectBuild.PAYLOAD_KEY: direct.to_payload()}
+        return {}

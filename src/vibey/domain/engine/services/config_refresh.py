@@ -78,6 +78,7 @@ class ConfigRefresh(ConfigRefreshInterface):
         planned: Sequence[tuple[str, str]],
         leased: int,
         replan: bool,
+        kept: Sequence[tuple[str, str]] = (),
     ) -> tuple[str, ...]:
         found: list[str] = []
         if not isinstance(phase, Phase):
@@ -89,6 +90,11 @@ class ConfigRefresh(ConfigRefreshInterface):
                 found.append(f"only a project in BUILD can be planned again, not {phase.value}")
             if cycle + 1 > max_cycles:
                 found.append(f"cycle {cycle} is the last one max_cycles {max_cycles} allows")
+            if kept and (stale := self._stale(self.merged(stored, changes), kept)):
+                found.append(
+                    "your own check does not fit the new settings and would be planned again "
+                    "unchanged: " + "; ".join(stale)
+                )
         elif any(change.table == "gates" for change in changes):
             stale = self._stale(self.merged(stored, changes), planned)
             if stale:

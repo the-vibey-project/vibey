@@ -97,3 +97,10 @@ def test_a_phase_this_vibey_does_not_know_blocks_it() -> None:
 
 def test_a_command_that_cannot_be_split_is_left_to_the_gate() -> None:
     assert _blockers(planned=(("ws", "pytest 'x"),)) == ()
+
+
+def test_replanning_refuses_the_persons_own_commands_that_no_longer_fit() -> None:
+    (blocker,) = _blockers(replan=True, kept=(("direct", "pytest backend/tests/x.py"),))
+
+    assert "your own check" in blocker
+    assert _blockers(replan=True, kept=(("direct", "uv run pytest tests/x.py"),)) == ()

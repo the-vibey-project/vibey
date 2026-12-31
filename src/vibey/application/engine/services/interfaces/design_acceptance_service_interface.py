@@ -8,6 +8,7 @@ from uuid import UUID
 
 if TYPE_CHECKING:
     from vibey.application.engine.contracts.project_record import ProjectRecord
+    from vibey.domain.engine.models.direct_build import DirectBuild
     from vibey.domain.engine.models.visual_decision import VisualDecision
 
 
@@ -19,4 +20,5 @@ class DesignAcceptanceServiceInterface(Protocol):
         *,
         visual_choice: VisualDecision = ...,
         accepted_by: str | None = ...,
+        direct: DirectBuild | None = ...,
     ) -> ProjectRecord: ...

@@ -36,9 +36,13 @@ The plan is all-or-nothing, end to end (#265):
    committed (the worker died between the commit and the ack) returns it
    instead of asking the producer again: the producers are models, and a
    second answer would enqueue a second plan beside the first.
+
+A job carrying a `direct` request (`vibey new --build`) asks no producer: the items are the
+person's own plan, or the whole task as one item with a check chosen here (ADR-0145). Every
+rule above still judges them.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -59,6 +63,9 @@ from vibey.application.engine.services.interfaces.checkout_view_interface import
 from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
     DesignSpecReaderInterface,
 )
+from vibey.application.engine.services.interfaces.gate_programs_interface import (
+    GateProgramsInterface,
+)
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
@@ -66,14 +73,22 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
     WorkPlanProducerInterface,
 )
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.check_chooser import CheckChooser
 from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.direct_build_rules import DirectBuildRules
 from vibey.domain.engine.services.engine_plan import EnginePlan
 from vibey.domain.engine.services.interfaces.auto_slicer_interface import AutoSlicerInterface
+from vibey.domain.engine.services.interfaces.check_chooser_interface import CheckChooserInterface
 from vibey.domain.engine.services.interfaces.decomposition_planner_interface import (
     DecompositionPlannerInterface,
+)
+from vibey.domain.engine.services.interfaces.direct_build_rules_interface import (
+    DirectBuildRulesInterface,
 )
 from vibey.domain.engine.services.interfaces.plan_reference_checker_interface import (
     PlanReferenceCheckerInterface,
@@ -100,7 +115,14 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         slicer: AutoSlicerInterface = Slicing.auto_slicer(),
         declared: DeclaredRunner = DeclaredRunner(),
         review_plan: bool = False,
+        programs: GateProgramsInterface | None = None,
+        chooser: CheckChooserInterface = CheckChooser(),
+        direct_rules: DirectBuildRulesInterface = DirectBuildRules(),
     ) -> None:
+        # None: no way to look a program up, so a detected check is taken as installed.
+        self._programs = programs
+        self._chooser = chooser
+        self._direct_rules = direct_rules
         self._review_plan = review_plan
         self._declared = declared
         self._rules = DeclaredRunnerRules()
@@ -146,7 +168,15 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         checkout = (
             await self._checkouts.checkout(job.project_id) if self._checkouts is not None else None
         )
-        items = await self._decomposer.decompose(spec, checkout=checkout)
+        notes: tuple[str, ...] = ()
+        self_checked = False
+        direct = job.payload.get(DirectBuild.PAYLOAD_KEY)
+        if isinstance(direct, Mapping):
+            items, notes, self_checked = self._direct_items(
+                spec, DirectBuild.from_payload(direct), checkout
+            )
+        else:
+            items = await self._decomposer.decompose(spec, checkout=checkout)
         if not items:
             return Failure(FailureClass.WORK, "decomposition produced no work items")
 
@@ -176,8 +206,34 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
             return Failure(FailureClass.WORK, "; ".join(slice_violations))
 
         sequenced = self._slicer.sequence(ordered, slices)
-        await self._jobs.enqueue_batch(self._batch(job, sequenced, slices))
+        await self._jobs.enqueue_batch(
+            self._batch(job, sequenced, slices, notes=notes, self_checked=self_checked)
+        )
         return Success({"work_items": len(sequenced)})
+
+    def _direct_items(
+        self,
+        spec: DesignSpec,
+        direct: DirectBuild,
+        checkout: CheckoutViewInterface | None,
+    ) -> tuple[tuple[WorkItem, ...], tuple[str, ...], bool]:
+        """The items of a direct build, what each is told besides the task, and whether vibey
+        (not the person) chose the check they are proved by."""
+        if direct.items:
+            return direct.items, direct.findings, False
+        programs = self._programs
+        choice = self._chooser.choose(
+            explicit=direct.checks,
+            declared=self._declared,
+            exists=checkout.exists if checkout is not None else lambda _path: False,
+            read=checkout.read_text if checkout is not None else lambda _path: None,
+            missing=programs.unresolved if programs is not None else lambda _names: (),
+        )
+        return (
+            self._direct_rules.items(spec, choice),
+            (*choice.notes, *direct.findings),
+            choice.source != "flag",
+        )
 
     async def _fanned_out(self, job: JobRecord) -> tuple[JobRecord, ...]:
         """This cycle's fan-out, if an earlier attempt already committed it.
@@ -199,9 +255,20 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         )
 
     def _batch(
-        self, job: JobRecord, items: Sequence[WorkItem], slices: SlicePlan
+        self,
+        job: JobRecord,
+        items: Sequence[WorkItem],
+        slices: SlicePlan,
+        *,
+        notes: Sequence[str] = (),
+        self_checked: bool = False,
     ) -> tuple[EnqueueRequest, ...]:
-        requests = tuple(self._request(job, item, slices) for item in items)
+        extra: dict[str, object] = {}
+        if notes:
+            extra["notes"] = list(notes)
+        if self_checked:
+            extra["self_checked"] = True
+        requests = tuple(self._request(job, item, slices, extra) for item in items)
         if not self._review_plan:
             return requests
         hold = EnqueueRequest(
@@ -222,7 +289,13 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
             ),
         )
 
-    def _request(self, job: JobRecord, item: WorkItem, slices: SlicePlan) -> EnqueueRequest:
+    def _request(
+        self,
+        job: JobRecord,
+        item: WorkItem,
+        slices: SlicePlan,
+        extra: Mapping[str, object],
+    ) -> EnqueueRequest:
         return EnqueueRequest(
             project_id=job.project_id,
             cycle=job.cycle,
@@ -253,6 +326,7 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
                 # The project's own integration branch: names carry the project, so
                 # no other delivery in the same repository shares it.
                 "base_ref": WorktreeNaming(job.project_id, job.cycle).integration_branch,
+                **extra,
             },
             requirement={"effort": item.est_effort.name.lower()},
             # By key, not job id: the dependencies are earlier requests of
