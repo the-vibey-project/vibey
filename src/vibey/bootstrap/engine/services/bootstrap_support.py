@@ -61,6 +61,7 @@ from vibey.application.engine.services.deployment_plan_evaluator import (
 )
 from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
 from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_skip_service import DesignSkipService
 from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
 from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
 from vibey.application.engine.services.doctor_checks import DoctorChecks
@@ -1977,6 +1978,12 @@ limit, not a policy limit -- about 1.4 million years."""
                             clock=clock,
                         ),
                         caller=ProcessCaller(),
+                    ),
+                    design_skip=DesignSkipService(
+                        projects=projects,
+                        ledger=store.design_ledger,
+                        specs=design_specs,
+                        store=store.design_skips,
                     ),
                     project_abandonment=ProjectAbandonment(
                         store=store.abandonments,

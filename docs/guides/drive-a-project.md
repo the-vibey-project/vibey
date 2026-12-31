@@ -128,6 +128,15 @@ List each item after the ones it depends on; the first depends on nothing.
 Nothing asks you a question before the money is spent, so set a cap with
 `--max-cycle-dollars` if you want one.
 
+Already answering questions? Stop there and build what you have said so far:
+
+```bash
+vibey design skip PROJECT_ID --dry-run
+```
+
+Run it again without `--dry-run` to start BUILD. Your intake and the answers you gave become the
+task; unanswered questions are withdrawn.
+
 ## The details
 
 ### The same four actions on every surface

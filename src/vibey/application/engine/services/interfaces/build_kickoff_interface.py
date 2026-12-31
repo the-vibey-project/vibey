@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
     from vibey.application.engine.contracts.project_record import ProjectRecord
     from vibey.application.engine.services.interfaces.job_repository_interface import (
         JobRepositoryInterface,
@@ -21,3 +22,8 @@ class BuildKickoffInterface(Protocol):
         project: ProjectRecord,
         direct: DirectBuild | None = None,
     ) -> None: ...
+
+    @staticmethod
+    def build_decompose_request(
+        project: ProjectRecord, direct: DirectBuild | None = None
+    ) -> EnqueueRequest: ...

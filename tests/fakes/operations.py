@@ -9,18 +9,22 @@ from typing import Any
 from uuid import UUID
 
 from tests.fakes.project_events import ProjectEvents
-from tests.fakes.queue import InMemoryQueueStore
+from tests.fakes.queue import FakeJobRepository, InMemoryQueueStore
 from vibey.application.engine.contracts.abandonment_report import AbandonmentReport
 from vibey.application.engine.contracts.cap_change_outcome import CapChangeOutcome
 from vibey.application.engine.contracts.config_refresh_report import ConfigRefreshReport
+from vibey.application.engine.contracts.design_skip_report import DesignSkipReport
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.contracts.queue_entry import QueueEntry
+from vibey.application.engine.services.build_kickoff import BuildKickoff
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.domain.engine.contracts.cap_request import CapRequest
 from vibey.domain.engine.models.abandonment_verdict import AbandonmentVerdict
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.moved_job import MovedJob
@@ -459,4 +463,47 @@ class InMemoryJobPriorityStore:
         return tuple(
             MovedJob(job_id=job_id, bump_seq=None, previous=snapshot[job_id].bump_seq)
             for job_id in ids
+        )
+
+
+class InMemoryDesignSkipStore:
+    """Implements `DesignSkipStoreInterface`."""
+
+    DONE = (JobState.SUCCEEDED, JobState.FAILED, JobState.CANCELLED)
+
+    def __init__(self, events: ProjectEvents, queue: InMemoryQueueStore) -> None:
+        self._events = events
+        self._queue = queue
+
+    async def preview(self, project_id: UUID) -> DesignSkipReport:
+        jobs = self._design_jobs(project_id)
+        return DesignSkipReport(
+            unfinished_jobs=len(jobs),
+            open_gates=0,
+            running_jobs=sum(job.state is JobState.LEASED for job in jobs),
+        )
+
+    async def skip(
+        self, project_id: UUID, *, direct: DirectBuild, criteria: int, by: str
+    ) -> ProjectRecord:
+        project = await self._events.require(project_id)
+        jobs = self._design_jobs(project_id)
+        if project.phase is not Phase.DESIGN or any(j.state is JobState.LEASED for j in jobs):
+            raise DesignSkipRefused("not skippable")
+        for job in jobs:
+            self._queue.jobs[job.id] = replace(job, state=JobState.CANCELLED)
+        settled = await self._events.projects.transition(
+            project_id, expected=Phase.DESIGN, to=Phase.BUILD
+        )
+        jobs = FakeJobRepository(store=self._queue)
+        await jobs.enqueue(BuildKickoff.build_decompose_request(settled, direct))
+        return settled
+
+    def _design_jobs(self, project_id: UUID) -> tuple[JobRecord, ...]:
+        return tuple(
+            job
+            for job in self._queue.jobs.values()
+            if job.project_id == project_id
+            and job.phase is Phase.DESIGN
+            and job.state not in InMemoryDesignSkipStore.DONE
         )

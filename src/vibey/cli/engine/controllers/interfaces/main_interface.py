@@ -113,6 +113,18 @@ class MainInterface(Protocol):
         ...
 
     @staticmethod
+    def skip_design(
+        project_id: UUID,
+        check: list[str] | None = ...,
+        plan: Path | None = ...,
+        dry_run: bool = ...,
+        by: str | None = ...,
+        ignore_sabbath: Any = ...,
+    ) -> None:
+        """Start BUILD from the intake and the answers so far, without finishing DESIGN."""
+        ...
+
+    @staticmethod
     def accept_design(project_id: UUID, spec_json: Path | None = ..., visual: bool = ...) -> None:
         """Accept the synthesized spec, optionally importing JSON first."""
         ...

@@ -252,6 +252,9 @@ from vibey.application.engine.services.interfaces.design_provider_interface impo
 from vibey.application.engine.services.interfaces.design_question_provider_interface import (
     DesignQuestionProviderInterface,
 )
+from vibey.application.engine.services.interfaces.design_skip_store_interface import (
+    DesignSkipStoreInterface,
+)
 from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
     DesignSpecReaderInterface,
 )
@@ -1122,6 +1125,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=ProjectAbandonmentStoreInterface,
         build=lambda: InMemoryResourcesFactory.wired().abandonments,
+    ),
+    FakeRegistration(
+        port=DesignSkipStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().design_skips,
     ),
     FakeRegistration(
         port=UltraControlStoreInterface,

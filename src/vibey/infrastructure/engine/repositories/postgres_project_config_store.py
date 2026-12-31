@@ -33,6 +33,9 @@ from vibey.domain.engine.services.job import Job
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.models.project_row_mapper import ProjectRowMapper
+from vibey.infrastructure.engine.repositories.interfaces.postgres_cycle_stop_interface import (
+    PostgresCycleStopInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
@@ -42,6 +45,7 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_project_config
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.repositories.postgres_cycle_stop import PostgresCycleStop
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -79,8 +83,10 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
         rows: ProjectRowMapper = ProjectRepository.project_rows(),
         jobs: JobRowMapperInterface = JobRepositorySupport.job_rows(),
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
+        cycle_stop: PostgresCycleStopInterface = PostgresCycleStop(),
     ) -> None:
         self._correlation = correlation
+        self._cycle_stop = cycle_stop
         self._orm = orm
         tables = OrmTables()
         self._project_table = tables.table("project")
@@ -191,26 +197,8 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
     ) -> ProjectRecord:
         """Stop this cycle's work and queue the next cycle's plan, as the review
         loop-back does: a new cycle, so no job or item key is written twice."""
-        gates = self._gate_table
-        await conn.execute(
-            update(gates)
-            .where(gates.c["project_id"] == project.project_id, gates.c["answered_at"].is_(None))
-            .values(
-                answer={"verdict": "withdrawn", "reason": "replanned"},
-                answered_at=func.now(),
-                answered_by=by,
-            )
-        )
-        table = self._job_table
-        await conn.execute(
-            update(table)
-            .where(table.c["id"].in_([job.id for job in jobs]))
-            .values(
-                state="cancelled",
-                lease_owner=None,
-                lease_expires_at=None,
-                updated_at=func.now(),
-            )
+        await self._cycle_stop.stop(
+            conn, project.project_id, [job.id for job in jobs], reason="replanned", by=by
         )
         cycle = project.cycle + 1
         settled = await self._projects.transition_on(
