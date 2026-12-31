@@ -2618,7 +2618,9 @@ setup = "npm ci"
 ```
 
 To read a plan before paying to build it, declare `[build] review_plan = true`: BUILD waits at
-a `plan_review` gate that lists every item and command. `vibey plan show` and
+a `plan_review` gate that lists every item and command, and names any command whose program is
+not on the gate's PATH. It does not run the commands, so one that starts and always fails (a
+missing theme, say) is not caught there. `vibey plan show` and
 `vibey plan set-command` read and correct them; `vibey answer <gate> --choice build` starts.
 
 ## `[engine_environment]` { #engine_environment }

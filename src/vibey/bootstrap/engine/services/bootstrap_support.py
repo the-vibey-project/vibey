@@ -1345,7 +1345,13 @@ limit, not a policy limit -- about 1.4 million years."""
                 inventories=resources.visual_inventories, media=media_fanout
             ),
             **media_handlers,
-            "build.plan_review": BuildPlanReviewHandler(jobs=resources.jobs, gates=resources.gates),
+            "build.plan_review": BuildPlanReviewHandler(
+                jobs=resources.jobs,
+                gates=resources.gates,
+                preflight=GatePreflight(
+                    programs=gate_runner, jobs=resources.jobs, checkout=repo_root
+                ),
+            ),
             "build.decompose": BuildDecomposeHandler(
                 review_plan=BuildConfig.from_data(project.config).review_plan,
                 planner=DecompositionPlanner(

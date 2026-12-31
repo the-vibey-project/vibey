@@ -14,6 +14,9 @@ from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.build_plan_review_handler_interface import (
     BuildPlanReviewHandlerInterface,
 )
+from vibey.application.engine.services.interfaces.gate_preflight_interface import (
+    GatePreflightInterface,
+)
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
     HumanGateRepositoryInterface,
 )
@@ -27,8 +30,13 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
     KIND = "build.plan_review"
 
     def __init__(
-        self, *, jobs: JobRepositoryInterface, gates: HumanGateRepositoryInterface
+        self,
+        *,
+        jobs: JobRepositoryInterface,
+        gates: HumanGateRepositoryInterface,
+        preflight: GatePreflightInterface | None = None,
     ) -> None:
+        self._preflight = preflight
         self._jobs = jobs
         self._gates = gates
 
@@ -54,6 +62,14 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
             commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
             if isinstance(commands, (list, tuple)):
                 lines.extend(f"  [{n}] {command}" for n, command in enumerate(commands, 1))
+        if self._preflight is not None:
+            missing = await self._preflight.missing(job)
+            if missing:
+                lines += ["", "Cannot run as planned:"]
+                lines.extend(
+                    f"  {each.subject}: {each.command} ({each.program} {each.reason})"
+                    for each in missing
+                )
         lines.append("")
         lines.append(
             f"To change a command: vibey plan set-command {job.project_id} ITEM NUMBER 'COMMAND'"

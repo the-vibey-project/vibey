@@ -2,6 +2,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -15,6 +16,7 @@ from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
 from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
+from vibey.application.engine.services.gate_preflight import GatePreflight
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
@@ -613,3 +615,55 @@ async def test_the_plan_prompt_lists_an_item_that_has_no_command_list() -> None:
     parked = await review.handle(job)
 
     assert isinstance(parked, Park) and "ws: bare\n\n" in parked.request.prompt
+
+
+async def test_the_plan_prompt_names_commands_whose_program_is_missing(tmp_path: Path) -> None:
+    """A command that could never run was accepted, and only found once BUILD began."""
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    item = replace(
+        make_job(job.project_id),
+        kind="build.implement",
+        work_item_id="docs",
+        payload={"title": "docs", "verification": {"commands": ["mkdocs build", "pytest"]}},
+    )
+    jobs = FakeJobRepository([job, item])
+
+    class Programs:
+        def unresolved(self, programs: Sequence[str]) -> tuple[str, ...]:
+            return tuple(name for name in programs if name == "mkdocs")
+
+    review = BuildPlanReviewHandler(
+        jobs=jobs,
+        gates=FakeHumanGateRepository(),
+        preflight=GatePreflight(programs=Programs(), jobs=jobs, checkout=tmp_path),
+    )
+
+    parked = await review.handle(job)
+
+    assert isinstance(parked, Park)
+    assert "Cannot run as planned" in parked.request.prompt
+    assert (
+        "work item 'docs': mkdocs build (mkdocs not found on the gate's PATH)"
+        in parked.request.prompt
+    )
+    assert "pytest not found" not in parked.request.prompt
+
+
+async def test_the_plan_prompt_says_nothing_when_every_program_is_there(tmp_path: Path) -> None:
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    jobs = FakeJobRepository([job])
+
+    class Programs:
+        def unresolved(self, programs: Sequence[str]) -> tuple[str, ...]:
+            raise AssertionError("nothing is planned, so nothing is looked up")
+
+    review = BuildPlanReviewHandler(
+        jobs=jobs,
+        gates=FakeHumanGateRepository(),
+        preflight=GatePreflight(programs=Programs(), jobs=jobs, checkout=tmp_path),
+    )
+
+    parked = await review.handle(job)
+
+    assert isinstance(parked, Park)
+    assert "Cannot run as planned" not in parked.request.prompt

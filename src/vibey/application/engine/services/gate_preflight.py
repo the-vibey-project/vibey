@@ -40,13 +40,17 @@ class GatePreflight(GatePreflightInterface):
         self._gate = UnstartableGate() if gate is None else gate
 
     async def check(self, job: JobRecord) -> HumanGateRequest | None:
+        unstarted = await self.missing(job)
+        return self._gate.request(unstarted) if unstarted else None
+
+    async def missing(self, job: JobRecord) -> tuple[UnstartedCommand, ...]:
         planned = await self._planned(job)
         if not planned:
-            return None
+            return ()
         missing = set(
             self._programs.unresolved(tuple(dict.fromkeys(program for _, _, program in planned)))
         )
-        unstarted = [
+        return tuple(
             UnstartedCommand(
                 subject=f"work item {item!r}",
                 command=command,
@@ -56,8 +60,7 @@ class GatePreflight(GatePreflightInterface):
             )
             for item, command, program in planned
             if program in missing
-        ]
-        return self._gate.request(unstarted) if unstarted else None
+        )
 
     async def _planned(self, job: JobRecord) -> list[tuple[str, str, str]]:
         """(work item, command, program) for every command still to be run this cycle whose
