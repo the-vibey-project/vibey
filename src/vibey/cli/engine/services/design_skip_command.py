@@ -4,6 +4,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
+from typing import cast
 from uuid import UUID
 
 import typer
@@ -19,6 +20,7 @@ from vibey.cli.engine.services.interfaces.direct_start_reader_interface import (
     DirectStartReaderInterface,
 )
 from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 class DesignSkipCommand(DesignSkipCommandInterface):
@@ -50,10 +52,11 @@ class DesignSkipCommand(DesignSkipCommandInterface):
                 repo=project.repo_path,
                 config=project.config,
             )
-            assert start.spec is not None
+            # `_start` uses `task` or `plan`, which always write a spec.
+            spec = cast(DesignSpec, start.spec)
             if dry_run:
                 report = await service.preview(project_id)
-                typer.echo(f"would build:\n{start.spec.objective}")
+                typer.echo(f"would build:\n{spec.objective}")
                 typer.echo(f"check: {'; '.join(start.checks)}")
                 typer.echo(
                     f"would cancel {report.unfinished_jobs} DESIGN job(s), "
@@ -62,7 +65,7 @@ class DesignSkipCommand(DesignSkipCommandInterface):
                 )
                 typer.echo("nothing changed: run again without --dry-run")
                 return
-            await service.skip(project, spec=start.spec, direct=start.direct, by=by or "operator")
+            await service.skip(project, spec=spec, direct=start.direct, by=by or "operator")
         typer.echo(f"project {project_id}\ndesign skipped; entered build")
         typer.echo(f"check: {'; '.join(start.checks)}")
         typer.echo(f"next: vibey worker --project {project_id}")
