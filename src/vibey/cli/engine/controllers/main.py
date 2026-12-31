@@ -741,6 +741,14 @@ class Main(MainInterface):
                 "Overrides [design.interview] default_scope; unset keeps it (default narrowest)",
             ),
         ] = None,
+        no_deploy: Annotated[
+            bool,
+            typer.Option(
+                "--no-deploy",
+                help="Finish locally after REVIEW without asking about deployment, whichever "
+                "worker runs it. Stored as deploy.skip = true",
+            ),
+        ] = False,
         accept_spec_json: Annotated[
             Path | None,
             typer.Option(
@@ -897,6 +905,10 @@ class Main(MainInterface):
                 interview["default_scope"] = design_default_scope
                 design["interview"] = interview
                 config["design"] = design
+            if no_deploy:
+                # Added to a declared [deploy] table, so its target and iac stay as written.
+                deploy = dict(cast(Mapping[str, object], config.get("deploy", {})))
+                config["deploy"] = {**deploy, "skip": True}
             if direct_requested:
                 # Before a project exists: a request BUILD could not run leaves none behind.
                 start = Main._direct_start(
@@ -1298,13 +1310,23 @@ kept under this name for the same reason as `_database_security_section`."""
     )
 
     @staticmethod
+    def _names_a_target(stored: object) -> bool:
+        """Whether a stored `[deploy]` table says anything about where a project deploys."""
+        return stored is not None and not (isinstance(stored, Mapping) and set(stored) == {"skip"})
+
+    @staticmethod
     def _declared_deploy(project: ProjectRecord) -> DeployConfig:
         """The project's stored `[deploy]`; the repository's vibey.toml answers for a project
-        that stored none, as those created before 3.0.0 did."""
+        that stored none, as those created before 3.0.0 did. A stored table holding only
+        `skip` names no target, so the file still answers for one."""
         stored = project.config.get("deploy")
-        if stored is None:
+        if not Main._names_a_target(stored):
             path = project.repo_path / "vibey.toml"
-            stored = ConfigLoader.load_runtime_config_from_path(path).get("deploy", {})
+            declared = ConfigLoader.load_runtime_config_from_path(path).get("deploy", {})
+            stored = {
+                **cast(Mapping[str, object], declared),
+                **cast(Mapping[str, object], stored or {}),
+            }
         return DeployConfig.from_mapping({"deploy": stored})
 
     @staticmethod
@@ -2245,7 +2267,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 typer.echo(f"Cycle:      {project.cycle}/{project.max_cycles}")
                 # 10.f: with no stored [deploy] table, say the target is a default rather
                 # than print it as if a person had declared it.
-                if "deploy" in project.config:
+                if Main._names_a_target(project.config.get("deploy")):
                     deploy = DeployConfig.from_mapping(project.config)
                     # A paid declaration is named beside the cloud it reached (ADR-0042).
                     target = deploy.declaration_note or deploy.target

@@ -9,11 +9,13 @@ Presents the explicit deployment opt-in / opt-out choice gate:
   (``completion_mode = "local_then_publish"``), which gets the work onto GitHub first and
   then finishes the project.
 - If opted in: records ``DeploymentOptedIn`` and hands off to Phase 4 (``deploy.design``).
+- A project with ``[deploy] skip = true`` is not asked: it takes the opt-out path, and the
+  ledger says ``deploy.skip`` decided it. The setting can only decline, never opt in.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
@@ -37,6 +39,7 @@ from vibey.application.engine.services.interfaces.review_deployment_choice_handl
     ReviewDeploymentChoiceHandlerInterface,
 )
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -82,6 +85,13 @@ class ReviewDeploymentChoiceHandler(ReviewDeploymentChoiceHandlerInterface):
 
         gate = await self._gates.latest_for_job(job.id)
         if gate is None:
+            # Read only before asking: a question already put to a person stays theirs.
+            try:
+                skip = await self._skips_deployment(job)
+            except ConfigError as exc:
+                return Failure(FailureClass.VIBEY, f"the [deploy] settings are not valid: {exc}")
+            if skip:
+                return await self._stay_local(job, {"source": "deploy.skip"})
             request = HumanGateRequest(
                 kind="choice",
                 prompt=HubScopeSupport.DEPLOYMENT_OPT_IN_PROMPT,
@@ -145,13 +155,16 @@ class ReviewDeploymentChoiceHandler(ReviewDeploymentChoiceHandlerInterface):
             )
             return Success({"decision": "opted_in", "completion_mode": "deploy"})
 
-        # Opt-out: record decline and complete locally
+        return await self._stay_local(job, {})
+
+    async def _stay_local(self, job: JobRecord, decided_by: dict[str, str]) -> Queue.Outcome:
+        """Record the opt-out and complete locally, publishing first where `[publish]` says."""
         await self._ledger.append_event(
             project_id=job.project_id,
             cycle=job.cycle,
             job_id=job.id,
             kind=EventKind.DEPLOYMENT_DECLINED,
-            payload={"choice": "local_only"},
+            payload={"choice": "local_only", **decided_by},
         )
 
         try:
@@ -182,9 +195,17 @@ class ReviewDeploymentChoiceHandler(ReviewDeploymentChoiceHandlerInterface):
 
         return Success({"decision": "declined", "completion_mode": "local"})
 
+    async def _skips_deployment(self, job: JobRecord) -> bool:
+        """Whether this project is never asked about deploying (`[deploy] skip`)."""
+        return DeployConfig.from_mapping(await self._settings(job)).skip
+
     async def _publishing(self, job: JobRecord) -> bool:
         """Whether this project publishes its work before it is DONE (`[publish] mode`)."""
+        return PublishConfig.from_data(await self._settings(job)).mode != "off"
+
+    async def _settings(self, job: JobRecord) -> Mapping[str, object]:
+        """The project's stored settings, empty where none can be read."""
         if not hasattr(self._projects, "get"):
-            return False
+            return {}
         project = await self._projects.get(job.project_id)
-        return project is not None and PublishConfig.from_data(project.config).mode != "off"
+        return {} if project is None else project.config

@@ -35,7 +35,6 @@ def test_gates_is_the_default_and_wide_reaching_tables_are_refused() -> None:
         "engine_environment",
         "isolation",
         "publish",
-        "deploy",
         "media",
         "human_gates",
         "loop_profile",
@@ -104,3 +103,49 @@ def test_replanning_refuses_the_persons_own_commands_that_no_longer_fit() -> Non
 
     assert "your own check" in blocker
     assert _blockers(replan=True, kept=(("direct", "uv run pytest tests/x.py"),)) == ()
+
+
+def test_only_skip_moves_in_the_deploy_table() -> None:
+    stored = {"deploy": {"target": "openstack", "iac": "heat"}}
+    declared = {"deploy": {"target": "azure", "iac": "arm", "skip": True}}
+
+    assert REFRESH.tables(("deploy",)) == ("deploy",)
+    (change,) = REFRESH.changes(stored, declared, ("deploy",))
+
+    assert change.keys == ("skip",)
+    assert change.value == {"target": "openstack", "iac": "heat", "skip": True}
+    assert REFRESH.held_back(stored, declared) == ("deploy.iac", "deploy.target")
+
+
+def test_skip_is_added_to_a_project_that_stored_no_deploy_table() -> None:
+    (change,) = REFRESH.changes({}, {"deploy": {"skip": True, "target": "azure"}}, ("deploy",))
+
+    assert change.value == {"skip": True}
+
+
+def test_a_removed_skip_goes_and_takes_an_emptied_table_with_it() -> None:
+    (change,) = REFRESH.changes({"deploy": {"skip": True}}, {}, ("deploy",))
+    assert change.value is None
+
+    (kept,) = REFRESH.changes({"deploy": {"skip": True, "target": "azure"}}, {}, ("deploy",))
+    assert kept.value == {"target": "azure"}
+
+
+@pytest.mark.parametrize(
+    ("stored", "declared"),
+    [
+        ({}, {}),
+        ({}, {"deploy": {"target": "azure"}}),
+        ({"deploy": {}}, {}),
+        ({"deploy": {"skip": True}}, {"deploy": {"skip": True, "target": "azure"}}),
+    ],
+)
+def test_a_deploy_table_whose_skip_matches_is_not_a_change(
+    stored: dict[str, object], declared: dict[str, object]
+) -> None:
+    assert REFRESH.changes(stored, declared, ("deploy",)) == ()
+
+
+def test_nothing_is_held_back_when_only_skip_differs() -> None:
+    assert REFRESH.held_back({}, {"deploy": {"skip": True}}) == ()
+    assert REFRESH.held_back({}, {}) == ()

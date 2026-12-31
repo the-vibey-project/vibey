@@ -3,6 +3,7 @@
 
 import shlex
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Final
 
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
@@ -17,9 +18,21 @@ from vibey.domain.engine.services.interfaces.config_refresh_interface import (
 
 
 class ConfigRefresh(ConfigRefreshInterface):
-    TABLES: Final = ("gates", "build", "design", "visual", "notifications", "telemetry")
+    TABLES: Final = (
+        "gates",
+        "build",
+        "design",
+        "visual",
+        "notifications",
+        "telemetry",
+        "deploy",
+    )
     """The tables a refresh may change. Those that widen what a session can reach, spend or
     send off the machine are left to a new project."""
+
+    NARROWED: Final = MappingProxyType({"deploy": ("skip",)})
+    """Tables of which a refresh copies only these keys. `skip` can only decline a deployment;
+    the rest of `[deploy]` says which cloud one would change."""
 
     def tables(self, requested: Sequence[str]) -> tuple[str, ...]:
         refused = [name for name in requested if name not in ConfigRefresh.TABLES]
@@ -39,14 +52,36 @@ class ConfigRefresh(ConfigRefreshInterface):
         found: list[ConfigTableChange] = []
         for table in tables:
             old, new = stored.get(table), declared.get(table)
-            if old == new:
-                continue
             before = old if isinstance(old, Mapping) else {}
             after = new if isinstance(new, Mapping) else {}
+            if only := ConfigRefresh.NARROWED.get(table):
+                after = {key: value for key, value in before.items() if key not in only} | {
+                    key: value for key, value in after.items() if key in only
+                }
+                if after == before:
+                    continue
+                new = after or None
+            elif old == new:
+                continue
             keys = tuple(
                 sorted(key for key in {*before, *after} if before.get(key) != after.get(key))
             )
             found.append(ConfigTableChange(table, keys, new))
+        return tuple(found)
+
+    def held_back(
+        self, stored: Mapping[str, object], declared: Mapping[str, object]
+    ) -> tuple[str, ...]:
+        found: list[str] = []
+        for table, only in ConfigRefresh.NARROWED.items():
+            old, new = stored.get(table), declared.get(table)
+            before = old if isinstance(old, Mapping) else {}
+            after = new if isinstance(new, Mapping) else {}
+            found.extend(
+                f"{table}.{key}"
+                for key in sorted({*before, *after} - set(only))
+                if before.get(key) != after.get(key)
+            )
         return tuple(found)
 
     def merged(

@@ -212,3 +212,10 @@ or a local-only completion path without changing the core safety guarantees.
   request/cost metadata.
 - [Azure AI Content Safety](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/overview)
   documents image/text and AI-generated-content moderation capabilities.
+
+## Amendment: a project may decline in advance
+
+A project whose `[deploy] skip` is `true` is not asked the deployment question: REVIEW records
+`DeploymentDeclined` with `source: deploy.skip` and finishes locally, publishing first where
+`[publish]` says so. The rule above is unchanged, because the setting can only decline. Opting
+in still takes a person's explicit answer to the gate, and a gate already raised stays theirs.

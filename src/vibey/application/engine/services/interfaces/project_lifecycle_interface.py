@@ -27,11 +27,13 @@ class ProjectLifecycleInterface(Protocol):
         build: bool = False,
         checks: Sequence[str] = (),
         plan: Mapping[str, object] | None = None,
+        no_deploy: bool = False,
     ) -> Mapping[str, object]:
         """Make a folder for `name` where the host allows devices to start projects, create the
         project there with `intake` as what to build, and start its worker. The document is
         `vibey new --json`'s: `project_id`, `name`, `outcome`. `build`, or a `plan`, starts it
-        straight in BUILD, as `vibey new --build` and `--plan` do (ADR-0145)."""
+        straight in BUILD, as `vibey new --build` and `--plan` do (ADR-0145). `no_deploy`
+        finishes it locally without asking about deployment, as `vibey new --no-deploy` does."""
         ...
 
     async def skip_design(

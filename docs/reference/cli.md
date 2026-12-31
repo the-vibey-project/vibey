@@ -1051,6 +1051,7 @@ vibey new my-app --repo ~/src/my-app --max-cycle-dollars 15 --max-cycle-turns 40
 | `--skills-context-mode {off,shadow,inject}` | `off` | `vibey-skills` retrieval mode (ADR-0031) — see [Configuration reference](configuration.md#skills_context). Any other value exits 2. |
 | `--skills-context-budget N` | `6000` | Token budget for skills retrieval (1,000–32,000). Stored only when the mode is not `off`. |
 | `--design-default-scope {narrowest,model}` | unset | Whose appetite a DESIGN question's default follows — see [`[design.interview]`](configuration.md#designinterview). Stored as `design.interview.default_scope`, over whatever `vibey.toml` declares; unset keeps the file's value, and with neither the default is `narrowest`. Any other value exits 2. The triaged-delivery bridge always passes `narrowest`. |
+| `--no-deploy` | off | Finish locally after REVIEW without asking about deployment, whichever worker runs the project. Stored as [`[deploy] skip`](configuration.md#deploy) `= true`, beside whatever `vibey.toml` declares. It can only decline: nothing opts a project into deployment but a person's answer. Publishing, where `[publish]` declares it, still happens. |
 | `--accept-spec-json FILE` | unset | Skip DESIGN: the reviewed spec JSON (the file `vibey design accept --spec-json` takes) is the design. The project is created, moved into DESIGN with no interview job, the spec saved and accepted at once (visual design declined; the ledger names `new-with-spec`), and BUILD's decomposition enqueued. No interview, no research and no spec synthesis, so nothing waits for a person or a model. A spec that cannot be read is a usage error before any project exists; one the acceptance refuses leaves the project in DESIGN with the spec saved, so `vibey design accept PROJECT --spec-json FILE` can finish it. Prints `design skipped; entered build` where the interview prints its job. |
 | `--build` | off | Start straight in BUILD (ADR-0145). The task from `--intake`, `--intake-file` or `--accept-spec-json` is the design and is built as **one** work item: no interview, no research, no planning call. Needs a task, of at most 12,000 characters when given in words. |
 | `--plan FILE` | unset | Start straight in BUILD from your own work plan (implies `--build`). JSON with `items`, and optionally `objective` and `criteria`; each item has `item_id`, `title` and `verification.commands`, and may name `depends_on`, `files_touched_hint`, `est_effort` and `epic`. List each item after the ones it depends on; the first depends on nothing. A plan that is wrong, or whose commands break `[gates]`, is refused before a project exists. |
@@ -1641,7 +1642,7 @@ nothing else re-reads. Without `--yes` it only shows what would change.
 
 | Option | Default | What it does |
 |---|---|---|
-| `--table NAME` | `gates` | A table to re-read; repeatable. One of `gates`, `build`, `design`, `visual`, `notifications`, `telemetry`. A named table becomes what the file says, removal included. |
+| `--table NAME` | `gates` | A table to re-read; repeatable. One of `gates`, `build`, `design`, `visual`, `notifications`, `telemetry`, `deploy`. A named table becomes what the file says, removal included; of `deploy` only `skip` is copied. |
 | `--replan` | off | Also cancel this BUILD cycle's unfinished jobs, withdraw its gates, and plan BUILD again as the next cycle with the accepted spec. |
 | `--reason TEXT` | none | Why; required with `--replan --yes`. |
 | `--by NAME` | the account | The name the change is recorded under. |
@@ -1650,6 +1651,11 @@ nothing else re-reads. Without `--yes` it only shows what would change.
 
 A table that differs but was not named is listed as not refreshed (`not_refreshed` in the
 JSON), so a changed setting is never silently left behind.
+
+`--table deploy` copies [`[deploy] skip`](configuration.md#deploy) alone. `target` and `iac` say
+which cloud a deployment changes, so they stay as stored, and the report names any that differ
+(`held_back`). A deployment question already open stays open for you: the report gives the
+`vibey answer ... --choice local_only` command (`deployment_gate`).
 
 ```bash
 vibey config refresh 3f2a... --replan --reason "tests run from backend/" --yes

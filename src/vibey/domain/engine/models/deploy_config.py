@@ -12,7 +12,8 @@ from vibey.domain.engine.services.paid_defaults import PaidDefaults
 
 @dataclass(frozen=True, slots=True)
 class DeployConfig:
-    """The `[deploy]` table: a target with an adapter, and an IaC format that adapter runs."""
+    """The `[deploy]` table: a target with an adapter, an IaC format that adapter runs, and
+    whether REVIEW's deployment question is skipped."""
 
     # Target -> the IaC formats its adapter runs, the first being the default. A cloud with no
     # adapter yet is refused rather than accepted and deployed nowhere (ADR-0042, 8.b).
@@ -26,6 +27,8 @@ class DeployConfig:
     enabled: bool = False
     target: str = "openstack"
     iac: str = "heat"
+    # Finish locally after REVIEW without asking. It can only decline: nothing here opts in.
+    skip: bool = False
     # The word a human wrote when it declared a paid cloud without naming one; empty when
     # `target` was written as-is. Outside equality: both deploy exactly alike.
     declared_target: str = field(default="", compare=False)
@@ -53,6 +56,7 @@ class DeployConfig:
             return value
 
         enabled = typed("enabled", bool, False)
+        skip = typed("skip", bool, False)
         target = typed("target", str, "openstack")
         catalogue = paid_defaults or PaidDefaults.paid_defaults()
         declared_target = ""
@@ -79,6 +83,7 @@ class DeployConfig:
             enabled=enabled,
             target=target,
             iac=iac,
+            skip=skip,
             declared_target=declared_target,
             declaration_note=declaration_note,
         )

@@ -35,6 +35,7 @@ class MainInterface(Protocol):
         skills_context_mode: str = ...,
         skills_context_budget: int = ...,
         design_default_scope: str | None = ...,
+        no_deploy: bool = ...,
         accept_spec_json: Path | None = ...,
         build: bool = ...,
         plan: Path | None = ...,

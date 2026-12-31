@@ -165,7 +165,7 @@ that field, so it is withheld rather than published."""
             EventKind.VISUAL_DESIGN_ACCEPTED: frozenset({"choice"}),
             EventKind.VISUAL_DESIGN_WAIVED: frozenset({"choice"}),
             EventKind.DEPLOYMENT_OPTED_IN: frozenset({"choice"}),
-            EventKind.DEPLOYMENT_DECLINED: frozenset({"choice"}),
+            EventKind.DEPLOYMENT_DECLINED: frozenset({"choice", "source"}),
             # That a project was published, and how, is part of the record; the URL and branch are
             # left out because a private repository's address is the operator's to share.
             EventKind.PUBLISH_COMPLETED: frozenset({"kind", "draft", "visibility"}),

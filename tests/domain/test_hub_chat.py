@@ -612,3 +612,15 @@ def test_the_start_message_says_which_stage_began() -> None:
     )
     assert "BUILD has begun" in built and "/pause" in built
     assert reply(ChatIntent(kind="skip_design"), {"message": "design skipped"}) == "design skipped"
+
+
+def test_no_deploy_is_read_only_straight_after_the_project_name() -> None:
+    chat = HubChat.hub_chat()
+
+    asked = chat.parse("/build greeter --no-deploy a greeting page")
+    task = chat.parse("/build greeter add a --no-deploy flag")
+
+    assert (asked.no_deploy, asked.intake) == (True, "a greeting page")
+    assert (task.no_deploy, task.intake) == (False, "add a --no-deploy flag")
+    with pytest.raises(LifecycleInvalid):
+        chat.parse("/build greeter --no-deploy")

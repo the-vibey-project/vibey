@@ -327,6 +327,7 @@ class HubAppFactory(HubAppFactoryInterface):
                     build=body.build,
                     checks=body.check,
                     plan=body.plan,
+                    no_deploy=body.no_deploy,
                 ),
                 status_code=201,
             )

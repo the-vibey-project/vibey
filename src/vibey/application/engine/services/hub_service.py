@@ -282,6 +282,7 @@ leading dot or dash, and short (ADR-0091)."""
         build: bool = False,
         checks: Sequence[str] = (),
         plan: Mapping[str, object] | None = None,
+        no_deploy: bool = False,
     ) -> HubDocument:
         self._authorise(principal, HubAction.RUN_WORK)
         if HubService.PROJECT_NAME.fullmatch(name) is None:
@@ -293,7 +294,12 @@ leading dot or dash, and short (ADR-0091)."""
             raise LifecycleInvalid(f"what to build is at most {HubService.MAX_INTAKE} characters")
         self._bounded(checks, plan)
         return await self._lifecycle.create(
-            name, intake.strip(), build=build, checks=tuple(checks), plan=plan
+            name,
+            intake.strip(),
+            build=build,
+            checks=tuple(checks),
+            plan=plan,
+            no_deploy=no_deploy,
         )
 
     async def skip_design(
@@ -559,7 +565,11 @@ leading dot or dash, and short (ADR-0091)."""
         if kind == "start_project":
             name_val = intent.name or ""
             created = await self.create_project(
-                principal, name_val, intent.intake, build=intent.build
+                principal,
+                name_val,
+                intent.intake,
+                build=intent.build,
+                no_deploy=intent.no_deploy,
             )
             new_pid = pid
             raw_pid = created.get("project_id") if isinstance(created, Mapping) else None
@@ -569,7 +579,8 @@ leading dot or dash, and short (ADR-0091)."""
                 {
                     "name": "vibey_start_project",
                     "arguments": {"name": name_val, "intake": intent.intake}
-                    | ({"build": True} if intent.build else {}),
+                    | ({"build": True} if intent.build else {})
+                    | ({"no_deploy": True} if intent.no_deploy else {}),
                     "result": created,
                 },
                 new_pid,

@@ -24,3 +24,4 @@ class ChatIntent:
     reason: str = ""
     dry_run: bool = True
     build: bool = False
+    no_deploy: bool = False

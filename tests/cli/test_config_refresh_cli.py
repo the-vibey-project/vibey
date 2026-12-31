@@ -19,6 +19,7 @@ from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services.config_command import ConfigCommand
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 from vibey.infrastructure.engine.models.process_info import ProcessInfo
 from vibey.infrastructure.engine.models.stop_plan import StopPlan
 
@@ -328,3 +329,64 @@ def test_replanning_a_planned_build_carries_no_direct_request(tmp_path: Path) ->
         _sql("SELECT payload FROM job WHERE kind = 'build.decompose' AND cycle = 2")
     )
     assert "direct" not in json.loads(row["payload"])
+
+
+async def _ask_about_deploying(pid: UUID) -> UUID:
+    async with BootstrapSupport.build_app() as resources:
+        job = await resources.jobs.enqueue(
+            EnqueueRequest(
+                project_id=pid,
+                cycle=1,
+                phase=Phase.REVIEW,
+                kind="review.deployment_choice",
+                idempotency_key="choice",
+            )
+        )
+        gate = await resources.gates.raise_gate(
+            pid,
+            job.id,
+            HumanGateRequest(
+                kind="choice",
+                prompt=HubScopeSupport.DEPLOYMENT_OPT_IN_PROMPT,
+                options=HubScopeSupport.DEPLOYMENT_OPT_IN_OPTIONS,
+            ),
+        )
+    return gate.gate_id
+
+
+def test_deploy_copies_only_skip_and_says_what_it_left(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pid = asyncio.run(_create(tmp_path))
+    (tmp_path / "vibey.toml").write_text('[deploy]\ntarget = "azure"\nskip = true\n')
+
+    _apply(pid, tables=("deploy",))
+
+    out = capsys.readouterr().out
+    assert "[deploy]\n  skip = true" in out
+    assert "deploy.target stays as stored: a refresh does not change it" in out
+    assert "already open" not in out
+    assert _stored(pid)[0] == {"max_cycle_dollars": 5.0, "deploy": {"skip": True}}
+
+
+def test_an_open_deployment_question_is_left_for_the_person(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pid = asyncio.run(_create(tmp_path))
+    gate_id = asyncio.run(_ask_about_deploying(pid))
+    (tmp_path / "vibey.toml").write_text("[deploy]\nskip = true\n")
+
+    _apply(pid, tables=("deploy",))
+
+    out = capsys.readouterr().out
+    assert f"vibey answer {gate_id} --choice local_only" in out
+    assert (
+        asyncio.run(_sql("SELECT answered_at FROM human_gate WHERE gate_id = $1", gate_id))[0][
+            "answered_at"
+        ]
+        is None
+    )
+
+    _apply(pid, tables=("deploy",), as_json=True)
+
+    assert json.loads(capsys.readouterr().out)["deployment_gate"] == str(gate_id)

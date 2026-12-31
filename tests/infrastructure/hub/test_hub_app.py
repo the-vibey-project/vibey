@@ -100,8 +100,9 @@ class Service:
         build: bool = False,
         checks: Sequence[str] = (),
         plan: Mapping[str, object] | None = None,
+        no_deploy: bool = False,
     ) -> Any:
-        return self._done("create_project", name, intake)
+        return self._done("create_project", name, intake, *(["no_deploy"] if no_deploy else []))
 
     async def skip_design(
         self,
@@ -347,6 +348,14 @@ async def test_starting_a_project_is_a_201_that_passes_the_name_and_intake_on() 
         )
     assert response.status_code == 201
     assert response.json() == {"ran": "create_project", "args": ["greeter", "a page"]}
+
+
+async def test_no_deploy_in_the_body_is_passed_on() -> None:
+    async with _client(_app()) as client:
+        response = await client.post(
+            "/api/v1/projects", headers=AUTH, json={"name": "greeter", "no_deploy": True}
+        )
+    assert response.json()["args"] == ["greeter", "", "no_deploy"]
 
 
 async def test_the_intake_is_optional_and_a_path_or_extra_key_is_refused() -> None:

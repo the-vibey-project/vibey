@@ -418,7 +418,7 @@ offers, on the host, so they cannot drift from it or route around a check it mak
 
 | Route | Body | Does |
 |---|---|---|
-| `POST /api/v1/projects` | `{"name": "...", "intake": "..."}`, optionally `build`, `check`, `plan` | Starts a project and its worker; answers 201 with `vibey new --json`'s document. `build: true` or a `plan` starts it straight in BUILD, as [`vibey new --build`](cli.md#vibey-new-name) and `--plan` do. |
+| `POST /api/v1/projects` | `{"name": "...", "intake": "..."}`, optionally `build`, `check`, `plan`, `no_deploy` | Starts a project and its worker; answers 201 with `vibey new --json`'s document. `build: true` or a `plan` starts it straight in BUILD, as [`vibey new --build`](cli.md#vibey-new-name) and `--plan` do. `no_deploy: true` finishes it locally after REVIEW without asking about deployment; it needs no host setting. |
 | `POST /api/v1/projects/{id}/build` | none, or `{"check": [...], "plan": {...}}` | Skips the rest of DESIGN as [`vibey design skip`](cli.md#vibey-design) does, then starts the project's worker. 409 outside DESIGN or while a DESIGN job runs. |
 | `POST /api/v1/projects/{id}/work/start` | none | Starts, or starts again, that project's own worker. |
 | `POST /api/v1/projects/{id}/work/pause` | none | Stops that project's own workers and no one else's. A worker serving every project is left running and the answer says so (409). |

@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -397,3 +398,104 @@ async def test_a_project_that_has_gone_finishes_locally() -> None:
     await _park_and_answer(handler, jobs, gates, job, "local_only")
     outcome = await handler.handle(job)
     assert isinstance(outcome, Success) and outcome.result["completion_mode"] == "local"
+
+
+def _skipping(config: dict[str, object]) -> ProjectRecord:
+    return ProjectRecord(
+        project_id=uuid4(),
+        name="p1",
+        repo_path=Path("/tmp"),
+        phase=Phase.REVIEW,
+        cycle=1,
+        max_cycles=5,
+        config=config,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def _wired(
+    project: ProjectRecord,
+) -> tuple[
+    ReviewDeploymentChoiceHandler,
+    FakeJobRepository,
+    FakeHumanGateRepository,
+    InMemoryLedgerRepository,
+    InMemoryProjectRepository,
+]:
+    jobs, gates = _queue()
+    history = InMemoryLedgerRepository(None)
+    projects = _holding(project)
+    handler = ReviewDeploymentChoiceHandler(
+        ledger=LedgerViews.review(history),
+        gates=gates,
+        jobs=jobs,
+        projects=projects,
+        clock=FixedClock(),
+    )
+    return handler, jobs, gates, history, projects
+
+
+async def test_a_project_that_skips_deployment_finishes_without_asking() -> None:
+    project = _skipping({"deploy": {"skip": True}})
+    handler, jobs, gates, history, projects = _wired(project)
+
+    outcome = await handler.handle(_make_job(project_id=project.project_id))
+
+    assert isinstance(outcome, Success)
+    assert outcome.result == {"decision": "declined", "completion_mode": "local"}
+    assert gates.raised == []
+    assert [(event.kind, dict(event.payload)) for event in history.events] == [
+        (EventKind.DEPLOYMENT_DECLINED, {"choice": "local_only", "source": "deploy.skip"})
+    ]
+    assert await _phase(projects, project.project_id) is Phase.DONE
+    assert list(jobs._jobs.values()) == []
+
+
+async def test_skipping_deployment_still_publishes_first() -> None:
+    project = _skipping({"deploy": {"skip": True}, "publish": {"mode": "auto"}})
+    handler, jobs, gates, _history, projects = _wired(project)
+
+    outcome = await handler.handle(_make_job(project_id=project.project_id))
+
+    assert isinstance(outcome, Success)
+    assert outcome.result["completion_mode"] == "local_then_publish"
+    assert gates.raised == []
+    assert [job.kind for job in jobs._jobs.values()] == ["review.publish"]
+    assert await _phase(projects, project.project_id) is Phase.REVIEW
+
+
+@pytest.mark.parametrize("table", [{}, {"skip": False}, {"enabled": False}])
+async def test_without_skip_the_person_is_still_asked(table: dict[str, object]) -> None:
+    project = _skipping({"deploy": table})
+    handler, _jobs, _gates, history, _projects = _wired(project)
+
+    assert isinstance(await handler.handle(_make_job(project_id=project.project_id)), Park)
+    assert history.events == ()
+
+
+async def test_a_question_already_asked_is_still_the_persons_to_answer() -> None:
+    project = _skipping({})
+    handler, jobs, gates, history, projects = _wired(project)
+    job = _make_job(project_id=project.project_id)
+    await _park_and_answer(handler, jobs, gates, job, "deploy")
+    stored = await projects.get(project.project_id)
+    assert stored is not None
+    projects.write(replace(stored, config={"deploy": {"skip": True}}))
+
+    outcome = await handler.handle(job)
+
+    assert isinstance(outcome, Success)
+    assert outcome.result["decision"] == "opted_in"
+    assert EventKind.DEPLOYMENT_DECLINED not in [event.kind for event in history.events]
+
+
+async def test_a_deploy_table_that_cannot_be_read_fails_rather_than_guesses() -> None:
+    project = _skipping({"deploy": {"skip": "yes"}})
+    handler, _jobs, gates, history, _projects = _wired(project)
+
+    outcome = await handler.handle(_make_job(project_id=project.project_id))
+
+    assert isinstance(outcome, Failure)
+    assert "[deploy]" in outcome.detail
+    assert gates.raised == [] and history.events == ()
