@@ -25,7 +25,6 @@ if TYPE_CHECKING:
         QueuePriorityServiceInterface,
     )
     from vibey.domain.engine.models.direct_build import DirectBuild
-    from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 @runtime_checkable
@@ -63,6 +62,6 @@ class ProjectKickoffInterface(Protocol):
         specs: DesignSpecRepositoryInterface,
         jobs: JobRepositoryInterface,
         project_id: UUID,
-        spec: DesignSpec,
+        spec: Any,
         run_commands: Sequence[str],
     ) -> ProjectRecord: ...

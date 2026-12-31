@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 145, the newest 0145 — A project may start in BUILD.
+- **Decision records:** 146, the newest 0146 — Existing code may start at REVIEW or at deployment.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
