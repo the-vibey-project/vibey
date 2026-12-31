@@ -166,7 +166,10 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         if violations:
             return Failure(FailureClass.WORK, "; ".join(violations))
 
-        ordered = self._planner.in_dependency_order(items)
+        ordered = self._planner.serialized(
+            self._planner.in_dependency_order(items),
+            walking_skeleton_item_id=items[0].item_id,
+        )
         slices = self._slicer.slice(ordered)
         slice_violations = slices.violations(tuple(item.item_id for item in ordered))
         if slice_violations:

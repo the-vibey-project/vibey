@@ -102,8 +102,9 @@ the spec's rules and this item's criteria come first, so a cut loses the least."
         if files:
             paths = "\n".join(f"- {path}" for path in files)
             parts.append(
-                "Files you are expected to create or change (start there; create any that do not "
-                f"exist yet rather than searching the repository for them):\n{paths}"
+                "Files you are expected to create or change (a guess made while planning: where the "
+                "repository already has a place for one, change that file or put the new one "
+                f"beside its kind instead):\n{paths}"
             )
         if built_on:
             parts.append(

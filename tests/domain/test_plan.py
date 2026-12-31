@@ -316,3 +316,39 @@ def test_folding_has_no_criteria_limit() -> None:
     (folded,) = EnginePlan.fold_verification_only([full, check])
 
     assert folded.acceptance_ids == tuple(f"C{n}" for n in range(1, 10))
+
+
+def _planned(
+    item_id: str, *, depends_on: tuple[str, ...] = (), files: tuple[str, ...] = ()
+) -> WorkItem:
+    return WorkItem(
+        item_id=item_id,
+        title=item_id,
+        acceptance_ids=(),
+        depends_on=depends_on,
+        est_effort=Effort.LOW,
+        files_touched_hint=files,
+        verification=VerificationSpec(commands=(), criteria_checked=()),
+    )
+
+
+def test_every_item_is_built_on_the_walking_skeleton() -> None:
+    """Peers of the skeleton ran beside it and conflicted with it at merge."""
+    items = (_planned("ws"), _planned("a"), _planned("b", depends_on=("a",)))
+
+    serialized = DecompositionPlanner().serialized(items, walking_skeleton_item_id="ws")
+
+    assert [item.depends_on for item in serialized] == [(), ("ws",), ("a",)]
+
+
+def test_items_planning_the_same_file_are_chained() -> None:
+    items = (
+        _planned("ws"),
+        _planned("a", depends_on=("ws",), files=("app/blocks.py",)),
+        _planned("b", depends_on=("ws",), files=("app/other.py",)),
+        _planned("c", depends_on=("ws",), files=("app/blocks.py",)),
+    )
+
+    serialized = DecompositionPlanner().serialized(items, walking_skeleton_item_id="ws")
+
+    assert [item.depends_on for item in serialized] == [(), ("ws",), ("ws",), ("ws", "a")]

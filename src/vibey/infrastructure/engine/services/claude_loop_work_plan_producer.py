@@ -26,6 +26,7 @@ from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.work_item import WorkItem
 from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.repository_layout import RepositoryLayout
 from vibey.infrastructure.engine.services.claude_loop_reply_reader import ClaudeLoopReplyReader
 from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interface import (
     BoundedClaudeLoopInterface,
@@ -33,9 +34,13 @@ from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interfa
 from vibey.infrastructure.engine.services.interfaces.claude_loop_work_plan_producer_interface import (
     ClaudeLoopWorkPlanProducerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.tracked_files_interface import (
+    TrackedFilesInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.work_plan_decoder_interface import (
     WorkPlanDecoderInterface,
 )
+from vibey.infrastructure.engine.services.tracked_files import TrackedFiles
 from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecoder
 
 
@@ -48,8 +53,10 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
         decoder: WorkPlanDecoderInterface | None = None,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
         declared: DeclaredRunner = DeclaredRunner(),
+        tracked: TrackedFilesInterface | None = None,
     ) -> None:
         self._declared = declared
+        self._tracked = tracked or TrackedFiles()
         self._reader = ClaudeLoopReplyReader(process)
         self._worktree_path = worktree_path
         self._isolation = isolation
@@ -62,6 +69,18 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             "Every verification command must be self-contained and pass in a clean checkout "
             "with nothing installed (no pip install, no network); prefer one pytest suite "
             "under tests/ shared by all items over inventing per-item test styles."
+        )
+
+    async def _layout(self) -> str:
+        """What the repository holds, given to a planner that reads no files itself: without
+        it every path in files_touched_hint is a guess."""
+        layout = RepositoryLayout().describe(await self._tracked.of(self._worktree_path))
+        if not layout:
+            return ""
+        return (
+            "\nThe repository's tracked files, one directory per line. In files_touched_hint, "
+            "name the existing file where one already does the job, and put a new file where "
+            f"files of its kind already live:\n{layout}"
         )
 
     async def decompose(
@@ -95,6 +114,7 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             '"files_touched_hint":[str],"epic":str,'
             '"verification":{"commands":[str],"criteria_checked":[str]}}]}.\n'
             f"Spec: {json.dumps(self._decoder.spec_json(spec), default=str)}"
+            f"{await self._layout()}"
         )
         data = await self._reader.ask(
             RunSpec(
