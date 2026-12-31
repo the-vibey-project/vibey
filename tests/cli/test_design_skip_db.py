@@ -6,12 +6,15 @@ import json
 from pathlib import Path
 from uuid import UUID
 
+import pytest
 from typer.testing import CliRunner
 
 from tests.cli.test_config_refresh_cli import _a_fresh_schema, _sql
 from vibey.cli.engine.controllers.main import Main
 
 __all__ = ["_a_fresh_schema"]
+
+pytestmark = pytest.mark.integration
 
 
 def _run(*args: str):  # type: ignore[no-untyped-def]
