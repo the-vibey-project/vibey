@@ -4,7 +4,7 @@ ULTRA and failover records. Each plans with the same domain policy as its Postgr
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -21,6 +21,7 @@ from vibey.application.engine.contracts.queue_entry import QueueEntry
 from vibey.application.engine.services.build_kickoff import BuildKickoff
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.domain.engine.contracts.cap_request import CapRequest
+from vibey.domain.engine.contracts.transition_request import TransitionRequest
 from vibey.domain.engine.models.abandonment_verdict import AbandonmentVerdict
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
 from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
@@ -35,13 +36,17 @@ from vibey.domain.engine.models.priority_change import PriorityChange
 from vibey.domain.engine.models.priority_context import PriorityContext
 from vibey.domain.engine.models.priority_refusal import PriorityRefusal
 from vibey.domain.engine.models.queued_job import QueuedJob
+from vibey.domain.engine.models.transition_evidence import TransitionEvidence
 from vibey.domain.engine.models.unknown_job import UnknownJob
+from vibey.domain.engine.models.user_verdict import UserVerdict
+from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.services.abandonment import Abandonment
 from vibey.domain.engine.services.budget_caps import BudgetCaps
 from vibey.domain.engine.services.config_refresh import ConfigRefresh
 from vibey.domain.engine.services.cycle_caps import CycleCaps
 from vibey.domain.engine.services.failure_signature import FailureSignature
 from vibey.domain.engine.services.gate_notice import GateNotice
+from vibey.domain.engine.services.phase_support import PhaseSupport
 from vibey.domain.engine.services.queue_priority import QueuePriority
 from vibey.infrastructure.engine.models.postgres_failover_store import PostgresFailoverStore
 from vibey.infrastructure.engine.repositories.budget_cap_draft_builder import BudgetCapDraftBuilder
@@ -490,6 +495,22 @@ class InMemoryDesignSkipStore:
         jobs = self._design_jobs(project_id)
         if project.phase is not Phase.DESIGN or any(j.state is JobState.LEASED for j in jobs):
             raise DesignSkipRefused("not skippable")
+        guard = PhaseSupport.evaluate_transition(
+            PhaseState(Phase.DESIGN, project.cycle, project.max_cycles, datetime.now(UTC)),
+            TransitionRequest(
+                Phase.BUILD,
+                "design skipped",
+                TransitionEvidence(
+                    acceptance_criteria=criteria,
+                    open_blocking_questions=0,
+                    unsettled_design_jobs=0,
+                    user_verdict=UserVerdict.ACCEPT,
+                    visual_decision=VisualDecision.DECLINED,
+                ),
+            ),
+        )
+        if guard != PhaseSupport.ALLOWED:
+            raise DesignSkipRefused("; ".join(guard.violations))
         for job in jobs:
             self._queue.jobs[job.id] = replace(job, state=JobState.CANCELLED)
         settled = await self._events.projects.transition(

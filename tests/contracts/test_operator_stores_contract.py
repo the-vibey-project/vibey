@@ -453,3 +453,21 @@ async def test_a_running_design_job_or_another_phase_refuses_a_skip(
     fresh = await stores.projects.create("other", tmp_path / "other", max_cycles=3, config={})
     with pytest.raises(DesignSkipRefused):
         await stores.design_skips.skip(fresh.project_id, direct=DirectBuild(), criteria=1, by="op")
+
+
+async def test_a_skip_the_phase_guard_refuses_leaves_the_interview_queued(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _in_design(stores, tmp_path)
+
+    with pytest.raises(DesignSkipRefused):
+        await stores.design_skips.skip(
+            project.project_id, direct=DirectBuild(), criteria=0, by="op"
+        )
+
+    (interview,) = await stores.jobs.list_for_cycle(
+        project.project_id, cycle=1, kind="design.interview"
+    )
+    unchanged = await stores.projects.get(project.project_id)
+    assert interview.state is JobState.READY
+    assert unchanged is not None and unchanged.phase is Phase.DESIGN

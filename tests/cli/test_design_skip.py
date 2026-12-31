@@ -156,3 +156,15 @@ def test_a_running_design_job_is_left_alone(tmp_path: Path) -> None:
 
     assert result.exit_code != 0 and "vibey recover" in result.output, result.output
     assert _state(app, pid)[0] is Phase.DESIGN
+
+
+def test_a_plan_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
+    app = InMemoryApp()
+    pid = _new(app, tmp_path, "--intake", "Add a flag")
+    plan = tmp_path / "plan.json"
+    plan.write_text("not json")
+
+    result = _skip(app, pid, "--plan", str(plan))
+
+    assert result.exit_code != 0 and _state(app, pid)[0] is Phase.DESIGN, result.output
+    assert "Traceback" not in result.output
