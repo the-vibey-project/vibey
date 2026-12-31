@@ -72,6 +72,7 @@ from vibey.domain.engine.models.hub_action import HubAction
 from vibey.domain.engine.models.hub_forbidden import HubForbidden
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.lifecycle_unavailable import LifecycleUnavailable
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.services.host_tools import HostTools
@@ -99,6 +100,10 @@ class HubService(HubServiceInterface):
 leading dot or dash, and short (ADR-0091)."""
 
     MAX_INTAKE: Final = 4000
+    NO_DEVICE_COMMANDS: Final = (
+        "this host has not allowed commands from a device: leave out check and plan, or set "
+        "[hub] device_commands = true in vibey.toml on the host"
+    )
     MAX_CHECKS: Final = 10
     MAX_CHECK_CHARS: Final = 1_000
     MAX_PLAN_CHARS: Final = 64_000
@@ -128,6 +133,7 @@ leading dot or dash, and short (ADR-0091)."""
         documents: HubDocumentsInterface,
         probes: HubProbesInterface,
         lifecycle: ProjectLifecycleInterface,
+        device_commands: bool = False,
         policy: HubScopePolicyInterface = HubScopeSupport.hub_scopes(),
         kinds: EventKindResolverInterface = LedgerQuery.event_kinds(),
         actors: ActorResolverInterface = LedgerQuery.actors(),
@@ -145,6 +151,7 @@ leading dot or dash, and short (ADR-0091)."""
         self._documents = documents
         self._probes = probes
         self._lifecycle = lifecycle
+        self._device_commands = device_commands
         self._policy = policy
         self._kinds = kinds
         self._actors = actors
@@ -305,7 +312,10 @@ leading dot or dash, and short (ADR-0091)."""
         )
 
     def _bounded(self, checks: Sequence[str], plan: Mapping[str, object] | None) -> None:
-        """Checks and a plan come from a device: they are bounded before anything runs."""
+        """Checks and a plan name commands this host will run, so a device may send them only
+        where the host says so; then they are bounded before anything runs."""
+        if (checks or plan is not None) and not self._device_commands:
+            raise LifecycleUnavailable(HubService.NO_DEVICE_COMMANDS)
         if len(checks) > HubService.MAX_CHECKS or any(
             not check.strip() or len(check) > HubService.MAX_CHECK_CHARS for check in checks
         ):

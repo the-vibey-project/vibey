@@ -39,7 +39,16 @@ class SettingsSupport(SettingsSupportInterface):
     """The port `vibey serve` listens on when `[hub] port` is not set."""
 
     KEYS: Final = frozenset(
-        {"lan", "port", "names", "state_dir", "lane_roots", "projects_root", "agent_scopes"}
+        {
+            "lan",
+            "port",
+            "names",
+            "state_dir",
+            "lane_roots",
+            "projects_root",
+            "agent_scopes",
+            "device_commands",
+        }
     )
 
     """Every key `[hub]` may carry."""

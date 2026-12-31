@@ -32,6 +32,7 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.hub_forbidden import HubForbidden
 from vibey.domain.engine.models.hub_scope import HubScope
 from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.lifecycle_unavailable import LifecycleUnavailable
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.models.unknown_project import UnknownProject
@@ -280,7 +281,7 @@ class Lifecycle:
         return {"dry_run": dry_run}
 
 
-def _service(world: World) -> HubService:
+def _service(world: World, *, device_commands: bool = False) -> HubService:
     return HubService(
         projects=world,
         gates=world,  # type: ignore[arg-type]  # the reads the hub makes, nothing more
@@ -293,6 +294,7 @@ def _service(world: World) -> HubService:
         documents=Documents(),
         probes=Probes(),
         lifecycle=Lifecycle(world),
+        device_commands=device_commands,
     )
 
 
@@ -747,7 +749,7 @@ async def test_a_direct_start_and_a_skip_reach_the_host() -> None:
     world = World()
     project = _project("one")
     world.projects = [project]
-    service = _service(world)
+    service = _service(world, device_commands=True)
 
     await service.create_project(EVERYTHING, "greeter", "a page", build=True, checks=["make"])
     await service.skip_design(EVERYTHING, project.project_id, plan={"items": []})
@@ -760,7 +762,7 @@ async def test_a_direct_start_is_bounded_and_needs_the_run_scope() -> None:
     world = World()
     project = _project("one")
     world.projects = [project]
-    service = _service(world)
+    service = _service(world, device_commands=True)
 
     for checks in (["x"] * 11, ["x" * 1_001], [" "]):
         with pytest.raises(LifecycleInvalid):
@@ -783,3 +785,21 @@ async def test_the_chat_builds_and_skips() -> None:
 
     assert ("direct", (True, (), None)) in world.asked
     assert ("skip_design", (project.project_id, (), None, "host")) in world.asked
+
+
+async def test_a_device_names_no_command_unless_the_host_allows_it() -> None:
+    world = World()
+    project = _project("one")
+    world.projects = [project]
+    service = _service(world)
+
+    for given in ({"checks": ["make"]}, {"plan": {"items": []}}):
+        with pytest.raises(LifecycleUnavailable, match=r"\[hub\] device_commands"):
+            await service.skip_design(EVERYTHING, project.project_id, **given)
+        with pytest.raises(LifecycleUnavailable, match=r"\[hub\] device_commands"):
+            await service.create_project(EVERYTHING, "p", "a page", **given)
+    assert world.asked == []
+
+    await service.create_project(EVERYTHING, "p", "a page", build=True)
+    await service.skip_design(EVERYTHING, project.project_id)
+    assert [name for name, _ in world.asked] == ["create", "direct", "skip_design"]

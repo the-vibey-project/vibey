@@ -424,7 +424,9 @@ offers, on the host, so they cannot drift from it or route around a check it mak
 | `POST /api/v1/projects/{id}/work/pause` | none | Stops that project's own workers and no one else's. A worker serving every project is left running and the answer says so (409). |
 | `POST /api/v1/projects/{id}/abandon` | `{"reason": "...", "dry_run": false}` | Unwinds the project for good, recorded under the device's name; with `dry_run`, only what it would cancel. |
 
-`check` commands (at most 10, 1,000 characters each) and a `plan`'s commands (the whole plan at most
+`check` and `plan` are refused (503) unless the host sets
+[`[hub] device_commands = true`](configuration.md#hub), which is off by default. With it on, `check`
+commands (at most 10, 1,000 characters each) and a `plan`'s commands (the whole plan at most
 64,000 characters) run on the host as the work's gates, with the gates' restricted environment. Holding
 `run` already starts an agent that runs commands there; these name some of them exactly.
 

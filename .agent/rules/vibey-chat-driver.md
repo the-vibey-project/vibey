@@ -56,7 +56,7 @@ To say how a project is going, call `vibey_digest` (`project_id` is optional; it
 ### Step 2: Start or Resume Work (`vibey_start_project`, `vibey_start_work`, `vibey_pause_work`)
 - When the person asks vibey to build something ("use vibey to build me a mobile app for ordering pizza online"), or you are asked to kick off a new project from a description: call `vibey_start_project(name="<slug>", intake="<requirements>")`, then `vibey_start_work(project_id="<uuid>")`. The project starts at once: do not ask "shall I start?" first. A start is reversible (`vibey_abandon_project`, dry run first), and DESIGN's questions are where the person confirms what is built.
 - To pause or resume a project's background worker: call `vibey_pause_work` or `vibey_start_work`.
-- Only when the person asks to skip the design or planning: pass `build=true` (with `check` commands if they named some), or their own work `plan`, to `vibey_start_project`; for a project already in DESIGN call `vibey_skip_design(project_id=...)`. Coding starts at once, so say that BUILD has begun and that `vibey_pause_work` stops it.
+- Only when the person asks to skip the design or planning: pass `build=true` (with `check` commands if they named some), or their own work `plan`, to `vibey_start_project`; for a project already in DESIGN call `vibey_skip_design(project_id=...)`. Coding starts at once, so say that BUILD has begun and that `vibey_pause_work` stops it. `check` and `plan` are refused unless the host sets `[hub] device_commands = true`; say so and leave that change to the person.
 
 ### Step 3: Resolve Human Gates (`vibey_answer_gate`)
 When a project parks on a human gate:

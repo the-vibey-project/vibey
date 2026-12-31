@@ -38,8 +38,10 @@ elsewhere, both steps cost time and money and add nothing.
 
 ## Consequences
 
-- A holder of `run`, the agent token included, can now name check commands that run on the host.
-  It could already start an agent that runs commands there.
+- A check or a plan names commands that run on the host exactly as written, with no model in
+  between to refuse one. The hub therefore refuses both unless the host sets
+  `[hub] device_commands = true`, which is off by default. Building and skipping DESIGN need no
+  such setting: vibey chooses the check.
 - A model that misreads a person can start paid work with no question asked. A hub-started
   project has a spending cap only when `vibey.toml` sets one.
 

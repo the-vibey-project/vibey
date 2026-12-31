@@ -358,7 +358,10 @@ class HostTools(HostToolsInterface):
                         name="check",
                         kind="str_list",
                         location="body",
-                        description="With build: commands that prove the work.",
+                        description=(
+                            "With build: commands that prove the work. Refused unless the host "
+                            "allows it ([hub] device_commands); leave it out otherwise."
+                        ),
                         max_length=1_000,
                     ),
                     HostArgSpec(
@@ -367,7 +370,8 @@ class HostTools(HostToolsInterface):
                         location="body",
                         description=(
                             "The person's own work plan ({items: [{item_id, title, "
-                            "verification: {commands}}]}), built without DESIGN."
+                            "verification: {commands}}]}), built without DESIGN. Needs [hub] "
+                            "device_commands on the host."
                         ),
                     ),
                 ),
@@ -397,14 +401,17 @@ class HostTools(HostToolsInterface):
                         name="check",
                         kind="str_list",
                         location="body",
-                        description="Commands that prove the work.",
+                        description="Commands that prove the work. Needs [hub] device_commands on the host.",
                         max_length=1_000,
                     ),
                     HostArgSpec(
                         name="plan",
                         kind="dict",
                         location="body",
-                        description="The person's own work plan, as for vibey_start_project.",
+                        description=(
+                            "The person's own work plan, as for vibey_start_project. Needs "
+                            "[hub] device_commands on the host."
+                        ),
                     ),
                 ),
                 read_only=False,

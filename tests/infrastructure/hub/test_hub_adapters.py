@@ -668,3 +668,14 @@ def test_a_socket_that_cannot_be_made_for_another_reason_stops_the_hub(
     with pytest.raises(OSError) as caught:
         UvicornServer().bind("127.0.0.1", 0)
     assert caught.value.errno == errno.EMFILE
+
+
+def test_device_commands_is_off_unless_the_host_says_so(tmp_path: Path) -> None:
+    config = tmp_path / "vibey.toml"
+    config.write_text("[hub]\n")
+    assert HubSettingsLoader().load(config).device_commands is False
+    config.write_text("[hub]\ndevice_commands = true\n")
+    assert HubSettingsLoader().load(config).device_commands is True
+    config.write_text('[hub]\ndevice_commands = "yes"\n')
+    with pytest.raises(ConfigError, match="device_commands"):
+        HubSettingsLoader().load(config)
