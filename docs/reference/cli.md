@@ -358,10 +358,10 @@ with `VIBEY_PG_URL` set, and it needs the `hub` extra beside the
 `vibey retry <id> --keep-workers --start-worker`. `vibey_start_project` is refused unless the
 hub's own `vibey.toml` sets [`[hub] projects_root`](configuration.md#hub), the folder each new
 project gets a subfolder in; without it, create the project in a terminal with
-[`vibey new`](#vibey-new-name) and drive it from the client from then on. It exposes 19 tools (`vibey_projects`,
+[`vibey new`](#vibey-new-name) and drive it from the client from then on. It exposes 20 tools (`vibey_projects`,
 `vibey_status`, `vibey_digest` (the whole progress in one call), `vibey_gates`, `vibey_answer_gate`, `vibey_budget`, `vibey_queue`,
 `vibey_ledger`, `vibey_loops`, `vibey_lanes`, `vibey_doctor`, `vibey_start_project`,
-`vibey_start_work`, `vibey_add_input`, `vibey_inputs`, `vibey_pause_work`, `vibey_abandon_project` where `dry_run` defaults to
+`vibey_skip_design`, `vibey_start_work`, `vibey_add_input`, `vibey_inputs`, `vibey_pause_work`, `vibey_abandon_project` where `dry_run` defaults to
 `true`, and the two web tools below). `tools/list` shows a tool only when the agent's scopes
 include the one it needs. It reaches only a hub on this computer's loopback: a runtime record
 (`<state_dir>/serving.json`) must name exactly `localhost`, a canonical loopback literal or a
@@ -562,7 +562,7 @@ so you can find it in the ledger: `acp-<session id>-<turn id>` for a prompt,
 
 Right after `session/new` answers, the client is sent every `/` command the hub's chat offers
 (`available_commands_update`: `/projects`, `/status`, `/digest`, `/gates`, `/answer`, `/budget`,
-`/queue`, `/ledger`, `/loops`, `/lanes`, `/doctor`, `/new`, `/start`, `/pause`, `/abandon`
+`/queue`, `/ledger`, `/loops`, `/lanes`, `/doctor`, `/new`, `/build`, `/start`, `/pause`, `/abandon`
 and `/help`), each with the rest of its usage as the input hint. `session/set_mode` switches a
 session between the [`[acp] modes`](configuration.md#acp) offered (a mode not offered is
 refused, `-32602`) and is confirmed with a `current_mode_update`. The switch applies at once,
@@ -1764,6 +1764,7 @@ Bare `vibey design` prints help. Subcommands:
 | Subcommand | What it does |
 |---|---|
 | `design resume PROJECT_ID [--priority]` | Enqueue or resume the project's DESIGN interview. Prints `design job <id>`. `--priority` enqueues it bumped, so it runs next after whatever is running — the same grant and ledger record as [`vibey queue bump`](#vibey-queue). On an interview that has already finished, `--priority` is a recorded no-op, as plain `resume` is a no-op. |
+| `design skip PROJECT_ID [--check CMD] [--plan FILE] [--dry-run] [--by NAME]` | Start BUILD without finishing DESIGN (ADR-0145). The task is the intake plus every question already answered, built as one item; `--plan` builds your own items instead. `--check` and `--plan` mean what they do for [`vibey new --build`](#vibey-new). In one transaction, unfinished DESIGN jobs are cancelled, open questions withdrawn and the plan queued; the ledger records the move. Refused, with nothing changed, outside DESIGN, with no intake and no `--plan`, or while a DESIGN job is running (the message names the `vibey recover` command). A synthesized spec not yet accepted is replaced. `--dry-run` prints what would be built and stopped. |
 | `design accept PROJECT_ID [--spec-json PATH] [--visual/--no-visual]` | Accept the synthesized spec (optionally importing JSON first) and choose whether to enter the VISUAL_DESIGN interstitial. Defaults to `--no-visual`; the choice is never implicit. Refused while any DESIGN job of the cycle (research, synthesis, spec) is unsettled. Prints `accepted design for <id>; entered <phase>; context under <repo_path>`. |
 
 ```bash

@@ -261,3 +261,51 @@ def test_a_git_failure_is_reported_in_gits_words(tmp_path: Path) -> None:
 
     with pytest.raises(OSError, match="git init failed: not a git thing"):
         GitProjectFolders(run=run).make(tmp_path / "x")
+
+
+class PlanRunner(Runner):
+    """Also reads the plan file while it still exists."""
+
+    def __init__(self, **answers: HubCommandResult) -> None:
+        super().__init__(**answers)
+        self.plans: list[object] = []
+
+    def run(self, args: Sequence[str]) -> HubCommandResult:
+        if "--plan" in args:
+            self.plans.append(json.loads(Path(args[args.index("--plan") + 1]).read_text()))
+        return super().run(args)
+
+
+async def test_a_direct_start_passes_build_and_each_check() -> None:
+    runner = Runner(new=HubCommandResult(0, CREATED, ""))
+    await _lifecycle(runner).create("greeter", "a page", build=True, checks=("make", "npm test"))
+    assert runner.calls[0][-5:] == ["--build", "--check", "make", "--check", "npm test"]
+
+
+async def test_a_plan_reaches_the_command_as_a_file_that_is_then_removed() -> None:
+    runner = PlanRunner(new=HubCommandResult(0, CREATED, ""))
+    await _lifecycle(runner).create("greeter", "", plan={"items": []})
+
+    assert runner.plans == [{"items": []}]
+    path = Path(runner.calls[0][runner.calls[0].index("--plan") + 1])
+    assert not path.exists() and "--build" not in runner.calls[0]
+
+
+async def test_skipping_design_runs_the_audited_command_then_a_worker() -> None:
+    runner = PlanRunner(design=HubCommandResult(0, "design skipped; entered build\n", ""))
+    said = await _lifecycle(runner).skip_design(PID, checks=("make",), by="agent")
+
+    assert said == {"message": "design skipped; entered build"}
+    assert runner.calls == [
+        ["design", "skip", str(PID), "--by", "agent", "--check", "make"],
+        ["retry", str(PID), "--keep-workers", "--start-worker"],
+    ]
+    await _lifecycle(runner).skip_design(PID, plan={"items": []}, by="agent")
+    assert runner.plans == [{"items": []}]
+
+
+async def test_a_refused_skip_starts_no_worker() -> None:
+    runner = Runner(design=HubCommandResult(3, "", "Error: not in design"))
+    with pytest.raises(LifecycleConflict, match="not in design"):
+        await _lifecycle(runner).skip_design(PID, by="agent")
+    assert [call[0] for call in runner.calls] == ["design"]

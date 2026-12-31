@@ -333,6 +333,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip the rest of DESIGN and start BUILD (ADR-0145). */
+        post: operations["skip_design"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/inputs": {
         parameters: {
             query?: never;
@@ -1024,6 +1041,24 @@ export interface components {
              */
             reason: string;
         };
+        /**
+         * ProjectBuildBody
+         * @description The body of `POST /api/v1/projects/{project_id}/build`: how to skip DESIGN.
+         */
+        ProjectBuildBody: {
+            /**
+             * Check
+             * @description Commands that prove the work.
+             */
+            check?: string[];
+            /**
+             * Plan
+             * @description Your own work plan; without it the intake and answers are built.
+             */
+            plan?: {
+                [key: string]: unknown;
+            } | null;
+        };
         ProjectList: {
             created_at: string;
             cycle: number;
@@ -1040,6 +1075,17 @@ export interface components {
          */
         ProjectStartBody: {
             /**
+             * Build
+             * @description Skip DESIGN and build the intake as one item (ADR-0145).
+             * @default false
+             */
+            build: boolean;
+            /**
+             * Check
+             * @description With build: commands that prove the work.
+             */
+            check?: string[];
+            /**
              * Intake
              * @description What the person wants built, in their own words.
              * @default
@@ -1050,6 +1096,13 @@ export interface components {
              * @description The project's name; it becomes a folder name on the host.
              */
             name: string;
+            /**
+             * Plan
+             * @description Your own work plan, built without DESIGN.
+             */
+            plan?: {
+                [key: string]: unknown;
+            } | null;
         };
         ProjectStatus: {
             active_worktrees: string[];
@@ -2822,6 +2875,90 @@ export interface operations {
             };
             /** @description The principal's scopes do not permit this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A body was sent without a Content-Length. */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is larger than the hub reads. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Host header is not one this hub answers. */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    skip_design: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProjectBuildBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description The request proves no principal. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The principal's scopes do not permit this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project is not in DESIGN, or a DESIGN job is running. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

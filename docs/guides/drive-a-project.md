@@ -128,6 +128,15 @@ List each item after the ones it depends on; the first depends on nothing.
 Nothing asks you a question before the money is spent, so set a cap with
 `--max-cycle-dollars` if you want one.
 
+Already answering questions? Stop there and build what you have said so far:
+
+```bash
+vibey design skip PROJECT_ID --dry-run
+```
+
+Run it again without `--dry-run` to start BUILD. Your intake and the answers you gave become the
+task; unanswered questions are withdrawn.
+
 ## The details
 
 ### The same four actions on every surface
@@ -135,6 +144,7 @@ Nothing asks you a question before the money is spent, so set a cap with
 | | Terminal | Chat LLM over MCP | Zed (ACP) |
 |---|---|---|---|
 | **Start** | `vibey new NAME`, then `vibey retry ID --keep-workers --start-worker` | Ask; it calls `vibey_start_project` | `/new NAME WHAT TO BUILD` in the agent panel |
+| **Build without planning** | `vibey new NAME --intake "..." --build`, or `vibey design skip ID` | Ask it to skip the design; `vibey_start_project` with `build`, or `vibey_skip_design` | `/build NAME WHAT TO BUILD`, or `/build` for a project in DESIGN |
 | **Answer a question** | `vibey gates`, then `vibey answer GATE_ID ...` | Ask; `vibey_gates`, then `vibey_answer_gate` | A permission request: pick an option |
 | **Pause / resume** | `vibey recover --project ID --stop-workers` / `vibey retry ID --keep-workers --start-worker` | Ask; `vibey_pause_work` / `vibey_start_work` | `/pause`, `/start` |
 | **Unwind** | `vibey abandon ID --reason "..." --dry-run`, then without `--dry-run` | Ask; `vibey_abandon_project`, dry run first | `/abandon [ID] REASON`, then again with `--confirm` |

@@ -9,7 +9,7 @@ tests/application/test_hub_service.py, and end to end in tests/cli/test_serve_cl
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
@@ -91,8 +91,27 @@ class Service:
     async def bump(self, principal: HubPrincipal, project_id: UUID, job_id: UUID) -> Any:
         return self._done("bump", project_id, job_id)
 
-    async def create_project(self, principal: HubPrincipal, name: str, intake: str) -> Any:
+    async def create_project(
+        self,
+        principal: HubPrincipal,
+        name: str,
+        intake: str,
+        *,
+        build: bool = False,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> Any:
         return self._done("create_project", name, intake)
+
+    async def skip_design(
+        self,
+        principal: HubPrincipal,
+        project_id: UUID,
+        *,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> Any:
+        return self._done("skip_design", project_id, list(checks), plan)
 
     async def start_work(self, principal: HubPrincipal, project_id: UUID) -> Any:
         return self._done("start_work", project_id)

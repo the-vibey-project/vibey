@@ -382,6 +382,7 @@ class ServeCommand(ServeCommandInterface):
                 documents=CliHubDocuments(),
                 probes=probes,
                 lifecycle=CliProjectLifecycle(projects_root=settings.projects_root),
+                device_commands=settings.device_commands,
             )
             pairing = HubPairing(
                 registry,

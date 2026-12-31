@@ -78,6 +78,7 @@ from vibey.cli.engine.services.corpus_command import CorpusCommand
 from vibey.cli.engine.services.cost import Cost
 from vibey.cli.engine.services.deploy_plan_presenter import DeployPlanPresenter
 from vibey.cli.engine.services.design_auto_accept_support import DesignAutoAcceptSupport
+from vibey.cli.engine.services.design_skip_command import DesignSkipCommand
 from vibey.cli.engine.services.direct_start_reader import DirectStartReader
 from vibey.cli.engine.services.doctor_format import DoctorFormat
 from vibey.cli.engine.services.doctor_probes import DoctorProbes
@@ -1512,6 +1513,42 @@ kept under this name for the same reason as `_database_security_section`."""
                 for item in raw.get("research_gaps", [])
             ),
         )
+
+    @staticmethod
+    @design_app.command("skip")
+    def skip_design(
+        project_id: UUID,
+        check: Annotated[
+            list[str] | None,
+            typer.Option("--check", help="A command that proves the work; repeatable."),
+        ] = None,
+        plan: Annotated[
+            Path | None,
+            typer.Option("--plan", help="Your own work plan, as for `vibey new --plan`."),
+        ] = None,
+        dry_run: Annotated[
+            bool,
+            typer.Option("--dry-run", help="Say what would be built and stopped; change nothing."),
+        ] = False,
+        by: Annotated[
+            str | None, typer.Option("--by", help="The name the skip is recorded under.")
+        ] = None,
+        ignore_sabbath: Main.IgnoreSabbath = False,
+    ) -> None:
+        """Start BUILD from the intake and the answers so far, without finishing DESIGN."""
+        Sabbath.sabbath().decline_if_resting("design skip", ignore=ignore_sabbath)
+        if plan is not None and check:
+            Main._usage("--plan's items carry their own commands: drop --check")
+        with Errors.guard():
+            asyncio.run(
+                DesignSkipCommand().skip(
+                    project_id,
+                    checks=tuple(check or ()),
+                    plan=plan,
+                    dry_run=dry_run,
+                    by=by,
+                )
+            )
 
     @staticmethod
     @design_app.command("accept")

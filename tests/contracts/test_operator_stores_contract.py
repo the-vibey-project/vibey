@@ -29,6 +29,8 @@ from vibey.domain.engine.contracts.cap_request import CapRequest
 from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
 from vibey.domain.engine.models.cap_field import CapField
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
+from vibey.domain.engine.models.direct_build import DirectBuild
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
@@ -399,3 +401,73 @@ async def test_a_park_records_its_error_only_when_given_one(
         recorded.append(parked.last_error)
 
     assert recorded == [given, None]
+
+
+async def _in_design(stores: Persistence, tmp_path: Path) -> ProjectRecord:
+    project = await _project(stores, tmp_path)
+    moved = await stores.projects.transition(
+        project.project_id, expected=Phase.INTAKE, to=Phase.DESIGN
+    )
+    await stores.jobs.enqueue(
+        EnqueueRequest(
+            project_id=project.project_id,
+            cycle=1,
+            phase=Phase.DESIGN,
+            kind="design.interview",
+            idempotency_key="interview",
+        )
+    )
+    return moved
+
+
+async def test_skipping_design_stops_its_work_and_queues_build(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _in_design(stores, tmp_path)
+    before = await stores.design_skips.preview(project.project_id)
+
+    settled = await stores.design_skips.skip(
+        project.project_id, direct=DirectBuild(checks=("make",)), criteria=1, by="op"
+    )
+
+    assert (before.unfinished_jobs, before.running_jobs) == (1, 0)
+    assert settled.phase is Phase.BUILD
+    (entry,) = await stores.jobs.list_for_cycle(project.project_id, cycle=1, kind="build.decompose")
+    (interview,) = await stores.jobs.list_for_cycle(
+        project.project_id, cycle=1, kind="design.interview"
+    )
+    assert interview.state is JobState.CANCELLED and entry.state is JobState.READY
+
+
+async def test_a_running_design_job_or_another_phase_refuses_a_skip(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _in_design(stores, tmp_path)
+    await stores.jobs.claim(project.project_id, owner="w", lease=timedelta(minutes=1))
+
+    with pytest.raises(DesignSkipRefused):
+        await stores.design_skips.skip(
+            project.project_id, direct=DirectBuild(), criteria=1, by="op"
+        )
+    (tmp_path / "other").mkdir()
+    fresh = await stores.projects.create("other", tmp_path / "other", max_cycles=3, config={})
+    with pytest.raises(DesignSkipRefused):
+        await stores.design_skips.skip(fresh.project_id, direct=DirectBuild(), criteria=1, by="op")
+
+
+async def test_a_skip_the_phase_guard_refuses_leaves_the_interview_queued(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _in_design(stores, tmp_path)
+
+    with pytest.raises(DesignSkipRefused):
+        await stores.design_skips.skip(
+            project.project_id, direct=DirectBuild(), criteria=0, by="op"
+        )
+
+    (interview,) = await stores.jobs.list_for_cycle(
+        project.project_id, cycle=1, kind="design.interview"
+    )
+    unchanged = await stores.projects.get(project.project_id)
+    assert interview.state is JobState.READY
+    assert unchanged is not None and unchanged.phase is Phase.DESIGN

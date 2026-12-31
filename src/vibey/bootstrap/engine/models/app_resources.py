@@ -22,6 +22,9 @@ from vibey.application.engine.services.interfaces.config_store_port_interface im
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
+from vibey.application.engine.services.interfaces.design_skip_service_interface import (
+    DesignSkipServiceInterface,
+)
 from vibey.application.engine.services.interfaces.design_spec_repository_interface import (
     DesignSpecRepositoryInterface,
 )
@@ -227,6 +230,8 @@ class AppResources:
     # else.
     project_abandonment: ProjectAbandonmentInterface
     project_config_refresh: ProjectConfigRefreshInterface
+    # Leaving DESIGN unfinished for BUILD (`vibey design skip`).
+    design_skip: DesignSkipServiceInterface
     ultra: UltraControlServiceInterface
     # Answering gates (`vibey answer`, the operator). The service names who answered and
     # which request; the repository answers each gate once and records it on the ledger.

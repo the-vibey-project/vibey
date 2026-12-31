@@ -2,7 +2,7 @@
 import asyncio
 import secrets
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Final
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -68,6 +68,7 @@ from vibey.infrastructure.engine.models.gate_answer_body import GateAnswerBody
 from vibey.infrastructure.engine.models.hub_response_schemas import HubResponseSchemas as Shape
 from vibey.infrastructure.engine.models.offer_body import OfferBody
 from vibey.infrastructure.engine.models.project_abandon_body import ProjectAbandonBody
+from vibey.infrastructure.engine.models.project_build_body import ProjectBuildBody
 from vibey.infrastructure.engine.models.project_start_body import ProjectStartBody
 from vibey.infrastructure.engine.models.web_fetch_body import WebFetchBody
 from vibey.infrastructure.engine.models.web_search_body import WebSearchBody
@@ -87,6 +88,9 @@ class HubAppFactory(HubAppFactoryInterface):
     """Builds the hub's FastAPI app.
 
     Declared by `interfaces/app_interface.py::HubAppFactoryInterface`."""
+
+    NO_BUILD_OPTIONS: Final = ProjectBuildBody()
+    """What `POST /projects/{project_id}/build` means with no body: build what was said."""
 
     def __init__(
         self,
@@ -316,7 +320,33 @@ class HubAppFactory(HubAppFactoryInterface):
         )
         async def create_project(caller: who, body: ProjectStartBody) -> JSONResponse:
             return JSONResponse(
-                await service.create_project(caller, body.name, body.intake), status_code=201
+                await service.create_project(
+                    caller,
+                    body.name,
+                    body.intake,
+                    build=body.build,
+                    checks=body.check,
+                    plan=body.plan,
+                ),
+                status_code=201,
+            )
+
+        @app.post(
+            f"{v1}/projects/{{project_id}}/build",
+            operation_id="skip_design",
+            tags=["projects"],
+            summary="Skip the rest of DESIGN and start BUILD (ADR-0145).",
+            responses={
+                **EngineApp.REFUSED,
+                200: HubAppFactory._body(Shape.MESSAGE),
+                409: {"description": "The project is not in DESIGN, or a DESIGN job is running."},
+            },
+        )
+        async def skip_design(
+            caller: who, project_id: UUID, body: ProjectBuildBody = HubAppFactory.NO_BUILD_OPTIONS
+        ) -> JSONResponse:
+            return JSONResponse(
+                await service.skip_design(caller, project_id, checks=body.check, plan=body.plan)
             )
 
         @app.post(

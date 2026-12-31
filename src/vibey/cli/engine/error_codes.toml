@@ -1045,3 +1045,10 @@ class = "vibey.domain.engine.models.config_refresh_refused.ConfigRefreshRefused"
 title = "The project's settings cannot be refreshed as asked"
 cause = "A table that may not be refreshed was named, the project has no `vibey.toml`, a worker or job of it is running, unfinished work was planned for other settings, or `--replan` has no BUILD cycle, spec or reason to work with. Nothing was changed."
 fix = "The message says which. `vibey config refresh PROJECT_ID` without `--yes` shows what would change and everything in the way."
+
+[[error]]
+code = "E0132"
+class = "vibey.domain.engine.models.design_skip_refused.DesignSkipRefused"
+title = "DESIGN cannot be skipped now"
+cause = "The project is not in DESIGN, a DESIGN job of it is running, it has no intake to build from, or what was given (`--check`, `--plan`) cannot be built. Nothing was changed."
+fix = "The message says which. `vibey design skip PROJECT_ID --dry-run` shows what would be built and stopped. Stop a running job with `vibey recover --project PROJECT_ID --stop-workers`."

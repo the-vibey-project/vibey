@@ -20,4 +20,5 @@ class HubSettings:
     state_dir: Path = field(default_factory=lambda: Path(user_state_dir("vibey")) / "hub")
     lane_roots: tuple[Path, ...] = ()
     projects_root: Path | None = None
+    device_commands: bool = False
     agent_scopes: frozenset[HubScope] = HubScopeSupport.AGENT_DEFAULT_SCOPES

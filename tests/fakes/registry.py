@@ -252,6 +252,9 @@ from vibey.application.engine.services.interfaces.design_provider_interface impo
 from vibey.application.engine.services.interfaces.design_question_provider_interface import (
     DesignQuestionProviderInterface,
 )
+from vibey.application.engine.services.interfaces.design_skip_store_interface import (
+    DesignSkipStoreInterface,
+)
 from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
     DesignSpecReaderInterface,
 )
@@ -1124,6 +1127,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=lambda: InMemoryResourcesFactory.wired().abandonments,
     ),
     FakeRegistration(
+        port=DesignSkipStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().design_skips,
+    ),
+    FakeRegistration(
         port=UltraControlStoreInterface,
         build=lambda: InMemoryResourcesFactory.wired().ultra_controls,
     ),
@@ -1806,6 +1813,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.AcpSessionServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BoundedPreflightInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildBriefInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DesignSkipServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildDecomposeHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildDependencyWaitInterface": ExemptReason.CLASS_CONTRACT,
     "engine.BuildImplementHandlerInterface": ExemptReason.CLASS_CONTRACT,

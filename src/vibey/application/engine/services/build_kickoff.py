@@ -26,16 +26,20 @@ class BuildKickoff(BuildKickoffInterface):
         project: ProjectRecord,
         direct: DirectBuild | None = None,
     ) -> None:
-        await jobs.enqueue(
-            EnqueueRequest(
-                project_id=project.project_id,
-                cycle=project.cycle,
-                phase=Phase.BUILD,
-                kind="build.decompose",
-                idempotency_key=Job.idempotency_key(
-                    project.project_id, project.cycle, "build.decompose", "entry"
-                ),
-                requirement={"effort": Effort.STANDARD.name.lower()},
-                payload={} if direct is None else {DirectBuild.PAYLOAD_KEY: direct.to_payload()},
-            )
+        await jobs.enqueue(BuildKickoff.build_decompose_request(project, direct))
+
+    @staticmethod
+    def build_decompose_request(
+        project: ProjectRecord, direct: DirectBuild | None = None
+    ) -> EnqueueRequest:
+        return EnqueueRequest(
+            project_id=project.project_id,
+            cycle=project.cycle,
+            phase=Phase.BUILD,
+            kind="build.decompose",
+            idempotency_key=Job.idempotency_key(
+                project.project_id, project.cycle, "build.decompose", "entry"
+            ),
+            requirement={"effort": Effort.STANDARD.name.lower()},
+            payload={} if direct is None else {DirectBuild.PAYLOAD_KEY: direct.to_payload()},
         )

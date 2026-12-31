@@ -21,6 +21,7 @@ device's `bump` scope is necessary and never sufficient.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -71,6 +72,7 @@ from vibey.domain.engine.models.hub_action import HubAction
 from vibey.domain.engine.models.hub_forbidden import HubForbidden
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.lifecycle_unavailable import LifecycleUnavailable
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.services.host_tools import HostTools
@@ -98,6 +100,13 @@ class HubService(HubServiceInterface):
 leading dot or dash, and short (ADR-0091)."""
 
     MAX_INTAKE: Final = 4000
+    NO_DEVICE_COMMANDS: Final = (
+        "this host has not allowed commands from a device: leave out check and plan, or set "
+        "[hub] device_commands = true in vibey.toml on the host"
+    )
+    MAX_CHECKS: Final = 10
+    MAX_CHECK_CHARS: Final = 1_000
+    MAX_PLAN_CHARS: Final = 64_000
 
     """The most characters of "what to build" a device may send."""
 
@@ -124,6 +133,7 @@ leading dot or dash, and short (ADR-0091)."""
         documents: HubDocumentsInterface,
         probes: HubProbesInterface,
         lifecycle: ProjectLifecycleInterface,
+        device_commands: bool = False,
         policy: HubScopePolicyInterface = HubScopeSupport.hub_scopes(),
         kinds: EventKindResolverInterface = LedgerQuery.event_kinds(),
         actors: ActorResolverInterface = LedgerQuery.actors(),
@@ -141,6 +151,7 @@ leading dot or dash, and short (ADR-0091)."""
         self._documents = documents
         self._probes = probes
         self._lifecycle = lifecycle
+        self._device_commands = device_commands
         self._policy = policy
         self._kinds = kinds
         self._actors = actors
@@ -262,7 +273,16 @@ leading dot or dash, and short (ADR-0091)."""
         change = await self._queue.bump(project_id, job_id, source=HubService.HUB_QUEUE_SOURCE)
         return self._documents.bumped(change)
 
-    async def create_project(self, principal: HubPrincipal, name: str, intake: str) -> HubDocument:
+    async def create_project(
+        self,
+        principal: HubPrincipal,
+        name: str,
+        intake: str,
+        *,
+        build: bool = False,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> HubDocument:
         self._authorise(principal, HubAction.RUN_WORK)
         if HubService.PROJECT_NAME.fullmatch(name) is None:
             raise LifecycleInvalid(
@@ -271,7 +291,40 @@ leading dot or dash, and short (ADR-0091)."""
             )
         if len(intake) > HubService.MAX_INTAKE:
             raise LifecycleInvalid(f"what to build is at most {HubService.MAX_INTAKE} characters")
-        return await self._lifecycle.create(name, intake.strip())
+        self._bounded(checks, plan)
+        return await self._lifecycle.create(
+            name, intake.strip(), build=build, checks=tuple(checks), plan=plan
+        )
+
+    async def skip_design(
+        self,
+        principal: HubPrincipal,
+        project_id: UUID,
+        *,
+        checks: Sequence[str] = (),
+        plan: Mapping[str, object] | None = None,
+    ) -> HubDocument:
+        self._authorise(principal, HubAction.RUN_WORK)
+        self._bounded(checks, plan)
+        await self._project(project_id)
+        return await self._lifecycle.skip_design(
+            project_id, checks=tuple(checks), plan=plan, by=principal.name
+        )
+
+    def _bounded(self, checks: Sequence[str], plan: Mapping[str, object] | None) -> None:
+        """Checks and a plan name commands this host will run, so a device may send them only
+        where the host says so; then they are bounded before anything runs."""
+        if (checks or plan is not None) and not self._device_commands:
+            raise LifecycleUnavailable(HubService.NO_DEVICE_COMMANDS)
+        if len(checks) > HubService.MAX_CHECKS or any(
+            not check.strip() or len(check) > HubService.MAX_CHECK_CHARS for check in checks
+        ):
+            raise LifecycleInvalid(
+                f"give at most {HubService.MAX_CHECKS} checks, each a command of 1 to "
+                f"{HubService.MAX_CHECK_CHARS} characters"
+            )
+        if plan is not None and len(json.dumps(plan)) > HubService.MAX_PLAN_CHARS:
+            raise LifecycleInvalid(f"a plan is at most {HubService.MAX_PLAN_CHARS} characters")
 
     async def start_work(self, principal: HubPrincipal, project_id: UUID) -> HubDocument:
         self._authorise(principal, HubAction.RUN_WORK)
@@ -505,7 +558,9 @@ leading dot or dash, and short (ADR-0091)."""
             )
         if kind == "start_project":
             name_val = intent.name or ""
-            created = await self.create_project(principal, name_val, intent.intake)
+            created = await self.create_project(
+                principal, name_val, intent.intake, build=intent.build
+            )
             new_pid = pid
             raw_pid = created.get("project_id") if isinstance(created, Mapping) else None
             if isinstance(raw_pid, str) and HostTools.UUID_RE.fullmatch(raw_pid):
@@ -513,10 +568,21 @@ leading dot or dash, and short (ADR-0091)."""
             return (
                 {
                     "name": "vibey_start_project",
-                    "arguments": {"name": name_val, "intake": intent.intake},
+                    "arguments": {"name": name_val, "intake": intent.intake}
+                    | ({"build": True} if intent.build else {}),
                     "result": created,
                 },
                 new_pid,
+            )
+        if kind == "skip_design":
+            project_id_val = intent.project_id or UUID(int=0)
+            return (
+                {
+                    "name": "vibey_skip_design",
+                    "arguments": {"project_id": str(project_id_val)},
+                    "result": await self.skip_design(principal, project_id_val),
+                },
+                project_id_val,
             )
         if kind == "start_work":
             project_id_val = intent.project_id or UUID(int=0)

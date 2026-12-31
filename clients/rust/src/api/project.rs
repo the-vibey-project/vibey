@@ -109,6 +109,10 @@ impl ProjectInterface for Project {
         self.call(Operation::AddInput, Vec::new(), Some(body)).await
     }
 
+    async fn skip_design(&self, body: &types::ProjectBuildBody) -> Result<types::Message, Error> {
+        self.call(Operation::SkipDesign, Vec::new(), Some(json!(body))).await
+    }
+
     async fn start_work(&self) -> Result<types::Message, Error> {
         self.call(Operation::StartWork, Vec::new(), None).await
     }

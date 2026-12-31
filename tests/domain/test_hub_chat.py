@@ -573,3 +573,42 @@ def test_a_digest_turn_replies_with_the_digests_text() -> None:
         project_id=None,
     )
     assert empty["reply"] == "Nothing to report yet."
+
+
+def test_build_starts_in_build_or_skips_a_projects_design() -> None:
+    chat = HubChat.hub_chat()
+
+    new = chat.parse("/build greeter a greeting page")
+    here = chat.parse("/build", project_id=PID)
+    named = chat.parse(f"/build {PID}")
+
+    assert (new.kind, new.name, new.intake, new.build) == (
+        "start_project",
+        "greeter",
+        "a greeting page",
+        True,
+    )
+    assert (here.kind, here.project_id) == ("skip_design", PID)
+    assert (named.kind, named.tool_name) == ("skip_design", "vibey_skip_design")
+    for bad in ("/build", "/build greeter"):
+        with pytest.raises(LifecycleInvalid):
+            chat.parse(bad)
+
+
+def test_asking_in_plain_words_never_skips_design() -> None:
+    intent = HubChat.hub_chat().parse("build me a greeting page without planning")
+    assert intent.kind == "start_project" and intent.build is False
+
+
+def test_the_start_message_says_which_stage_began() -> None:
+    def reply(intent: ChatIntent, result: dict[str, object]) -> str:
+        turn = HubChat.hub_chat().summarize_turn(
+            intent=intent, tool_calls=[{"result": result}], gates=(), project_id=None
+        )
+        return str(turn["reply"])
+
+    built = reply(
+        ChatIntent(kind="start_project", name="g", build=True), {"name": "g", "outcome": "queued"}
+    )
+    assert "BUILD has begun" in built and "/pause" in built
+    assert reply(ChatIntent(kind="skip_design"), {"message": "design skipped"}) == "design skipped"

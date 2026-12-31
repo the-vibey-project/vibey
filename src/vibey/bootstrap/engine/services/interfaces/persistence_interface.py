@@ -9,6 +9,9 @@ from vibey.application.engine.services.interfaces.build_ledger_interface import 
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
+from vibey.application.engine.services.interfaces.design_skip_store_interface import (
+    DesignSkipStoreInterface,
+)
 from vibey.application.engine.services.interfaces.engine_dispatch_store_port_interface import (
     EngineDispatchStorePortInterface,
 )
@@ -158,6 +161,9 @@ class PersistenceInterface(Protocol):
 
     @property
     def settings_store(self) -> ProjectConfigStoreInterface: ...
+
+    @property
+    def design_skips(self) -> DesignSkipStoreInterface: ...
 
     @property
     def ultra_controls(self) -> UltraControlStoreInterface: ...
