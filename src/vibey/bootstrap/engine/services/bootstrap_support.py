@@ -1059,6 +1059,7 @@ limit, not a policy limit -- about 1.4 million years."""
         sabbath: SabbathGateInterface | None = None,
         deploy: DeployConfig | None = None,
         eternity: EternityGateInterface | None = None,
+        gate_lock: asyncio.Lock | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.
 
@@ -1529,6 +1530,7 @@ limit, not a policy limit -- about 1.4 million years."""
             handler=dispatcher,
             owner=owner,
             lease_for_kind=BootstrapSupport.lease_for_kind,
+            gate_lock=gate_lock,
             logger=StructlogAppLogger(owner=owner),
             notifications=notifications,
             notification_config=project.config,

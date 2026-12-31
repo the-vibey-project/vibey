@@ -98,6 +98,8 @@ class WorkerLoop(WorkerLoopInterface):
         defects: DefectTriageInterface | None = None,
         log_scope: LogCorrelationScopeInterface | None = None,
         correlation: DeliveryCorrelationInterface | None = None,
+        gate_lock: asyncio.Lock | None = None,
+        shared_gate_wait: timedelta = timedelta(minutes=1),
     ) -> None:
         # Sub-doctrine 8.i: from sundown Friday to sundown Saturday this worker claims
         # nothing. Jobs wait exactly where the queue put them -- paused, not failed (10.f)
@@ -141,6 +143,9 @@ class WorkerLoop(WorkerLoopInterface):
         # None: log lines carry no correlation id, which only a harness chooses.
         self._log_scope = log_scope
         self._correlation = correlation if correlation is not None else DeliveryCorrelation()
+        # Shared by a worker's drive loops, so only one of them raises a cause's gate.
+        self._gate_lock = gate_lock if gate_lock is not None else asyncio.Lock()
+        self._shared_gate_wait = shared_gate_wait
 
     def _resting(self) -> bool:
         """Whether 8.i holds now. Logs the rest once when it begins and once when it ends,
@@ -239,16 +244,7 @@ class WorkerLoop(WorkerLoopInterface):
                         capacity_state=exc.capacity_state,
                     )
                 except NoUsableEngine as exc:
-                    outcome = Park(
-                        HumanGateRequest(
-                            kind=Job.NO_USABLE_ENGINE_GATE_KIND,
-                            prompt=(
-                                f"No engine can take this job, and waiting will not change that. "
-                                f"{exc.detail}. Fix the cause (an engine's own login, or `vibey "
-                                "doctor --conformance --record`), then answer anything to retry."
-                            ),
-                        )
-                    )
+                    outcome = await self._blocked_on_engines(job, exc.detail)
                 except ModelReplyUnreadable as exc:
                     outcome = Park(
                         HumanGateRequest(
@@ -282,6 +278,36 @@ class WorkerLoop(WorkerLoopInterface):
         self._record_phase_duration(job, started_at)
 
         await self._settle(job, outcome)
+
+    async def _blocked_on_engines(self, job: JobRecord, detail: str) -> Park | Defer:
+        """One gate per cause: every job an engine fault blocks used to raise its own.
+
+        The first raises the gate and parks; the others wait, unparked, and run once a
+        person has answered it and fixed the cause."""
+        request = HumanGateRequest(
+            kind=Job.NO_USABLE_ENGINE_GATE_KIND,
+            prompt=(
+                f"No engine can take this job, and waiting will not change that. {detail}. "
+                "Fix the cause (an engine's own login, or `vibey doctor --conformance "
+                "--record`), then answer anything to retry."
+            ),
+        )
+        async with self._gate_lock:
+            for gate in await self._gates.open_for_project(job.project_id):
+                if gate.job_id != job.id and (gate.kind, gate.prompt) == (
+                    request.kind,
+                    request.prompt,
+                ):
+                    return Defer(
+                        datetime.now(UTC) + self._shared_gate_wait,
+                        f"waiting on gate {gate.gate_id}: {detail}",
+                        waiting=True,
+                    )
+            existing = await self._gates.latest_for_job(job.id, include_queue_gates=True)
+            if existing is not None and existing.answer is None:
+                return Park(request)
+            raised = await self._gates.raise_gate(job.project_id, job.id, request)
+        return Park(request, gate=raised)
 
     async def _release(self, job: JobRecord) -> None:
         """Releases a cancelled job's lease without consuming an attempt. A database that

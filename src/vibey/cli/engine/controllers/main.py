@@ -3306,6 +3306,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
 
         async def run_worker() -> None:
+            # Shared by every drive loop, so jobs blocked by one cause raise one gate.
+            gate_lock = asyncio.Lock()
             from vibey.application.engine.services.interfaces.work_plan_producer_interface import (
                 WorkPlanProducerInterface,
             )
@@ -3664,6 +3666,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     )
                     return [
                         BootstrapSupport.build_full_worker(
+                            gate_lock=gate_lock,
                             resources=resources,
                             project=project,
                             design_provider=design_provider,
