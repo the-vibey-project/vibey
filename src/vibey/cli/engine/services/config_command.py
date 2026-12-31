@@ -13,6 +13,7 @@ from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.config_command_interface import ConfigCommandInterface
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.config_table_change import ConfigTableChange
 from vibey.domain.engine.services.config_refresh import ConfigRefresh
 from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.interfaces.worker_stopper_interface import (
@@ -68,7 +69,16 @@ class ConfigCommand(ConfigCommandInterface):
                 report = await service.preview(
                     project_id, declared=declared, tables=chosen, replan=replan
                 )
-        typer.echo(self._json(report) if as_json else "\n".join(self._lines(report, declared)))
+        others = ConfigRefresh().changes(
+            report.project.config,
+            declared,
+            tuple(name for name in ConfigRefresh.TABLES if name not in chosen),
+        )
+        typer.echo(
+            self._json(report, others)
+            if as_json
+            else "\n".join(self._lines(report, declared, chosen, others))
+        )
 
     def _require_no_worker(self, project_id: UUID) -> None:
         """A worker reads these settings when it starts, so one left running would go on
@@ -83,7 +93,7 @@ class ConfigCommand(ConfigCommandInterface):
             )
 
     @staticmethod
-    def _json(report: ConfigRefreshReport) -> str:
+    def _json(report: ConfigRefreshReport, others: Sequence[ConfigTableChange]) -> str:
         return json.dumps(
             {
                 "project_id": str(report.project.project_id),
@@ -91,6 +101,7 @@ class ConfigCommand(ConfigCommandInterface):
                 "tables": {change.table: list(change.keys) for change in report.changes},
                 "replanned": report.replan and report.written,
                 "written": report.written,
+                "not_refreshed": {change.table: list(change.keys) for change in others},
                 "blockers": list(report.blockers),
                 "unfinished_jobs": report.unfinished_jobs,
                 "open_gates": report.open_gates,
@@ -98,7 +109,13 @@ class ConfigCommand(ConfigCommandInterface):
             sort_keys=True,
         )
 
-    def _lines(self, report: ConfigRefreshReport, declared: dict[str, object]) -> list[str]:
+    def _lines(
+        self,
+        report: ConfigRefreshReport,
+        declared: dict[str, object],
+        chosen: Sequence[str],
+        others: Sequence[ConfigTableChange],
+    ) -> list[str]:
         lines: list[str] = []
         for change in report.changes:
             lines.append(f"[{change.table}]")
@@ -107,7 +124,11 @@ class ConfigCommand(ConfigCommandInterface):
                 value = after.get(key) if isinstance(after, dict) else None
                 lines.append(f"  {key} = {'(removed)' if value is None else json.dumps(value)}")
         if not report.changes:
-            lines.append("nothing to change in the settings")
+            lines.append(f"nothing to change in {', '.join(f'[{name}]' for name in chosen)}")
+        lines.extend(
+            f"[{change.table}] also differs and was not refreshed: add --table {change.table}"
+            for change in others
+        )
         if report.replan:
             cycle = report.project.cycle if report.written else report.project.cycle + 1
             lines.extend(self._replan_lines(report, cycle))

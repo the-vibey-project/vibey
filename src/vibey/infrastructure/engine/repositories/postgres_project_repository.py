@@ -76,12 +76,12 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
     ) -> ProjectRecord:
         """Insert a project in `intake` at `repo_path`, resolved to an absolute path.
 
-        A checkout held by a live project -- any phase but `abandoned`, `done` included --
-        refuses the insert (`project_repo_live_uniq`, migration 0021), and the refusal is
+        A checkout held by a live project -- any phase but `abandoned` and `done` --
+        refuses the insert (`project_repo_live_uniq`, migration 0030), and the refusal is
         raised as `CheckoutHeld` naming the holder's id and phase, never as the driver's
-        unique violation. A checkout whose every earlier project was abandoned is free: the
-        abandoned rows stay, readable by id, and the new project is simply created beside
-        them. Any other unique violation is not this rule's and is raised unchanged.
+        unique violation. A checkout whose every earlier project was abandoned or finished
+        is free: those rows stay, readable by id, and the new project is simply created
+        beside them. Any other unique violation is not this rule's and is raised unchanged.
         """
         path = str(repo_path.resolve())
         statement = (
@@ -110,7 +110,7 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         Not a lookup by checkout, and deliberately not filtered by phase: an abandoned
         project is still the latest when it is the newest. Where an abandoned and a live
         project share a checkout the live one is always the newer -- a checkout is only
-        free to take once every project before it there was abandoned -- so of the two it
+        free to take once every project before it there was abandoned or finished -- so of the two it
         is the live one this returns.
 
         The fleet ledger project is never the answer (#646): it holds measurements, not work.
@@ -143,7 +143,9 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
             row = (await conn.execute(statement)).mappings().first()
         return None if row is None else dict(row)
 
-    async def _refuse(self, path: str, failure: BaseException) -> NoReturn:
+    async def _refuse(
+        self, path: str, failure: BaseException, *, reopening: bool = False
+    ) -> NoReturn:
         """Raise what a failed insert means. A second live project at `path` is
         `CheckoutHeld`, naming the holder; any other error the database raised is the
         driver's own, unwrapped; anything else is itself."""
@@ -163,13 +165,16 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         holder = await self._first(
             select(self._projects).where(
                 self._projects.c["repo_path"] == path,
-                self._projects.c["phase"] != literal_column("'abandoned'"),
+                self._projects.c["phase"].not_in(
+                    (literal_column("'abandoned'"), literal_column("'done'"))
+                ),
             )
         )
         raise CheckoutHeld(
             path,
             holder_id=holder["id"] if holder is not None else None,
             holder_phase=holder["phase"] if holder is not None else None,
+            reopening=reopening,
         ) from driver
 
     async def transition(
@@ -210,9 +215,19 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
                 and (cycle is None or row["cycle"] == cycle)
             ):
                 return self._rows.to_record(dict(row))
-            settled = await self.transition_on(
-                conn, project_id, expected=expected, to=to, cycle=cycle, guard=guard
+            # Gathered for the reason `create` gives. Only leaving `done` can take back a
+            # checkout another project now holds.
+            moved = await asyncio.gather(
+                self.transition_on(
+                    conn, project_id, expected=expected, to=to, cycle=cycle, guard=guard
+                ),
+                return_exceptions=True,
             )
+            settled = moved[0]
+            if isinstance(settled, BaseException):
+                if row is None or expected is not Phase.DONE:
+                    raise settled
+                await self._refuse(row["repo_path"], settled, reopening=True)
         await self.announce(settled, expected=expected)
         return settled
 

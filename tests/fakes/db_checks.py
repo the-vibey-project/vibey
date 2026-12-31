@@ -127,5 +127,5 @@ NOT_MODELLED: Mapping[str, str] = {
 
 #: The WHERE clause of each partial unique index the mapped models declare.
 PARTIAL_INDEXES: Mapping[str, Predicate] = {
-    "project_repo_live_uniq": lambda row: row["phase"] != "abandoned",
+    "project_repo_live_uniq": lambda row: row["phase"] not in ("abandoned", "done"),
 }

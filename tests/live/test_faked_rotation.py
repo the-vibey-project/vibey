@@ -31,6 +31,9 @@ class _FakeEngineHealthRepository:
     async def get(self, project_id: object, engine_id: str) -> EngineHealthRecord | None:
         return self._records.get((project_id, engine_id))
 
+    async def conformance_pass(self, engine_id: str, version: str) -> None:
+        return None
+
     async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
         self._records[(record.project_id, record.engine_id.value)] = record
         return record

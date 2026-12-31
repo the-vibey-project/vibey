@@ -227,20 +227,21 @@ def test_one_projects_list_names_the_project_in_its_header() -> None:
     )
 
 
-def test_a_prompt_becomes_one_paragraph_wrapped_without_splitting_a_word() -> None:
+def test_a_prompt_keeps_its_lines_and_wraps_each_without_splitting_a_word() -> None:
+    """A `plan_review` prompt is a list of items; reflowed into one paragraph it was unreadable."""
     url = "https://greeter.example.test/a/deployment/url/that/is/long"
     prompt = f"### Phase 6 Demo Review\n\n- **Live URL**: {url}\n\n  Please   approve."
     gate = _gate(FIRST, kind="deploy_demo_review", prompt=prompt, default_answer="approve")
 
     lines = GatesPresenter(width=40).gates([gate], {FIRST: "greeter"})
 
-    assert lines[3:7] == [
-        "   ### Phase 6 Demo Review - **Live",
-        "   URL**:",
+    assert lines[3:-1] == [
+        "   ### Phase 6 Demo Review",
+        "   - **Live URL**:",
         f"   {url}",
-        "   Please approve.",
+        "     Please approve.",
     ]
-    assert lines[7] == f"   answer with: vibey answer {gate.gate_id} --verdict approve"
+    assert lines[-1] == f"   answer with: vibey answer {gate.gate_id} --verdict approve"
 
 
 def test_a_gate_with_no_prompt_says_so() -> None:

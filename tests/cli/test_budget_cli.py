@@ -471,3 +471,17 @@ def test_a_project_in_a_phase_this_vibey_does_not_know_is_shown_but_not_changed(
     assert result.exit_code == 3
     assert "which this vibey does not know" in result.output
     assert asyncio.run(_config(pid)) == {"max_cycle_turns": 40}
+
+
+def test_show_and_set_need_no_message_broker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both only touch the database; a plain shell with no AMQP URL got E0112."""
+    pid = _project(tmp_path)
+    monkeypatch.setenv("VIBEY_SURFACES_TRANSPORT", "queue")
+    monkeypatch.delenv("VIBEY_BUS_AMQP_URL", raising=False)
+
+    code, out = _run("set", str(pid), "--max-cycle-dollars", "70")
+
+    assert code == 0, out
+    assert _run("show", str(pid))[0] == 0

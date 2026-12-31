@@ -311,3 +311,18 @@ async def test_a_refused_write_ledgers_nothing(
         await repo.upsert(_record(project_id, capacity_state="CreditsExhausted", resets_at=NOW))
 
     assert await _changes(migrated_pool, project_id) == []
+
+
+async def test_conformance_pass_is_the_newest_pass_of_that_engine_build(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    repo = PostgresEngineHealthRepository(orm)
+    await repo.upsert(_record(orm_project_id))
+
+    assert await repo.conformance_pass("claudeloop", "1.2.3") == NOW
+    assert await repo.conformance_pass("claudeloop", "9.9.9") is None
+    assert await repo.conformance_pass("codexloop", "1.2.3") is None
+
+    await repo.upsert(_record(orm_project_id, conformance_ok=False))
+
+    assert await repo.conformance_pass("claudeloop", "1.2.3") is None

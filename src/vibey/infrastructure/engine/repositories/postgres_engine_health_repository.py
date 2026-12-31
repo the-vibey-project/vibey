@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
+from datetime import datetime
 from typing import Final
 from uuid import UUID
 
@@ -79,6 +80,17 @@ class PostgresEngineHealthRepository(PostgresEngineHealthRepositoryInterface):
         async with self._orm.connect() as conn:
             row = (await conn.execute(statement)).mappings().first()
         return None if row is None else self._rows.to_record(dict(row))
+
+    async def conformance_pass(self, engine_id: str, version: str) -> datetime | None:
+        health = self._health
+        statement = select(func.max(health.c["conformance_at"])).where(
+            health.c["engine_id"] == engine_id,
+            health.c["version"] == version,
+            health.c["conformance_ok"].is_(True),
+        )
+        async with self._orm.connect() as conn:
+            passed_at: datetime | None = (await conn.execute(statement)).scalar_one()
+        return passed_at
 
     async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
         if Circuit.CIRCUIT_STATE_PARSER.known(str(record.circuit)) is None:

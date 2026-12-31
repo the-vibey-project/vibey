@@ -34,7 +34,7 @@ class ProjectOrm(VibeyOrmModel, table=True):
             "project_repo_live_uniq",
             "repo_path",
             unique=True,
-            postgresql_where=text("phase <> 'abandoned'"),
+            postgresql_where=text("phase NOT IN ('abandoned', 'done')"),
         ),
     )
 

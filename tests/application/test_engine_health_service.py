@@ -702,3 +702,47 @@ async def test_a_failed_login_check_is_remembered_and_cleared_when_it_passes() -
         project_id, EngineId.CLAUDELOOP, bad, conformance_ok=False
     )
     assert again.auth_detail == "no credentials"
+
+
+# --- a pass carries to a project that has not checked the engine yet ---
+
+
+def _preflight(version: str | None = "1.0.0", *, installed: bool = True) -> PreflightResult:
+    return PreflightResult(installed=installed, version=version, auth_ok=True, detail="")
+
+
+async def test_a_new_project_reuses_a_pass_recorded_for_the_same_version() -> None:
+    """Without it every ready item of a new project gates `no_usable_engine`."""
+    repo = FakeEngineHealthRepository([_make_record()])
+
+    record = await EngineHealthService(repo).record_preflight(
+        uuid4(), EngineId.CLAUDELOOP, _preflight()
+    )
+
+    assert record.conformance_ok and record.conformance_at is not None
+
+
+@pytest.mark.parametrize(
+    "preflight", [_preflight("2.0.0"), _preflight(None), _preflight(installed=False)]
+)
+async def test_another_version_earns_its_own_pass(preflight: PreflightResult) -> None:
+    repo = FakeEngineHealthRepository([_make_record()])
+
+    record = await EngineHealthService(repo).record_preflight(
+        uuid4(), EngineId.CLAUDELOOP, preflight
+    )
+
+    assert not record.conformance_ok
+
+
+async def test_a_project_that_already_checked_the_engine_keeps_its_own_verdict() -> None:
+    mine = uuid4()
+    repo = FakeEngineHealthRepository(
+        [_make_record(), _make_record(project_id=mine, conformance_ok=False, conformance_at=None)]
+    )
+
+    record = await EngineHealthService(repo).record_preflight(
+        mine, EngineId.CLAUDELOOP, _preflight()
+    )
+
+    assert not record.conformance_ok

@@ -49,7 +49,10 @@ async def test_0021_frees_an_abandoned_checkout_and_keeps_a_live_one_held(
     await _project(pg_conn, "live", "/work/live", "build")
     await _project(pg_conn, "finished", "/work/done", "done")
 
-    applied = await Migrator.apply_migrations(database_url, MIGRATIONS)
+    # Up to 0021 only: 0030 later frees `done` too.
+    applied = await Migrator.apply_migrations(
+        database_url, tuple(m for m in MIGRATIONS if m.version <= VERSION)
+    )
 
     assert VERSION in applied
     # Every row the old index admitted survives the new one untouched.
@@ -84,3 +87,17 @@ async def test_after_0021_a_retry_can_itself_be_abandoned_and_retried_again(
     )
 
     assert [row["name"] for row in rows] == ["live"]
+
+
+async def test_0030_frees_a_finished_projects_checkout(
+    pg_conn: asyncpg.Connection, database_url: str
+) -> None:
+    """`vibey new` in a checkout whose project was `done` asked for `abandon`."""
+    await Migrator.apply_migrations(database_url, MIGRATIONS)
+    await _project(pg_conn, "finished", "/work/done", "done")
+
+    await _project(pg_conn, "next", "/work/done", "intake")
+
+    with pytest.raises(asyncpg.exceptions.UniqueViolationError) as refused:
+        await _project(pg_conn, "third", "/work/done", "build")
+    assert refused.value.constraint_name == ProjectRepository.LIVE_CHECKOUT_INDEX

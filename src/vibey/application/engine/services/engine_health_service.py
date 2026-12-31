@@ -129,13 +129,20 @@ class EngineHealthService(EngineHealthServiceInterface):
         if Circuit.CIRCUIT_STATE_PARSER.known(str(record.circuit)) is None:
             return record
         now = datetime.now(UTC)
+        conformance_ok, conformance_at = record.conformance_ok, record.conformance_at
+        # Conformance is a property of the engine build, not of the project: the first
+        # time a project sees a version, a pass recorded for it elsewhere counts.
+        if record.version is None and preflight.installed and preflight.version is not None:
+            passed_at = await self._repository.conformance_pass(engine_id.value, preflight.version)
+            if passed_at is not None:
+                conformance_ok, conformance_at = True, passed_at
         updated = EngineHealthRecord(
             project_id=record.project_id,
             engine_id=record.engine_id,
             installed=preflight.installed,
             version=preflight.version,
-            conformance_ok=record.conformance_ok,
-            conformance_at=record.conformance_at,
+            conformance_ok=conformance_ok,
+            conformance_at=conformance_at,
             auth_ok_at=now if preflight.auth_ok else record.auth_ok_at,
             circuit=self._circuit_after_preflight(record, preflight),
             capacity_state=record.capacity_state,

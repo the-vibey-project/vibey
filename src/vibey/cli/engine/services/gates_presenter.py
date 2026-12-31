@@ -65,19 +65,24 @@ class GatesPresenter(GatesPresenterInterface):
         return lines
 
     def _paragraph(self, prompt: str, indent: str) -> list[str]:
-        """The prompt as one paragraph: its line breaks and runs of spaces become single
-        spaces, and it is wrapped without splitting a word, so a URL or an id survives."""
-        text = " ".join(prompt.split())
-        if not text:
-            return [f"{indent}(no prompt)"]
-        return textwrap.wrap(
-            text,
-            width=self._width,
-            initial_indent=indent,
-            subsequent_indent=indent,
-            break_long_words=False,
-            break_on_hyphens=False,
-        )
+        """The prompt under `indent`, its own lines kept (blank ones dropped): runs of spaces
+        inside a line become one, and each is wrapped without splitting a word, so a list
+        stays a list and a URL or an id survives."""
+        lines: list[str] = []
+        for line in prompt.splitlines():
+            text = " ".join(line.split())
+            if not text:
+                continue
+            margin = indent + line[: len(line) - len(line.lstrip())]
+            lines += textwrap.wrap(
+                text,
+                width=self._width,
+                initial_indent=margin,
+                subsequent_indent=margin,
+                break_long_words=False,
+                break_on_hyphens=False,
+            )
+        return lines or [f"{indent}(no prompt)"]
 
     def _record(self, gate: HumanGateRecord, name: str) -> dict[str, object]:
         return {
