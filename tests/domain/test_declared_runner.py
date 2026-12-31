@@ -2,6 +2,8 @@
 """`[gates] test_command`, `working_directory` and `services`: what a project says about how
 its own tests run, and what follows from it."""
 
+import shlex
+
 import pytest
 
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
@@ -240,3 +242,24 @@ def test_missing_files_are_looked_for_where_each_command_runs() -> None:
 def test_a_runner_declaration_that_cannot_be_used_is_refused(gates: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="gates"):
         DeclaredRunner.from_config({"gates": gates})
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pytest tests --cov-fail-under=80",
+        "pytest tests --cov-fail-under 80",
+    ],
+)
+def test_a_coverage_floor_that_measures_nothing_is_refused(command: str) -> None:
+    """Without `--cov` pytest-cov is inactive and the floor is never applied."""
+    problem = DeclaredRunnerRules().problem(DeclaredRunner(), shlex.split(command))
+
+    assert problem is not None and "--cov=" in problem
+
+
+@pytest.mark.parametrize(
+    "command", ["pytest --cov=app --cov-fail-under=80", "pytest --cov --cov-fail-under 80"]
+)
+def test_a_coverage_floor_with_something_to_measure_is_accepted(command: str) -> None:
+    assert DeclaredRunnerRules().problem(DeclaredRunner(), shlex.split(command)) is None

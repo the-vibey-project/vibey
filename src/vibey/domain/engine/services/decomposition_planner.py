@@ -1,8 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 from collections.abc import Sequence
+from dataclasses import replace
 from heapq import heapify, heappop, heappush
 
+from vibey.domain.engine.models.work_item import WorkItem
 from vibey.domain.engine.services.interfaces.decomposition_planner_interface import (
     DecompositionPlannerInterface,
 )
@@ -97,6 +99,37 @@ class DecompositionPlanner(DecompositionPlannerInterface):
                 "cycle (violations() names it)"
             )
         return tuple(items[index] for index in order)
+
+    def serialized(
+        self, items: Sequence[WorkItem], *, walking_skeleton_item_id: str
+    ) -> tuple[WorkItem, ...]:
+        """The plan with the merges it would lose made sequential: every item is built on the
+        walking skeleton, and items planning the same file are built one after another.
+
+        Takes a plan already in dependency order, so a dependency only ever points back up
+        the list and no cycle can be made.
+        """
+        behind: dict[str, set[str]] = {}
+        serialized: list[WorkItem] = []
+        for item in items:
+            needed = list(item.depends_on)
+            wanted = [
+                earlier.item_id
+                for earlier in serialized
+                if earlier.item_id == walking_skeleton_item_id
+                or set(earlier.files_touched_hint) & set(item.files_touched_hint)
+            ]
+            # Nearest first, so one edge to an item covers everything it was built on.
+            reached = set(needed).union(*(behind.get(dep, set()) for dep in needed))
+            added: list[str] = []
+            for dep in reversed(wanted):
+                if dep not in reached:
+                    added.append(dep)
+                    reached |= {dep, *behind.get(dep, set())}
+            needed += reversed(added)
+            behind[item.item_id] = reached
+            serialized.append(replace(item, depends_on=tuple(needed)))
+        return tuple(serialized)
 
     def _cycles(self, items: Sequence[PlannedItemInterface]) -> list[str]:
         """One violation per group of items that wait on each other -- a

@@ -53,11 +53,12 @@ def test_the_brief_gives_this_items_criteria_in_full_and_no_one_elses() -> None:
     assert "C3" not in brief  # another item's: it would only be a second thing to build
 
 
-def test_the_brief_names_the_files_to_write_and_says_not_to_search_for_them() -> None:
+def test_the_brief_names_the_files_to_write_as_a_guess_the_repository_outranks() -> None:
     brief = BuildBrief.render_work_item_brief(SPEC, PAYLOAD)
 
     assert "- src/app/ministry/page.tsx" in brief and "- src/app/ministry/[slug]/page.tsx" in brief
-    assert "create any that do not exist yet rather than searching the repository" in brief
+    assert "a guess made while planning" in brief
+    assert "the repository already has a place for one" in brief
 
 
 def test_the_brief_says_which_earlier_items_are_already_in_the_branch() -> None:

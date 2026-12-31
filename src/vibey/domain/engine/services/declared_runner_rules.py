@@ -95,6 +95,13 @@ class DeclaredRunnerRules(DeclaredRunnerRulesInterface):
         return tuple(found)
 
     def problem(self, runner: DeclaredRunner, words: list[str]) -> str | None:
+        if any(w.split("=")[0] == "--cov-fail-under" for w in words) and not any(
+            w.split("=")[0] == "--cov" for w in words
+        ):
+            return (
+                "sets a coverage floor that measures nothing: pytest-cov needs "
+                "--cov=<source> beside --cov-fail-under"
+            )
         matched = self._matched(runner, words)
         owner = matched or runner
         directory = owner.working_directory

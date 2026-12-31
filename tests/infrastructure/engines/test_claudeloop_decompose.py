@@ -14,6 +14,9 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.infrastructure.engine.services.claude_loop_work_plan_producer import (
     ClaudeLoopWorkPlanProducer,
 )
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
 from vibey.infrastructure.engine.services.interfaces.work_plan_decoder_interface import (
     WorkPlanDecoderInterface,
 )
@@ -345,3 +348,20 @@ async def test_the_prompt_states_what_the_project_declares(tmp_path: Path) -> No
     prompt = loop.calls[0][0].prompt
     assert "`uv run pytest`" in prompt and "`backend/`" in prompt
     assert "nothing installed" not in prompt and "one pytest suite" not in prompt
+
+
+async def test_the_planner_is_shown_what_the_repository_holds(tmp_path: Path) -> None:
+    await _git(tmp_path, "init", "-q")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "feed.tsx").write_text("x")
+    await _git(tmp_path, "add", "app/feed.tsx")
+    process = ScriptedBoundedLoop([_valid_items()])
+
+    await ClaudeLoopWorkPlanProducer(process=process, worktree_path=tmp_path).decompose(_spec())
+
+    assert "\napp/ feed.tsx" in process.calls[0][0].prompt
+
+
+async def _git(root: Path, *argv: str) -> None:
+    result = await CleanGitEnvSubprocessExecutor().execute(("git", "-C", str(root), *argv))
+    assert result.returncode == 0, result.stderr

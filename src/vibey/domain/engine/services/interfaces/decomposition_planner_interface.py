@@ -6,7 +6,8 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.planned_item_interface import PlannedItemInterface
+    from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.interfaces.planned_item_interface import PlannedItemInterface
 
 
 @runtime_checkable
@@ -30,4 +31,10 @@ class DecompositionPlannerInterface(Protocol):
     ) -> tuple[Any, ...]:
         """The same items, every dependency before its dependents, otherwise in
         the order given. Defined only for a plan `violations` accepts."""
+        ...
+
+    def serialized(
+        self, items: Sequence[WorkItem], *, walking_skeleton_item_id: str
+    ) -> tuple[WorkItem, ...]:
+        """A dependency-ordered plan, with items that would conflict at merge made sequential."""
         ...
