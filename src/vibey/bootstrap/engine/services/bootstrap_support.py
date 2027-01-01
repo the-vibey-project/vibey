@@ -371,6 +371,7 @@ from vibey.infrastructure.engine.services.family_telemetry_measurement_sink impo
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
+from vibey.infrastructure.engine.services.filesystem_checkout import FilesystemCheckout
 from vibey.infrastructure.engine.services.folder_case import FolderCase
 from vibey.infrastructure.engine.services.git_checkout_setup import GitCheckoutSetup
 from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
@@ -1363,6 +1364,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 preflight=GatePreflight(
                     programs=gate_runner, jobs=resources.jobs, checkout=repo_root
                 ),
+                checkout=FilesystemCheckout(repo_root),
             ),
             "build.decompose": BuildDecomposeHandler(
                 review_plan=BuildConfig.from_data(project.config).review_plan,
