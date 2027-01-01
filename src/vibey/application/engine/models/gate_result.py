@@ -20,3 +20,5 @@ class GateResult:
     started: bool = True
     # The program that could not be started; empty when it started.
     program: str = ""
+    # Where the whole output of a failed command was kept; empty when it was not.
+    log_path: str = ""

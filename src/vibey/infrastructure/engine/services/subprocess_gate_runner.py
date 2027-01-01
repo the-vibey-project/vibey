@@ -310,8 +310,35 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             # the task that ran it.
             await self._discard(spawning, run_id, contained)
             raise
-        return GateResult(
-            process.returncode or 0,
-            stdout.decode(errors="replace"),
-            stderr.decode(errors="replace"),
-        )
+        out, err = stdout.decode(errors="replace"), stderr.decode(errors="replace")
+        log = ""
+        if process.returncode and argv not in SubprocessGateRunner._HOST_COMMANDS:
+            log = self._keep(argv, cwd, f"$ {shlex.join(argv)}\n{out}\n[stderr]\n{err}")
+        return GateResult(process.returncode or 0, out, err, log_path=log)
+
+    @staticmethod
+    def _keep(argv: tuple[str, ...], cwd: Path, text: str) -> str:
+        """Write a failed gate's whole output under the repository's common git directory:
+        outside every work tree, and kept after the worktree is removed. One file per
+        command and directory, so the path does not differ between identical failures.
+        Returns nothing where there is no git directory or it cannot be written."""
+        with suppress(OSError):
+            for folder in (cwd, *cwd.parents):
+                git = folder / ".git"
+                if not git.exists():
+                    continue
+                if git.is_file():
+                    pointer = git.read_text(encoding="utf-8").strip()
+                    if not pointer.startswith("gitdir: "):
+                        return ""
+                    git = (folder / pointer.removeprefix("gitdir: ")).resolve()
+                    if (git / "commondir").is_file():
+                        git = (
+                            git / (git / "commondir").read_text(encoding="utf-8").strip()
+                        ).resolve()
+                name = hashlib.sha256(f"{cwd}\0{shlex.join(argv)}".encode()).hexdigest()[:16]
+                log = git / "vibey" / "gate-logs" / f"{name}.log"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_text(text, encoding="utf-8")
+                return str(log)
+        return ""

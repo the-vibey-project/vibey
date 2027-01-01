@@ -26,6 +26,7 @@ from structlog.testing import capture_logs
 
 from tests.fakes.process import FakeInterpreterPrefix
 from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
+from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
 from vibey.infrastructure.engine.services.interfaces.configurable_gate_runner_interface import (
     ConfigurableGateRunnerInterface,
@@ -535,3 +536,41 @@ async def test_a_missing_working_directory_is_not_blamed_on_the_program(tmp_path
     assert not result.started
     assert result.program == ""
     assert result.stderr == f"gate command could not start: {gone} is not a directory"
+
+
+async def test_a_failed_gate_keeps_its_whole_output_outside_the_work_tree(tmp_path: Path) -> None:
+    """Selah #55: only a tail survived, and a repair had nothing to act on."""
+    common = tmp_path / "repo" / ".git"
+    own = common / "worktrees" / "item"
+    own.mkdir(parents=True)
+    (own / "commondir").write_text("../..\n")
+    worktree = tmp_path / "item"
+    worktree.mkdir()
+    (worktree / ".git").write_text(f"gitdir: {own}\n")
+    argv = (sys.executable, "-c", "print('first line'); raise SystemExit(1)")
+
+    result = await SubprocessGateRunner().run(argv, cwd=worktree)
+    again = await SubprocessGateRunner().run(argv, cwd=worktree)
+
+    log = Path(result.log_path)
+    assert log.parent == common / "vibey" / "gate-logs"
+    assert "first line" in log.read_text()
+    assert again.log_path == result.log_path  # stable, so identical failures still compare equal
+    assert BuildVerifyHandler.gate_output_tail(result).startswith(f"[full output: {log}]\n")
+
+
+async def test_a_passing_gate_or_a_plain_folder_keeps_no_log(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "vibey").write_text("a file where the folder would go")
+    passing = await SubprocessGateRunner().run((sys.executable, "-c", "pass"), cwd=tmp_path)
+    unwritable = await SubprocessGateRunner().run(
+        (sys.executable, "-c", "raise SystemExit(2)"), cwd=tmp_path
+    )
+    bare = tmp_path.parent / f"{tmp_path.name}-bare"
+    bare.mkdir()
+    (bare / ".git").write_text("not a pointer")
+    unrecorded = await SubprocessGateRunner().run(
+        (sys.executable, "-c", "raise SystemExit(2)"), cwd=bare
+    )
+
+    assert (passing.log_path, unwritable.log_path, unrecorded.log_path) == ("", "", "")
