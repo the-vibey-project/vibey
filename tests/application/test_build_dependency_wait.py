@@ -115,3 +115,22 @@ async def test_the_deferring_handler_returns_its_defer_and_nothing_else() -> Non
     deferral = Defer(retry_at=FixedClock().now(), detail="waiting")
 
     assert await DeferringHandler(deferral).handle(make_job(uuid4())) is deferral
+
+
+async def test_a_dependency_shared_by_two_blockers_is_looked_at_once() -> None:
+    project = uuid4()
+    blockers = [
+        replace(
+            make_job(project),
+            kind="build.implement",
+            work_item_id=name,
+            payload={"depends_on_items": ["ws"]},
+        )
+        for name in ("a", "b")
+    ]
+    waiter = DependencyWait(jobs=FakeJobRepository(blockers), clock=FixedClock())
+
+    deferral = await waiter.deferral(_dependent(project, ["a", "b"]))
+
+    assert isinstance(deferral, Defer)
+    assert deferral.retry_at == FixedClock().now() + BuildDependencyWait.DEFAULT_DEPENDENCY_WAIT
