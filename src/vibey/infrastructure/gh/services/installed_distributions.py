@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections.abc import Sequence
@@ -25,6 +26,8 @@ class InstalledDistributions(InstalledDistributionsInterface):
     imported. The question here is narrower and has an exact answer: does THIS
     distribution's RECORD list the file that is running?
     """
+
+    IDENTITY_CHARS = 12
 
     def __init__(self, search_path: Sequence[str] | None = None) -> None:
         self._search_path = list(sys.path if search_path is None else search_path)
@@ -51,6 +54,20 @@ class InstalledDistributions(InstalledDistributionsInterface):
         except json.JSONDecodeError:
             return True
         return not isinstance(origin, dict) or "dir_info" in origin or "vcs_info" in origin
+
+    def build_identity(self, distribution: str) -> str | None:
+        found = self._find(distribution)
+        if found is None or not self.installed_from_source(distribution):
+            return None
+        try:
+            origin = json.loads(found.read_text("direct_url.json") or "")
+            return str(origin["vcs_info"]["commit_id"])[: InstalledDistributions.IDENTITY_CHARS]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            record = found.read_text("RECORD")
+            if record is None:
+                return None
+            digest = hashlib.sha256(record.encode()).hexdigest()
+            return digest[: InstalledDistributions.IDENTITY_CHARS]
 
     def installs(self, distribution: str, path: Path) -> bool:
         found = self._find(distribution)
