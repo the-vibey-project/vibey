@@ -20,7 +20,7 @@ class BuildDependencyWait(BuildDependencyWaitInterface):
     counted as an engine selection (each poll would otherwise add one to the rotation's
     bookkeeping, with no session behind it)."""
 
-    DEFAULT_DEPENDENCY_WAIT = timedelta(seconds=5)
+    DEFAULT_DEPENDENCY_WAIT = timedelta(seconds=30)
 
     @staticmethod
     async def unintegrated_dependencies(
