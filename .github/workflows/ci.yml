@@ -103,6 +103,8 @@ jobs:
     outputs:
       level: ${{ steps.cli.outputs.level || steps.defaults.outputs.level }}
       narrow: ${{ steps.select.outputs.narrow || steps.defaults.outputs.narrow }}
+      # The exact cache entry `plan` selected with, which `gates` restores. Empty unless narrowed.
+      map_key: ${{ steps.map.outputs.cache-matched-key }}
       test_shards: ${{ steps.cli.outputs.test_shards || steps.defaults.outputs.test_shards }}
       compat_shards: ${{ steps.cli.outputs.compat_shards || steps.defaults.outputs.compat_shards }}
       areas: ${{ steps.cli.outputs.areas || steps.defaults.outputs.areas }}
@@ -248,6 +250,7 @@ jobs:
       # the newest `test-impact-` entry of the default branch is the one restored; with none, the
       # selection is FULL and this job runs everything.
       - name: Restore the affected-tests map
+        id: map
         if: github.event_name == 'pull_request' && (steps.cli.outputs.level == 'feature' || steps.cli.outputs.level == 'integration')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -603,6 +606,19 @@ jobs:
 
       - name: Install the TypeScript compiler
         run: npm ci
+
+      # `.vibey/` is gitignored and this is another runner than `plan`'s, so without this there is
+      # no map, the selection answers FULL, and the whole suite runs here, unsharded, until the
+      # job is cancelled. The exact entry `plan` matched, never a prefix: develop can save a newer
+      # map in between, built at a commit this base does not contain. A lost entry fails at once;
+      # re-running ALL jobs makes `plan` choose again.
+      - name: Restore the map `plan` selected with
+        if: needs.plan.outputs.narrow == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vibey/test-impact.json
+          key: ${{ needs.plan.outputs.map_key }}
+          fail-on-cache-miss: true
 
       - name: Affected tests and diff coverage (T2)
         if: needs.plan.outputs.narrow == 'true'

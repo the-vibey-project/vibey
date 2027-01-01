@@ -553,6 +553,30 @@ def test_run_selection_runs_the_whole_suite_when_the_selection_is_full(
     assert report["ok"] is True and report["selection"]["full"] is True
 
 
+@pytest.mark.parametrize("run_selection", [True, False])
+def test_a_full_suite_fallback_says_why_before_the_tests_run(
+    project: Path, capsys: pytest.CaptureFixture[str], run_selection: bool
+) -> None:
+    # A job cancelled at its time limit never reaches the summary line, so the reason the
+    # selection widened to everything has to be out before pytest starts.
+    changed = "pyproject.toml" if run_selection else "src/a.py"
+    write(project, changed, "1\n2\n3\nnew4\n5\n6\n")  # no map: every doubt is full
+    seen: list[str] = []
+
+    class Watching(RoutingRunner):
+        def run(self, argv, cwd=None, env=None):  # type: ignore[no-untyped-def]
+            if "pytest" in argv:
+                seen.append(capsys.readouterr().err)
+            return super().run(argv, cwd, env)
+
+    runner = Watching(coverage=records(**{"src/a.py": record([4], [], [], [])}))
+    CoverChangedCommand(wiring(project, runner), runner=runner, python="py").run(
+        base="HEAD", files=None, fmt="plain", run_selection=run_selection
+    )
+    (before,) = seen
+    assert before.startswith("vibey-gh: cover-changed: running the full suite: no map at ")
+
+
 def test_run_selection_fails_when_the_selected_tests_fail(
     project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

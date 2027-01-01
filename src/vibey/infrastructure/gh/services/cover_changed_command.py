@@ -189,6 +189,14 @@ class CoverChangedCommand(CoverChangedCommandInterface):
         # collects: the source files are then measured but nothing executes them, and every
         # changed line is reported, which is the truth.
         paths = [] if selection.full else list(selection.targets)
+        if selection.full:
+            # Said now, not in the summary: a job cancelled at its time limit never gets there.
+            why = "; ".join(selection.reasons)
+            print(
+                f"vibey-gh: cover-changed: running the full suite: {why}",
+                file=sys.stderr,
+                flush=True,
+            )
         collect = [] if selection.full or paths else ["--collect-only"]
         argv = [
             self._python,
