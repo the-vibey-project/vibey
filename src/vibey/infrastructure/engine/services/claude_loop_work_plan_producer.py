@@ -100,6 +100,8 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             "chained via depends_on (they run in parallel branches otherwise and their "
             "merges conflict). Otherwise leave depends_on empty unless an item needs "
             "another's code: items with no dependency can be built at the same time. "
+            "An item whose result a person sees must list in files_touched_hint the "
+            "screen or route file that reaches it. "
             + self._verification_rule()
             + " A verification command may run or read only "
             "files that already exist in the repository, or that this item or an item it "

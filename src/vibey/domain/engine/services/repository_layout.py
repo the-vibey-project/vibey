@@ -11,20 +11,29 @@ from vibey.domain.engine.services.interfaces.repository_layout_interface import 
 
 
 class RepositoryLayout(RepositoryLayoutInterface):
-    def describe(self, paths: Sequence[str], *, limit: int = 12000, per_directory: int = 24) -> str:
+    def describe(self, paths: Sequence[str], *, limit: int = 40000, per_directory: int = 24) -> str:
         directories: dict[str, list[str]] = {}
         for path in sorted(paths):
             directory, name = posixpath.split(path)
             directories.setdefault(f"{directory or '.'}/", []).append(name)
-        lines: list[str] = []
+        # A directory the planner never sees is one it invents names for, so a long
+        # listing names fewer files per directory before it leaves any directory out.
+        for shown in (per_directory, *(n for n in (12, 6, 3, 1) if n < per_directory)):
+            lines = {name: self._line(name, files, shown) for name, files in directories.items()}
+            if sum(len(line) + 1 for line in lines.values()) <= limit:
+                return "\n".join(lines[name] for name in sorted(lines))
+        kept: list[str] = []
         used = 0
-        for directory, names in sorted(directories.items()):
-            line = f"{directory} {' '.join(names[:per_directory])}"
-            if len(names) > per_directory:
-                line += f" (+{len(names) - per_directory} more)"
-            used += len(line) + 1
+        for name in sorted(lines, key=lambda each: (each.count("/"), each)):
+            used += len(lines[name]) + 1
             if used > limit:
-                lines.append(f"(+{len(directories) - len(lines)} directories not listed)")
                 break
-            lines.append(line)
-        return "\n".join(lines)
+            kept.append(name)
+        listed = [lines[name] for name in sorted(kept)]
+        listed.append(f"(+{len(lines) - len(kept)} directories not listed)")
+        return "\n".join(listed)
+
+    @staticmethod
+    def _line(directory: str, names: Sequence[str], shown: int) -> str:
+        line = f"{directory} {' '.join(names[:shown])}"
+        return line if len(names) <= shown else f"{line} (+{len(names) - shown} more)"
