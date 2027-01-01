@@ -974,3 +974,42 @@ async def test_an_integrated_items_services_are_removed_with_its_checkout(
     assert services.released == [worktrees.path_for("item-1")]
     assert outcome.result["worktree_removed"] is True
     assert ("services_error" in outcome.result) is (failure is not None)
+
+
+class _FailsOnce:
+    """A gate that fails its first run and passes every run after."""
+
+    def __init__(self, first: GateResult) -> None:
+        self.runs = 0
+        self._first = first
+
+    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
+        self.runs += 1
+        return self._first if self.runs == 1 else GateResult(0, "1 passed", "")
+
+
+@pytest.mark.parametrize(("rerun", "code", "runs"), [(True, 1, 2), (False, 1, 1), (True, 124, 1)])
+async def test_a_gate_that_fails_once_is_run_again_before_a_repair_is_bought(
+    tmp_path: Path, rerun: bool, code: int, runs: int
+) -> None:
+    """Selah #57: one intermittent test cost four repair rounds. A timeout is not re-run."""
+    gates = _FailsOnce(GateResult(code, "FAILED test_simultaneous", ""))
+    ledger = InMemoryLedgerRepository(None)
+    handler = BuildIntegrateHandler(
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=gates,
+        ledger=LedgerViews.build(ledger),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+        rerun_failed=rerun,
+    )
+
+    outcome = await handler.handle(_job())
+
+    assert gates.runs == runs
+    assert isinstance(outcome, Success if runs == 2 else Defer)
+    if runs == 2:
+        recorded = " ".join(str(event.payload) for event in ledger.events)
+        assert "flaky: failed once, passed on a re-run" in recorded
+        assert "FAILED test_simultaneous" in recorded

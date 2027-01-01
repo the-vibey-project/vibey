@@ -22,6 +22,8 @@ class BuildConfig:
     """A file more than this many items plan is one everything adds to, and does not chain."""
     shared_files: tuple[str, ...] = ()
     """Glob patterns for files that never chain items, however few plan them."""
+    rerun_failed_gates: bool = True
+    """Run a failed post-merge gate once more before buying a repair for it."""
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> "BuildConfig":
@@ -43,7 +45,11 @@ class BuildConfig:
         patterns = table.get("shared_files", [])
         if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
             raise ConfigError("build.shared_files", "must be a list of strings")
+        rerun = table.get("rerun_failed_gates", True)
+        if not isinstance(rerun, bool):
+            raise ConfigError("build.rerun_failed_gates", "must be a boolean")
         return cls(
+            rerun_failed_gates=rerun,
             slicing=BuildSlicingConfig.from_table(slicing, "build.slicing"),
             review_plan=review_plan,
             shared_file_items=limit,

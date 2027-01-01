@@ -72,3 +72,10 @@ def test_shared_files_are_read_from_the_build_table() -> None:
 def test_a_bad_shared_file_setting_is_refused(table: dict[str, object], message: str) -> None:
     with pytest.raises(ConfigError, match=message):
         BuildConfig.from_data({"build": table})
+
+
+def test_re_running_a_failed_gate_is_on_unless_declared_off() -> None:
+    assert BuildConfig.from_data({}).rerun_failed_gates
+    assert not BuildConfig.from_data({"build": {"rerun_failed_gates": False}}).rerun_failed_gates
+    with pytest.raises(ConfigError, match="build.rerun_failed_gates"):
+        BuildConfig.from_data({"build": {"rerun_failed_gates": "no"}})

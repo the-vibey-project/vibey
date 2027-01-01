@@ -2029,6 +2029,10 @@ one after the other, so they do not conflict at merge. A file that everything ad
 
 A merge that does conflict is repaired by the usual integration repair.
 
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `rerun_failed_gates` | boolean | `true` | A gate that fails after a merge is run once more before a repair. A pass is recorded as flaky, with the first failure, in the gate's evidence. A timeout is not re-run. |
+
 ## `[build.slicing]` { #buildslicing }
 
 How `build.decompose` groups a large plan into the four CDD layers -- stories, epics, phases,
