@@ -124,3 +124,29 @@ def test_a_label_or_request_id_that_cannot_be_stored_is_refused(
     assert result.exit_code == Errors.EXIT_BLOCKED
     assert message in result.stderr
     assert _answered_events() == []
+
+
+def test_notes_travel_with_a_choice(tmp_path: Path) -> None:
+    gate_id = _open_gate(tmp_path)
+
+    result = _run("answer", gate_id, "--choice", "replan", "--notes", "screens are in app/")
+
+    assert result.exit_code == 0, result.output
+    settled = asyncio.run(_gate(UUID(gate_id)))
+    assert settled.answer == {"choice": "replan", "notes": "screens are in app/"}
+
+
+def test_notes_without_a_choice_are_refused(tmp_path: Path) -> None:
+    gate_id = _open_gate(tmp_path)
+
+    result = _run("answer", gate_id, "--verdict", "accept", "--notes", "n")
+
+    assert result.exit_code == 2
+    assert "--notes goes with --choice" in result.output
+
+
+def test_remove_dependency_reaches_the_plan_command(tmp_path: Path) -> None:
+    result = _run("plan", "remove-dependency", str(UUID(int=0)), "feature", "ws")
+
+    assert result.exit_code == 2
+    assert "no project" in result.output

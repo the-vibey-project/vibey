@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql.dml import ReturningUpdate
 
@@ -13,6 +14,9 @@ from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
     RepositoryTelemetryInterface,
+)
+from vibey.domain.engine.models.dependency_removal_refused import (
+    DependencyRemovalRefused,
 )
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.job_state import JobState
@@ -220,6 +224,34 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
             lambda done: self._drafts.attempt_failed(done, owner=owner, error=error),
         )
         return self._moved(None if record is None else record.project_id, "nacked")
+
+    async def remove_dependencies(
+        self, job_id: UUID, depends_on: Sequence[UUID], payload: Mapping[str, object]
+    ) -> bool:
+        try:
+            async with self._orm.transaction() as conn:
+                return await self._remove_dependencies_on(conn, job_id, depends_on, payload)
+        except DBAPIError as exc:
+            if getattr(exc.orig, "sqlstate", None) != "42501":  # insufficient_privilege
+                raise
+            raise DependencyRemovalRefused(
+                "the database role vibey runs as may delete nothing; run this once with "
+                "the owner's database URL, the one `vibey migrate` uses"
+            ) from exc
+
+    async def _remove_dependencies_on(
+        self,
+        conn: AsyncConnection,
+        job_id: UUID,
+        depends_on: Sequence[UUID],
+        payload: Mapping[str, object],
+    ) -> bool:
+        # The update locks the job's row, so a claim skips it until the edges are gone.
+        result = await conn.execute(self._statements.replace_payload(job_id, payload))
+        if result.first() is None:
+            return False
+        await conn.execute(self._statements.delete_dependencies(job_id, depends_on))
+        return True
 
     async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
         async with self._orm.transaction() as conn:

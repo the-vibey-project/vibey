@@ -378,6 +378,76 @@ async def test_settings_are_written_when_no_work_stands_in_the_way(
     assert settled is not None and settled.config == report.project.config
 
 
+async def test_a_plan_is_made_again_in_the_next_cycle(stores: Persistence, tmp_path: Path) -> None:
+    project = await _mid_build(stores, tmp_path)
+    store, pid = stores.settings_store, project.project_id
+
+    assert await store.plan_again(pid, cycle=1, keep_job_id=uuid4(), notes="n", by="a") == ()
+    # The same answer replayed: the project has moved on, so nothing more happens.
+    assert await store.plan_again(pid, cycle=1, keep_job_id=uuid4(), notes="n", by="a") == ()
+
+    settled = await stores.projects.get(pid)
+    assert settled is not None and settled.cycle == 2
+    (old,) = await stores.jobs.list_for_cycle(pid, cycle=1, kind="build.verify")
+    assert old.state is JobState.CANCELLED
+    (new,) = await stores.jobs.list_for_cycle(pid, cycle=2, kind="build.decompose")
+    assert new.state is JobState.READY
+
+
+async def test_the_job_that_asked_for_the_new_plan_is_left_running(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _mid_build(stores, tmp_path)
+    pid = project.project_id
+    asking = await stores.jobs.claim(pid, owner="w", lease=timedelta(minutes=5))
+    assert asking is not None
+
+    blockers = await stores.settings_store.plan_again(
+        pid, cycle=1, keep_job_id=asking.id, notes="", by="a"
+    )
+
+    assert blockers == ()
+    (kept,) = await stores.jobs.list_for_cycle(pid, cycle=1, kind="build.verify")
+    assert kept.state is JobState.LEASED
+
+
+@pytest.mark.parametrize(
+    ("max_cycles", "payload", "said"),
+    [
+        (1, {}, "is the last one"),
+        (2, {"direct": {"checks": [], "items": [], "findings": []}}, "your own"),
+    ],
+)
+async def test_a_plan_that_cannot_be_made_again_says_why_and_changes_nothing(
+    stores: Persistence,
+    tmp_path: Path,
+    max_cycles: int,
+    payload: dict[str, object],
+    said: str,
+) -> None:
+    project = await stores.projects.create("demo", tmp_path, max_cycles=max_cycles, config={})
+    pid = project.project_id
+    await stores.projects.transition(pid, expected=Phase.INTAKE, to=Phase.BUILD)
+    await stores.jobs.enqueue(
+        EnqueueRequest(
+            project_id=pid,
+            cycle=1,
+            phase=Phase.BUILD,
+            kind="build.decompose",
+            idempotency_key="d",
+            payload=payload,
+        )
+    )
+
+    blockers = await stores.settings_store.plan_again(
+        pid, cycle=1, keep_job_id=uuid4(), notes="", by="a"
+    )
+
+    assert said in "; ".join(blockers)
+    settled = await stores.projects.get(pid)
+    assert settled is not None and settled.cycle == 1
+
+
 async def test_an_unknown_project_has_no_settings_to_refresh(stores: Persistence) -> None:
     with pytest.raises(UnknownProject):
         await stores.settings_store.preview(

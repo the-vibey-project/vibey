@@ -747,3 +747,49 @@ async def test_the_plan_prompt_names_folders_the_plan_would_invent(tmp_path: Pat
 
     assert isinstance(parked, Park)
     assert "New folders this plan would create:\n  mobile/src/ (one)\n\n" in parked.request.prompt
+
+
+class _Replanner:
+    def __init__(self, *blockers: str) -> None:
+        self.blockers = blockers
+        self.asked: list[tuple[str, str]] = []
+
+    async def replan(self, job: JobRecord, *, notes: str, by: str) -> tuple[str, ...]:
+        self.asked.append((notes, by))
+        return self.blockers
+
+
+async def _answered_replan(
+    replanner: _Replanner, answer: dict[str, object]
+) -> tuple[Success | Park, Park]:
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    gates = FakeHumanGateRepository()
+    review = BuildPlanReviewHandler(jobs=FakeJobRepository([job]), gates=gates, replanner=replanner)
+    first = await review.handle(job)
+    assert isinstance(first, Park)
+    gate = await gates.raise_gate(job.project_id, job.id, first.request)
+    await gates.answer(gate.gate_id, answer=answer, answered_by="adam")
+    return await review.handle(job), first
+
+
+async def test_a_plan_can_be_sent_back_with_notes() -> None:
+    replanner = _Replanner()
+
+    outcome, first = await _answered_replan(
+        replanner, {"choice": "replan", "notes": "screens live in app/"}
+    )
+
+    assert first.request.options == ("build", "replan")
+    assert "--choice replan --notes" in first.request.prompt
+    assert isinstance(outcome, Success)
+    assert replanner.asked == [("screens live in app/", "adam")]
+
+
+async def test_a_replan_that_cannot_be_done_asks_again_and_says_why() -> None:
+    replanner = _Replanner("cycle 5 is the last one")
+
+    outcome, _ = await _answered_replan(replanner, {"choice": "replan"})
+
+    assert isinstance(outcome, Park)
+    assert outcome.request.prompt.startswith("Cannot plan again: cycle 5 is the last one")
+    assert replanner.asked == [("", "adam")]

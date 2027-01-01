@@ -167,3 +167,99 @@ async def test_a_job_that_starts_while_being_changed_is_reported(
 
     assert "nothing changed" in capsys.readouterr().err
     assert not ledger.events
+
+
+async def _waiting_pair(tmp_path: Path) -> tuple[PlanCommand, FakeJobRepository, _Ledger, UUID]:
+    command, jobs, ledger, project = await _app(tmp_path)
+    (first,) = await jobs.list_for_cycle(project, cycle=1, kind="build.implement")
+    await jobs.enqueue(
+        EnqueueRequest(
+            project_id=project,
+            cycle=1,
+            phase=Phase.BUILD,
+            kind="build.implement",
+            idempotency_key="k2",
+            work_item_id="feature",
+            payload={"depends_on_items": ["ws"], "depends_why": {"ws": "a.py"}},
+            depends_on=(first.id,),
+        )
+    )
+    return command, jobs, ledger, project
+
+
+async def test_a_dependency_of_a_waiting_item_can_be_removed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, jobs, ledger, project = await _waiting_pair(tmp_path)
+
+    await command.remove_dependency(project, "feature", "ws")
+
+    feature = [
+        j
+        for j in await jobs.list_for_cycle(project, cycle=1, kind="build.implement")
+        if j.work_item_id == "feature"
+    ][0]
+    assert feature.payload["depends_on_items"] == []
+    assert feature.payload["depends_why"] == {}
+    assert jobs.dependencies[feature.id] == ()
+    assert "feature no longer waits for ws" in capsys.readouterr().out
+    assert "ws" in ledger.events[-1].payload["title"]
+
+
+@pytest.mark.parametrize(
+    ("item", "dependency", "said"),
+    [
+        ("nope", "ws", "no job of item"),
+        ("ws", "feature", "does not wait for"),
+    ],
+)
+async def test_a_dependency_that_is_not_there_says_so(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    item: str,
+    dependency: str,
+    said: str,
+) -> None:
+    command, _, ledger, project = await _waiting_pair(tmp_path)
+
+    with pytest.raises(typer.Exit):
+        await command.remove_dependency(project, item, dependency)
+
+    assert said in capsys.readouterr().err
+    assert not ledger.events
+
+
+class _Started(FakeJobRepository):
+    async def remove_dependencies(self, job_id: UUID, depends_on: object, payload: object) -> bool:
+        return False
+
+
+async def test_a_dependency_is_kept_once_the_item_has_started(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command, jobs, ledger, project = await _app(tmp_path, _Started())
+    await jobs.enqueue(
+        EnqueueRequest(
+            project_id=project,
+            cycle=1,
+            phase=Phase.BUILD,
+            kind="build.implement",
+            idempotency_key="k2",
+            work_item_id="feature",
+            payload={"depends_on_items": ["ws"]},
+        )
+    )
+
+    with pytest.raises(typer.Exit):
+        await command.remove_dependency(project, "feature", "ws")
+    with pytest.raises(typer.Exit):
+        await command.remove_dependency(UUID(int=0), "feature", "ws")
+
+    assert "has started" in capsys.readouterr().err
+    assert not ledger.events
+
+
+def test_remove_dependency_is_registered() -> None:
+    result = CliRunner().invoke(Main.app, ["plan", "--help"])
+
+    assert "remove-dependency" in result.output

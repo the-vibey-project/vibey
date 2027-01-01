@@ -10,6 +10,9 @@ from vibey.application.engine.services.interfaces.acp_session_repository_interfa
 )
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.build_replan_interface import (
+    BuildReplanInterface,
+)
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -233,6 +236,7 @@ class AppResources:
     # else.
     project_abandonment: ProjectAbandonmentInterface
     project_config_refresh: ProjectConfigRefreshInterface
+    build_replan: BuildReplanInterface
     # Leaving DESIGN unfinished for BUILD (`vibey design skip`).
     design_skip: DesignSkipServiceInterface
     # A person sending a new or finished project to deployment (`vibey deploy start`).

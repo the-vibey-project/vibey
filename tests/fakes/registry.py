@@ -1914,6 +1914,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.MultiProjectWorkerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.OperatorProjectionInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectAbandonmentInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.BuildReplanInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectConfigRefreshInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectBudgetServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.ProjectKickoffInterface": ExemptReason.CLASS_CONTRACT,

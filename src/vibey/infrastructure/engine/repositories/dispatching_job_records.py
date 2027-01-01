@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -66,6 +66,22 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
         if row is not None:
             await self._writer.write(conn, self._dispatch_from(row))
         return record
+
+    async def _remove_dependencies_on(
+        self,
+        conn: AsyncConnection,
+        job_id: UUID,
+        depends_on: Sequence[UUID],
+        payload: Mapping[str, object],
+    ) -> bool:
+        if not await super()._remove_dependencies_on(conn, job_id, depends_on, payload):
+            return False
+        # A job that now waits on nothing gets its first dispatch.
+        statement = self._dispatches.release_enqueued(job_id)
+        row = (await conn.execute(statement)).mappings().first()
+        if row is not None:
+            await self._writer.write(conn, self._dispatch_from(row))
+        return True
 
     async def ack_and_release(
         self, job_id: UUID, *, owner: str

@@ -1059,3 +1059,10 @@ class = "vibey.domain.engine.models.deployment_start_refused.DeploymentStartRefu
 title = "Deployment cannot be started now"
 cause = "Deployment can be started only for a new project or one that has finished, and this one is in another phase or does not exist. Nothing was changed."
 fix = "The message names the phase. A project still being designed, built or reviewed asks about deployment when REVIEW ends."
+
+[[error]]
+code = "E0134"
+class = "vibey.domain.engine.models.dependency_removal_refused.DependencyRemovalRefused"
+title = "The database role may not remove a dependency"
+cause = "vibey runs as a restricted database role, which deletes nothing, and `vibey plan remove-dependency` deletes the edge between two jobs. Nothing was changed."
+fix = "Run the command once with the database owner's URL, the one `vibey migrate` uses."
