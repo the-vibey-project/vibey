@@ -26,6 +26,7 @@ from vibey.domain.engine.models.verification_spec import VerificationSpec
 from vibey.domain.engine.models.work_item import WorkItem
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.services.filesystem_checkout import FilesystemCheckout
 
 
 def spec() -> DesignSpec:
@@ -689,3 +690,32 @@ async def test_the_plan_prompt_says_what_each_item_waits_for_and_why() -> None:
 
     assert isinstance(parked, Park)
     assert "c: third\n  after: a (planned), b (app/blocks.py)" in parked.request.prompt
+
+
+async def test_the_plan_prompt_names_folders_the_plan_would_invent(tmp_path: Path) -> None:
+    """Selah #48: screens were planned under mobile/src/app, where the router is mobile/app."""
+    (tmp_path / "mobile" / "app").mkdir(parents=True)
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    items = [
+        replace(
+            make_job(job.project_id),
+            kind="build.implement",
+            work_item_id=name,
+            payload={"title": name, "files_touched_hint": hints},
+        )
+        for name, hints in (
+            ("one", ["mobile/src/app/meetups/index.tsx", "mobile/app/a.tsx", "README.md"]),
+            ("two", ["mobile/src/app/b.tsx"]),
+            ("three", "not a list"),
+        )
+    ]
+    review = BuildPlanReviewHandler(
+        jobs=FakeJobRepository([job, *items]),
+        gates=FakeHumanGateRepository(),
+        checkout=FilesystemCheckout(tmp_path),
+    )
+
+    parked = await review.handle(job)
+
+    assert isinstance(parked, Park)
+    assert "New folders this plan would create:\n  mobile/src/ (one)\n\n" in parked.request.prompt

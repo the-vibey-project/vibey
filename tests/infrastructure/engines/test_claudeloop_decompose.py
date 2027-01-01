@@ -259,6 +259,7 @@ async def test_decompose_prompt_carries_the_verification_house_rules(tmp_path: P
     # Selah #49: told to chain same-file items, a planner chained 14 of 16 on two registries.
     assert "Do not add depends_on because two items change the same file" in prompt
     assert "MUST be chained" not in prompt
+    assert "becomes a git branch name. Do not add" in prompt
     assert "can be built at the same time" in prompt
 
 

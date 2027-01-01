@@ -96,7 +96,7 @@ class ClaudeLoopWorkPlanProducer(ClaudeLoopWorkPlanProducerInterface):
             "every item's verification.criteria_checked must be non-empty. Items must be "
             "ordered so every dependency precedes its dependents. Every item_id must be "
             'lowercase alphanumeric with hyphens (e.g. "ws", "cli-parsing") -- it '
-            "Do not add depends_on because two items change the same file: vibey orders "
+            "becomes a git branch name. Do not add depends_on because two items change the same file: vibey orders "
             "those itself, and lets registry files (route tables, mocks, schema snapshots) "
             "be edited in parallel. Use depends_on only where an item needs another's code: "
             "items with no dependency can be built at the same time. "
