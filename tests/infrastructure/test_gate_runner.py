@@ -647,3 +647,63 @@ async def test_one_runaway_gate_cannot_write_a_log_without_limit(tmp_path: Path)
 def test_an_unusable_log_size_is_refused(value: object) -> None:
     with pytest.raises(ValueError, match="gates.log_max_bytes"):
         SubprocessGateRunner.from_config({"gates": {"log_max_bytes": value}})
+
+
+_TRACE = (
+    "import time\n"
+    "open('trace', 'a').write('start\\n')\n"
+    "time.sleep(0.4)\n"
+    "open('trace', 'a').write('end\\n')\n"
+)
+
+
+async def _two_at_once(tmp_path: Path, gates: dict[str, object]) -> list[str]:
+    """Two lanes' runners, each built on its own as the worker builds them."""
+    argv = (sys.executable, "-c", _TRACE)
+    lanes = [
+        SubprocessGateRunner.from_config({"gates": gates}, log_dir=tmp_path / "state" / "logs")
+        for _ in range(2)
+    ]
+    results = await asyncio.gather(*(lane.run(argv, cwd=tmp_path) for lane in lanes))
+    assert [result.returncode for result in results] == [0, 0]
+    return (tmp_path / "trace").read_text().split()
+
+
+async def test_an_exclusive_command_runs_in_one_lane_at_a_time(tmp_path: Path) -> None:
+    exclusive = [shlex.join((sys.executable, "-c")), sys.executable]
+
+    trace = await _two_at_once(tmp_path, {"exclusive": exclusive})
+
+    assert trace == ["start", "end", "start", "end"]
+
+
+async def test_other_commands_still_run_side_by_side(tmp_path: Path) -> None:
+    trace = await _two_at_once(tmp_path, {"exclusive": ["npm run test:queue"]})
+
+    assert trace == ["start", "start", "end", "end"]
+
+
+async def test_a_cancelled_exclusive_gate_lets_the_next_one_in(tmp_path: Path) -> None:
+    runner = SubprocessGateRunner.from_config(
+        {"gates": {"exclusive": [sys.executable]}}, log_dir=tmp_path / "state" / "logs"
+    )
+    script = "import time; open('in', 'w').close(); time.sleep(30)"
+    slow = asyncio.create_task(runner.run((sys.executable, "-c", script), cwd=tmp_path))
+    async with asyncio.timeout(10):
+        while not (tmp_path / "in").exists():  # until the gate holds the lock and runs
+            await asyncio.sleep(0.01)
+    slow.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await slow
+
+    result = await asyncio.wait_for(
+        runner.run((sys.executable, "-c", "pass"), cwd=tmp_path), timeout=10
+    )
+
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize("value", ["npm test", [""], [1], ['npm "']])
+def test_a_malformed_exclusive_list_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="gates.exclusive"):
+        SubprocessGateRunner.from_config({"gates": {"exclusive": value}})

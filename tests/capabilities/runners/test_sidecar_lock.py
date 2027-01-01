@@ -7,6 +7,7 @@ held and granted once it is released."""
 
 from __future__ import annotations
 
+import asyncio
 import fcntl
 import os
 import stat
@@ -101,3 +102,29 @@ def test_a_sidecar_that_is_a_symlink_is_refused(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         SidecarLock().held(path).__enter__()
     assert target.read_text(encoding="utf-8") == "keep"
+
+
+async def test_two_tasks_of_one_instance_take_turns_without_blocking_the_loop(
+    tmp_path: Path,
+) -> None:
+    lock, guarded = SidecarLock(poll_seconds=0.001), tmp_path / "emulator"
+    seen: list[str] = []
+
+    async def use(name: str) -> None:
+        async with lock.held_async(guarded):
+            seen.append(f"{name} in")
+            await asyncio.sleep(0.02)
+            seen.append(f"{name} out")
+
+    await asyncio.gather(use("a"), use("b"))
+
+    assert seen == ["a in", "a out", "b in", "b out"]
+    assert _free(lock.sidecar(guarded))
+
+
+async def test_an_awaited_lock_that_stays_held_is_a_lock_error(tmp_path: Path) -> None:
+    guarded = tmp_path / "emulator"
+    async with SidecarLock().held_async(guarded):
+        with pytest.raises(LockError, match="emulator"):
+            async with SidecarLock(timeout_seconds=0.02, poll_seconds=0.001).held_async(guarded):
+                pytest.fail("two holders")
