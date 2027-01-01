@@ -32,6 +32,7 @@ LIMITS = REPO / "tests/meta/ci_job_limits.toml"
 OUTPUTS = {
     "level",
     "narrow",
+    "map_key",
     "test_shards",
     "compat_shards",
     "areas",
@@ -145,6 +146,10 @@ def test_every_output_falls_through_from_the_cli_to_the_defaults() -> None:
         r"^\$\{\{ steps\.(cli|select)\.outputs\.(\w+) \|\| steps\.defaults\.outputs\.(\w+) \}\}$"
     )
     for name, expression in _plan()["outputs"].items():
+        if name == "map_key":
+            # Not a decision with a full-tier answer: it is read only when `narrow` is 'true',
+            # and test_ci_narrowed_gates_have_the_map.py pins its expression.
+            continue
         match = pattern.match(expression)
         assert match, f"{name}: {expression}"
         assert match.group(2) == match.group(3) == name
