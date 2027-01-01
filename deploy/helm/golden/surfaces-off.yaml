@@ -389,6 +389,10 @@ spec:
                     log_max_bytes:
                       type: integer
                       minimum: 1
+                    exclusive:
+                      type: array
+                      items:
+                        type: string
                     env_allow:
                       type: array
                       items:

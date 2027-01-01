@@ -419,6 +419,15 @@ class FakeJobRepository:
         self._jobs[job_id] = failed
         return True
 
+    async def remove_dependencies(
+        self, job_id: UUID, depends_on: Sequence[UUID], payload: Mapping[str, object]
+    ) -> bool:
+        if not await self.replace_payload(job_id, payload):
+            return False
+        kept = (d for d in self.dependencies.get(job_id, ()) if d not in depends_on)
+        self.dependencies[job_id] = tuple(kept)
+        return True
+
     async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
         job = self._jobs.get(job_id)
         waiting = (JobState.READY, JobState.AWAITING_HUMAN, JobState.AWAITING_CAPACITY)

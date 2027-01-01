@@ -29,8 +29,7 @@ The plan is all-or-nothing, end to end (#265):
    the handler judges the result again, whichever producer answered.
 5. **Sliced whole, then run in order.** Before anything is enqueued the plan is laid over
    the four CDD layers -- project, phase, epic, story (ADR-0092, #1666) -- as many as its size
-   needs, and each group's first stories are made to wait for the last stories of the group
-   before it. The slicing is judged like the rest of the plan, and it exists whole before the
+   needs. A group adds no dependency: items wait only for what they need. The slicing is judged like the rest of the plan, and it exists whole before the
    one transaction that enqueues it, so no item starts until all of it is sliced.
 6. **Never decomposed twice.** A replay that finds its own fan-out already
    committed (the worker died between the commit and the ack) returns it
@@ -205,11 +204,10 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
         if slice_violations:
             return Failure(FailureClass.WORK, "; ".join(slice_violations))
 
-        sequenced = self._slicer.sequence(ordered, slices)
         await self._jobs.enqueue_batch(
-            self._batch(job, sequenced, slices, notes=notes, self_checked=self_checked)
+            self._batch(job, ordered, slices, notes=notes, self_checked=self_checked)
         )
-        return Success({"work_items": len(sequenced)})
+        return Success({"work_items": len(ordered)})
 
     def _direct_items(
         self,

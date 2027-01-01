@@ -128,6 +128,14 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         if job.state is JobState.READY and self.dispatch_seq.get(job.id, 0) > 0:
             await self._dispatch(job)
 
+    async def remove_dependencies(
+        self, job_id: UUID, depends_on: Sequence[UUID], payload: Mapping[str, object]
+    ) -> bool:
+        if not await super().remove_dependencies(job_id, depends_on, payload):
+            return False
+        await self._release(self._jobs[job_id])
+        return True
+
     async def ack_and_release(
         self, job_id: UUID, *, owner: str
     ) -> tuple[bool, tuple[JobDispatch, ...]]:

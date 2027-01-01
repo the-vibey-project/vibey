@@ -2044,14 +2044,15 @@ for, a gate that failed after a merge gets one more run:
 How `build.decompose` groups a large plan into the four CDD layers -- stories, epics, phases,
 project -- before any of it runs ([ADR-0092](../architecture/decisions/0092-large-tasks-are-sliced-into-the-cdd-layers-before-they-run.md)).
 A plan of at most `max_children` items stays stories only. A larger one is grouped into epics,
-more than `max_children` epics into phases, and so on, never past four layers. Each group
-runs to completion before the next begins.
+more than `max_children` epics into phases, and so on, never past four layers. A group says
+where an item sits, not when it runs: items wait only for their own dependencies. The
+`plan_review` gate shows how many items there are and the longest chain of them.
 
 Copied into the project's stored config by `vibey new` and read when the plan is made.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `max_children` | integer, at least 2 | `8` | The most children one group holds. Lower slices finer and serialises more across group boundaries; higher keeps a plan flatter. A boolean, a string, or anything below 2 is refused at load, as is an unknown key in `[build.slicing]` or an unknown table under `[build]`. |
+| `max_children` | integer, at least 2 | `8` | The most children one group holds. Lower slices finer; higher keeps a plan flatter. Neither changes what may run at once. A boolean, a string, or anything below 2 is refused at load, as is an unknown key in `[build.slicing]` or an unknown table under `[build]`. |
 
 ```toml
 [build.slicing]
@@ -2596,6 +2597,7 @@ by hand (sub-doctrines 12.c and 12.h).
 | `kill_grace_seconds` | number | `5` | How long a killed command's reap may take before it is abandoned and logged. |
 | `log_keep` | whole number, at least 1 | `200` | How many failed gates' whole output is kept, newest first. A gate that fails writes its output to `$XDG_STATE_HOME/vibey/gate-logs` (else `~/.local/state/vibey/gate-logs`), one file per command and directory, mode `0600`, and the repair is given that path. It is raw output: it holds whatever the gate printed. A folder that is itself a symbolic link is not written to. |
 | `log_max_bytes` | whole number, at least 1 | `5000000` | The most one failed gate's log holds. A longer output keeps its end, where a test runner says what failed, under a line saying how many bytes were cut. |
+| `exclusive` | list of commands | `[]` | Gate commands that must not overlap, such as a suite that uses one shared emulator. A command that starts with an entry's words holds that entry's file lock while it runs, so parallel lanes, other workers and other projects on this machine take turns. Waiting does not count against `timeout_seconds`; a wait of eight timeouts fails the job. Name the command every run that shares the resource starts with. It does not cover commands an engine session runs itself while it implements. |
 | `isolate_python_env` | bool | `true` | `false` passes vibey's own Python environment (`VIRTUAL_ENV`, `PYTHONPATH`, its venv on `PATH`) to gates that rely on tools installed beside vibey. |
 | `env_allow` | array of strings | `[]` | Environment variables a gate command may receive beyond the system basics listed under [`engine_environment`](#engine_environment). A trailing `*` names a prefix (`GRADLE_*`). A gate command is decomposer-produced argv running engine-written code, so nothing else in the worker's environment reaches it. `VIBEY_*`, `PG*`, `GIT_*` and `WEBSEARCH_*` (vibey's own web search settings, the SearXNG address's `WEBSEARCH_SEARXNG_URL` among them) can never be declared, nor vibey's Brave Search key under its other name, `BRAVE_SEARCH_API_KEY` (a breaking change for a gate that declared one: give the project's own key or address another name in its own environment, for example `PROJECT_BRAVE_API_KEY`). A project's own test database can be (`TEST_DATABASE_URL`). |
 

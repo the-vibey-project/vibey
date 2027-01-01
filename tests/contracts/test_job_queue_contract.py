@@ -35,6 +35,9 @@ from vibey.application.engine.services.interfaces.human_gate_repository_interfac
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.domain.engine.models.dependency_removal_refused import (
+    DependencyRemovalRefused,
+)
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.queue_rabbit_mq_config import QueueRabbitMqConfig
@@ -505,3 +508,22 @@ async def test_a_wait_can_leave_the_last_error_as_it_was(
 
     kept = await queue.repo.get(job.id)
     assert kept is not None and kept.last_error == {"detail": "it failed"}
+
+
+async def test_a_job_freed_of_its_last_dependency_can_be_claimed(
+    queue: QueueHarness, project: UUID
+) -> None:
+    first = await queue.repo.enqueue(_request(project, "first"))
+    second = await queue.repo.enqueue(_request(project, "second", depends_on=(first.id,)))
+    await queue.settle()
+    assert (await queue.claim(project)).id == first.id
+
+    try:
+        removed = await queue.repo.remove_dependencies(second.id, (first.id,), {"freed": True})
+    except DependencyRemovalRefused:
+        pytest.skip("the restricted role deletes nothing; test_remove_dependencies is the owner's")
+    assert removed
+    assert not await queue.repo.remove_dependencies(first.id, (), {})  # already running
+    await queue.settle()
+
+    assert (await queue.claim(project, "w2")).id == second.id

@@ -20,6 +20,10 @@ import pytest
 import pytest_asyncio
 
 from tests.db_roles import ClusterParameterAclLock, TestDatabaseRoles
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.domain.engine.models.dependency_removal_refused import (
+    DependencyRemovalRefused,
+)
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
@@ -39,6 +43,7 @@ from vibey.infrastructure.engine.repositories.ledger_guard_inspector import Ledg
 from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
 from vibey.infrastructure.engine.repositories.migrator import Migrator
 from vibey.infrastructure.engine.repositories.owner_migration import OwnerMigration
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -988,3 +993,29 @@ async def test_any_other_database_error_in_the_revoke_is_raised() -> None:
         await DatabaseRoleReconciler._revoke_replication_role(  # type: ignore[arg-type]
             _Flaky(failures=1, error=asyncpg.DataError), '"app"'
         )
+
+
+@split_only
+async def test_the_application_role_is_told_it_cannot_remove_a_dependency(
+    migrated_pool: asyncpg.Pool, owner_conn: asyncpg.Connection, project_id: UUID
+) -> None:
+    jobs = PostgresJobRepository(migrated_pool)
+    first, second = await jobs.enqueue_batch(
+        [
+            EnqueueRequest(
+                project_id=project_id,
+                cycle=1,
+                phase=Phase.BUILD,
+                kind="build.implement",
+                idempotency_key=key,
+                depends_on_keys=after,
+            )
+            for key, after in (("first", ()), ("second", ("first",)))
+        ]
+    )
+
+    with pytest.raises(DependencyRemovalRefused, match="vibey migrate"):
+        await jobs.remove_dependencies(second.id, (first.id,), {"freed": True})
+
+    assert await owner_conn.fetchval("SELECT count(*) FROM job_dependency") == 1
+    assert await owner_conn.fetchval("SELECT payload FROM job WHERE id = $1", second.id) == "{}"

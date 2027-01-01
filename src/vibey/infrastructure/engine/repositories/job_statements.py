@@ -5,13 +5,14 @@ Nothing here executes anything. Every value is a bound parameter, so nothing is 
 formatted into SQL text.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
+    Delete,
     FromClause,
     Interval,
     Select,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     Update,
     case,
     cast,
+    delete,
     exists,
     func,
     literal,
@@ -86,6 +88,12 @@ class JobStatements(JobStatementsInterface):
             insert(self._dependencies)
             .values(job_id=job_id, depends_on_job_id=depends_on)
             .on_conflict_do_nothing()
+        )
+
+    def delete_dependencies(self, job_id: UUID, depends_on: Sequence[UUID]) -> Delete:
+        return delete(self._dependencies).where(
+            self._dependencies.c["job_id"] == job_id,
+            self._dependencies.c["depends_on_job_id"].in_(list(depends_on)),
         )
 
     def notify_ready(self, project_id: UUID) -> Select[Any]:

@@ -35,6 +35,9 @@ from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.domain.engine.models.dependency_removal_refused import (
+    DependencyRemovalRefused,
+)
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
@@ -629,3 +632,34 @@ async def test_a_bump_still_beats_finishing_work(queue: Queue, project_id: UUID)
     job = await queue.repo.claim(project_id, owner="w1", lease=LIVE)
 
     assert job is not None and job.id == bumped.id
+
+
+# --- remove_dependencies ----------------------------------------------------------------
+
+
+async def test_a_removed_dependency_no_longer_holds_a_waiting_job(
+    queue: Queue, project_id: UUID
+) -> None:
+    # queue.py remove_dependencies: the payload and the edges change together, and only
+    # for a job that has not started.
+    first, second = await queue.repo.enqueue_batch(
+        [req(project_id, "first"), req(project_id, "second", depends_on_keys=("first",))]
+    )
+    held = await queue.repo.claim(project_id, owner="w1", lease=LIVE)
+    assert held is not None and held.id == first.id
+    assert await queue.repo.claim(project_id, owner="w2", lease=LIVE) is None
+
+    try:
+        removed = await queue.repo.remove_dependencies(second.id, (first.id,), {"freed": True})
+    except DependencyRemovalRefused:
+        pytest.skip("the restricted role deletes nothing; test_remove_dependencies is the owner's")
+    assert removed
+
+    freed = await queue.repo.claim(project_id, owner="w2", lease=LIVE)
+    assert freed is not None and freed.id == second.id and freed.payload == {"freed": True}
+
+
+async def test_a_started_job_keeps_its_dependencies(queue: Queue, project_id: UUID) -> None:
+    running = await leased(queue, project_id, "running")
+    assert not await queue.repo.remove_dependencies(running.id, (), {"x": 1})
+    assert not await queue.repo.remove_dependencies(uuid4(), (), {"x": 1})

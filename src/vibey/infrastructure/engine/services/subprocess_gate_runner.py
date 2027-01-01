@@ -35,7 +35,12 @@ open and hang the next read exactly where the timed-out one hung. The kill and
 the bounded reap after it are `infrastructure/process/reaper.py`'s, the one
 implementation every subprocess call site shares (#283). stdin is /dev/null, so
 a command that prompts reads end-of-file instead of waiting on the worker's
-stdin."""
+stdin.
+
+**An exclusive command runs alone.** A command that starts with an entry of `gates.exclusive`
+(a suite that shares one emulator, say) holds a file lock for that entry while it runs, so lanes,
+workers and projects on this machine take turns. Waiting for a turn does not count against the
+command's own timeout."""
 
 from __future__ import annotations
 
@@ -47,14 +52,15 @@ import math
 import os
 import shlex
 import shutil
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from contextlib import suppress
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
 
 import structlog
 
 from vibey.application.engine.models.gate_result import GateResult
+from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 from vibey.infrastructure.engine.services.environment_allow_list import EnvironmentAllowList
@@ -83,6 +89,10 @@ failing gate. What matters is that there is a bound at all."""
     _DEFAULT_LOG_MAX_BYTES = 5_000_000
     """The most one failed gate's log may hold when `gates.log_max_bytes` is not set."""
 
+    _EXCLUSIVE_WAIT_TIMEOUTS = 8
+    """How many command timeouts a gate waits for its turn before it gives up: a holder that
+    long is stuck, not slow."""
+
     _EXIT_TIMED_OUT = 124
 
     _EXIT_COULD_NOT_START = 127
@@ -110,7 +120,10 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         log_dir: Path | None = None,
         log_keep: int = _DEFAULT_LOG_KEEP,
         log_max_bytes: int = _DEFAULT_LOG_MAX_BYTES,
+        exclusive: Sequence[str] = (),
     ) -> None:
+        # Sorted, so two commands holding several entries take them in one order.
+        self._exclusive = tuple(sorted({tuple(shlex.split(entry)) for entry in exclusive}))
         self._log_dir = log_dir
         self._log_keep = log_keep
         self._log_max_bytes = log_max_bytes
@@ -197,6 +210,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             log_dir=log_dir,
             log_keep=keep,
             log_max_bytes=most,
+            exclusive=cls._commands(raw, "exclusive"),
         )
 
     @property
@@ -210,6 +224,38 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError(f"gates.{key} must be a whole number, at least 1")
         return value
+
+    @staticmethod
+    def _commands(raw: Mapping[str, object], key: str) -> tuple[str, ...]:
+        value = raw.get(key, [])
+        if not isinstance(value, (list, tuple)) or not all(
+            isinstance(entry, str) and entry.strip() for entry in value
+        ):
+            raise ValueError(f"gates.{key} must be a list of commands")
+        for entry in value:
+            try:
+                shlex.split(entry)
+            except ValueError as exc:
+                raise ValueError(f"gates.{key} cannot be split: {exc}") from exc
+        return tuple(value)
+
+    @asynccontextmanager
+    async def _turn(self, argv: tuple[str, ...]) -> AsyncIterator[None]:
+        """Hold the lock of every `exclusive` entry `argv` starts with."""
+        async with AsyncExitStack() as held:
+            if self._log_dir is not None:
+                lock = SidecarLock(
+                    timeout_seconds=self._timeout_seconds
+                    * SubprocessGateRunner._EXCLUSIVE_WAIT_TIMEOUTS,
+                    poll_seconds=0.2,
+                )
+                # Beside the logs: the orchestrator's own state folder, outside every work tree.
+                folder = self._log_dir.parent / "gate-locks"
+                for entry in self._exclusive:
+                    if argv[: len(entry)] == entry:
+                        name = hashlib.sha256(shlex.join(entry).encode()).hexdigest()[:16]
+                        await held.enter_async_context(lock.held_async(folder / name))
+            yield
 
     def _capped(self, text: str) -> str:
         """`text`, or its last `log_max_bytes` under a line saying how much was cut."""
@@ -275,6 +321,10 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             await self._remove_container(run_id, contained)
 
     async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
+        async with self._turn(argv):
+            return await self._execute(argv, cwd=cwd)
+
+    async def _execute(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
         run_id = f"gate-{uuid4().hex[:12]}"
         env = {**self._environment.build(), "VIBEY_SERVICE_SCOPE": self._service_scope(cwd)}
         launcher = None if argv in SubprocessGateRunner._HOST_COMMANDS else self._launcher

@@ -15,6 +15,9 @@ from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.build_plan_review_handler_interface import (
     BuildPlanReviewHandlerInterface,
 )
+from vibey.application.engine.services.interfaces.build_replan_interface import (
+    BuildReplanInterface,
+)
 from vibey.application.engine.services.interfaces.checkout_view_interface import (
     CheckoutViewInterface,
 )
@@ -40,7 +43,9 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         gates: HumanGateRepositoryInterface,
         preflight: GatePreflightInterface | None = None,
         checkout: CheckoutViewInterface | None = None,
+        replanner: BuildReplanInterface | None = None,
     ) -> None:
+        self._replanner = replanner
         self._checkout = checkout
         self._preflight = preflight
         self._jobs = jobs
@@ -48,13 +53,24 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
 
     async def handle(self, job: JobRecord) -> Queue.Outcome:
         gate = await self._gates.latest_for_job(job.id)
-        if gate is not None and gate.answer is not None and gate.answer.get("choice") == "build":
+        answer = gate.answer if gate is not None and gate.answer is not None else {}
+        if answer.get("choice") == "build":
             return Success({"reviewed": True})
+        refused = ""
+        if answer.get("choice") == "replan" and gate is not None and self._replanner is not None:
+            blockers = await self._replanner.replan(
+                job,
+                notes=str(answer.get("notes") or "").strip(),
+                by=gate.answered_by or "unknown",
+            )
+            if not blockers:
+                return Success({"replanned": True})
+            refused = f"Cannot plan again: {'; '.join(blockers)}.\n\n"
         return Park(
             HumanGateRequest(
                 kind=Job.PLAN_REVIEW_GATE_KIND,
-                prompt=await self._prompt(job),
-                options=("build",),
+                prompt=refused + await self._prompt(job),
+                options=("build",) if self._replanner is None else ("build", "replan"),
             )
         )
 
@@ -63,6 +79,8 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         items = await self._jobs.list_for_cycle(
             job.project_id, cycle=job.cycle, kind="build.implement"
         )
+        count = f"{len(items)} item{'' if len(items) == 1 else 's'}"
+        lines[-1:] = [f"{count}, longest chain {self._longest_chain(items)}.", ""]
         for item in items:
             lines.append(f"{item.work_item_id}: {item.payload.get('title', '')}")
             after = item.payload.get("depends_on_items")
@@ -90,8 +108,32 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         lines.append(
             f"To change a command: vibey plan set-command {job.project_id} ITEM NUMBER 'COMMAND'"
         )
+        lines.append(
+            f"To stop an item waiting: vibey plan remove-dependency {job.project_id} ITEM DEP"
+        )
         lines.append("To start building: vibey answer <this gate's id> --choice build")
+        if self._replanner is not None:
+            lines.append(
+                "To plan again: vibey answer <this gate's id> --choice replan --notes 'what "
+                "to change' (uses one cycle)"
+            )
         return "\n".join(lines)
+
+    def _longest_chain(self, items: Sequence[JobRecord]) -> int:
+        """The most items that must run one after another: what bounds how far more
+        workers can shorten the build."""
+        needs: dict[str, tuple[str, ...]] = {}
+        for item in items:
+            after = item.payload.get("depends_on_items")
+            needs[str(item.work_item_id)] = (
+                tuple(map(str, after)) if isinstance(after, (list, tuple)) else ()
+            )
+        length: dict[str, int] = {}
+        # Each pass settles at least one more link, whatever order the jobs came back in.
+        for _ in needs:
+            for item_id, after in needs.items():
+                length[item_id] = 1 + max((length.get(dep, 0) for dep in after), default=0)
+        return max(length.values(), default=0)
 
     def _new_folders(self, items: Sequence[JobRecord]) -> dict[str, str]:
         """The topmost folder each planned file would add to the checkout, with the first

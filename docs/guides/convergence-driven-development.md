@@ -67,8 +67,8 @@ vibey applies the same loop to its own runs. These are the ways to run it unatte
 Before any BUILD work runs, vibey slices a large plan into the CDD layers
 ([ADR-0092](../architecture/decisions/0092-large-tasks-are-sliced-into-the-cdd-layers-before-they-run.md),
 proposed): a plan of up to 8 items is stories only; larger plans are grouped into epics, then
-phases, then projects, never more than four layers. A group runs to completion before the next
-begins, and each item's place is recorded in its job as `slice_path`
+phases, then projects, never more than four layers. A group orders nothing: an item waits only for
+what it needs. Each item's place is recorded in its job as `slice_path`
 (`src/vibey/domain/engine/services/slicing.py`, used by
 `src/vibey/application/engine/services/build_decompose_handler.py`).
 

@@ -300,6 +300,17 @@ class Main(MainInterface):
         with Errors.guard():
             asyncio.run(PlanCommand().set_command(project_id, item, number, command))
 
+    @staticmethod
+    @plan_app.command("remove-dependency")
+    def remove_plan_dependency(
+        project_id: UUID,
+        item: Annotated[str, typer.Argument(help="The item that waits, as `plan show` names it.")],
+        dependency: Annotated[str, typer.Argument(help="The item it should stop waiting for.")],
+    ) -> None:
+        """Let an item that has not run stop waiting for another."""
+        with Errors.guard():
+            asyncio.run(PlanCommand().remove_dependency(project_id, item, dependency))
+
     app.add_typer(Llm.llm_app, name="llm")
 
     visual_app = typer.Typer(name="visual", invoke_without_command=True)
@@ -1263,6 +1274,10 @@ kept under this name for the same reason as `_database_security_section`."""
             str | None,
             typer.Option("--verdict", help='Answer a verdict gate: sends {"verdict": VALUE}'),
         ] = None,
+        notes: Annotated[
+            str | None,
+            typer.Option("--notes", help="With --choice: what to change, sent with the choice."),
+        ] = None,
         raw: Annotated[
             str | None,
             typer.Option(
@@ -1309,6 +1324,9 @@ kept under this name for the same reason as `_database_security_section`."""
         first stands; `--request-id` makes a retry of the same answer a no-op.
         """
         modes = [m for m in (answers, choice, verdict, raw) if m]
+        if notes and choice is None:
+            typer.echo("--notes goes with --choice")
+            raise typer.Exit(2)
         if defaults and (choice or verdict or raw):
             typer.echo("--defaults only combines with positional QUESTION_ID=ANSWER pairs")
             raise typer.Exit(2)
@@ -1321,6 +1339,8 @@ kept under this name for the same reason as `_database_security_section`."""
         payload: dict[str, object]
         if choice is not None:
             payload = {"choice": choice}
+            if notes:
+                payload["notes"] = notes
         elif verdict is not None:
             payload = {"verdict": verdict}
         elif raw is not None:

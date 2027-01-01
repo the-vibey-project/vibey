@@ -95,6 +95,7 @@ class MainInterface(Protocol):
         answers: list[str] | None = ...,
         choice: str | None = ...,
         verdict: str | None = ...,
+        notes: str | None = ...,
         raw: str | None = ...,
         defaults: bool = ...,
         by: str | None = ...,

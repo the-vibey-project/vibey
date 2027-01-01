@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
     from datetime import datetime, timedelta
 
     from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -27,6 +27,8 @@ class JobStatementsInterface(Protocol):
     def insert_dependency(self, job_id: UUID, depends_on: UUID) -> Any:
         """Record that a job waits on another, once."""
         ...
+
+    def delete_dependencies(self, job_id: UUID, depends_on: Sequence[UUID]) -> Any: ...
 
     def notify_ready(self, project_id: UUID) -> Any:
         """Wake the workers; delivered at commit and folded within a transaction."""
