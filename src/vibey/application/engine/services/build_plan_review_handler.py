@@ -58,6 +58,12 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
             job.project_id, cycle=job.cycle, kind="build.implement"
         ):
             lines.append(f"{item.work_item_id}: {item.payload.get('title', '')}")
+            after = item.payload.get("depends_on_items")
+            why = item.payload.get("depends_why")
+            if isinstance(after, (list, tuple)) and after:
+                known = why if isinstance(why, Mapping) else {}
+                reasons = (f"{dep} ({known.get(dep, 'planned')})" for dep in after)
+                lines.append(f"  after: {', '.join(reasons)}")
             verification = item.payload.get("verification")
             commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
             if isinstance(commands, (list, tuple)):
