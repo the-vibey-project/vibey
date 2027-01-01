@@ -484,7 +484,7 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
             **dict(job.payload),
             "base_ref": WorktreeNaming(job.project_id, job.cycle).integration_branch,
             "repair_finding_id": finding_id,
-            "repair_detail": f"{detail[:1500]}\n\n{instructions}",
+            "repair_detail": f"{detail[:6000]}\n\n{instructions}",
         }
         await self._jobs.enqueue(
             EnqueueRequest(

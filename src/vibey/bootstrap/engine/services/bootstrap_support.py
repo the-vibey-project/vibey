@@ -1201,7 +1201,9 @@ limit, not a policy limit -- about 1.4 million years."""
         # At `container` isolation the gate commands run in the same box as the sessions that wrote
         # the code they check (SECURITY.md 1), not as the worker's user.
         gate_runner = container_isolation.applied_to_gates(
-            SubprocessGateRunner.from_config(project.config)
+            SubprocessGateRunner.from_config(
+                project.config, log_dir=BootstrapSupport.gate_log_dir()
+            )
         )
         run_deadline = BootstrapSupport._engine_run_deadline(project.config)
         # `[gates] test_command`, `working_directory` and `services`: where BUILD's gates run
@@ -2249,6 +2251,14 @@ limit, not a policy limit -- about 1.4 million years."""
     def loops_table_writer() -> TomlTrustedTableWriter:
         """The one writer of a `vibey.toml` table (comments outside it kept, 0600, atomic)."""
         return TomlTrustedTableWriter()
+
+    @staticmethod
+    def gate_log_dir(environ: Mapping[str, str] | None = None) -> Path:
+        """`$XDG_STATE_HOME/vibey/gate-logs`, else under `~/.local/state`: outside every
+        work tree and mounted folder, so gate code cannot plant anything in it."""
+        env = os.environ if environ is None else environ
+        state = env.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+        return Path(state) / "vibey" / "gate-logs"
 
     @staticmethod
     def loops_shipped_source(installed: InstalledDistributionsInterface | None = None) -> str:

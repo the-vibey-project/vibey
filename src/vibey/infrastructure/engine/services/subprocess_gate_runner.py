@@ -77,6 +77,9 @@ class SubprocessGateRunner(SubprocessGateRunnerInterface):
 command, and a cap it can hit on a slow day turns a passing suite into a
 failing gate. What matters is that there is a bound at all."""
 
+    _DEFAULT_LOG_KEEP = 200
+    """How many failed gates' logs `gates.log_keep` keeps when it is not set."""
+
     _EXIT_TIMED_OUT = 124
 
     _EXIT_COULD_NOT_START = 127
@@ -101,7 +104,11 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             ..., Awaitable[asyncio.subprocess.Process]
         ] = asyncio.create_subprocess_exec,
         environ: Mapping[str, str] | None = None,
+        log_dir: Path | None = None,
+        log_keep: int = _DEFAULT_LOG_KEEP,
     ) -> None:
+        self._log_dir = log_dir
+        self._log_keep = log_keep
         self._spawn = spawn
         self._launcher = launcher
         self._timeout_seconds = self._positive("timeout_seconds", timeout_seconds)
@@ -146,7 +153,9 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         return tuple(name for name in programs if shutil.which(name, path=path) is None)
 
     @classmethod
-    def from_config(cls, config: Mapping[str, object]) -> SubprocessGateRunner:
+    def from_config(
+        cls, config: Mapping[str, object], *, log_dir: Path | None = None
+    ) -> SubprocessGateRunner:
         """Build a runner from the project's stored config record.
 
         Read off the record's `gates` object the same way `review`,
@@ -157,13 +166,16 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         """
         raw = config.get("gates")
         if raw is None:
-            return cls()
+            return cls(log_dir=log_dir)
         if not isinstance(raw, Mapping):
             raise ValueError("gates project config must be an object")
         DeclaredRunner.from_config(config)  # refused here, before a project exists
         isolate = raw.get("isolate_python_env", True)
         if not isinstance(isolate, bool):
             raise ValueError("gates.isolate_python_env must be a boolean")
+        keep = raw.get("log_keep", SubprocessGateRunner._DEFAULT_LOG_KEEP)
+        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1:
+            raise ValueError("gates.log_keep must be a whole number of logs, at least 1")
         env_allow = EnvironmentAllowList.parse(
             raw.get("env_allow", []),
             where="gates.env_allow",
@@ -178,6 +190,8 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             ),
             isolate_python_env=isolate,
             env_allow=env_allow.entries(),
+            log_dir=log_dir,
+            log_keep=keep,
         )
 
     @property
@@ -310,8 +324,43 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             # the task that ran it.
             await self._discard(spawning, run_id, contained)
             raise
-        return GateResult(
-            process.returncode or 0,
-            stdout.decode(errors="replace"),
-            stderr.decode(errors="replace"),
-        )
+        out, err = stdout.decode(errors="replace"), stderr.decode(errors="replace")
+        log = ""
+        if process.returncode and argv not in SubprocessGateRunner._HOST_COMMANDS:
+            log = self._keep(argv, cwd, f"$ {shlex.join(argv)}\n{out}\n[stderr]\n{err}")
+        return GateResult(process.returncode or 0, out, err, log_path=log)
+
+    def _keep(self, argv: tuple[str, ...], cwd: Path, text: str) -> str:
+        """Write a failed gate's whole output into `log_dir`. That folder is the
+        orchestrator's, never one derived from the work tree: a gate runs engine-written
+        code, which can rewrite anything it finds there to aim this write elsewhere. One
+        file per command and directory, so identical failures name the same path. Returns
+        nothing when no folder is given, it is a link, or it cannot be written. Links
+        above the folder are followed: they are the operator's own layout."""
+        if self._log_dir is None:
+            return ""
+        name = hashlib.sha256(f"{cwd}\0{shlex.join(argv)}".encode()).hexdigest()[:16]
+        log = self._log_dir / f"{name}.log"
+        try:
+            self._log_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if self._log_dir.is_symlink():
+                return ""
+            log.unlink(missing_ok=True)  # removes a planted symlink, never its target
+            handle = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                stream.write(text)
+        except OSError:
+            return ""
+        self._prune(log)
+        return str(log)
+
+    def _prune(self, newest: Path) -> None:
+        """Remove all but the `log_keep` newest logs, never the one just written."""
+        with suppress(OSError):  # another worker may be pruning the same folder
+            others = sorted(
+                (log for log in newest.parent.glob("*.log") if log != newest),
+                key=lambda log: log.lstat().st_mtime,
+                reverse=True,
+            )
+            for log in others[self._log_keep - 1 :]:
+                log.unlink(missing_ok=True)
