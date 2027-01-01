@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID
@@ -58,6 +59,7 @@ from vibey.application.engine.services.interfaces.telemetry_span_interface impor
 from vibey.application.engine.services.interfaces.telemetry_tracer_interface import (
     TelemetryTracerInterface,
 )
+from vibey.application.engine.services.interfaces.wake_lock_interface import WakeLockInterface
 from vibey.application.engine.services.interfaces.worker_loop_interface import WorkerLoopInterface
 from vibey.application.engine.services.job_scope import JobScope
 from vibey.application.engine.services.standard_library_logger import StandardLibraryLogger
@@ -100,7 +102,9 @@ class WorkerLoop(WorkerLoopInterface):
         correlation: DeliveryCorrelationInterface | None = None,
         gate_lock: asyncio.Lock | None = None,
         shared_gate_wait: timedelta = timedelta(minutes=1),
+        wake_lock: WakeLockInterface | None = None,
     ) -> None:
+        self._wake_lock = wake_lock
         # Sub-doctrine 8.i: from sundown Friday to sundown Saturday this worker claims
         # nothing. Jobs wait exactly where the queue put them -- paused, not failed (10.f)
         # -- and the first poll after the window claims again. None keeps no Sabbath, which
@@ -229,8 +233,9 @@ class WorkerLoop(WorkerLoopInterface):
             heartbeat_task = asyncio.ensure_future(self._heartbeat_forever(job, lease=lease))
             try:
                 try:
-                    with self._scope.bound(job):
-                        outcome = await self._handler.handle(job)
+                    async with self._awake():
+                        with self._scope.bound(job):
+                            outcome = await self._handler.handle(job)
                 except asyncio.CancelledError:
                     # Stopped, not failed: hand the job back now instead of leaving it
                     # leased until the lease expires.
@@ -278,6 +283,9 @@ class WorkerLoop(WorkerLoopInterface):
         self._record_phase_duration(job, started_at)
 
         await self._settle(job, outcome)
+
+    def _awake(self) -> AbstractAsyncContextManager[None]:
+        return contextlib.nullcontext() if self._wake_lock is None else self._wake_lock.held()
 
     async def _blocked_on_engines(self, job: JobRecord, detail: str) -> Park | Defer:
         """One gate per cause: every job an engine fault blocks used to raise its own.
