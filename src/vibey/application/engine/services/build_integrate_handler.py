@@ -17,8 +17,9 @@ branch for every other worker.
 
 import contextlib
 import shlex
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 from vibey.application.engine.contracts.engine_event import EngineEvent
@@ -27,6 +28,7 @@ from vibey.application.engine.contracts.human_gate_request import HumanGateReque
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
@@ -74,6 +76,7 @@ from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefus
 from vibey.domain.engine.models.gate_run import GateRun
 from vibey.domain.engine.models.item_evidence import ItemEvidence
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.correlation import Correlation
@@ -188,17 +191,23 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
             and self._services is not None
             and (failed := await self._services.ensure(integration_path))
         ):
+            await self._integration.undo_merge(work_item_id)
             return Park(
                 UnstartableGate().services_request(
                     str(integration_path), failed.stderr or failed.stdout
                 )
             )
+        stopped = await self._reconcile(job, work_item_id, integration_path)
+        if stopped is not None:
+            return stopped
+
         runs: list[GateRun] = []
         for command in commands:
             runner = DeclaredRunnerRules().runner_for(self._declared, str(command))
             directory = integration_path / runner.working_directory
             if runner.working_directory and not directory.is_dir():
                 missing = runner.working_directory
+                await self._integration.undo_merge(work_item_id)
                 return await self._fail_or_repair(
                     job,
                     work_item_id,
@@ -225,25 +234,14 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
             if not result.started and not GateProgram.made_by_the_work(
                 result.program, str(integration_path), str(directory)
             ):
-                return Park(
-                    UnstartableGate().request(
-                        (
-                            UnstartedCommand(
-                                subject=f"work item {work_item_id!r}",
-                                command=str(command),
-                                program=result.program,
-                                directory=str(directory),
-                                reason=result.stderr,
-                            ),
-                        )
-                    )
-                )
+                await self._integration.undo_merge(work_item_id)
+                return self._unstarted(work_item_id, str(command), directory, result)
             if result.returncode != 0:
                 detail = (
                     f"gate failed after merging {job.work_item_id!r}: {command}: "
                     f"{BuildVerifyHandler.gate_output_tail(result)}"
                 )
-                return await self._fail_or_repair(job, work_item_id, detail, merge_conflict=False)
+                return await self._reject(job, work_item_id, str(command), directory, detail)
             output = flaked + BuildVerifyHandler.gate_output_tail(result)
             runs.append(GateRun(str(command), result.returncode, output))
 
@@ -262,6 +260,116 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         return Success(
             {"work_item_id": job.work_item_id, **await self._retire_worktree(work_item_id)}
         )
+
+    async def _reconcile(
+        self, job: JobRecord, work_item_id: str, integration_path: Path
+    ) -> Queue.Outcome | None:
+        """`gates.reconcile`: repair what only the merged tree can get wrong (two migration
+        heads, say) once, here, before the checks see it. None when there is nothing to stop for."""
+        if not self._declared.reconcile:
+            return None
+        directory = integration_path / self._declared.working_directory
+        before = await self._integration.changes()
+        for command in self._declared.reconcile:
+            result = None
+            if self._setup is not None and self._declared.setup:
+                result = await self._setup.ensure(directory, self._declared.setup)
+            if result is None:
+                result = await self._gates.run(tuple(shlex.split(command)), cwd=directory)
+            if result.returncode != 0:
+                await self._integration.undo_merge(work_item_id)
+                if not result.started:
+                    return self._unstarted(work_item_id, command, directory, result)
+                return await self._fail_or_repair(
+                    job,
+                    work_item_id,
+                    f"gates.reconcile failed after merging {work_item_id!r}: {command}: "
+                    f"{BuildVerifyHandler.gate_output_tail(result)}",
+                    merge_conflict=False,
+                )
+        await self._integration.absorb(work_item_id, before)
+        return None
+
+    def _unstarted(
+        self, work_item_id: str, command: str, directory: Path, result: GateResult
+    ) -> Queue.Outcome:
+        return Park(
+            UnstartableGate().request(
+                (
+                    UnstartedCommand(
+                        subject=f"work item {work_item_id!r}",
+                        command=command,
+                        program=result.program,
+                        directory=str(directory),
+                        reason=result.stderr,
+                    ),
+                )
+            )
+        )
+
+    async def _reject(
+        self, job: JobRecord, work_item_id: str, command: str, directory: Path, detail: str
+    ) -> Queue.Outcome:
+        """Undo the merge, then find out whether the failure was there without it. Only a
+        command that has passed on this branch can say so: one that never has may be the
+        item's own check, which fails on the base because the item is not there."""
+        await self._integration.undo_merge(work_item_id)
+        events = await self._ledger_reader.all_for_project(job.project_id)
+        passed_for = self._passed_for(events, job.cycle, command, excluding=work_item_id)
+        if not passed_for or (
+            await self._gates.run(tuple(shlex.split(command)), cwd=directory)
+        ).returncode in (0, 124):
+            return await self._fail_or_repair(job, work_item_id, detail, merge_conflict=False)
+        marker = f"already fails `{command}` without this item"
+        if owner := self._repairing(events, job.cycle, marker, excluding=work_item_id):
+            return Defer(
+                retry_at=self._clock.now() + self._repair_backoff,
+                detail=f"the integration branch {marker}; {owner!r} is repairing it",
+            )
+        return await self._fail_or_repair(
+            job,
+            work_item_id,
+            f"the integration branch {marker}; it last passed when "
+            f"{', '.join(passed_for)} integrated. {detail}",
+            merge_conflict=False,
+        )
+
+    @staticmethod
+    def _passed_for(
+        events: Sequence[LedgerEvent], cycle: int, command: str, *, excluding: str
+    ) -> list[str]:
+        found: list[str] = []
+        for event in events:
+            if event.kind is not EventKind.ARTIFACT_PRODUCED or event.cycle != cycle:
+                continue
+            item = ItemEvidence.from_payload(event.payload) if event.interpretable else None
+            if item is None or item.work_item_id == excluding:
+                continue
+            if any(run.command == command and run.returncode == 0 for run in item.runs):
+                found.append(item.work_item_id)
+        return list(dict.fromkeys(found))
+
+    @staticmethod
+    def _repairing(
+        events: Sequence[LedgerEvent], cycle: int, marker: str, *, excluding: str
+    ) -> str:
+        """The other item whose repair of this broken base is still open, or ""."""
+        opened: dict[str, str] = {}
+        for event in events:
+            if not event.interpretable or event.cycle != cycle:
+                continue
+            finding = str(event.payload.get("finding_id", ""))
+            if not finding.startswith("f_integrate_"):
+                continue
+            if event.kind is EventKind.FINDING_RESOLVED:
+                opened.pop(finding, None)
+            elif event.kind is EventKind.FINDING_RAISED and marker in str(
+                event.payload.get("text", "")
+            ):
+                item = finding.removeprefix("f_integrate_").rsplit("_", 1)[0]
+                if item != excluding:
+                    opened[finding] = item
+        return next(iter(opened.values()), "")
 
     async def _retire_worktree(self, work_item_id: str) -> dict[str, object]:
         """Remove the item's checkout now that its branch is integrated: every work item
@@ -401,9 +509,10 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
             )
         else:
             instructions = (
-                f"The merged result on {integration_branch} fails the checks below. Fix the "
-                "cause on this branch without weakening the checks, then re-run the "
-                "verification commands."
+                f"The result of merging this branch into {integration_branch} fails the checks "
+                "below; that merge was undone. In this worktree run "
+                f"`git merge {integration_branch}`, fix the cause without weakening the checks, "
+                "commit, then re-run the failing command and the verification commands."
             )
         open_findings = [finding_id for finding_id in raised if finding_id not in resolved]
         if open_findings:

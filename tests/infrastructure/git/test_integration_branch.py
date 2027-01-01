@@ -9,6 +9,7 @@ import pytest
 
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.engine.models.worktree_error import WorktreeError
 from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
     CleanGitEnvSubprocessExecutor,
 )
@@ -169,3 +170,84 @@ async def test_a_repository_that_declares_no_trailer_keeps_gits_own_message(repo
 
     assert message.startswith("Merge branch 'vibey/")
     assert "Made-With" not in message
+
+
+async def _head(path: Path) -> str:
+    result = await CleanGitEnvSubprocessExecutor().execute(
+        ("git", "-C", str(path), "rev-parse", "HEAD")
+    )
+    return result.stdout.strip()
+
+
+async def test_a_merge_can_be_undone_even_when_it_could_have_fast_forwarded(repo: Path) -> None:
+    await _make_item_branch(repo, 1, "item-1", "a.txt")
+    integration = IntegrationBranch(repo, naming=_naming())
+    path = await integration.ensure()
+    before = await _head(path)
+    await integration.merge_item("item-1")
+    await integration.merge_item("item-1")  # a replayed job: already up to date
+
+    assert await integration.undo_merge("item-1")
+
+    assert await _head(path) == before
+    assert not (path / "a.txt").exists()
+    assert not await integration.undo_merge("item-1")  # nothing of item-1's left
+
+
+async def test_only_the_top_merge_of_that_item_is_ever_undone(repo: Path) -> None:
+    await _make_item_branch(repo, 1, "item-1", "a.txt")
+    await _make_item_branch(repo, 1, "item-2", "b.txt")
+    integration = IntegrationBranch(repo, naming=_naming())
+    await integration.merge_item("item-1")
+    await integration.merge_item("item-2")
+
+    assert not await integration.undo_merge("item-1")
+
+    assert (await integration.ensure() / "a.txt").exists()
+
+
+async def test_what_reconciling_changed_joins_the_items_merge(repo: Path) -> None:
+    await _make_item_branch(repo, 1, "item-1", "a.txt")
+    integration = IntegrationBranch(repo, naming=_naming())
+    path = await integration.ensure()
+    base = await _head(path)
+    await integration.merge_item("item-1")
+    (path / "left-by-setup.txt").write_text("not reconciling's\n")
+    before = await integration.changes()
+    (path / "joined.txt").write_text("joined\n")
+    (path / "a.txt").write_text("rewritten\n")
+
+    await integration.absorb("item-1", before)
+
+    assert await integration.changes() == before
+    assert await integration.undo_merge("item-1")
+    assert await _head(path) == base
+    assert not (path / "joined.txt").exists()
+
+
+async def test_absorbing_commits_separately_when_the_merge_is_not_on_top(repo: Path) -> None:
+    await _make_item_branch(repo, 1, "item-1", "a.txt")
+    await _make_item_branch(repo, 1, "item-2", "b.txt")
+    integration = IntegrationBranch(repo, naming=_naming())
+    await integration.merge_item("item-1")
+    await integration.merge_item("item-2")
+    path = await integration.ensure()
+    top = await _head(path)
+    await integration.absorb("item-1", await integration.changes())
+    assert await _head(path) == top  # nothing changed, nothing committed
+    (path / "joined.txt").write_text("joined\n")
+
+    await integration.absorb("item-1", frozenset())
+
+    assert await _head(path) != top
+    assert await integration.changes() == frozenset()
+
+
+async def test_a_git_command_that_fails_while_reconciling_is_raised(repo: Path) -> None:
+    await _make_item_branch(repo, 1, "item-1", "a.txt")
+    integration = IntegrationBranch(repo, naming=_naming())
+    await integration.merge_item("item-1")
+    (await integration.ensure() / "joined.txt").write_text("joined\n")
+
+    with pytest.raises(WorktreeError):
+        await integration.absorb("item-9", frozenset())

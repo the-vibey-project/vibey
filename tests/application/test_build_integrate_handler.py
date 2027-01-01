@@ -30,9 +30,14 @@ from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.models.gate_run import GateRun
+from vibey.domain.engine.models.item_evidence import ItemEvidence
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.ledger import Ledger
 
 
 class FixedClock:
@@ -536,7 +541,7 @@ async def test_exhausted_integrate_repairs_park_for_a_human(tmp_path: Path) -> N
     assert outcome.request.kind == "integrate_repair_exhausted"
 
 
-async def test_post_merge_gate_failure_instructs_a_fix_not_a_merge(tmp_path: Path) -> None:
+async def test_post_merge_gate_failure_instructs_a_merge_and_a_fix(tmp_path: Path) -> None:
 
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
@@ -554,7 +559,7 @@ async def test_post_merge_gate_failure_instructs_a_fix_not_a_merge(tmp_path: Pat
     repair = next(iter(jobs._jobs.values()))
     detail = str(repair.payload["repair_detail"])
     assert "without weakening the checks" in detail
-    assert "git merge" not in detail
+    assert "that merge was undone" in detail and "git merge" in detail
 
 
 def test_an_integrate_cannot_be_built_without_a_ledger_reader(tmp_path: Path) -> None:
@@ -1071,3 +1076,225 @@ async def test_a_settled_or_unrelated_job_does_not_hold_integration(tmp_path: Pa
     )
 
     assert isinstance(await handler.handle(job), Success)
+
+
+def _gating(tmp_path: Path, gates: ScriptedGateRunner, *, events=(), jobs=None, **declared):  # type: ignore[no-untyped-def]
+    ledger = InMemoryLedgerRepository(None)
+    integration = InMemoryIntegrationBranch(tmp_path)
+    handler = BuildIntegrateHandler(
+        integration=integration,
+        gates=gates,
+        ledger=LedgerViews.build(ledger),
+        jobs=jobs or FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader(list(events)),  # type: ignore[arg-type]
+        declared=DeclaredRunner(**declared),
+        rerun_failed=False,
+    )
+    return handler, integration, ledger
+
+
+def _checking(*, work_item_id: str = "item-1"):  # type: ignore[no-untyped-def]
+    return _job(work_item_id=work_item_id, payload={"verification": {"commands": ("pytest",)}})
+
+
+_RED = GateResult(1, "", "2 heads")
+
+
+async def test_a_merge_that_fails_its_checks_is_taken_back_off_the_integration_branch(
+    tmp_path: Path,
+) -> None:
+    jobs = FakeJobRepository()
+    handler, integration, _ = _gating(tmp_path, ScriptedGateRunner({("pytest",): _RED}), jobs=jobs)
+
+    outcome = await handler.handle(_checking())
+
+    assert isinstance(outcome, Defer)
+    assert integration.undone == ["item-1"]
+    repair = next(iter(jobs._jobs.values()))
+    assert "git merge" in str(repair.payload["repair_detail"])
+
+
+async def test_reconcile_commands_run_after_the_merge_and_their_changes_are_kept(
+    tmp_path: Path,
+) -> None:
+    gates = ScriptedGateRunner()
+    handler, integration, _ = _gating(tmp_path, gates, reconcile=("join heads",))
+
+    assert isinstance(await handler.handle(_checking()), Success)
+
+    assert gates.argvs == [("join", "heads"), ("pytest",)]
+    assert integration.absorbed == ["item-1"]
+
+
+@pytest.mark.parametrize(
+    ("result", "outcome_type"),
+    [(GateResult(1, "", "no"), Defer), (GateResult(127, "", "missing", False), Park)],
+)
+async def test_a_reconcile_command_that_fails_stops_the_merge(
+    tmp_path: Path, result: GateResult, outcome_type: type
+) -> None:
+    gates = ScriptedGateRunner({("join",): result})
+    handler, integration, _ = _gating(tmp_path, gates, reconcile=("join",))
+
+    assert isinstance(await handler.handle(_checking()), outcome_type)
+
+    assert integration.undone == ["item-1"] and integration.absorbed == []
+    assert gates.argvs == [("join",)]
+
+
+class _RedOnlyOnce(ScriptedGateRunner):
+    """Fails after the merge, passes on the base."""
+
+    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
+        self.ran.append((argv, cwd))
+        return _RED if len(self.ran) == 1 else GateResult(0, "ok", "")
+
+
+def _event(project_id: UUID, kind: EventKind, payload: dict[str, object], *, job_id: UUID):  # type: ignore[no-untyped-def]
+    return LedgerEvent(
+        event_id=uuid4(),
+        project_id=project_id,
+        cycle=1,
+        phase=Phase.BUILD,
+        seq=1,
+        kind=kind,
+        job_id=job_id,
+        engine_id=None,
+        correlation_id=uuid4(),
+        causation_id=None,
+        provenance=Provenance.AGENT,
+        produced_at=FixedClock().now(),
+        payload=payload,
+        digest=Ledger.digest_event(payload),
+    )
+
+
+def _passed_before(project_id: UUID, work_item_id: str, command: str):  # type: ignore[no-untyped-def]
+    evidence = ItemEvidence(work_item_id, (GateRun(command, 0, "ok"),))
+    return _event(
+        project_id, EventKind.ARTIFACT_PRODUCED, evidence.to_payload(cycle=1), job_id=uuid4()
+    )
+
+
+async def test_a_check_already_failing_without_this_item_is_not_blamed_on_it(
+    tmp_path: Path,
+) -> None:
+    job = _checking()
+    jobs = FakeJobRepository()
+    gates = ScriptedGateRunner({("pytest",): _RED})
+    handler, _, _ = _gating(
+        tmp_path, gates, jobs=jobs, events=(_passed_before(job.project_id, "item-0", "pytest"),)
+    )
+
+    await handler.handle(job)
+
+    assert gates.argvs == [("pytest",), ("pytest",)]  # after the merge, then on the base
+    repair = next(iter(jobs._jobs.values()))
+    assert "already fails `pytest` without this item" in str(repair.payload["repair_detail"])
+    assert "item-0" in str(repair.payload["repair_detail"])
+
+
+async def test_a_check_the_item_itself_broke_is_still_its_own(tmp_path: Path) -> None:
+    job = _checking()
+    jobs = FakeJobRepository()
+    gates = _RedOnlyOnce()
+    handler, _, _ = _gating(
+        tmp_path, gates, jobs=jobs, events=(_passed_before(job.project_id, "item-0", "pytest"),)
+    )
+
+    await handler.handle(job)
+
+    assert "already fails" not in str(next(iter(jobs._jobs.values())).payload["repair_detail"])
+
+
+async def test_a_broken_base_is_repaired_by_one_item_while_the_others_wait(
+    tmp_path: Path,
+) -> None:
+    job = _checking(work_item_id="item-2")
+    jobs = FakeJobRepository()
+    open_repair = _event(
+        job.project_id,
+        EventKind.FINDING_RAISED,
+        {
+            "finding_id": "f_integrate_item-1_aa",
+            "text": "the integration branch already fails `pytest` without this item",
+        },
+        job_id=uuid4(),
+    )
+    handler, _, _ = _gating(
+        tmp_path,
+        ScriptedGateRunner({("pytest",): _RED}),
+        jobs=jobs,
+        events=(_passed_before(job.project_id, "item-0", "pytest"), open_repair),
+    )
+
+    outcome = await handler.handle(job)
+
+    assert isinstance(outcome, Defer)
+    assert "item-1" in outcome.detail
+    assert jobs._jobs == {}
+
+
+@pytest.mark.parametrize(
+    ("scripted", "argvs"),
+    [(None, [("join",), ("pytest",)]), (GateResult(1, "", "no deps"), [])],
+)
+async def test_reconciling_sets_the_checkout_up_first(
+    tmp_path: Path, scripted: GateResult | None, argvs: list[tuple[str, ...]]
+) -> None:
+    gates = ScriptedGateRunner()
+    integration = InMemoryIntegrationBranch(tmp_path)
+    handler = BuildIntegrateHandler(
+        integration=integration,
+        gates=gates,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+        declared=DeclaredRunner(reconcile=("join",), setup="npm ci"),
+        setup=ScriptedCheckoutSetup(scripted),
+    )
+
+    await handler.handle(_checking())
+
+    assert gates.argvs == argvs
+    assert integration.undone == ([] if scripted is None else ["item-1"])
+
+
+async def test_only_another_items_open_repair_of_the_base_is_waited_for(tmp_path: Path) -> None:
+    job = _checking(work_item_id="item-2")
+    marker = "already fails `pytest` without this item"
+
+    def finding(kind: EventKind, finding_id: str):  # type: ignore[no-untyped-def]
+        payload: dict[str, object] = {"finding_id": finding_id, "text": marker}
+        return _event(job.project_id, kind, payload, job_id=uuid4())
+
+    unreadable = _event(job.project_id, EventKind.ARTIFACT_PRODUCED, {}, job_id=uuid4())
+    events = (
+        unreadable,
+        _passed_before(job.project_id, "item-2", "pytest"),  # its own run says nothing
+        _passed_before(job.project_id, "item-0", "pytest"),
+        finding(EventKind.FINDING_RAISED, "f_review_x"),
+        finding(EventKind.FINDING_RAISED, "f_integrate_item-1_aa"),
+        finding(EventKind.FINDING_RESOLVED, "f_integrate_item-1_aa"),
+        finding(EventKind.FINDING_RAISED, "f_integrate_item-2_bb"),  # its own
+        _passed_before(job.project_id, "item-3", "ruff"),
+        _event(
+            job.project_id,
+            EventKind.FINDING_RAISED,
+            {"finding_id": "f_integrate_item-4_cc", "text": "another failure"},
+            job_id=uuid4(),
+        ),
+        replace(finding(EventKind.FINDING_RAISED, "f_integrate_item-5_dd"), cycle=2),
+    )
+    jobs = FakeJobRepository()
+    handler, _, _ = _gating(
+        tmp_path, ScriptedGateRunner({("pytest",): _RED}), jobs=jobs, events=events
+    )
+
+    outcome = await handler.handle(job)
+
+    # No other item's repair is open, so this goes on to its own repair, already in flight.
+    assert isinstance(outcome, Defer)
+    assert outcome.detail == "integration of 'item-2' failing; repair in flight"

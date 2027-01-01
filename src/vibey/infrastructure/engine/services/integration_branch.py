@@ -20,6 +20,7 @@ from vibey.domain.engine.services.interfaces.worktree_naming_interface import (
     WorktreeNamingInterface,
 )
 from vibey.domain.engine.services.worktree import Worktree
+from vibey.infrastructure.engine.models.worktree_error import WorktreeError
 from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
     CleanGitEnvSubprocessExecutor,
 )
@@ -92,8 +93,9 @@ class IntegrationBranch(IntegrationBranchInterface):
         message = (
             ("--no-edit",) if trailer is None else ("-m", f"Merge branch '{branch}'", "-m", trailer)
         )
+        # Never a fast-forward: the merge commit is what `undo_merge` takes back.
         result = await self._executor.execute(
-            ("git", "-C", str(path), "merge", *message, "--no-verify", branch)
+            ("git", "-C", str(path), "merge", "--no-ff", *message, "--no-verify", branch)
         )
         if result.returncode == 0:
             return MergeOutcome(ok=True, detail="")
@@ -103,3 +105,50 @@ class IntegrationBranch(IntegrationBranchInterface):
         # from a clean state rather than compounding on top of a half-merge.
         await self._executor.execute(("git", "-C", str(path), "merge", "--abort"))
         return MergeOutcome(ok=False, detail=(result.stderr.strip() or result.stdout.strip()))
+
+    async def undo_merge(self, item_id: str) -> bool:
+        """Take the item's merge back off the integration branch, when it is the commit on
+        top: work that failed its checks must not be what the next item is merged onto."""
+        path = await self.ensure()
+        if not await self._merged_on_top(path, item_id):
+            return False
+        await self._run(path, "reset", "--hard", "HEAD^1")
+        return True
+
+    async def changes(self) -> frozenset[str]:
+        """The paths that differ from the branch's last commit, untracked ones included."""
+        path = await self.ensure()
+        output = await self._run(
+            path, "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z"
+        )
+        return frozenset(entry[3:] for entry in output.split("\0") if entry)
+
+    async def absorb(self, item_id: str, before: frozenset[str]) -> None:
+        """Commit what changed since `before`, into the item's merge when that is on top."""
+        changed = sorted(await self.changes() - before)
+        if not changed:
+            return
+        path = await self.ensure()
+        await self._run(path, "add", "-A", "--", *changed)
+        if await self._merged_on_top(path, item_id):
+            message: tuple[str, ...] = ("--amend", "--no-edit")
+        else:
+            trailer = self._trailer.of(path)
+            message = ("-m", f"chore: reconcile after merging {item_id}")
+            message += () if trailer is None else ("-m", trailer)
+        await self._run(path, "commit", *message, "--no-verify")
+
+    async def _merged_on_top(self, path: Path, item_id: str) -> bool:
+        branch = self._naming.branch(item_id)
+        tip = await self._run(path, "rev-parse", "--verify", f"refs/heads/{branch}")
+        second = await self._executor.execute(
+            ("git", "-C", str(path), "rev-parse", "--verify", "--quiet", "HEAD^2")
+        )
+        return second.stdout.strip() == tip.strip()
+
+    async def _run(self, path: Path, *arguments: str) -> str:
+        argv = ("git", "-C", str(path), *arguments)
+        result = await self._executor.execute(argv)
+        if result.returncode != 0:
+            raise WorktreeError(argv, result.stderr)
+        return result.stdout

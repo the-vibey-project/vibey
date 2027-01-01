@@ -1119,6 +1119,10 @@ spec:
                       type: array
                       items:
                         type: string
+                    reconcile:
+                      type: array
+                      items:
+                        type: string
                     env_allow:
                       type: array
                       items:
