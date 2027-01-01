@@ -246,6 +246,10 @@ Phases ①, ③, ④, ⑥ and the optional VISUAL_DESIGN stage talk to you. Phas
 and ⑤ run unattended. The deployment stage set (④–⑥) is entered only after
 explicit opt-in; declining deployment records a successful local completion.
 
+Code that already exists may start at ③ (`vibey new --review`) or ④ (`vibey new
+--deploy`), and a finished project may be deployed later (`vibey deploy start`).
+ADR-0146.
+
 ## The queue and engines
 
 - **Queue backend:** PostgreSQL 14+, never SQLite. CI exercises every currently

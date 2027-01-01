@@ -182,9 +182,11 @@ flowchart TB
         PBuild <--> PReview["③ REVIEW — interactive<br/>(automated ruff/bandit collect, then user triage + demo)"]
         PBuild -.->|"at least 1 work item blocked on ambiguity"| PDesign
         PReview -.->|"finding needs clarification / strict loop-back (ADR-0010)"| PDesign
+        Intake -->|"existing code: vibey new --review (ADR-0146)"| PReview
+        Intake -->|"existing code: vibey new --deploy (a person's opt-in)"| PDeployDesign
         PReview -->|deployment declined| DoneLocal(["DONE (local)"])
         PReview -->|deployment opt-in| PDeployDesign["④ DEPLOY_DESIGN — interactive"]
-        DoneLocal -.->|later deployment opt-in| PDeployDesign
+        DoneLocal -.->|"later opt-in: vibey deploy start<br/>postgres_deployment_start_store.py: one transaction"| PDeployDesign
         PDeployDesign -->|"spec accepted + consent recorded"| PDeployExecute["⑤ DEPLOY_EXECUTE — autonomous"]
         PDeployDesign -.->|re-interview| PDeployDesign
         PDeployExecute -.->|retry| PDeployExecute

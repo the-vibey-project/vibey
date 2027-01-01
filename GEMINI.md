@@ -154,6 +154,7 @@ Six phases plus optional visual interstitial: INTAKE → ① DESIGN → [VISUAL_
 ② BUILD ⇄ ③ REVIEW. After ③: deployment opt-in → ④ DEPLOY_DESIGN → ⑤ DEPLOY_EXECUTE →
 ⑥ DEPLOY_REVIEW → DONE(deployed); or deployment opt-out → DONE(local).
 Interactive: ①, ③, ④, ⑥, VISUAL_DESIGN. Autonomous: ②, ⑤.
+Existing code may start at ③ or ④, and a finished project may be deployed later (ADR-0146).
 
 ## Queue and engines
 

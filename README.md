@@ -4,8 +4,8 @@ A coding agent starts typing before anyone has said what "done" means. The engin
 you. You pin down the requirement, check the result, and explain it all again after a crash. When
 one vendor's credits run out at 2 a.m., you start over.
 
-**vibey is a free and open-source AI principal software engineer:** a copilot for your Claude Code
-or Codex session. It takes work from the first question to reviewed code, with engineering
+**vibey is a free and open-source AI principal software engineer:** a copilot for your [Claude Code](https://docs.claude.com/en/docs/claude-code/overview)
+or [Codex](https://developers.openai.com/codex/cli/reference) session. It takes work from the first question to reviewed code, with engineering
 discipline instead of AI slop.
 
 vibey asks you questions until the specification can be tested. Then it plans the work, builds each
