@@ -33,8 +33,30 @@ def _dependent(project: UUID, depends_on: object) -> JobRecord:
     )
 
 
-def test_the_default_poll_is_five_seconds() -> None:
-    assert timedelta(seconds=5) == BuildDependencyWait.DEFAULT_DEPENDENCY_WAIT
+def test_the_default_poll_is_thirty_seconds() -> None:
+    """Selah #56: a blocked item was claimed every five seconds, two events a time."""
+    assert timedelta(seconds=30) == BuildDependencyWait.DEFAULT_DEPENDENCY_WAIT
+
+
+@pytest.mark.parametrize("parked", ["ws", "c7"])
+async def test_an_item_behind_an_open_gate_polls_far_less_often(parked: str) -> None:
+    """Whether the gate is on the item waited for or on one that item waits for."""
+    project = uuid4()
+    blocker = replace(
+        make_job(project, state=JobState.READY),
+        kind="build.implement",
+        work_item_id="c7",
+        payload={"depends_on_items": ["ws"]},
+    )
+    held = replace(
+        make_job(project, state=JobState.AWAITING_HUMAN), kind="build.verify", work_item_id=parked
+    )
+    waiter = DependencyWait(jobs=FakeJobRepository([blocker, held]), clock=FixedClock())
+
+    deferral = await waiter.deferral(_dependent(project, ["c7"]))
+
+    assert isinstance(deferral, Defer)
+    assert deferral.retry_at == FixedClock().now() + timedelta(minutes=2)
 
 
 async def test_only_dependencies_without_a_succeeded_integrate_are_unintegrated() -> None:

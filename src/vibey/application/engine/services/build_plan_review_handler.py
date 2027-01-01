@@ -4,7 +4,8 @@
 Every implement job of the plan depends on this one, so nothing is paid for until the gate
 is answered. The prompt is read from the queued jobs, so it shows any edit made since."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from pathlib import PurePosixPath
 
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -13,6 +14,9 @@ from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.build_plan_review_handler_interface import (
     BuildPlanReviewHandlerInterface,
+)
+from vibey.application.engine.services.interfaces.checkout_view_interface import (
+    CheckoutViewInterface,
 )
 from vibey.application.engine.services.interfaces.gate_preflight_interface import (
     GatePreflightInterface,
@@ -35,7 +39,9 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         jobs: JobRepositoryInterface,
         gates: HumanGateRepositoryInterface,
         preflight: GatePreflightInterface | None = None,
+        checkout: CheckoutViewInterface | None = None,
     ) -> None:
+        self._checkout = checkout
         self._preflight = preflight
         self._jobs = jobs
         self._gates = gates
@@ -54,14 +60,18 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
 
     async def _prompt(self, job: JobRecord) -> str:
         lines = ["Nothing is built until you answer. The plan:", ""]
-        for item in await self._jobs.list_for_cycle(
+        items = await self._jobs.list_for_cycle(
             job.project_id, cycle=job.cycle, kind="build.implement"
-        ):
+        )
+        for item in items:
             lines.append(f"{item.work_item_id}: {item.payload.get('title', '')}")
             verification = item.payload.get("verification")
             commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
             if isinstance(commands, (list, tuple)):
                 lines.extend(f"  [{n}] {command}" for n, command in enumerate(commands, 1))
+        if invented := self._new_folders(items):
+            lines += ["", "New folders this plan would create:"]
+            lines.extend(f"  {folder}/ ({first})" for folder, first in invented.items())
         if self._preflight is not None:
             missing = await self._preflight.missing(job)
             if missing:
@@ -76,3 +86,22 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         )
         lines.append("To start building: vibey answer <this gate's id> --choice build")
         return "\n".join(lines)
+
+    def _new_folders(self, items: Sequence[JobRecord]) -> dict[str, str]:
+        """The topmost folder each planned file would add to the checkout, with the first
+        item that names it: a planner that guesses a layout shows up here."""
+        found: dict[str, str] = {}
+        if self._checkout is None:
+            return found
+        for item in items:
+            hints = item.payload.get("files_touched_hint", ())
+            if not isinstance(hints, (list, tuple)):
+                continue
+            for hint in hints:
+                parts = PurePosixPath(str(hint)).parts[:-1]
+                for depth in range(1, len(parts) + 1):
+                    folder = "/".join(parts[:depth])
+                    if not self._checkout.exists(folder):
+                        found.setdefault(folder, str(item.work_item_id))
+                        break
+        return found
