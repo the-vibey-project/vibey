@@ -623,3 +623,27 @@ async def test_a_log_folder_that_is_a_link_is_not_written_to(tmp_path: Path) -> 
 
     assert result.log_path == ""
     assert list(elsewhere.iterdir()) == []
+
+
+async def test_one_runaway_gate_cannot_write_a_log_without_limit(tmp_path: Path) -> None:
+    """The end is kept: that is where a test runner says what failed."""
+    runner = SubprocessGateRunner.from_config(
+        {"gates": {"log_max_bytes": 100}}, log_dir=tmp_path / "logs"
+    )
+    program = "print('START'); print('é' * 500); print('THE FAILURE'); raise SystemExit(1)"
+
+    result = await runner.run((sys.executable, "-c", program), cwd=tmp_path)
+
+    written = Path(result.log_path).read_bytes()
+    assert len(written) <= 100 + 80  # the cap, and the line saying what was cut
+    text = written.decode()
+    assert text.startswith("[")
+    assert "bytes cut from the start" in text.splitlines()[0]
+    assert "THE FAILURE" in text
+    assert "START" not in text
+
+
+@pytest.mark.parametrize("value", [0, True, "many"])
+def test_an_unusable_log_size_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="gates.log_max_bytes"):
+        SubprocessGateRunner.from_config({"gates": {"log_max_bytes": value}})

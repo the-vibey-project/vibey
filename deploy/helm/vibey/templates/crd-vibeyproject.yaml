@@ -119,6 +119,9 @@ spec:
                     log_keep:
                       type: integer
                       minimum: 1
+                    log_max_bytes:
+                      type: integer
+                      minimum: 1
                     env_allow:
                       type: array
                       items:
