@@ -151,7 +151,13 @@ class DecompositionPlanner(DecompositionPlannerInterface):
                     reached |= {dep, *behind.get(dep, set())}
             needed += reversed(added)
             behind[item.item_id] = reached
-            serialized.append(replace(item, depends_on=tuple(needed)))
+            why: list[tuple[str, str]] = []
+            for earlier in serialized:
+                if earlier.item_id not in added:
+                    continue
+                files = set(earlier.files_touched_hint) & set(item.files_touched_hint) - shared
+                why.append((earlier.item_id, ", ".join(sorted(files)) or "walking skeleton"))
+            serialized.append(replace(item, depends_on=tuple(needed), depends_why=tuple(why)))
         return tuple(serialized)
 
     def _cycles(self, items: Sequence[PlannedItemInterface]) -> list[str]:
