@@ -251,3 +251,66 @@ async def test_a_git_command_that_fails_while_reconciling_is_raised(repo: Path) 
 
     with pytest.raises(WorktreeError):
         await integration.absorb("item-9", frozenset())
+
+
+async def _conflicting(repo: Path, files: dict[str, tuple[str | None, str | None]]) -> None:
+    """Two item branches that disagree about each file; None deletes it."""
+    for name in files:
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("base\n")
+    await _run("git", "-C", str(repo), "add", "-A")
+    await _run("git", "-C", str(repo), "commit", "-q", "-m", "shared files")
+    worktrees = GitWorktreeManager(repo, naming=_naming())
+    for side, item in enumerate(("item-1", "item-2")):
+        path = await worktrees.create(item)
+        for name, contents in files.items():
+            text = contents[side]
+            if text is None:
+                (path / name).unlink()
+            else:
+                (path / name).write_text(text)
+        await _run("git", "-C", str(path), "add", "-A")
+        await _run("git", "-C", str(path), "commit", "-q", "-m", item)
+
+
+async def test_a_conflict_only_in_generated_files_is_merged_for_regeneration(repo: Path) -> None:
+    await _conflicting(
+        repo,
+        {
+            "api/openapi.json": ("one\n", "two\n"),
+            "app/generated.ts": ("one\n", None),
+            "app/other.ts": (None, "two\n"),
+        },
+    )
+    integration = IntegrationBranch(repo, naming=_naming(), generated=("api/*.json", "app/*.ts"))
+    await integration.merge_item("item-1")
+
+    outcome = await integration.merge_item("item-2")
+
+    assert outcome.ok, outcome.detail
+    path = await integration.ensure()
+    assert (path / "api" / "openapi.json").read_text() == "two\n"
+    assert not (path / "app" / "generated.ts").exists()
+    assert (path / "app" / "other.ts").read_text() == "two\n"
+    assert await integration.changes() == frozenset()
+    assert await integration.undo_merge("item-2")
+
+
+async def test_a_conflict_that_reaches_a_written_file_is_still_a_conflict(repo: Path) -> None:
+    await _conflicting(repo, {"api.json": ("one\n", "two\n"), "src.py": ("one\n", "two\n")})
+    integration = IntegrationBranch(repo, naming=_naming(), generated=("*.json",))
+    await integration.merge_item("item-1")
+
+    outcome = await integration.merge_item("item-2")
+
+    assert not outcome.ok
+    assert await integration.changes() == frozenset()
+
+
+async def test_a_merge_that_fails_without_conflicting_paths_stays_failed(repo: Path) -> None:
+    await _make_item_branch(repo, 1, "item-1", "a.json")
+    integration = IntegrationBranch(repo, naming=_naming(), generated=("*.json",))
+    path = await integration.ensure()
+    (path / "a.json").write_text("in the way\n")
+
+    assert not (await integration.merge_item("item-1")).ok

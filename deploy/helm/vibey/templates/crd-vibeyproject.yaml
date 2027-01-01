@@ -130,6 +130,10 @@ spec:
                       type: array
                       items:
                         type: string
+                    generated:
+                      type: array
+                      items:
+                        type: string
                     env_allow:
                       type: array
                       items:

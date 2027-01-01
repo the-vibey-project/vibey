@@ -13,6 +13,8 @@ into this one's delivery."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from vibey.application.engine.models.merge_outcome import MergeOutcome
@@ -55,7 +57,9 @@ class IntegrationBranch(IntegrationBranchInterface):
         guard: RepositoryConfigGuardInterface | None = None,
         ownership: GitBranchOwnershipInterface | None = None,
         trailer: ProvenanceTrailerInterface | None = None,
+        generated: Sequence[str] = (),
     ) -> None:
+        self._generated = tuple(generated)
         self._trailer = trailer or ProvenanceTrailer()
         self._naming = naming
         self._executor = executor or CleanGitEnvSubprocessExecutor()
@@ -97,7 +101,7 @@ class IntegrationBranch(IntegrationBranchInterface):
         result = await self._executor.execute(
             ("git", "-C", str(path), "merge", "--no-ff", *message, "--no-verify", branch)
         )
-        if result.returncode == 0:
+        if result.returncode == 0 or await self._take_generated(path, message):
             return MergeOutcome(ok=True, detail="")
 
         # A merge conflict leaves the worktree mid-merge; abort so the next
@@ -105,6 +109,26 @@ class IntegrationBranch(IntegrationBranchInterface):
         # from a clean state rather than compounding on top of a half-merge.
         await self._executor.execute(("git", "-C", str(path), "merge", "--abort"))
         return MergeOutcome(ok=False, detail=(result.stderr.strip() or result.stdout.strip()))
+
+    async def _take_generated(self, path: Path, message: tuple[str, ...]) -> bool:
+        """Finish a merge whose every conflict is in a generated file, keeping the item's
+        copy: `gates.reconcile` writes the right one next, from the merged sources."""
+        output = await self._run(path, "diff", "--name-only", "--diff-filter=U", "-z")
+        conflicted = [name for name in output.split("\0") if name]
+        if not conflicted or not all(
+            any(fnmatchcase(name, pattern) for pattern in self._generated) for name in conflicted
+        ):
+            return False
+        for name in conflicted:
+            theirs = await self._executor.execute(
+                ("git", "-C", str(path), "checkout", "--theirs", "--", name)
+            )
+            if theirs.returncode == 0:
+                await self._run(path, "add", "--", name)
+            else:  # the item deleted it
+                await self._run(path, "rm", "--quiet", "--force", "--", name)
+        await self._run(path, "commit", *message, "--no-verify")
+        return True
 
     async def undo_merge(self, item_id: str) -> bool:
         """Take the item's merge back off the integration branch, when it is the commit on

@@ -1314,7 +1314,9 @@ limit, not a policy limit -- about 1.4 million years."""
                 declared=declared_runner,
                 setup=checkout_setup,
                 integration=IntegrationBranch(
-                    repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
+                    repo_root,
+                    naming=WorktreeNaming(job.project_id, job.cycle),
+                    generated=declared_runner.generated,
                 ),
                 gates=gate_runner,
                 ledger=resources.build_ledger,
