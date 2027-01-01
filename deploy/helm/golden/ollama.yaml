@@ -1109,6 +1109,9 @@ spec:
                       exclusiveMinimum: true
                     isolate_python_env:
                       type: boolean
+                    log_keep:
+                      type: integer
+                      minimum: 1
                     env_allow:
                       type: array
                       items:
