@@ -1309,6 +1309,11 @@ CASES = (
         build=_deployment_choice({"choice": "local_only"}, config={"publish": {"mode": "auto"}}),
     ),
     ReplayCase(
+        name="a project that skips deployment finishes without asking",
+        kind="review_deployment_choice",
+        build=_deployment_choice(None, config={"deploy": {"skip": True}}),
+    ),
+    ReplayCase(
         name="auto publishing finishes the project",
         kind="review_publish",
         build=_review_publish("auto", None),

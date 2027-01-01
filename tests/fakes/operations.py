@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from tests.fakes.project_events import ProjectEvents
 from tests.fakes.queue import FakeJobRepository, InMemoryQueueStore
@@ -14,6 +14,7 @@ from vibey.application.engine.contracts.abandonment_report import AbandonmentRep
 from vibey.application.engine.contracts.cap_change_outcome import CapChangeOutcome
 from vibey.application.engine.contracts.config_refresh_report import ConfigRefreshReport
 from vibey.application.engine.contracts.design_skip_report import DesignSkipReport
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -23,9 +24,13 @@ from vibey.application.engine.services.ledger_budget_source import LedgerBudgetS
 from vibey.domain.engine.contracts.cap_request import CapRequest
 from vibey.domain.engine.contracts.transition_request import TransitionRequest
 from vibey.domain.engine.models.abandonment_verdict import AbandonmentVerdict
+from vibey.domain.engine.models.checkout_held import CheckoutHeld
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
+from vibey.domain.engine.models.deployment_decision import DeploymentDecision
+from vibey.domain.engine.models.deployment_start_refused import DeploymentStartRefused
 from vibey.domain.engine.models.design_skip_refused import DesignSkipRefused
 from vibey.domain.engine.models.direct_build import DirectBuild
+from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.moved_job import MovedJob
@@ -35,6 +40,7 @@ from vibey.domain.engine.models.priority_action import PriorityAction
 from vibey.domain.engine.models.priority_change import PriorityChange
 from vibey.domain.engine.models.priority_context import PriorityContext
 from vibey.domain.engine.models.priority_refusal import PriorityRefusal
+from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.queued_job import QueuedJob
 from vibey.domain.engine.models.transition_evidence import TransitionEvidence
 from vibey.domain.engine.models.unknown_job import UnknownJob
@@ -44,10 +50,14 @@ from vibey.domain.engine.services.abandonment import Abandonment
 from vibey.domain.engine.services.budget_caps import BudgetCaps
 from vibey.domain.engine.services.config_refresh import ConfigRefresh
 from vibey.domain.engine.services.cycle_caps import CycleCaps
+from vibey.domain.engine.services.deploy_skip import DeploySkip
 from vibey.domain.engine.services.failure_signature import FailureSignature
 from vibey.domain.engine.services.gate_notice import GateNotice
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.ledger import Ledger
 from vibey.domain.engine.services.phase_support import PhaseSupport
 from vibey.domain.engine.services.queue_priority import QueuePriority
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.models.postgres_failover_store import PostgresFailoverStore
 from vibey.infrastructure.engine.repositories.budget_cap_draft_builder import BudgetCapDraftBuilder
 from vibey.infrastructure.engine.repositories.gate_notice_draft_builder import (
@@ -528,3 +538,79 @@ class InMemoryDesignSkipStore:
             and job.phase is Phase.DESIGN
             and job.state not in InMemoryDesignSkipStore.DONE
         )
+
+
+class InMemoryDeploymentStartStore:
+    """Implements `DeploymentStartStoreInterface`."""
+
+    FROM = (Phase.INTAKE, Phase.DONE)
+
+    def __init__(self, events: ProjectEvents, queue: InMemoryQueueStore) -> None:
+        self._events = events
+        self._queue = queue
+
+    async def start(self, project_id: UUID, *, by: str) -> ProjectRecord:
+        project = await self._events.projects.get(project_id)
+        if project is None or project.phase not in InMemoryDeploymentStartStore.FROM:
+            raise DeploymentStartRefused(
+                f"project {project_id} is "
+                f"{'unknown' if project is None else 'in ' + project.phase.value}: deployment "
+                "can be started only for a new project or a finished one"
+            )
+        assert isinstance(project.phase, Phase)
+        outcome = PhaseSupport.evaluate_transition(
+            PhaseState(project.phase, project.cycle, project.max_cycles, datetime.now(UTC)),
+            TransitionRequest(
+                Phase.DEPLOY,
+                "deploy start",
+                TransitionEvidence(deployment_decision=DeploymentDecision.OPTED_IN),
+            ),
+        )
+        if outcome != PhaseSupport.ALLOWED:
+            raise DeploymentStartRefused("; ".join(outcome.violations))
+        for other in await self._events.projects.list_all():
+            if (
+                other.project_id != project_id
+                and other.repo_path == project.repo_path
+                and other.phase not in (Phase.ABANDONED, Phase.DONE)
+            ):
+                raise CheckoutHeld(
+                    str(project.repo_path),
+                    holder_id=other.project_id,
+                    holder_phase=other.phase.value,
+                    reopening=True,
+                )
+        self._events.projects.write(replace(project, config=DeploySkip.without(project.config)))
+        payload: dict[str, object] = {"choice": "deploy", "source": "deploy.start", "by": by}
+        await self._events.ledger.append(
+            LedgerEventDraft(
+                project_id=project_id,
+                cycle=project.cycle,
+                phase=project.phase,
+                kind=EventKind.DEPLOYMENT_OPTED_IN,
+                engine_id=None,
+                job_id=None,
+                causation_id=None,
+                correlation_id=uuid4(),
+                provenance=Provenance.TRUSTED,
+                produced_at=datetime.now(UTC),
+                payload=payload,
+                digest=Ledger.digest_event(payload),
+            )
+        )
+        settled = await self._events.projects.transition(
+            project_id, expected=project.phase, to=Phase.DEPLOY
+        )
+        await FakeJobRepository(store=self._queue).enqueue(
+            EnqueueRequest(
+                project_id=project_id,
+                cycle=project.cycle,
+                phase=Phase.DEPLOY,
+                kind="deploy.design",
+                idempotency_key=Job.idempotency_key(
+                    project_id, project.cycle, "deploy.design", f"start-{uuid4()}"
+                ),
+                requirement={"effort": Effort.HIGH.name.lower()},
+            )
+        )
+        return settled

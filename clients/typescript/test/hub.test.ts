@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { Gate } from "../src/api/gate.js";
 import { Project } from "../src/api/project.js";
+import { Projects } from "../src/api/projects.js";
 import type { GateSummary } from "../src/api/types.js";
 import { HubError } from "../src/errors/hub-error.js";
 import { SpendNeedsHost } from "../src/errors/spend-needs-host.js";
@@ -158,4 +159,15 @@ test("a path value cannot leave its place", async () => {
     await assert.rejects(transport.call("get_budget", { path: { project_id: value } }), /project_id/, value);
   }
   assert.equal(calls, 0);
+});
+
+test("a project is created from a name and an intake alone, as the README shows", async () => {
+  let sent: unknown;
+  const transport = await serve((_request, response, body) => {
+    sent = JSON.parse(body);
+    reply(response, 201, { project_id: "p1", name: "greeter", outcome: "design job j" });
+  });
+  const project = await new Projects(transport).create({ name: "greeter", intake: "A CLI that greets." });
+  assert.equal(project.id, "p1");
+  assert.deepEqual(sent, { name: "greeter", intake: "A CLI that greets." });
 });

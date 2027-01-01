@@ -246,6 +246,10 @@ Phases ①, ③, ④, ⑥ and the optional VISUAL_DESIGN stage talk to you. Phas
 and ⑤ run unattended. The deployment stage set (④–⑥) is entered only after
 explicit opt-in; declining deployment records a successful local completion.
 
+Code that already exists may start at ③ (`vibey new --review`) or ④ (`vibey new
+--deploy`), and a finished project may be deployed later (`vibey deploy start`).
+ADR-0146.
+
 ## The queue and engines
 
 - **Queue backend:** PostgreSQL 14+, never SQLite. CI exercises every currently
@@ -423,7 +427,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (145 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (146 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

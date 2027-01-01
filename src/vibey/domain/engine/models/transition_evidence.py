@@ -34,6 +34,8 @@ class TransitionEvidence:
     visual_assets_unresolved: tuple[str, ...] = ()
     visual_direction_rejected: bool = False
     deployment_decision: DeploymentDecision | None = None
+    # A person declared the code already exists (`vibey new --review`, ADR-0146).
+    existing_code: bool = False
     completion_mode: CompletionMode | None = None
     deployment_spec_accepted: bool = False
     deployment_consent_recorded: bool = False

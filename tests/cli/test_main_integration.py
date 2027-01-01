@@ -612,6 +612,31 @@ def test_the_design_default_scope_flag_needs_no_file(app: InMemoryApp, tmp_path:
     assert _latest_config(app)["design"] == {"interview": {"default_scope": "model"}}
 
 
+def test_no_deploy_is_stored_and_keeps_the_declared_deploy_table(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    (tmp_path / "vibey.toml").write_text('[deploy]\ntarget = "azure"\n')
+
+    result = _run(app, ["new", "stays-local", "--repo", str(tmp_path), "--no-deploy"])
+
+    assert result.exit_code == 0, result.output
+    assert _latest_config(app)["deploy"] == {"target": "azure", "skip": True}
+
+
+def test_no_deploy_needs_no_file(app: InMemoryApp, tmp_path: Path) -> None:
+    result = _run(app, ["new", "stays-local", "--repo", str(tmp_path), "--no-deploy"])
+
+    assert result.exit_code == 0, result.output
+    assert _latest_config(app)["deploy"] == {"skip": True}
+
+
+def test_without_no_deploy_nothing_is_added(app: InMemoryApp, tmp_path: Path) -> None:
+    result = _run(app, ["new", "asks-later", "--repo", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "deploy" not in _latest_config(app)
+
+
 def test_an_unknown_design_default_scope_is_refused(app: InMemoryApp, tmp_path: Path) -> None:
     result = _run(
         app,

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -53,3 +54,14 @@ class ProjectKickoffInterface(Protocol):
     ) -> ProjectRecord:
         """Skip DESIGN: this reviewed spec is the design, so there is nothing to interview."""
         ...
+
+    @staticmethod
+    async def start_in_review(
+        *,
+        projects: ProjectStoreInterface,
+        specs: DesignSpecRepositoryInterface,
+        jobs: JobRepositoryInterface,
+        project_id: UUID,
+        spec: Any,
+        run_commands: Sequence[str],
+    ) -> ProjectRecord: ...

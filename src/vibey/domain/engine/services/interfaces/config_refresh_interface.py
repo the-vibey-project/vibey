@@ -26,6 +26,12 @@ class ConfigRefreshInterface(Protocol):
         """What making each named table match the declaration would change."""
         ...
 
+    def held_back(
+        self, stored: Mapping[str, object], declared: Mapping[str, object]
+    ) -> tuple[str, ...]:
+        """The dotted keys that differ in a table only partly refreshed, and stay as stored."""
+        ...
+
     def merged(
         self, stored: Mapping[str, object], changes: Sequence[ConfigTableChange]
     ) -> dict[str, object]:

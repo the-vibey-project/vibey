@@ -4,8 +4,8 @@ A coding agent starts typing before anyone has said what "done" means. The engin
 you. You pin down the requirement, check the result, and explain it all again after a crash. When
 one vendor's credits run out at 2 a.m., you start over.
 
-**vibey is a free and open-source AI principal software engineer:** a copilot for your Claude Code
-or Codex session. It takes work from the first question to reviewed code, with engineering
+**vibey is a free and open-source AI principal software engineer:** a copilot for your [Claude Code](https://docs.claude.com/en/docs/claude-code/overview)
+or [Codex](https://developers.openai.com/codex/cli/reference) session. It takes work from the first question to reviewed code, with engineering
 discipline instead of AI slop.
 
 vibey asks you questions until the specification can be tested. Then it plans the work, builds each
@@ -97,7 +97,7 @@ Each claim links to its proof.
   You can [browse a real one](https://the-vibey-project.github.io/vibey/main/explorer/).
 - **vibey meets the same standard.** Eight of its nine layers need 100% branch coverage
   ([ADR-0023](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0023-four-layers-four-floors.md)).
-  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (145 ADRs).
+  Every hard call has a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions) (146 ADRs).
 
 **Want to change vibey itself?** [Your first hour](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour)
 goes from clone to pull request. The project runs on written law, starting with

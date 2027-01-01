@@ -234,6 +234,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0143 — Claude first; a local engine only when named](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0143-claude-first-local-engines-by-name/)
 - [0144 — Refreshing a project's settings, and planning BUILD again](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0144-refreshing-a-projects-settings-and-planning-build-again/)
 - [0145 — A project may start in BUILD](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0145-a-project-may-start-in-build/)
+- [0146 — Existing code may start at REVIEW or deployment](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0146-existing-code-may-start-at-review-or-deployment/): A project over code that already exists can start at REVIEW or deployment, and a finished one can be deployed later.
 
 ## Governance
 

@@ -19,6 +19,9 @@ from vibey.application.engine.services.interfaces.conductor_preflight_interface 
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
+from vibey.application.engine.services.interfaces.deployment_start_store_interface import (
+    DeploymentStartStoreInterface,
+)
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
 )
@@ -232,6 +235,8 @@ class AppResources:
     project_config_refresh: ProjectConfigRefreshInterface
     # Leaving DESIGN unfinished for BUILD (`vibey design skip`).
     design_skip: DesignSkipServiceInterface
+    # A person sending a new or finished project to deployment (`vibey deploy start`).
+    deployment_starts: DeploymentStartStoreInterface
     ultra: UltraControlServiceInterface
     # Answering gates (`vibey answer`, the operator). The service names who answered and
     # which request; the repository answers each gate once and records it on the ledger.

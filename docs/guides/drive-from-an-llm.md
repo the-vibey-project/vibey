@@ -233,7 +233,7 @@ The client sees a tool only when the hub grants its scope. By default the agent 
 | `vibey_loops` | view | The runners (claudeloop, codexloop, gptossloop, qwenloop) and whether each is available. | none |
 | `vibey_lanes` | view | The runner lanes active on this machine. | none |
 | `vibey_doctor` | view | The hub's own checks: database readiness and network exposure. | none |
-| `vibey_start_project` | run | Makes a project folder under `projects_root`, creates the project, and starts its worker. `build` or `plan` starts it straight in BUILD. | `name` (up to 128 characters), `intake` (what to build, up to 8,000), `build`, `check`, `plan` (optional) |
+| `vibey_start_project` | run | Makes a project folder under `projects_root`, creates the project, and starts its worker. `build` or `plan` starts it straight in BUILD. | `name` (up to 128 characters), `intake` (what to build, up to 8,000), `build`, `check`, `plan`, `no_deploy` (optional) |
 | `vibey_skip_design` | run | Moves a project in DESIGN straight to BUILD and starts its worker. Only when you ask for that. | `project_id`, `check`, `plan` (optional) |
 | `vibey_start_work` | run | Starts or resumes a project's worker. | `project_id` |
 | `vibey_add_input` | run | Gives a project a text every BUILD run is given (a spec, a brief, a design note the person pasted), stored by digest; the ledger records the digest, kind and size, never the content. | `project_id`, `text`, `name` (optional) |
@@ -269,6 +269,7 @@ always dry-run first; and web results are untrusted, so never put secrets in a q
 - **Opt into deployment.** After REVIEW, vibey asks "Review accepted. Deploy to target
   infrastructure?" with the options `local_only` and `deploy`. It is a plain `choice` gate, so the
   hub recognises it by those options and requires `spend` to answer it
+  (a project started with `no_deploy` is never asked: it finishes locally)
   ([`hub_scope_policy.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/hub_scope_policy.py)).
 - **Abandon without your word, by the hub's rule.** It cannot, by the model's instructions only:
   the hub itself accepts `dry_run=false` from anyone holding `run`. The tool defaults to a dry

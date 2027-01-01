@@ -2,7 +2,7 @@
 """`vibey config refresh`: read the project's `vibey.toml` again."""
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from uuid import UUID
 
@@ -15,6 +15,7 @@ from vibey.cli.engine.services.interfaces.config_command_interface import Config
 from vibey.domain.engine.models.config_refresh_refused import ConfigRefreshRefused
 from vibey.domain.engine.models.config_table_change import ConfigTableChange
 from vibey.domain.engine.services.config_refresh import ConfigRefresh
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.interfaces.worker_stopper_interface import (
     WorkerStopperInterface,
@@ -69,16 +70,35 @@ class ConfigCommand(ConfigCommandInterface):
                 report = await service.preview(
                     project_id, declared=declared, tables=chosen, replan=replan
                 )
+            waiting = await self._deployment_gate(resources, project_id, declared, chosen)
         others = ConfigRefresh().changes(
             report.project.config,
             declared,
             tuple(name for name in ConfigRefresh.TABLES if name not in chosen),
         )
+        kept = ConfigRefresh().held_back(report.project.config, declared)
         typer.echo(
-            self._json(report, others)
+            self._json(report, others, kept, waiting)
             if as_json
-            else "\n".join(self._lines(report, declared, chosen, others))
+            else "\n".join(self._lines(report, declared, chosen, others, kept, waiting))
         )
+
+    async def _deployment_gate(
+        self,
+        resources: AppResources,
+        project_id: UUID,
+        declared: Mapping[str, object],
+        chosen: Sequence[str],
+    ) -> UUID | None:
+        """The deployment question already put to a person, when this refresh says to skip it:
+        the setting only stops it being asked, so an open one is still theirs to answer."""
+        deploy = declared.get("deploy")
+        if "deploy" not in chosen or not (isinstance(deploy, Mapping) and deploy.get("skip")):
+            return None
+        for gate in await resources.gates.open_for_project(project_id):
+            if gate.kind == "choice" and gate.options == HubScopeSupport.DEPLOYMENT_OPT_IN_OPTIONS:
+                return gate.gate_id
+        return None
 
     def _require_no_worker(self, project_id: UUID) -> None:
         """A worker reads these settings when it starts, so one left running would go on
@@ -93,7 +113,12 @@ class ConfigCommand(ConfigCommandInterface):
             )
 
     @staticmethod
-    def _json(report: ConfigRefreshReport, others: Sequence[ConfigTableChange]) -> str:
+    def _json(
+        report: ConfigRefreshReport,
+        others: Sequence[ConfigTableChange],
+        kept: Sequence[str],
+        waiting: UUID | None,
+    ) -> str:
         return json.dumps(
             {
                 "project_id": str(report.project.project_id),
@@ -105,6 +130,8 @@ class ConfigCommand(ConfigCommandInterface):
                 "blockers": list(report.blockers),
                 "unfinished_jobs": report.unfinished_jobs,
                 "open_gates": report.open_gates,
+                "held_back": list(kept),
+                "deployment_gate": None if waiting is None else str(waiting),
             },
             sort_keys=True,
         )
@@ -115,6 +142,8 @@ class ConfigCommand(ConfigCommandInterface):
         declared: dict[str, object],
         chosen: Sequence[str],
         others: Sequence[ConfigTableChange],
+        kept: Sequence[str],
+        waiting: UUID | None,
     ) -> list[str]:
         lines: list[str] = []
         for change in report.changes:
@@ -129,6 +158,12 @@ class ConfigCommand(ConfigCommandInterface):
             f"[{change.table}] also differs and was not refreshed: add --table {change.table}"
             for change in others
         )
+        lines.extend(f"{key} stays as stored: a refresh does not change it" for key in kept)
+        if waiting is not None:
+            lines.append(
+                "the deployment question is already open and stays yours: "
+                f"vibey answer {waiting} --choice local_only"
+            )
         if report.replan:
             cycle = report.project.cycle if report.written else report.project.cycle + 1
             lines.extend(self._replan_lines(report, cycle))

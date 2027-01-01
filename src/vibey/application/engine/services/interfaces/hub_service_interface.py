@@ -84,6 +84,7 @@ class HubServiceInterface(Protocol):
         build: bool = False,
         checks: Sequence[str] = (),
         plan: Mapping[str, object] | None = None,
+        no_deploy: bool = False,
     ) -> HubDocument:
         """Starts a project from a name and what to build; the host chooses the folder
         (ADR-0091). Needs `run`."""

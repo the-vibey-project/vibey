@@ -93,7 +93,7 @@ Checked against vibey's source; each client's own screens were not tested here.
 - **You review at the end.** Review is a gate that is yours: you read the result and answer.
 - **Whether to deploy is yours, on the host.** After review, vibey asks "deploy, or stay
   local?". Answer `vibey answer GATE_ID --choice local_only` to stay local, or
-  `--choice deploy`. Nothing is deployed unless you say so, and deployment is simulated unless it
+  `--choice deploy`. To never be asked, say you will not deploy. Nothing is deployed unless you say so, and deployment is simulated unless it
   runs with `--cloud cli`.
 - **A question that spends money waits for you at the host.** The agent holds no `spend`
   permission, so a budget or deployment-spend question never reaches it. Run `vibey gates` to

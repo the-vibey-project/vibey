@@ -549,12 +549,17 @@ INTAKE → ① DESIGN → [optional VISUAL_DESIGN] → ② BUILD ⇄ ③ REVIEW
 
 Phases ①, ③, ④, ⑥ and the optional VISUAL_DESIGN stage talk to you. Phases ②
 and ⑤ run unattended. The deployment stage set (④–⑥) is entered only after
-explicit opt-in; declining deployment records a successful local completion.'''
+explicit opt-in; declining deployment records a successful local completion.
+
+Code that already exists may start at ③ (`vibey new --review`) or ④ (`vibey new
+--deploy`), and a finished project may be deployed later (`vibey deploy start`).
+ADR-0146.'''
 brief = '''
 Six phases plus optional visual interstitial: INTAKE → ① DESIGN → [VISUAL_DESIGN] →
 ② BUILD ⇄ ③ REVIEW. After ③: deployment opt-in → ④ DEPLOY_DESIGN → ⑤ DEPLOY_EXECUTE →
 ⑥ DEPLOY_REVIEW → DONE(deployed); or deployment opt-out → DONE(local).
-Interactive: ①, ③, ④, ⑥, VISUAL_DESIGN. Autonomous: ②, ⑤.'''
+Interactive: ①, ③, ④, ⑥, VISUAL_DESIGN. Autonomous: ②, ⑤.
+Existing code may start at ③ or ④, and a finished project may be deployed later (ADR-0146).'''
 
 [[section]]
 id = "queue-and-engines"
@@ -919,7 +924,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (145 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (146 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -948,7 +953,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (145 ADRs: 0001–0145) |
+| ADRs | `docs/architecture/decisions/` (146 ADRs: 0001–0146) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

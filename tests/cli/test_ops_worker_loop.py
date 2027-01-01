@@ -1493,3 +1493,18 @@ def test_worker_skips_a_finished_project_and_names_the_one_it_serves(
 
     assert res.exit_code == 0, res.output
     assert "serving project live-one" in res.output
+
+
+def test_a_stored_skip_does_not_hide_the_target_the_file_declares(
+    app: InMemoryApp, tmp_path: Path
+) -> None:
+    """A project created before 3.0.0 stored no [deploy] table; refreshing `skip` into it
+    must not switch its cloud to the default."""
+    (tmp_path / "vibey.toml").write_text('[deploy]\ntarget = "azure"\n')
+    _seed_cloud_project(app, tmp_path, {"deploy": {"skip": True}})
+    wired = _CloudWorker(app, {"az": CommandResult(0, "", "")})
+
+    res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    assert "deploy_target=azure" in res.output

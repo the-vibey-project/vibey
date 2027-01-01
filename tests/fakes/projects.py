@@ -56,7 +56,7 @@ class InMemoryProjectRepository:
         self.calls.append("create")
         path = repo_path.resolve()
         for holder in self._projects.values():
-            if holder.repo_path == path and holder.phase is not Phase.ABANDONED:
+            if holder.repo_path == path and holder.phase not in (Phase.ABANDONED, Phase.DONE):
                 raise CheckoutHeld(
                     str(path), holder_id=holder.project_id, holder_phase=holder.phase.value
                 )

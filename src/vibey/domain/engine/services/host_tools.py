@@ -374,6 +374,15 @@ class HostTools(HostToolsInterface):
                             "device_commands on the host."
                         ),
                     ),
+                    HostArgSpec(
+                        name="no_deploy",
+                        kind="bool",
+                        location="body",
+                        description=(
+                            "Finish locally after review without asking about deployment. Only "
+                            "when the person asks not to deploy or not to be asked."
+                        ),
+                    ),
                 ),
                 read_only=False,
             ),

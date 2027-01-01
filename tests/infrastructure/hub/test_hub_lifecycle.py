@@ -282,6 +282,15 @@ async def test_a_direct_start_passes_build_and_each_check() -> None:
     assert runner.calls[0][-5:] == ["--build", "--check", "make", "--check", "npm test"]
 
 
+async def test_no_deploy_reaches_the_command_only_when_asked() -> None:
+    runner = Runner(new=HubCommandResult(0, CREATED, ""))
+    await _lifecycle(runner).create("greeter", "a page", no_deploy=True)
+    await _lifecycle(runner).create("greeter", "a page")
+
+    first, second = (call for call in runner.calls if call[0] == "new")
+    assert "--no-deploy" in first and "--no-deploy" not in second
+
+
 async def test_a_plan_reaches_the_command_as_a_file_that_is_then_removed() -> None:
     runner = PlanRunner(new=HubCommandResult(0, CREATED, ""))
     await _lifecycle(runner).create("greeter", "", plan={"items": []})

@@ -1265,6 +1265,9 @@ pub struct ProjectStartBody {
     pub intake: ::std::string::String,
     ///The project's name; it becomes a folder name on the host.
     pub name: ::std::string::String,
+    ///Finish locally after REVIEW without asking about deployment.
+    #[serde(default)]
+    pub no_deploy: bool,
     ///Your own work plan, built without DESIGN.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub plan: ::std::option::Option<

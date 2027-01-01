@@ -19,3 +19,7 @@ class ProjectStartBody(BaseModel):
     plan: dict[str, object] | None = Field(
         default=None, description="Your own work plan, built without DESIGN."
     )
+    no_deploy: bool = Field(
+        default=False,
+        description="Finish locally after REVIEW without asking about deployment.",
+    )

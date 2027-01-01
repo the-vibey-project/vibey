@@ -19,6 +19,7 @@ CONTRACTS: dict[str, str] = {
     "ProjectAbandonmentStoreInterface": "test_operator_stores_contract.py",
     "ProjectBudgetStoreInterface": "test_operator_stores_contract.py",
     "ProjectConfigStoreInterface": "test_operator_stores_contract.py",
+    "DeploymentStartStoreInterface": "test_operator_stores_contract.py",
     "DesignSkipStoreInterface": "test_operator_stores_contract.py",
     "QueueReapStoreInterface": "test_operator_stores_contract.py",
     "UltraControlStoreInterface": "test_operator_stores_contract.py",

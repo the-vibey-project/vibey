@@ -55,6 +55,7 @@ class CliProjectLifecycle(CliProjectLifecycleInterface):
         build: bool = False,
         checks: Sequence[str] = (),
         plan: Mapping[str, object] | None = None,
+        no_deploy: bool = False,
     ) -> Mapping[str, object]:
         if self._root is None:
             raise LifecycleUnavailable(self.UNDECLARED)
@@ -72,6 +73,8 @@ class CliProjectLifecycle(CliProjectLifecycleInterface):
             args += ["--intake", intake]
         if build:
             args.append("--build")
+        if no_deploy:
+            args.append("--no-deploy")
         async with self._direct_args(checks, plan) as direct:
             created = await self._json("new", args + direct)
         project_id = created.get("project_id")

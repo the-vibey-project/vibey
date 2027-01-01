@@ -251,7 +251,7 @@ no selected project because it falls back to the newest one."""
         ),
         ChatSlashSpec(
             slash="build",
-            usage="/build <name> <what to build> | /build [project-id]",
+            usage="/build <name> [--no-deploy] <what to build> | /build [project-id]",
             title="Build without design",
             description="Start coding at once: a new project, or one still in DESIGN.",
             tool_name="vibey_skip_design",
@@ -550,6 +550,11 @@ no selected project because it falls back to the newest one."""
             target = self._require_uuid(rest, fallback=fallback, command="/build")
             return ChatIntent(kind="skip_design", tool_name="vibey_skip_design", project_id=target)
         name, _, intake = rest.partition(" ")
+        # Read only straight after the name, so a task that mentions the flag stays a task.
+        first, _, after = intake.strip().partition(" ")
+        no_deploy = first == "--no-deploy"
+        if no_deploy:
+            intake = after
         if not intake.strip():
             raise LifecycleInvalid("usage: `/build <project-name> <what to build>`")
         return ChatIntent(
@@ -558,6 +563,7 @@ no selected project because it falls back to the newest one."""
             name=name,
             intake=intake.strip(),
             build=True,
+            no_deploy=no_deploy,
         )
 
     def _parse_abandon_slash(self, rest: str, *, fallback: UUID | None) -> ChatIntent:

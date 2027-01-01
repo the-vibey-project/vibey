@@ -50,3 +50,9 @@ def test_an_invalid_stored_target_is_refused_by_name(tmp_path: Path) -> None:
 
     assert result.exit_code == 3
     assert "deploy.target" in result.output
+
+
+def test_a_table_that_only_skips_names_no_target(tmp_path: Path) -> None:
+    result = _status(tmp_path, {"deploy": {"skip": True}})
+
+    assert "Target:     openstack (default; this project stored no [deploy] table)" in result.output

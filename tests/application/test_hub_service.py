@@ -249,8 +249,11 @@ class Lifecycle:
         build: bool = False,
         checks: Sequence[str] = (),
         plan: Mapping[str, object] | None = None,
+        no_deploy: bool = False,
     ) -> Mapping[str, object]:
         self._world.asked.append(("create", (name, intake)))
+        if no_deploy:
+            self._world.asked.append(("no_deploy", name))
         if build or checks or plan is not None:
             self._world.asked.append(("direct", (build, tuple(checks), plan)))
         return {"project_id": "p", "name": name, "outcome": "design job j"}
@@ -714,6 +717,7 @@ async def test_chat_executes_every_intent_and_enforces_scopes() -> None:
             build: bool = False,
             checks: Sequence[str] = (),
             plan: Mapping[str, object] | None = None,
+            no_deploy: bool = False,
         ) -> Mapping[str, object]:
             return {"project_id": str(valid_new_pid), "name": name, "outcome": "design"}
 
@@ -803,3 +807,21 @@ async def test_a_device_names_no_command_unless_the_host_allows_it() -> None:
     await service.create_project(EVERYTHING, "p", "a page", build=True)
     await service.skip_design(EVERYTHING, project.project_id)
     assert [name for name, _ in world.asked] == ["create", "direct", "skip_design"]
+
+
+async def test_a_device_may_start_a_project_that_never_asks_about_deploying() -> None:
+    """It names no command and only declines, so it needs no host setting."""
+    world = World()
+    service = _service(world)
+
+    await service.create_project(EVERYTHING, "quiet", "a page", no_deploy=True)
+    turn = await service.chat(EVERYTHING, "/build greeter --no-deploy a page", project_id=None)
+    await service.create_project(EVERYTHING, "asking", "a page")
+
+    assert [given for name, given in world.asked if name == "no_deploy"] == ["quiet", "greeter"]
+    assert turn["tool_calls"][0]["arguments"] == {
+        "name": "greeter",
+        "intake": "a page",
+        "build": True,
+        "no_deploy": True,
+    }

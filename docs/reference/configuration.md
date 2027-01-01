@@ -1115,11 +1115,12 @@ Which cloud a deployment targets. `vibey new` copies the table into the project'
 the deployment handlers and the worker read `target` and `iac`. A project enters
 the deployment stage set (DEPLOY_DESIGN, DEPLOY_EXECUTE, DEPLOY_REVIEW) when someone answers
 REVIEW's deployment `choice` gate with `deploy`; declining it, or the gate's default
-`local_only`, finishes the project locally.
+`local_only`, finishes the project locally. With `skip = true` nobody is asked.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `enabled` | boolean | `false` | Accepted and currently without effect: the opt-in is REVIEW's gate. |
+| `skip` | boolean | `false` | Finish locally after REVIEW without raising that gate. The ledger records `DeploymentDeclined` with `source: deploy.skip`. It can only decline. `vibey new --no-deploy` sets it for one project, and [`vibey config refresh --table deploy`](cli.md#vibey-config) copies it into an existing one. A gate already open is still yours to answer. To deploy a finished project after all, run [`vibey deploy start`](cli.md#vibey-deploy), which removes the setting. |
 | `target` | string | `"openstack"` | `"openstack"` or `"azure"`, the targets with an adapter, or `"paid"` for sub-doctrine 8.b's default paid cloud (Azure until the AWS adapter exists); any other value is refused. The default is the sovereign cloud (sub-doctrine 8.b). The synthesized deployment spec takes its provider and default region (`RegionOne`, `eastus`) from it. Deployment is simulated unless the worker runs with `--cloud cli`, and it ships a stock image, not your project's. |
 | `iac` | string | the target's first format | `openstack` runs `"heat"`; `azure` runs `"bicep"` (default) or `"arm"`. A format the target does not run is refused. The synthesized spec uses it unless an interview answer names another. |
 

@@ -1979,6 +1979,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         ),
                         caller=ProcessCaller(),
                     ),
+                    deployment_starts=store.deployment_starts,
                     design_skip=DesignSkipService(
                         projects=projects,
                         ledger=store.design_ledger,

@@ -1,7 +1,7 @@
 import type { TransportInterface } from "../hub/interfaces/transport-interface.js";
 import type { ProjectsInterface } from "./interfaces/projects-interface.js";
 import { Project } from "./project.js";
-import type { ProjectSummary, Schemas } from "./types.js";
+import type { NewProject, ProjectSummary, Schemas } from "./types.js";
 
 export class Projects implements ProjectsInterface {
   readonly #transport: TransportInterface;
@@ -19,7 +19,7 @@ export class Projects implements ProjectsInterface {
   }
 
   /** Needs `[hub] projects_root` in your `vibey.toml`: the host chooses the folder. */
-  async create(body: Schemas["ProjectStartBody"]): Promise<Project> {
+  async create(body: NewProject): Promise<Project> {
     const created = await this.#transport.call<Schemas["CreatedProject"]>("create_project", { body });
     return this.get(created.project_id);
   }

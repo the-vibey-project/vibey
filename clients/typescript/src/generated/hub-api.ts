@@ -1097,6 +1097,12 @@ export interface components {
              */
             name: string;
             /**
+             * No Deploy
+             * @description Finish locally after REVIEW without asking about deployment.
+             * @default false
+             */
+            no_deploy: boolean;
+            /**
              * Plan
              * @description Your own work plan, built without DESIGN.
              */

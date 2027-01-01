@@ -76,3 +76,14 @@ def test_every_target_declares_a_default_region_and_iac() -> None:
     assert set(DeployConfig.REGION_BY_TARGET) == set(DeployConfig.IAC_BY_TARGET)
     assert all(DeployConfig.IAC_BY_TARGET.values())
     assert DeployConfig.REGION_BY_TARGET == {"openstack": "RegionOne", "azure": "eastus"}
+
+
+def test_skip_is_off_unless_declared() -> None:
+    assert _deploy("").skip is False
+    assert _deploy("[deploy]\nenabled = true\n").skip is False
+    assert _deploy("[deploy]\nskip = true\n") == DeployConfig(skip=True)
+
+
+def test_skip_must_be_true_or_false() -> None:
+    with pytest.raises(ConfigError, match="'skip' must be a bool"):
+        _deploy('[deploy]\nskip = "yes"\n')

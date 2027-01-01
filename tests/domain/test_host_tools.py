@@ -458,3 +458,14 @@ def test_a_direct_start_and_a_skip_post_what_was_given_and_nothing_else() -> Non
     assert built.body == {"name": "g", "intake": "x", "build": True, "check": ["make"]}
     skipped = catalog.build_call("vibey_skip_design", {"project_id": SAMPLE_UUID}, request_id="r")
     assert skipped.route == f"/api/v1/projects/{SAMPLE_UUID}/build" and skipped.body is None
+
+
+def test_a_start_posts_no_deploy_when_given() -> None:
+    catalog = HostTools.host_tool_catalog()
+    call = catalog.build_call(
+        "vibey_start_project", {"name": "g", "no_deploy": True}, request_id="r"
+    )
+    assert call.body == {"name": "g", "intake": "", "no_deploy": True}
+    by_name = {tool.name: tool for tool in catalog.all()}
+    (argument,) = (a for a in by_name["vibey_start_project"].args if a.name == "no_deploy")
+    assert "Only when the person asks" in argument.description
