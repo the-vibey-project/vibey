@@ -30,6 +30,8 @@ class DeclaredRunner:
     """The whole suite, run on the integration branch before REVIEW."""
     reconcile: tuple[str, ...] = ()
     """Run on the integration branch after each merge; what they change is committed with it."""
+    generated: tuple[str, ...] = ()
+    """Path patterns `reconcile` regenerates: a merge conflicting only in these needs no agent."""
     others: tuple["DeclaredRunner", ...] = ()
     """`[[gates.runners]]`: further runners, each for its own part of the repository."""
 
@@ -97,8 +99,18 @@ class DeclaredRunner:
                 shlex.split(command)
             except ValueError as exc:
                 raise ValueError(f"gates.reconcile cannot be split: {exc}") from exc
+        generated = gates.get("generated", ())
+        if not isinstance(generated, (list, tuple)) or not all(
+            isinstance(pattern, str) and pattern.strip() for pattern in generated
+        ):
+            raise ValueError("gates.generated must be a list of path patterns")
+        if generated and not reconcile:
+            raise ValueError(
+                "gates.generated needs a gates.reconcile command that regenerates those paths"
+            )
         return replace(
             base,
+            generated=tuple(pattern.strip() for pattern in generated),
             reconcile=tuple(command.strip() for command in reconcile),
             review_command=review.strip(),
             services_up=commands_for_services["services_up"],
