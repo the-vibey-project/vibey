@@ -130,6 +130,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.interfaces.toml_trusted_table_writer_interface import (
         TomlTrustedTableWriterInterface,
     )
+    from vibey.infrastructure.gh.services.interfaces.installed_distributions_interface import (
+        InstalledDistributionsInterface,
+    )
 
 
 @runtime_checkable
@@ -317,7 +320,7 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def loops_shipped_source() -> str:
+    def loops_shipped_source(installed: InstalledDistributionsInterface | None = ...) -> str:
         """What the marketplace in the installed wheel is locked as: the installed release, `vibey-engine <version>` from the package metadata (this module's version when vibey runs from a tree with no metadata). An upgrade is a new source, so the shipped marketplace locks itself again; the same release with other content is a mismatch (SP-LOOPS Task 6)."""
         ...
 

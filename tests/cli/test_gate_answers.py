@@ -121,20 +121,20 @@ EVERY_KIND: list[tuple[str, tuple[str, ...], str | None, str]] = [
     ("handback_gate_failed", (), None, "--raw '<json>'"),
     ("too_many_wind_downs", (), None, "--raw '<json>'"),
     ("handoff_inputs_missing", (), None, "--raw '<json>'"),
-    ("loop_capabilities_unresolved", (), None, "--raw '<json>'"),
+    ("loop_capabilities_unresolved", (), None, "--raw '{}'"),
 ]
 
 
-def test_loop_capabilities_unresolved_takes_a_free_form_answer() -> None:
+def test_loop_capabilities_unresolved_prints_an_answer_ready_to_paste() -> None:
     """A BUILD run whose capability snapshot cannot be resolved parks (SP-LOOPS Phase 4, R9).
     The fix -- `vibey loops marketplace update NAME`, or the person's `[loops]` -- happens
     outside vibey; nothing reads the answer, which retries the job."""
     from vibey.domain.engine.services.job import Job
 
     assert Job.LOOP_CAPABILITIES_GATE_KIND == "loop_capabilities_unresolved"
-    assert GateAnswers.answer_rules()[Job.LOOP_CAPABILITIES_GATE_KIND] is GateAnswers.free_form()
+    assert GateAnswers.answer_rules()[Job.LOOP_CAPABILITIES_GATE_KIND] is GateAnswers.any_answer()
     gate = _gate(Job.LOOP_CAPABILITIES_GATE_KIND)
-    assert GateAnswers.gate_answers().command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
+    assert GateAnswers.gate_answers().command(gate) == f"vibey answer {GATE_ID} --raw '{{}}'"
 
 
 def test_the_shared_renderer_and_every_rule_satisfy_their_interfaces() -> None:

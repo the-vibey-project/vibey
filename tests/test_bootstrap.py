@@ -110,6 +110,7 @@ from vibey.infrastructure.engine.services.structlog_app_logger import StructlogA
 from vibey.infrastructure.engine.services.surface_meter import SurfaceMeter
 from vibey.infrastructure.engine.services.test_harness_settings import TestHarnessSettings
 from vibey.infrastructure.engine.services.test_harness_topology import TestHarnessTopology
+from vibey.infrastructure.gh.services.installed_distributions import InstalledDistributions
 
 
 class FakeLedger:
@@ -871,22 +872,30 @@ def test_the_loops_store_is_beside_the_persons_own_vibey_toml(tmp_path: Path) ->
     assert resolver._shipped_source == BootstrapSupport.loops_shipped_source()  # noqa: SLF001
 
 
-def test_the_shipped_marketplace_is_locked_as_the_installed_release(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import importlib.metadata
+def test_the_shipped_marketplace_is_locked_as_the_installed_release(tmp_path: Path) -> None:
+    info = tmp_path / "vibey_engine-7.8.9.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Name: vibey-engine\nVersion: 7.8.9\n")
 
-    assert BootstrapSupport.loops_shipped_source() == (
-        f"vibey-engine {importlib.metadata.version('vibey-engine')}"
+    assert BootstrapSupport.loops_shipped_source(InstalledDistributions([str(tmp_path)])) == (
+        "vibey-engine 7.8.9"
     )
-    monkeypatch.setattr(importlib.metadata, "version", lambda name: "7.8.9")
-    assert BootstrapSupport.loops_shipped_source() == "vibey-engine 7.8.9"
+    assert BootstrapSupport.loops_shipped_source(InstalledDistributions([])) == (
+        f"vibey-engine {VibeyVersion.CURRENT}"
+    )
 
-    def missing(name: str) -> str:
-        raise importlib.metadata.PackageNotFoundError(name)
 
-    monkeypatch.setattr(importlib.metadata, "version", missing)
-    assert BootstrapSupport.loops_shipped_source() == f"vibey-engine {VibeyVersion.CURRENT}"
+def test_a_build_from_source_is_locked_apart_from_its_release(tmp_path: Path) -> None:
+    """Selah #55: two builds of one version shared a source, so an upgrade from git parked
+    every run on a lock mismatch."""
+    info = tmp_path / "vibey_engine-7.8.9.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Name: vibey-engine\nVersion: 7.8.9\n")
+    (info / "direct_url.json").write_text('{"vcs_info": {"commit_id": "abcdef0123456789"}}')
+
+    source = BootstrapSupport.loops_shipped_source(InstalledDistributions([str(tmp_path)]))
+
+    assert source == "vibey-engine 7.8.9 build abcdef012345"
 
 
 def test_the_loops_table_seams_are_the_toml_reader_and_writer() -> None:
