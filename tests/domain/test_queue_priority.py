@@ -2,6 +2,7 @@
 """Queue priority: who may move a job ahead, and what moves with it (ADR-0054)."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -885,3 +886,14 @@ def test_a_planner_uses_the_claim_order_it_is_given() -> None:
     order = QueuePriority.claim_order()
     assert BumpPlanner(order)._order is order
     assert UnbumpPlanner(order)._order is order
+
+
+def test_claim_order_finishes_built_items_before_it_starts_new_ones() -> None:
+    older = _job(1, after=-60)
+    verify = replace(_job(2), kind="build.verify")
+    integrate = replace(_job(3), kind="build.integrate")
+    bumped = _job(4, bump_seq=1)
+
+    ordered = ClaimOrder().sort([older, integrate, verify, bumped])
+
+    assert [job.id for job in ordered] == [_id(4), _id(2), _id(3), _id(1)]

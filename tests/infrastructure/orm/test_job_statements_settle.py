@@ -19,7 +19,9 @@ def test_the_claim_locks_one_row_skipping_locked_ones_in_the_queue_order() -> No
     text = compiled(STATEMENTS.claim(uuid4(), owner="w", lease=timedelta(seconds=30)))
 
     assert "FOR UPDATE SKIP LOCKED" in text
-    assert "j.bump_seq ASC NULLS LAST, j.priority DESC, j.run_after ASC, j.id ASC" in text
+    order = text[text.index("ORDER BY") :]
+    assert order.startswith("ORDER BY j.bump_seq ASC NULLS LAST, j.priority DESC, CASE WHEN")
+    assert "END, j.run_after ASC, j.id ASC" in order
     assert "CAST(j.phase AS TEXT) IN" in text
 
 

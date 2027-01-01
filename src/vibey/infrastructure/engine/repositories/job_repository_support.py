@@ -49,4 +49,8 @@ class JobRepositorySupport(JobRepositorySupportInterface):
     )
 """
 
-    _CLAIM_ORDER: Final = "j.bump_seq ASC NULLS LAST, j.priority DESC, j.run_after ASC, j.id ASC"
+    _CLAIM_ORDER: Final = (
+        "j.bump_seq ASC NULLS LAST, j.priority DESC, "
+        "CASE WHEN j.kind IN ('build.verify', 'build.integrate') THEN 0 ELSE 1 END, "
+        "j.run_after ASC, j.id ASC"
+    )
