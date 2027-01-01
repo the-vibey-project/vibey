@@ -19,3 +19,7 @@ class MeasurementCodecInterface(Protocol):
     def decode(self, payload: Mapping[str, object]) -> Measurement:
         """The measurement a payload describes; raises `MalformedMeasurement`."""
         ...
+
+    def unreadable(self, payload: Mapping[str, object]) -> tuple[str, ...]:
+        """The names of the readings `decode` leaves out of this payload."""
+        ...

@@ -110,10 +110,10 @@ def test_show_says_unknown_when_nothing_was_recorded() -> None:
 
 
 class _BadReadings(MeasurementCodec):
-    """Writes what no writer of this vibey would: readings that are not numbers."""
+    """Writes what no writer of this vibey would: readings that are not an object."""
 
     def encode(self, measurement: Measurement) -> dict[str, object]:
-        return {**super().encode(measurement), "readings": {"count": "many"}}
+        return {**super().encode(measurement), "readings": "many"}
 
 
 def _spoil(app: InMemoryApp) -> None:
@@ -148,6 +148,29 @@ def test_show_counts_unreadable_payloads_beside_readable_ones() -> None:
     result = _invoke(app, "show")
 
     assert result.stdout.splitlines()[3] == "state: measured (2 shown, 1 unreadable)"
+
+
+def test_show_says_when_a_shown_measurement_lost_a_figure() -> None:
+    class _OneBadReading(MeasurementCodec):
+        def encode(self, measurement: Measurement) -> dict[str, object]:
+            return {**super().encode(measurement), "readings": {"count": "many"}}
+
+    app = InMemoryApp()
+
+    async def go() -> None:
+        async with app.open_app() as resources:
+            sink = LedgerMeasurementSink(
+                resources.ledger, InMemoryFleetLedgerProject(), codec=_OneBadReading()
+            )
+            await sink.record(_measurement("queue:partial"))
+
+    asyncio.run(go())
+
+    result = _invoke(app, "show")
+
+    assert result.stdout.splitlines()[3] == (
+        "state: measured (1 shown, 1 with unreadable readings)"
+    )
 
 
 def test_show_reads_a_named_project_as_well_as_the_fleet(tmp_path: Path) -> None:

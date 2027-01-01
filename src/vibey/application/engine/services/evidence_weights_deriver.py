@@ -59,6 +59,7 @@ class EvidenceWeightsDeriver(EvidenceWeightsDeriverInterface):
         self._logger = logger
         self._weighting = weighting or EvidenceWeighting(config.to_band())
         self._codec = MeasurementCodec()
+        self._warned: set[UUID] = set()
         self._correlation = DeliveryCorrelation()
 
     async def factors(
@@ -126,16 +127,22 @@ class EvidenceWeightsDeriver(EvidenceWeightsDeriverInterface):
             try:
                 measurement = self._codec.decode(event.payload)
             except MalformedMeasurement as error:
-                self._logger.warning(
-                    "evidence_weights.malformed", event_id=str(event.event_id), error=str(error)
-                )
+                self._warn_once(event, "evidence_weights.malformed", str(error))
                 continue
+            if lost := self._codec.unreadable(event.payload):
+                self._warn_once(event, "evidence_weights.unreadable_readings", ", ".join(lost))
             subject = measurement.subject
             if subject.kind is not SubjectKind.LOOP or subject.name not in names:
                 continue
             if measurement.outcome in (MeasuredOutcome.OK, MeasuredOutcome.FAILED):
                 kept[names[subject.name]].append((event, measurement))
         return {engine: runs[-self._config.window :] for engine, runs in kept.items()}
+
+    def _warn_once(self, event: LedgerEvent, name: str, error: str) -> None:
+        """The ledger never changes, so a bad record would be reported on every derivation."""
+        if event.event_id not in self._warned:
+            self._warned.add(event.event_id)
+            self._logger.warning(name, event_id=str(event.event_id), error=error)
 
     @staticmethod
     def _evidence(
