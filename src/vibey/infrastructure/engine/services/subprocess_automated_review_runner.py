@@ -19,7 +19,9 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.domain.engine.models.ambiguity import Ambiguity
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.gate_program import GateProgram
+from vibey.domain.engine.services.review import Review
 from vibey.domain.engine.services.worktree import Worktree
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
@@ -230,6 +232,24 @@ class SubprocessAutomatedReviewRunner(SubprocessAutomatedReviewRunnerInterface):
                         category="code_review",
                         text=f"Code review check failed ({' '.join(cmd)}): {detail}",
                         severity=Severity.MEDIUM,
+                        ambiguity=Ambiguity.CLEAR,
+                    )
+                )
+
+        if command := self._declared.review_command:
+            argv = tuple(shlex.split(command))
+            runner = DeclaredRunnerRules().runner_for(self._declared, command)
+            cwd = tree / runner.working_directory
+            result = await self._gates.run(argv, cwd=cwd)
+            if not result.started and not GateProgram.made_by_the_work(result.program, str(cwd)):
+                unstarted.append(self._unstarted(argv, result, cwd))
+            elif result.returncode != 0:
+                detail = f"{result.stderr.strip()[-1500:]}\n{result.stdout.strip()[-1500:]}"
+                findings.append(
+                    AutomatedFinding(
+                        category="code_review",
+                        text=f"{Review.WHOLE_SUITE_FAILED} ({command}): {detail.strip()}",
+                        severity=Severity.HIGH,
                         ambiguity=Ambiguity.CLEAR,
                     )
                 )

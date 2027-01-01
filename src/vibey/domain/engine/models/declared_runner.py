@@ -26,6 +26,8 @@ class DeclaredRunner:
     """Exits zero when those services answer; run before the gates each time."""
     services_down: str = ""
     """Removes them, before an integrated item's checkout is deleted."""
+    review_command: str = ""
+    """The whole suite, run on the integration branch before REVIEW."""
     others: tuple["DeclaredRunner", ...] = ()
     """`[[gates.runners]]`: further runners, each for its own part of the repository."""
 
@@ -76,8 +78,16 @@ class DeclaredRunner:
             except ValueError as exc:
                 raise ValueError(f"gates.{key} cannot be split: {exc}") from exc
             commands_for_services[key] = value.strip()
+        review = gates.get("review_command", "")
+        if not isinstance(review, str):
+            raise ValueError("gates.review_command must be a string")
+        try:
+            shlex.split(review)
+        except ValueError as exc:
+            raise ValueError(f"gates.review_command cannot be split: {exc}") from exc
         return replace(
             base,
+            review_command=review.strip(),
             services_up=commands_for_services["services_up"],
             services_health=commands_for_services["services_health"],
             services_down=commands_for_services["services_down"],

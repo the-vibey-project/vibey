@@ -22,6 +22,7 @@ from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.ambiguity import Ambiguity
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
@@ -541,3 +542,50 @@ async def test_the_demo_names_the_gates_and_runners_the_build_really_had(
     assert "(cd backend && uv run pytest)" in artifacts.files["run-it.sh"]
     tree = WorktreeNaming(PROJECT, 1).worktree_subpath("integration")
     assert tree in artifacts.files["run-it.sh"]
+
+
+@pytest.mark.parametrize(
+    ("findings", "verdict"),
+    [
+        ((), "passed"),
+        (
+            (
+                AutomatedFinding(
+                    category="code_review",
+                    text="Whole-suite check failed (pytest -q): boom",
+                    severity=Severity.HIGH,
+                    ambiguity=Ambiguity.CLEAR,
+                ),
+            ),
+            "failed",
+        ),
+    ],
+)
+async def test_the_demo_says_how_the_whole_suite_fared(
+    artifacts: InMemoryReviewArtifactWriter,
+    findings: tuple[AutomatedFinding, ...],
+    verdict: str,
+) -> None:
+    spec = DesignSpec(
+        objective="Ship",
+        constraints=(),
+        non_goals=(),
+        criteria=(AcceptanceCriterion("AC-1", "g", "w", "t", "f"),),
+        nfrs=(),
+        walking_skeleton="skeleton",
+    )
+    handler = ReviewDemoHandler(
+        specs=_specs(spec),
+        ledger=LedgerViews.review(InMemoryLedgerRepository(None)),
+        artifacts=artifacts,
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        automated_reviewer=ScriptedAutomatedReviewRunner(default=findings),
+        declared=DeclaredRunner(review_command="pytest -q"),
+    )
+
+    outcome = await handler.handle(_make_job())
+
+    assert isinstance(outcome, Success)
+    demo = artifacts.files["DEMO.md"]
+    assert f"`pytest -q` on the integration branch {verdict}." in demo
