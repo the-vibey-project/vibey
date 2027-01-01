@@ -36,6 +36,7 @@ from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.reap_thresholds import ReapThresholds
 from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.services.claim_order import ClaimOrder
 from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.job import Job, StoredJobState
 from vibey.domain.engine.services.queue_reap import QueueReap
@@ -293,6 +294,7 @@ class FakeJobRepository:
                 job.bump_seq is None,
                 job.bump_seq or 0,
                 -job.priority,
+                ClaimOrder().rank(job.kind),
                 job.run_after,
                 str(job.id),
             ),

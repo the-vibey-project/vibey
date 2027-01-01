@@ -48,6 +48,7 @@ from vibey.domain.engine.models.user_verdict import UserVerdict
 from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.services.abandonment import Abandonment
 from vibey.domain.engine.services.budget_caps import BudgetCaps
+from vibey.domain.engine.services.claim_order import ClaimOrder
 from vibey.domain.engine.services.config_refresh import ConfigRefresh
 from vibey.domain.engine.services.cycle_caps import CycleCaps
 from vibey.domain.engine.services.deploy_skip import DeploySkip
@@ -429,6 +430,7 @@ class InMemoryJobPriorityStore:
                 job.bump_seq is None,
                 job.bump_seq or 0,
                 -job.priority,
+                ClaimOrder().rank(job.kind),
                 job.run_after,
                 job.id,
             )
@@ -453,6 +455,7 @@ class InMemoryJobPriorityStore:
             raise UnknownJob(job_id)
         return {
             job.id: QueuedJob(
+                kind=job.kind,
                 id=job.id,
                 state=job.state,
                 priority=job.priority,

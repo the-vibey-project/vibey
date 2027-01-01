@@ -32,6 +32,7 @@ from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.claim_order import ClaimOrder
 from vibey.infrastructure.engine.repositories.interfaces.job_statements_interface import (
     JobStatementsInterface,
 )
@@ -192,7 +193,14 @@ class JobStatements(JobStatementsInterface):
         """Every project holding a claimable job, ordered by the best one each holds."""
         j = self._jobs.alias("j")
         best = (
-            select(j.c["project_id"], j.c["bump_seq"], j.c["priority"], j.c["run_after"], j.c["id"])
+            select(
+                j.c["project_id"],
+                j.c["bump_seq"],
+                j.c["priority"],
+                j.c["kind"],
+                j.c["run_after"],
+                j.c["id"],
+            )
             .distinct(j.c["project_id"])
             .where(*self.claimable(j))
             .order_by(j.c["project_id"], *self._claim_order(j))
@@ -343,10 +351,12 @@ class JobStatements(JobStatementsInterface):
 
     @staticmethod
     def _claim_order(job: FromClause) -> tuple[ColumnElement[Any], ...]:
-        """The order jobs are claimed in: bumped first, then priority, age and id."""
+        """The order jobs are claimed in: bumped first, then priority, then the jobs that
+        finish a built item, then age and id."""
         return (
             job.c["bump_seq"].asc().nulls_last(),
             job.c["priority"].desc(),
+            case((job.c["kind"].in_(ClaimOrder.FINISHING_KINDS), 0), else_=1),
             job.c["run_after"].asc(),
             job.c["id"].asc(),
         )

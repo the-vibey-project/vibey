@@ -15,10 +15,14 @@ if TYPE_CHECKING:
 class ClaimOrderInterface(Protocol):
     """The claim query's ORDER BY, as a sort key over a snapshot of the queue."""
 
-    def key(self, job: QueuedJob) -> tuple[bool, int, int, datetime, UUID]:
+    def key(self, job: QueuedJob) -> tuple[bool, int, int, int, datetime, UUID]:
         """Bumped before unbumped, then bump order, priority, run_after and id."""
         ...
 
     def sort(self, jobs: Iterable[QueuedJob]) -> tuple[QueuedJob, ...]:
         """`jobs` in the order the claim would take them, were all claimable."""
+        ...
+
+    def rank(self, kind: str) -> int:
+        """0 for a job that finishes a built item, 1 for every other."""
         ...

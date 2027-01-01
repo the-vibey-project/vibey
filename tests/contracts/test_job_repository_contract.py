@@ -602,3 +602,30 @@ async def test_queue_depth_reports_every_state_with_zero_for_the_empty_ones(
         JobState.SUCCEEDED: 1,
         JobState.READY: 2,
     }
+
+
+async def test_claim_finishes_built_items_before_it_starts_new_ones(
+    queue: Queue, project_id: UUID
+) -> None:
+    # SQL _claim_order: verify and integrate jobs ahead of older implement jobs.
+    older = await queue.repo.enqueue(req(project_id, "older"))
+    verify = await queue.repo.enqueue(req(project_id, "verify", kind="build.verify"))
+    integrate = await queue.repo.enqueue(req(project_id, "integrate", kind="build.integrate"))
+    order = []
+    for _ in range(3):
+        job = await queue.repo.claim(project_id, owner="w1", lease=LIVE)
+        assert job is not None
+        order.append(job.id)
+
+    assert order[2] == older.id
+    assert set(order[:2]) == {verify.id, integrate.id}
+
+
+async def test_a_bump_still_beats_finishing_work(queue: Queue, project_id: UUID) -> None:
+    await queue.repo.enqueue(req(project_id, "verify", kind="build.verify"))
+    bumped = await queue.repo.enqueue(req(project_id, "bumped"))
+    await queue.set_bump(bumped.id)
+
+    job = await queue.repo.claim(project_id, owner="w1", lease=LIVE)
+
+    assert job is not None and job.id == bumped.id
