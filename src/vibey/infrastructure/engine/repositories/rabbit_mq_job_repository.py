@@ -134,6 +134,13 @@ class RabbitMqJobRepository(RabbitMqJobRepositoryInterface):
         )
         return await self._landed("defer", job_id, written)
 
+    async def remove_dependencies(
+        self, job_id: UUID, depends_on: Sequence[UUID], payload: Mapping[str, object]
+    ) -> bool:
+        removed = await self._records.remove_dependencies(job_id, depends_on, payload)
+        await self._relay.flush_soon()
+        return removed
+
     async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
         return await self._records.replace_payload(job_id, payload)
 

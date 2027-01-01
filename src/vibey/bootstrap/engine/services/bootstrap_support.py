@@ -35,6 +35,7 @@ from vibey.application.engine.services.build_decompose_handler import BuildDecom
 from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
 from vibey.application.engine.services.build_plan_review_handler import BuildPlanReviewHandler
+from vibey.application.engine.services.build_replan import BuildReplan
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
 from vibey.application.engine.services.conductor_preflight import ConductorPreflight
@@ -1371,6 +1372,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     programs=gate_runner, jobs=resources.jobs, checkout=repo_root
                 ),
                 checkout=FilesystemCheckout(repo_root),
+                replanner=resources.build_replan,
             ),
             "build.decompose": BuildDecomposeHandler(
                 review_plan=BuildConfig.from_data(project.config).review_plan,
@@ -1991,6 +1993,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         ),
                         caller=ProcessCaller(),
                     ),
+                    build_replan=BuildReplan(store=store.settings_store, specs=design_specs),
                     deployment_starts=store.deployment_starts,
                     design_skip=DesignSkipService(
                         projects=projects,

@@ -157,21 +157,7 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
                 "account": account,
             }
             await self._appender.append(
-                conn,
-                LedgerEventDraft(
-                    project_id=project_id,
-                    cycle=settled.cycle,
-                    phase=Phase(settled.phase.value),  # `blockers` refused any other
-                    kind=EventKind.PROJECT_CONFIG_REFRESHED,
-                    engine_id=None,
-                    job_id=None,
-                    causation_id=None,
-                    correlation_id=self._correlation.for_project(project_id).value,
-                    provenance=Provenance.TRUSTED,
-                    produced_at=datetime.now(UTC),
-                    payload=payload,
-                    digest=Ledger.digest_event(payload),
-                ),
+                conn, self._draft(settled, EventKind.PROJECT_CONFIG_REFRESHED, payload)
             )
         if replan:
             await self._projects.announce(settled, expected=Phase.BUILD)
@@ -183,6 +169,71 @@ class PostgresProjectConfigStore(PostgresProjectConfigStoreInterface):
             open_gates=judged.open_gates,
             replan=replan,
             written=True,
+        )
+
+    async def plan_again(
+        self, project_id: UUID, *, cycle: int, keep_job_id: UUID, notes: str, by: str
+    ) -> tuple[str, ...]:
+        async with self._orm.transaction() as conn:
+            table = self._project_table
+            statement = select(table).where(table.c["id"] == project_id)
+            project = self._record(
+                project_id,
+                (await conn.execute(statement.with_for_update(key_share=True))).mappings().first(),
+            )
+            if project.cycle != cycle:
+                return ()  # an earlier attempt of the same answer already moved it on
+            jobs = tuple(
+                job
+                for job in await self._unsettled(conn, project_id, lock=True)
+                if job.id != keep_job_id
+            )
+            blockers = self._rules.blockers(
+                phase=project.phase,
+                cycle=project.cycle,
+                max_cycles=project.max_cycles,
+                stored=project.config,
+                changes=(),
+                planned=(),
+                leased=sum(job.state is JobState.LEASED for job in jobs),
+                replan=True,
+            )
+            if await self._direct(conn, project_id, cycle) is not None:
+                blockers += ("this plan is your own, so planning it again would only repeat it",)
+            if blockers:
+                return blockers
+            reason = notes or "the plan was sent back"
+            settled = await self._replan(conn, project, jobs, reason=reason, by=by, direct=None)
+            payload: dict[str, object] = {
+                "decision_id": f"d_replan_{cycle}",
+                "title": "a person sent the plan back to be made again",
+                "choice": "replan",
+                "rationale": reason,
+                "by": by,
+            }
+            await self._appender.append(
+                conn,
+                self._draft(settled, EventKind.DECISION_RECORDED, payload),
+            )
+        await self._projects.announce(settled, expected=Phase.BUILD)
+        return ()
+
+    def _draft(
+        self, project: ProjectRecord, kind: EventKind, payload: dict[str, object]
+    ) -> LedgerEventDraft:
+        return LedgerEventDraft(
+            project_id=project.project_id,
+            cycle=project.cycle,
+            phase=Phase(project.phase.value),  # `blockers` refused any other
+            kind=kind,
+            engine_id=None,
+            job_id=None,
+            causation_id=None,
+            correlation_id=self._correlation.for_project(project.project_id).value,
+            provenance=Provenance.TRUSTED,
+            produced_at=datetime.now(UTC),
+            payload=payload,
+            digest=Ledger.digest_event(payload),
         )
 
     async def _replan(

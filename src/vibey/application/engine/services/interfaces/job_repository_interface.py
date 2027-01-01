@@ -79,6 +79,13 @@ class JobRepositoryInterface(Protocol):
         """Releases a capacity-blocked lease without consuming a failure attempt."""
         ...
 
+    async def remove_dependencies(
+        self, job_id: UUID, depends_on: Sequence[UUID], payload: Mapping[str, object]
+    ) -> bool:
+        """Stop a job that has not started waiting for those jobs, replacing its payload
+        in the same transaction. False, changing nothing, once it has started."""
+        ...
+
     async def replace_payload(self, job_id: UUID, payload: Mapping[str, object]) -> bool:
         """Give a job that is waiting to run another payload. False, changing nothing,
         when it is running or settled."""

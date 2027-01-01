@@ -39,3 +39,11 @@ class ProjectConfigStoreInterface(Protocol):
         this cycle's work and enqueue the next cycle's plan -- all or nothing. Raises
         `ConfigRefreshRefused` when something stands in the way."""
         ...
+
+    async def plan_again(
+        self, project_id: UUID, *, cycle: int, keep_job_id: UUID, notes: str, by: str
+    ) -> tuple[str, ...]:
+        """Cancel `cycle`'s work but the job asking, and enqueue the next cycle's plan --
+        all or nothing. Returns what stands in the way. Doing nothing and returning
+        nothing when the project has already left `cycle`."""
+        ...

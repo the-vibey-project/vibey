@@ -242,6 +242,52 @@ class InMemoryProjectConfigStore:
         settled = self._events.projects.write(replace(judged.project, config=config))
         return replace(judged, project=settled, written=True)
 
+    async def plan_again(
+        self, project_id: UUID, *, cycle: int, keep_job_id: UUID, notes: str, by: str
+    ) -> tuple[str, ...]:
+        project = await self._events.require(project_id)
+        if project.cycle != cycle:
+            return ()
+        mine = tuple(
+            job
+            for job in self._queue.jobs.values()
+            if job.project_id == project_id and job.cycle == cycle and job.id != keep_job_id
+        )
+        jobs = tuple(
+            job
+            for job in mine
+            if job.state not in (JobState.SUCCEEDED, JobState.FAILED, JobState.CANCELLED)
+        )
+        blockers = self._rules.blockers(
+            phase=project.phase,
+            cycle=project.cycle,
+            max_cycles=project.max_cycles,
+            stored=project.config,
+            changes=(),
+            planned=(),
+            leased=sum(job.state is JobState.LEASED for job in jobs),
+            replan=True,
+        )
+        if any(DirectBuild.PAYLOAD_KEY in job.payload for job in mine):
+            blockers += ("this plan is your own, so planning it again would only repeat it",)
+        if blockers:
+            return blockers
+        for job in jobs:
+            self._queue.jobs[job.id] = replace(job, state=JobState.CANCELLED)
+        self._events.projects.write(replace(project, cycle=cycle + 1))
+        await FakeJobRepository(store=self._queue).enqueue(
+            EnqueueRequest(
+                project_id=project_id,
+                cycle=cycle + 1,
+                phase=Phase.BUILD,
+                kind="build.decompose",
+                idempotency_key=Job.idempotency_key(
+                    project_id, cycle + 1, "build.decompose", "entry"
+                ),
+            )
+        )
+        return ()
+
 
 class InMemoryProjectAbandonmentStore:
     """Implements `ProjectAbandonmentStoreInterface`."""

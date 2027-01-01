@@ -1611,7 +1611,8 @@ Answer a parked human gate. Exactly one of the following modes is required
 |---|---|
 | `QUESTION_ID=ANSWER [QUESTION_ID=ANSWER ...]` | Interview gates, answered per question. Combine with `--defaults` to fill in every other question's default; the explicit pairs win. |
 | `--defaults` | Interview gates: accept every question's default. Question keys are model-minted per run, so this needs none. |
-| `--choice VALUE` | Deployment and triage gates: sends `{"choice": VALUE}`. |
+| `--choice VALUE` | Deployment, triage and plan-review gates: sends `{"choice": VALUE}`. |
+| `--choice VALUE --notes TEXT` | Sends the notes with the choice; `plan_review`'s `replan` reads them. |
 | `--verdict VALUE` | Review gates: sends `{"verdict": VALUE}` — `accept`, `changes`, `cancel`, `approve`, or `request_changes`. |
 | `--raw JSON` | Any other gate shape, e.g. raising a tripped budget cap: `--raw '{"max_dollars": 25}'` or `--raw '{"max_turns": 50}'`. |
 
@@ -2806,6 +2807,7 @@ before `--limit`. Defaults to the most recently created project.
 ```bash
 vibey plan show PROJECT_ID
 vibey plan set-command PROJECT_ID ITEM NUMBER 'COMMAND'
+vibey plan remove-dependency PROJECT_ID ITEM DEPENDENCY
 ```
 
 `show` lists the current cycle's work items, their state and their verification commands.
@@ -2813,6 +2815,16 @@ vibey plan set-command PROJECT_ID ITEM NUMBER 'COMMAND'
 run yet, refuses a command the project's declared runners cannot accept, and records the change
 in the ledger. A running item is refused. With `[build] review_plan = true` BUILD waits for you
 to do this first.
+
+`remove-dependency` lets an item that has not started stop waiting for another, and records that
+in the ledger. It deletes a queue edge, so on a
+[split-role install](configuration.md) the restricted role is refused (`E0134`): run it once with
+the database owner's URL, the one `vibey migrate` uses.
+
+At the `plan_review` gate you may also send the plan back:
+`vibey answer GATE_ID --choice replan --notes 'what to change'`. The queued plan is cancelled and
+the next cycle is planned with your notes added to the spec as a hard constraint, so it uses one
+of the project's cycles. A plan you wrote yourself (`vibey new --build`) is not planned again.
 
 ## `vibey queue`
 
