@@ -382,3 +382,22 @@ def test_the_shared_file_limit_and_the_declared_shared_files_are_configurable() 
 
     assert declared[2].depends_on == ("ws", "a")  # app/x.py still chains them
     assert strict[3].depends_on == ("ws",)  # three items plan app/x.py, more than two
+
+
+def test_an_edge_vibey_adds_says_which_file_caused_it() -> None:
+    """A fifteen-item plan was one straight line and nothing said why (Selah #49)."""
+    items = (
+        _planned("ws"),
+        _planned("a", depends_on=("ws",), files=("app/blocks.py",)),
+        _planned("b", files=("app/other.py",)),
+        _planned("c", depends_on=("b",), files=("app/blocks.py",)),
+    )
+
+    serialized = DecompositionPlanner().serialized(items, walking_skeleton_item_id="ws")
+
+    assert [item.depends_why for item in serialized] == [
+        (),
+        (),
+        (("ws", "walking skeleton"),),
+        (("a", "app/blocks.py"),),
+    ]

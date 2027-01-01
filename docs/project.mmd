@@ -73,7 +73,7 @@ flowchart TB
         ILogging["engine_logging.py — structlog Logger adapter (observability port)"]
         ISkillsContext["vibey_skills_context_compiler.py<br/>VibeySkillsContextCompiler (ADR-0031)<br/>runs python -m vibey_skills.cli"]
         IOtel["otel.py<br/>TelemetryTracer + TelemetryMetrics<br/>+ calculate_rotation_fairness()<br/>constructed by bootstrap; in-process runtime recorder"]
-        IBuildGates["subprocess_gate_runner.py · subprocess_automated_review_runner.py<br/>subprocess runners: BUILD's gate commands (+ git diff)<br/>and Phase 3's automated ruff/bandit review<br/>a cancel, even mid-spawn, kills the process group and removes the container"]
+        IBuildGates["subprocess_gate_runner.py · subprocess_automated_review_runner.py<br/>subprocess runners: BUILD's gate commands (+ git diff)<br/>and Phase 3's automated ruff/bandit review<br/>a cancel, even mid-spawn, kills the process group and removes the container<br/>a failed gate's raw output goes to the host state folder vibey/gate-logs, outside every work tree,<br/>never through a link, newest gates.log_keep kept"]
         IContainer["oci_container_executor.py<br/>OciContainerExecutor — hardened OCI runtime wrapper<br/>(opt-in: [isolation] level = container, composed by bootstrap/)"]
         IDeployState["file_deployment_state_repository.py<br/>file-backed deploy spec/consent state, per project"]
         IOperatorHandlers["controllers/handlers.py<br/>kopf handlers for the VibeyProject CRD<br/>(import bootstrap + application, never cli/) — ADR-0025"]

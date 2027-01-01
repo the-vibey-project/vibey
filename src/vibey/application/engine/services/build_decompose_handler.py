@@ -310,6 +310,7 @@ class BuildDecomposeHandler(BuildDecomposeHandlerInterface):
                 # jobs; the implement handler also waits until each is integrated, so this
                 # item's branch really does stack on their code.
                 "depends_on_items": list(item.depends_on),
+                "depends_why": dict(item.depends_why),
                 # What this item is for and where it works: the engine's prompt is built from
                 # these and the accepted spec (`application/build_brief.py`).
                 "acceptance_ids": list(item.acceptance_ids),

@@ -670,6 +670,28 @@ async def test_the_plan_prompt_says_nothing_when_every_program_is_there(tmp_path
     assert "Cannot run as planned" not in parked.request.prompt
 
 
+async def test_the_plan_prompt_says_what_each_item_waits_for_and_why() -> None:
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    item = replace(
+        make_job(job.project_id),
+        kind="build.implement",
+        work_item_id="c",
+        payload={
+            "title": "third",
+            "depends_on_items": ["a", "b"],
+            "depends_why": {"b": "app/blocks.py"},
+        },
+    )
+    review = BuildPlanReviewHandler(
+        jobs=FakeJobRepository([job, item]), gates=FakeHumanGateRepository()
+    )
+
+    parked = await review.handle(job)
+
+    assert isinstance(parked, Park)
+    assert "c: third\n  after: a (planned), b (app/blocks.py)" in parked.request.prompt
+
+
 async def test_the_plan_prompt_names_folders_the_plan_would_invent(tmp_path: Path) -> None:
     """Selah #48: screens were planned under mobile/src/app, where the router is mobile/app."""
     (tmp_path / "mobile" / "app").mkdir(parents=True)

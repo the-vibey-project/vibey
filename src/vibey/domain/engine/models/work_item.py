@@ -18,3 +18,6 @@ class WorkItem:
     # The feature set this item belongs to, named by whoever planned it (ADR-0092). Items the
     # plan lists consecutively under one name form one named epic; empty groups by position.
     epic: str = ""
+    # Why vibey added each dependency it added: (item id, the shared file or "walking
+    # skeleton"). A dependency absent here is the planner's own.
+    depends_why: tuple[tuple[str, str], ...] = ()

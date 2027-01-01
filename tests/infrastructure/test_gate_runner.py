@@ -588,3 +588,38 @@ async def test_a_passing_gate_or_an_unwritable_folder_keeps_no_log(tmp_path: Pat
     )
 
     assert (unwritable.log_path, unasked.log_path, passing.log_path) == ("", "", "")
+
+
+async def test_only_the_newest_logs_are_kept(tmp_path: Path) -> None:
+    """A work item's directory names its own log, so without a bound they pile up."""
+    logs = tmp_path / "logs"
+    runner = SubprocessGateRunner.from_config({"gates": {"log_keep": 2}}, log_dir=logs)
+    written = []
+    for number in range(4):
+        argv = (sys.executable, "-c", f"print({number}); raise SystemExit(1)")
+        log = Path((await runner.run(argv, cwd=tmp_path)).log_path)
+        os.utime(log, (number, number))  # the order, whatever the clock's resolution
+        written.append(log)
+    (logs / "keep.txt").write_text("not a log")
+
+    assert sorted(logs.glob("*.log")) == sorted(written[-2:])
+    assert (logs / "keep.txt").exists()
+
+
+@pytest.mark.parametrize("value", [0, -1, True, "many", 1.5])
+def test_an_unusable_log_keep_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="gates.log_keep"):
+        SubprocessGateRunner.from_config({"gates": {"log_keep": value}})
+
+
+async def test_a_log_folder_that_is_a_link_is_not_written_to(tmp_path: Path) -> None:
+    elsewhere, logs = tmp_path / "elsewhere", tmp_path / "logs"
+    elsewhere.mkdir()
+    logs.symlink_to(elsewhere)
+
+    result = await SubprocessGateRunner(log_dir=logs).run(
+        (sys.executable, "-c", "raise SystemExit(1)"), cwd=tmp_path
+    )
+
+    assert result.log_path == ""
+    assert list(elsewhere.iterdir()) == []

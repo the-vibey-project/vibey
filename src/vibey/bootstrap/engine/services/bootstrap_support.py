@@ -383,6 +383,7 @@ from vibey.infrastructure.engine.services.harness_routing_environment import (
 )
 from vibey.infrastructure.engine.services.host_connector import HostConnector
 from vibey.infrastructure.engine.services.host_installer import HostInstaller
+from vibey.infrastructure.engine.services.host_wake_lock import HostWakeLock
 from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 from vibey.infrastructure.engine.services.in_memory_azure_client_adapter import (
     InMemoryAzureClientAdapter,
@@ -557,6 +558,7 @@ class BootstrapSupport(BootstrapSupportInterface):
             resources, StructlogAppLogger(owner=owner)
         )
         return WorkerLoop(
+            wake_lock=HostWakeLock(),
             log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
@@ -693,6 +695,7 @@ class BootstrapSupport(BootstrapSupportInterface):
             resources, StructlogAppLogger(owner=owner)
         )
         return WorkerLoop(
+            wake_lock=HostWakeLock(),
             log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
@@ -1548,6 +1551,7 @@ limit, not a policy limit -- about 1.4 million years."""
             },
         )
         return WorkerLoop(
+            wake_lock=HostWakeLock(),
             log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,

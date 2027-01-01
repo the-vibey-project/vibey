@@ -22,6 +22,7 @@ from tests.fakes.build import (
     InMemoryIntegrationLock,
     InMemoryWorktrees,
     RecordingProvisioner,
+    RecordingWakeLock,
     ScriptedCheckoutServices,
     ScriptedCheckoutSetup,
     ScriptedGatePrograms,
@@ -481,6 +482,7 @@ from vibey.application.engine.services.interfaces.visual_inventory_producer_inte
 from vibey.application.engine.services.interfaces.visual_inventory_repository_interface import (
     VisualInventoryRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.wake_lock_interface import WakeLockInterface
 from vibey.application.engine.services.interfaces.web_audit_port_interface import (
     WebAuditPortInterface,
 )
@@ -1540,6 +1542,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=partial(InMemoryIntegrationBranch, Path("worktrees")),
     ),
     FakeRegistration(port=IntegrationLockInterface, build=InMemoryIntegrationLock),
+    FakeRegistration(port=WakeLockInterface, build=RecordingWakeLock),
     FakeRegistration(
         port=SkillsContextCompilerInterface,
         build=partial(ScriptedSkillsContext, SkillsContextResult("off", "ok", "", {})),
