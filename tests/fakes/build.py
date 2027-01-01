@@ -1,13 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The BUILD phase's ports in memory: a lock that refuses, worktrees that exist on disk,
-gates and merges that answer from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from a script. Each records what it was asked.
+gates and merges that answer from a script. Each records what it was asked.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID
 
