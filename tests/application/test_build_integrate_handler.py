@@ -30,6 +30,7 @@ from vibey.domain.engine.models.declared_runner import DeclaredRunner
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import Job
 
@@ -1013,3 +1014,60 @@ async def test_a_gate_that_fails_once_is_run_again_before_a_repair_is_bought(
         recorded = " ".join(str(event.payload) for event in ledger.events)
         assert "flaky: failed once, passed on a re-run" in recorded
         assert "FAILED test_simultaneous" in recorded
+
+
+@pytest.mark.parametrize(
+    ("kind", "state"),
+    [
+        ("build.verify", JobState.READY),
+        ("build.verify", JobState.AWAITING_HUMAN),
+        ("build.implement", JobState.LEASED),
+    ],
+)
+async def test_an_item_still_being_judged_is_not_integrated(
+    tmp_path: Path, kind: str, state: JobState
+) -> None:
+    """Selah #52: a deferred integrate retried while the repair's verify was still queued,
+    merged the unverified repair and removed the worktree that verify was to run in."""
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
+    jobs = FakeJobRepository()
+    job = _job()
+    other = replace(job, id=uuid4(), kind=kind, state=state)
+    jobs._jobs[other.id] = other
+    handler = BuildIntegrateHandler(
+        integration=integration,
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+    )
+
+    outcome = await handler.handle(job)
+
+    assert isinstance(outcome, Defer)
+    assert outcome.waiting
+    assert "item-1" in outcome.detail
+    assert integration.merged == []
+
+
+async def test_a_settled_or_unrelated_job_does_not_hold_integration(tmp_path: Path) -> None:
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
+    jobs = FakeJobRepository()
+    job = _job()
+    for other in (
+        replace(job, id=uuid4(), kind="build.verify", state=JobState.SUCCEEDED),
+        replace(job, id=uuid4(), kind="build.implement", state=JobState.FAILED),
+        replace(job, id=uuid4(), kind="build.verify", work_item_id="item-2"),
+    ):
+        jobs._jobs[other.id] = other
+    handler = BuildIntegrateHandler(
+        integration=integration,
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
+    )
+
+    assert isinstance(await handler.handle(job), Success)
