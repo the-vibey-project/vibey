@@ -51,41 +51,30 @@ def test_ensure_resource_creates_when_none() -> None:
 
 
 def test_renewal_loop_recreates_on_gone() -> None:
-    state = {"renew_calls": 0}
-    resource = RenewableResource(id="orig", handle="h")
-    recreated: list[RenewableResource[str]] = []
-
-    def renew_fn(rid: str) -> RenewableResource[str]:
-        state["renew_calls"] += 1
-        if state["renew_calls"] == 1:
-            raise SubscriptionGone("upstream reaped")
-        # Second iteration: succeed quickly, then signal stop
-        return resource
-
-    def recreate_fn() -> RenewableResource[str]:
-        new = RenewableResource(id="fresh", handle="h")
-        recreated.append(new)
-        return new
-
+    """The loop runs in this thread and stops itself, so no clock decides what is covered: on
+    a loaded runner a timed version managed one pass and left the second unrun."""
+    seen: list[str] = []
     stop = threading.Event()
 
-    def runner() -> None:
-        Subscription.renewal_loop(
-            resource,
-            stop_event=stop,
-            renew_fn=renew_fn,
-            recreate_fn=recreate_fn,
-            interval_seconds=0.05,
-            operation="t.renew",
-        )
+    def renew_fn(rid: str) -> RenewableResource[str]:
+        seen.append(rid)
+        if len(seen) == 1:
+            raise SubscriptionGone("upstream reaped")
+        if len(seen) == 3:
+            stop.set()
+        return RenewableResource(id=f"renewed-{len(seen)}", handle="h")
 
-    t = threading.Thread(target=runner)
-    t.start()
-    time.sleep(0.25)
-    stop.set()
-    t.join(timeout=2.0)
-    assert recreated, "expected recreate after SubscriptionGone"
-    assert Counters.counter_snapshot().get("subscription.recreated", 0) >= 1
+    Subscription.renewal_loop(
+        RenewableResource(id="orig", handle="h"),
+        stop_event=stop,
+        renew_fn=renew_fn,
+        recreate_fn=lambda: RenewableResource(id="fresh", handle="h"),
+        interval_seconds=0.01,
+        operation="t.renew",
+    )
+
+    assert seen == ["orig", "fresh", "renewed-2"]
+    assert Counters.counter_snapshot().get("subscription.recreated", 0) == 1
 
 
 def test_renewal_loop_exits_critical_alert_on_non_gone() -> None:
