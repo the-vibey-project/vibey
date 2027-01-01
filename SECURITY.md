@@ -201,6 +201,13 @@ agent and its services) and ADR-0102 (local-first search), all under
   configuration variables. (The OS desktop notifier that once ran `osascript`/`notify-send`
   is retired, so no notification path spawns a child process.)
 - All ledger and telemetry records run through redaction masks (`redact.py`) to prevent leakage of credentials, tokens, or private keys.
+- **Failed gate logs — implemented, tested, and active.** A gate that fails has its whole output
+  written to `$XDG_STATE_HOME/vibey/gate-logs` (else `~/.local/state/vibey/gate-logs`) by the
+  orchestrator: a folder it creates `0700`, each file `0600`, the newest `gates.log_keep` kept.
+  The folder is never derived from the work tree, a log is never written through a link, and a
+  folder that is itself a link is not used. **The output is not redacted**: it is whatever the
+  gate printed. At `worktree` isolation gate code runs as the same user and can read or write
+  that folder like any other of the user's files; `container` isolation keeps it out.
 
 ### 6. Webhook Payload Integrity — implemented, unit-tested, and active when configured
 - `infrastructure/engine/services/notification_service.py` implements a `NotificationService` whose webhook

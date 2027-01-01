@@ -108,6 +108,7 @@ from vibey.domain.engine.services.cdd_distance import CddDistance
 from vibey.domain.engine.services.correlation import Correlation
 from vibey.domain.engine.services.declared_runner_rules import DeclaredRunnerRules
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.gate_excerpt import GateExcerpt
 from vibey.domain.engine.services.gate_program import GateProgram
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
@@ -121,19 +122,13 @@ from vibey.domain.engine.services.repair_convergence import RepairConvergence
 
 class BuildVerifyHandler(BuildVerifyHandlerInterface):
     @staticmethod
-    def gate_output_tail(result: GateResult, *, limit: int = 1500) -> str:
-        """Both streams, tail-capped. pytest and most runners print the actual
+    def gate_output_tail(result: GateResult, *, limit: int = 2500) -> str:
+        """Both streams, capped to what says why. pytest and most runners print the actual
         failure to stdout while stderr carries only warnings -- caught live
         when a failing gate's last_error showed nothing but a deprecation
         warning and the real assertion failure was silently discarded."""
-        parts: list[str] = []
-        stderr = result.stderr.strip()
-        stdout = result.stdout.strip()
-        if stderr:
-            parts.append(stderr[-limit:])
-        if stdout:
-            parts.append(f"[stdout] {stdout[-limit:]}")
-        return "\n".join(parts) or "(no output)"
+        body = GateExcerpt().of(result.stdout, result.stderr, limit=limit)
+        return f"[full output: {result.log_path}]\n{body}" if result.log_path else body
 
     @staticmethod
     def granted_limit(answer: Mapping[str, object], key: str) -> int | None:
@@ -697,7 +692,7 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 payload={
                     **job.payload,
                     "repair_finding_id": finding_id,
-                    "repair_detail": detail[:2000],
+                    "repair_detail": detail[:6000],
                 },
             )
         )

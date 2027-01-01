@@ -26,6 +26,7 @@ from structlog.testing import capture_logs
 
 from tests.fakes.process import FakeInterpreterPrefix
 from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
+from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
 from vibey.infrastructure.engine.services.interfaces.configurable_gate_runner_interface import (
     ConfigurableGateRunnerInterface,
@@ -535,3 +536,90 @@ async def test_a_missing_working_directory_is_not_blamed_on_the_program(tmp_path
     assert not result.started
     assert result.program == ""
     assert result.stderr == f"gate command could not start: {gone} is not a directory"
+
+
+async def test_a_failed_gate_keeps_its_whole_output_in_the_orchestrators_folder(
+    tmp_path: Path,
+) -> None:
+    """Selah #55: only a tail survived, and a repair had nothing to act on."""
+    logs = tmp_path / "state" / "gate-logs"
+    runner = SubprocessGateRunner.from_config({}, log_dir=logs)
+    argv = (sys.executable, "-c", "print('first line'); raise SystemExit(1)")
+
+    result = await runner.run(argv, cwd=tmp_path)
+    again = await runner.run(argv, cwd=tmp_path)
+
+    log = Path(result.log_path)
+    assert log.parent == logs
+    assert "first line" in log.read_text()
+    assert again.log_path == result.log_path  # stable, so identical failures still compare equal
+    assert BuildVerifyHandler.gate_output_tail(result).startswith(f"[full output: {log}]\n")
+
+
+async def test_a_gate_cannot_aim_its_log_somewhere_else(tmp_path: Path) -> None:
+    """The gate's code can rewrite the work tree, its `.git` included, and can guess a log's
+    name: neither may move the orchestrator's write."""
+    worktree, elsewhere, logs = tmp_path / "item", tmp_path / "elsewhere", tmp_path / "logs"
+    for folder in (worktree, elsewhere):
+        folder.mkdir()
+    (worktree / ".git").write_text(f"gitdir: {elsewhere}\n")
+    victim = tmp_path / "victim"
+    victim.write_text("untouched")
+    runner = SubprocessGateRunner(log_dir=logs)
+    argv = (sys.executable, "-c", "raise SystemExit(1)")
+    log = Path((await runner.run(argv, cwd=worktree)).log_path)
+    log.unlink()
+    log.symlink_to(victim)
+
+    again = await runner.run(argv, cwd=worktree)
+
+    assert victim.read_text() == "untouched"
+    assert not Path(again.log_path).is_symlink()
+    assert list(elsewhere.iterdir()) == []
+
+
+async def test_a_passing_gate_or_an_unwritable_folder_keeps_no_log(tmp_path: Path) -> None:
+    (tmp_path / "logs").write_text("a file where the folder would go")
+    failing = (sys.executable, "-c", "raise SystemExit(2)")
+    unwritable = await SubprocessGateRunner(log_dir=tmp_path / "logs").run(failing, cwd=tmp_path)
+    unasked = await SubprocessGateRunner().run(failing, cwd=tmp_path)
+    passing = await SubprocessGateRunner(log_dir=tmp_path / "ok").run(
+        (sys.executable, "-c", "pass"), cwd=tmp_path
+    )
+
+    assert (unwritable.log_path, unasked.log_path, passing.log_path) == ("", "", "")
+
+
+async def test_only_the_newest_logs_are_kept(tmp_path: Path) -> None:
+    """A work item's directory names its own log, so without a bound they pile up."""
+    logs = tmp_path / "logs"
+    runner = SubprocessGateRunner.from_config({"gates": {"log_keep": 2}}, log_dir=logs)
+    written = []
+    for number in range(4):
+        argv = (sys.executable, "-c", f"print({number}); raise SystemExit(1)")
+        log = Path((await runner.run(argv, cwd=tmp_path)).log_path)
+        os.utime(log, (number, number))  # the order, whatever the clock's resolution
+        written.append(log)
+    (logs / "keep.txt").write_text("not a log")
+
+    assert sorted(logs.glob("*.log")) == sorted(written[-2:])
+    assert (logs / "keep.txt").exists()
+
+
+@pytest.mark.parametrize("value", [0, -1, True, "many", 1.5])
+def test_an_unusable_log_keep_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="gates.log_keep"):
+        SubprocessGateRunner.from_config({"gates": {"log_keep": value}})
+
+
+async def test_a_log_folder_that_is_a_link_is_not_written_to(tmp_path: Path) -> None:
+    elsewhere, logs = tmp_path / "elsewhere", tmp_path / "logs"
+    elsewhere.mkdir()
+    logs.symlink_to(elsewhere)
+
+    result = await SubprocessGateRunner(log_dir=logs).run(
+        (sys.executable, "-c", "raise SystemExit(1)"), cwd=tmp_path
+    )
+
+    assert result.log_path == ""
+    assert list(elsewhere.iterdir()) == []
