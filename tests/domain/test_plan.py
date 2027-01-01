@@ -202,42 +202,42 @@ def test_ordering_a_cycle_raises_rather_than_returning_part_of_the_plan() -> Non
 # --- build_parallelism tests ---
 
 
-def test_build_parallelism_picks_minimum_of_three_inputs() -> None:
-    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=10, cpu_count=8) == 4
-    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=1, cpu_count=8) == 2
-    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=10, cpu_count=3) == 3
-
-
-def test_build_parallelism_none_config_uses_default() -> None:
-    result = EnginePlan.build_parallelism(config_parallelism=None, eligible_items=5, cpu_count=8)
-    assert result == min(4, 5 * 2, 8)
-
-
-def test_build_parallelism_zero_eligible_items_returns_zero() -> None:
-    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=0, cpu_count=8) == 0
-
-
-def test_build_parallelism_always_at_least_zero() -> None:
-    assert EnginePlan.build_parallelism(config_parallelism=0, eligible_items=5, cpu_count=8) == 0
-
-
 @pytest.mark.parametrize(
-    ("config", "eligible", "cpu", "expected"),
+    ("asked", "engines", "declared", "cpus", "expected", "why"),
     [
-        (4, 3, 16, 4),
-        (None, 3, 16, 4),
-        (10, 2, 16, 4),
-        (10, 10, 2, 2),
-        (1, 100, 100, 1),
+        (1, 1, None, 8, 1, ""),
+        (2, 1, None, 8, 2, ""),
+        (3, 1, None, 8, 2, "two lanes per engine"),
+        (3, 2, None, 8, 3, ""),
+        (3, 1, 3, 8, 3, ""),
+        (6, 1, 4, 8, 4, "[phases.build] parallelism = 4"),
+        (3, 2, 1, 8, 1, "[phases.build] parallelism = 1"),
+        (6, 1, 6, 4, 4, "this machine has 4 CPUs"),
+        (6, None, None, 4, 4, "this machine has 4 CPUs"),
+        (3, None, None, 8, 3, ""),
     ],
 )
-def test_build_parallelism_table(
-    config: int | None, eligible: int, cpu: int, expected: int
+def test_the_lanes_a_worker_runs_and_what_limited_them(
+    asked: int, engines: int | None, declared: int | None, cpus: int, expected: int, why: str
 ) -> None:
-    result = EnginePlan.build_parallelism(
-        config_parallelism=config, eligible_items=eligible, cpu_count=cpu
+    count, reason = EnginePlan.build_parallelism(
+        asked=asked, engines=engines, config_parallelism=declared, cpu_count=cpus
     )
-    assert result == expected
+
+    assert count == expected
+    assert reason.startswith(why) and bool(reason) == bool(why)
+
+
+def test_the_declared_parallelism_is_read_from_a_projects_config() -> None:
+    assert EnginePlan.declared_parallelism({}) is None
+    assert EnginePlan.declared_parallelism({"phases": {"build": {}}}) is None
+    assert EnginePlan.declared_parallelism({"phases": {"build": {"parallelism": 3}}}) == 3
+
+
+@pytest.mark.parametrize("value", [0, -1, True, "3", 1.5])
+def test_a_declared_parallelism_that_is_not_a_lane_count_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="phases.build.parallelism"):
+        EnginePlan.declared_parallelism({"phases": {"build": {"parallelism": value}}})
 
 
 # ── fold_verification_only ───────────────────────────────────────────────────

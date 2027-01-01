@@ -1645,7 +1645,7 @@ nothing else re-reads. Without `--yes` it only shows what would change.
 
 | Option | Default | What it does |
 |---|---|---|
-| `--table NAME` | `gates` | A table to re-read; repeatable. One of `gates`, `build`, `design`, `visual`, `notifications`, `telemetry`, `deploy`. A named table becomes what the file says, removal included; of `deploy` only `skip` is copied. |
+| `--table NAME` | `gates` | A table to re-read; repeatable. One of `gates`, `build`, `design`, `visual`, `notifications`, `telemetry`, `deploy`, `phases`. A named table becomes what the file says, removal included; of `deploy` only `skip` is copied. |
 | `--replan` | off | Also cancel this BUILD cycle's unfinished jobs, withdraw its gates, and plan BUILD again as the next cycle with the accepted spec. |
 | `--reason TEXT` | none | Why; required with `--replan --yes`. |
 | `--by NAME` | the account | The name the change is recorded under. |

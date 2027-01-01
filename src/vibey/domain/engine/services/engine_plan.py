@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import functools
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 
 from vibey.domain.engine.models.verification_spec import VerificationSpec
@@ -117,24 +117,42 @@ class EnginePlan(EnginePlanInterface):
             items, criteria_ids=criteria_ids, walking_skeleton_item_id=walking_skeleton_item_id
         )
 
-    _DEFAULT_BUILD_PARALLELISM = 4
+    _LANES_PER_ENGINE = 2
 
     @staticmethod
     def build_parallelism(
-        *,
-        config_parallelism: int | None,
-        eligible_items: int,
-        cpu_count: int,
-    ) -> int:
-        """Return the concurrency bound for BUILD: ``min(config, eligible×2, cpu)``.
+        *, asked: int, engines: int | None, config_parallelism: int | None, cpu_count: int
+    ) -> tuple[int, str]:
+        """The lanes a worker runs, and what cut them below `asked` (empty when nothing did).
 
-        ``config_parallelism`` comes from ``phases.build.parallelism`` in vibey.toml
-        (None means use the default of 4).  ``eligible_items`` and ``cpu_count`` are
-        supplied by the caller — the domain does not read them from the environment.
+        `asked` is `--parallelism`. One project's lanes are capped at
+        `[phases.build] parallelism` when declared, else two per engine; `engines` is
+        None for a worker serving every project, which has no such cap. The CPUs cap both.
         """
-        cfg = (
-            config_parallelism
-            if config_parallelism is not None
-            else EnginePlan._DEFAULT_BUILD_PARALLELISM
-        )
-        return min(cfg, eligible_items * 2, cpu_count)
+        limits = [(cpu_count, f"this machine has {cpu_count} CPUs")]
+        if config_parallelism is not None:
+            declared = f"[phases.build] parallelism = {config_parallelism}"
+            limits.append((config_parallelism, declared))
+        elif engines is not None:
+            limits.append(
+                (
+                    engines * EnginePlan._LANES_PER_ENGINE,
+                    "two lanes per engine; set [phases.build] parallelism to run more",
+                )
+            )
+        limit, why = min(limits, key=lambda found: found[0])
+        if limit >= asked:
+            return max(1, asked), ""
+        return max(1, limit), why
+
+    @staticmethod
+    def declared_parallelism(config: Mapping[str, object]) -> int | None:
+        """`[phases.build] parallelism` from a project's config, or None when unset."""
+        phases = config.get("phases")
+        build = phases.get("build") if isinstance(phases, Mapping) else None
+        value = build.get("parallelism") if isinstance(build, Mapping) else None
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError("phases.build.parallelism must be a whole number, at least 1")
+        return value

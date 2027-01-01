@@ -389,3 +389,34 @@ def test_the_worker_sweeps_loop_snapshots_with_every_project_before_it_starts(
     # SP-LOOPS Phase 6, Task 7: and the session principals those runs never revoked, once.
     assert res.output.count("swept session registry") == 1
     assert res.output.index("swept session registry") < res.output.index("worker started")
+
+
+@pytest.mark.parametrize(
+    ("config", "said"),
+    [
+        ({}, "asked for 3, running 2: two lanes per engine"),
+        ({"phases": {"build": {"parallelism": 3}}}, "parallelism=3"),
+        (
+            {"phases": {"build": {"parallelism": 1}}},
+            "asked for 3, running 1: [phases.build] parallelism = 1",
+        ),
+    ],
+)
+def test_a_worker_says_when_it_runs_fewer_lanes_than_asked(
+    worker: _Worker, tmp_path: Path, config: dict[str, object], said: str
+) -> None:
+    _seed(worker, tmp_path, ("iota",), jobs=False, config=config)
+
+    res = worker.invoke("--engines", "claudeloop", "-j", "3", "--once")
+
+    assert res.exit_code == 0, res.output
+    assert said in res.output
+
+
+def test_a_worker_for_every_project_says_the_cpu_limit(worker: _Worker, tmp_path: Path) -> None:
+    _seed(worker, tmp_path, ("kappa",), jobs=False)
+
+    res = worker.invoke("--all-projects", "-j", "6", "--once")
+
+    assert res.exit_code == 0, res.output
+    assert "asked for 6, running 4: this machine has 4 CPUs" in res.output

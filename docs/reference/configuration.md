@@ -1035,14 +1035,14 @@ Set per invocation, not in the file:
 
 ## `[phases.design]`, `[phases.build]`, `[phases.review]` { #phases }
 
-Parsed only: every key here is accepted and currently without effect. Each phase table accepts
-the same three fields:
+One key has an effect: `[phases.build] parallelism`. Every other key here is parsed only. Each
+phase table accepts the same three fields:
 
 | Field | Type | Default (per phase) | Notes |
 |---|---|---|---|
 | `effort` | string | `design` = `high`, `build` = `low`, `review` = `high` | One of `trivial`, `low`, `standard`, `high`, `max`. |
 | `engines` | array of strings or unset | unset (falls back to `[engines].enabled`) | Engine ids this phase may use. Not validated against known engines or `[engines].enabled`, and not checked to be a list; only a retired engine id is refused (see above). |
-| `parallelism` | integer or unset | unset | Per-phase worker concurrency override. Not validated. |
+| `parallelism` | integer or unset | unset | In `[phases.build]`: the most lanes `vibey worker --parallelism` runs for this project, in place of the default of two per engine; never more than the CPUs. A whole number, at least 1. `vibey new` copies it, and `vibey config refresh PROJECT_ID --table phases --yes` updates it. A worker started with `--all-projects` does not read it. Elsewhere: no effect. |
 
 ```toml
 [phases.build]

@@ -169,6 +169,7 @@ from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.models.wrong_phase import WrongPhase
 from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.engine_plan import EnginePlan
 from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
 from vibey.domain.engine.services.ledger import LedgerEventKind
@@ -3317,13 +3318,39 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
             logger.warning("session_registry_entry_left", reason=reason)
 
     @staticmethod
+    def _lanes(asked: int, *, engines: int | None, declared: int | None) -> int:
+        """The lanes to run for `--parallelism`, said when fewer than asked."""
+        count, why = EnginePlan.build_parallelism(
+            asked=asked,
+            engines=engines,
+            config_parallelism=declared,
+            cpu_count=CliComposition.current().cpu_count() or 1,
+        )
+        if why:
+            typer.echo(f"asked for {asked}, running {count}: {why}")
+        return count
+
+    @staticmethod
     @app.command("worker")
     def worker(
         engines_opt: Annotated[
             str | None,
             typer.Option("--engines", help="Comma-separated list of engines to use"),
         ] = None,
-        parallelism: Annotated[int, typer.Option("--parallelism", "-j", min=1, max=16)] = 1,
+        parallelism: Annotated[
+            int,
+            typer.Option(
+                "--parallelism",
+                "-j",
+                min=1,
+                max=16,
+                help=(
+                    "Lanes to run. One project gets at most two per engine unless "
+                    "\\[phases.build] parallelism in vibey.toml says otherwise, and never "
+                    "more than the CPUs."
+                ),
+            ),
+        ] = 1,
         once: Annotated[
             bool,
             typer.Option("--once", help="Process one job and exit"),
@@ -3973,20 +4000,16 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         err=feasibility.status == "infeasible",
                     )
 
-                    count = (
-                        1
-                        if eternity is not None
-                        else slots
-                        if slots is not None
-                        else max(
-                            1,
-                            min(
-                                parallelism,
-                                len(adapters) * 2,
-                                CliComposition.current().cpu_count() or 1,
-                            ),
+                    if eternity is not None:
+                        count = 1
+                    elif slots is not None:
+                        count = slots
+                    else:
+                        count = Main._lanes(
+                            parallelism,
+                            engines=len(adapters),
+                            declared=EnginePlan.declared_parallelism(project.config),
                         )
-                    )
                     return [
                         BootstrapSupport.build_full_worker(
                             gate_lock=gate_lock,
@@ -4022,7 +4045,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     count = (
                         1
                         if eternity is not None
-                        else max(1, min(parallelism, CliComposition.current().cpu_count() or 1))
+                        else Main._lanes(parallelism, engines=None, declared=None)
                     )
 
                     async def serve(project_id: UUID) -> list[WorkerLoop] | None:
