@@ -8,6 +8,7 @@ import pytest
 
 from tests.fakes.build import ScriptedGateRunner
 from tests.fakes.projects import InMemoryProjectRepository
+from vibey.application.engine.models.gate_command_unstartable import GateCommandUnstartable
 from vibey.application.engine.models.gate_result import GateResult
 from vibey.domain.engine.models.ambiguity import Ambiguity
 from vibey.domain.engine.models.declared_runner import DeclaredRunner
@@ -335,3 +336,45 @@ async def test_a_diff_that_fails_checks_the_whole_built_tree(tmp_path: Path) -> 
     )
 
     assert (gates.argvs[0][:3], gates.cwds) == (("ruff", "check", "."), [tree])
+
+
+@pytest.mark.parametrize("code", [0, 1])
+async def test_a_declared_review_command_runs_the_whole_suite_where_its_runner_works(
+    tmp_path: Path, code: int
+) -> None:
+    """Selah #47: REVIEW's evidence was the per-item gates; nothing ran the finished whole."""
+    projects = InMemoryProjectRepository()
+    proj = await projects.create("p1", tmp_path, max_cycles=5, config={})
+    gates = ScriptedGateRunner({("pytest", "-q"): GateResult(code, "FAILED test_x", "")})
+    runner = SubprocessAutomatedReviewRunner.from_config(
+        {"gates": {"review_command": "pytest -q", "working_directory": "backend"}},
+        projects=projects,
+        gates=gates,
+    )
+
+    findings = await runner.run_automated_reviews(proj.project_id, 1)
+
+    suite = [f for f in findings if f.text.startswith("Whole-suite check failed (pytest -q)")]
+    assert [f.severity for f in suite] == ([Severity.HIGH] if code else [])
+    assert gates.argvs[-1] == ("pytest", "-q")
+    assert gates.cwds[-1] == tmp_path / "backend"
+
+
+async def test_a_review_command_that_cannot_start_is_not_a_finding(tmp_path: Path) -> None:
+    projects = InMemoryProjectRepository()
+    proj = await projects.create("p1", tmp_path, max_cycles=5, config={})
+    gates = ScriptedGateRunner(
+        {("nope",): GateResult(127, "", "not found", started=False, program="nope")}
+    )
+    runner = SubprocessAutomatedReviewRunner.from_config(
+        {"gates": {"review_command": "nope"}}, projects=projects, gates=gates
+    )
+
+    with pytest.raises(GateCommandUnstartable):
+        await runner.run_automated_reviews(proj.project_id, 1)
+
+
+@pytest.mark.parametrize("value", [3, "unbalanced '"])
+def test_a_review_command_that_cannot_be_used_is_refused(value: object) -> None:
+    with pytest.raises(ValueError, match="gates.review_command"):
+        DeclaredRunner.from_config({"gates": {"review_command": value}})

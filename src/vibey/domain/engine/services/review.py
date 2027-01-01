@@ -67,6 +67,9 @@ class Review(ReviewInterface):
 
         return "\n".join(lines)
 
+    WHOLE_SUITE_FAILED = "Whole-suite check failed"
+    """How the finding for a failed `gates.review_command` begins."""
+
     @staticmethod
     def render_demo_markdown(
         spec: DesignSpec,

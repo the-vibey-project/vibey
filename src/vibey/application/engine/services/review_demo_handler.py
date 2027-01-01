@@ -19,6 +19,7 @@ On success, records an ARTIFACT_PRODUCED ledger event and enqueues ``review.coll
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.gate_command_unstartable import GateCommandUnstartable
 from vibey.application.engine.models.park import Park
@@ -91,9 +92,14 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
             await self._ledger.all_for_project(job.project_id), cycle=job.cycle
         )
 
+        suite = ""
         if self._automated_reviewer is not None:
             try:
-                await self._record_automated_scan(job, self._automated_reviewer)
+                scan = await self._record_automated_scan(job, self._automated_reviewer)
+                if command := self._declared.review_command:
+                    failed = any(f.text.startswith(Review.WHOLE_SUITE_FAILED) for f in scan)
+                    verdict = "failed" if failed else "passed"
+                    suite = f"\n\n`{command}` on the integration branch {verdict}."
             except GateCommandUnstartable as unstartable:
                 # Not a finding about the code, and not a check that passed: it never ran.
                 return Park(UnstartableGate().request(unstartable.commands))
@@ -136,7 +142,7 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
             "DEMO.md": Review.render_demo_markdown(
                 spec,
                 evidence=Review.criterion_evidence(covers, evidence),
-                gate_summary=evidence.statement(),
+                gate_summary=evidence.statement() + suite,
             ),
             "run-it.sh": Review.render_run_it_script(run_commands, tree=tree),
             "walkthrough.md": Review.render_walkthrough_markdown(spec=spec, summary=summary),
@@ -187,7 +193,7 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
 
     async def _record_automated_scan(
         self, job: JobRecord, reviewer: AutomatedReviewRunnerInterface
-    ) -> None:
+    ) -> tuple[AutomatedFinding, ...]:
         """A fresh scan is the whole truth about automated findings. What it no longer
         finds is superseded -- a stale worktree's dead-code finding looped an accepted
         review back into BUILD live. What it finds again stays open under its own id, so a
@@ -250,3 +256,4 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
                     "automated": True,
                 },
             )
+        return scan

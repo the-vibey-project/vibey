@@ -2599,6 +2599,7 @@ by hand (sub-doctrines 12.c and 12.h).
 | `services_up` | string | none | Starts a checkout's own services before its BUILD gates, once per commit, for example `./scripts/services.sh up`. It must be safe to run again. |
 | `services_health` | string | none | Exits zero when those services answer. It runs before the gates every time; if it fails and `services_up` is declared, the services are started once more. |
 | `services_down` | string | none | Removes an integrated work item's services before its checkout is deleted. |
+| `review_command` | string | none | The whole suite, run on the finished integration branch before REVIEW, in the directory of the runner whose `test_command` it starts with. A failure is a finding that sends the project back to BUILD, and `DEMO.md` says whether it passed. |
 
 Each gate command, these three included, is given `VIBEY_SERVICE_SCOPE`: a short name unique to
 its checkout, safe as a database or container name. Use it so parallel work items do not share
