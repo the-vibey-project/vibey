@@ -2030,6 +2030,15 @@ one after the other, so they do not conflict at merge. A file that everything ad
 
 A merge that does conflict is repaired by the usual integration repair.
 
+## `[build]` gate re-runs { #buildgatereruns }
+
+Some tests fail now and then for reasons the change did not cause. Before a repair is paid
+for, a gate that failed after a merge gets one more run:
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `rerun_failed_gates` | boolean | `true` | A gate that fails after a merge is run once more before a repair. A pass is recorded as flaky, with the first failure, in the gate's evidence. A timeout is not re-run. |
+
 ## `[build.slicing]` { #buildslicing }
 
 How `build.decompose` groups a large plan into the four CDD layers -- stories, epics, phases,
@@ -2586,6 +2595,7 @@ by hand (sub-doctrines 12.c and 12.h).
 | `timeout_seconds` | number | `1800` | Per command; one that overruns is killed and fails as exit 124. Must be finite and positive. |
 | `kill_grace_seconds` | number | `5` | How long a killed command's reap may take before it is abandoned and logged. |
 | `log_keep` | whole number, at least 1 | `200` | How many failed gates' whole output is kept, newest first. A gate that fails writes its output to `$XDG_STATE_HOME/vibey/gate-logs` (else `~/.local/state/vibey/gate-logs`), one file per command and directory, mode `0600`, and the repair is given that path. It is raw output: it holds whatever the gate printed. A folder that is itself a symbolic link is not written to. |
+| `log_max_bytes` | whole number, at least 1 | `5000000` | The most one failed gate's log holds. A longer output keeps its end, where a test runner says what failed, under a line saying how many bytes were cut. |
 | `isolate_python_env` | bool | `true` | `false` passes vibey's own Python environment (`VIRTUAL_ENV`, `PYTHONPATH`, its venv on `PATH`) to gates that rely on tools installed beside vibey. |
 | `env_allow` | array of strings | `[]` | Environment variables a gate command may receive beyond the system basics listed under [`engine_environment`](#engine_environment). A trailing `*` names a prefix (`GRADLE_*`). A gate command is decomposer-produced argv running engine-written code, so nothing else in the worker's environment reaches it. `VIBEY_*`, `PG*`, `GIT_*` and `WEBSEARCH_*` (vibey's own web search settings, the SearXNG address's `WEBSEARCH_SEARXNG_URL` among them) can never be declared, nor vibey's Brave Search key under its other name, `BRAVE_SEARCH_API_KEY` (a breaking change for a gate that declared one: give the project's own key or address another name in its own environment, for example `PROJECT_BRAVE_API_KEY`). A project's own test database can be (`TEST_DATABASE_URL`). |
 

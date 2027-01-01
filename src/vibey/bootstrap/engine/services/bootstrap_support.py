@@ -1326,6 +1326,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 worktrees=GitWorktreeManager(
                     repo_root, naming=WorktreeNaming(job.project_id, job.cycle)
                 ),
+                rerun_failed=BuildConfig.from_data(project.config).rerun_failed_gates,
             )
 
         media_fanout, media_handlers = BootstrapSupport._media_seams(resources)

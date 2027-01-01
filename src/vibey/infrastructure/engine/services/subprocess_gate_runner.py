@@ -80,6 +80,9 @@ failing gate. What matters is that there is a bound at all."""
     _DEFAULT_LOG_KEEP = 200
     """How many failed gates' logs `gates.log_keep` keeps when it is not set."""
 
+    _DEFAULT_LOG_MAX_BYTES = 5_000_000
+    """The most one failed gate's log may hold when `gates.log_max_bytes` is not set."""
+
     _EXIT_TIMED_OUT = 124
 
     _EXIT_COULD_NOT_START = 127
@@ -106,9 +109,11 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         environ: Mapping[str, str] | None = None,
         log_dir: Path | None = None,
         log_keep: int = _DEFAULT_LOG_KEEP,
+        log_max_bytes: int = _DEFAULT_LOG_MAX_BYTES,
     ) -> None:
         self._log_dir = log_dir
         self._log_keep = log_keep
+        self._log_max_bytes = log_max_bytes
         self._spawn = spawn
         self._launcher = launcher
         self._timeout_seconds = self._positive("timeout_seconds", timeout_seconds)
@@ -173,9 +178,8 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         isolate = raw.get("isolate_python_env", True)
         if not isinstance(isolate, bool):
             raise ValueError("gates.isolate_python_env must be a boolean")
-        keep = raw.get("log_keep", SubprocessGateRunner._DEFAULT_LOG_KEEP)
-        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1:
-            raise ValueError("gates.log_keep must be a whole number of logs, at least 1")
+        keep = cls._count(raw, "log_keep", SubprocessGateRunner._DEFAULT_LOG_KEEP)
+        most = cls._count(raw, "log_max_bytes", SubprocessGateRunner._DEFAULT_LOG_MAX_BYTES)
         env_allow = EnvironmentAllowList.parse(
             raw.get("env_allow", []),
             where="gates.env_allow",
@@ -192,12 +196,29 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             env_allow=env_allow.entries(),
             log_dir=log_dir,
             log_keep=keep,
+            log_max_bytes=most,
         )
 
     @property
     def allow_list(self) -> EnvironmentAllowList:
         """Exactly what a gate command may receive of the worker's environment."""
         return self._allow
+
+    @staticmethod
+    def _count(raw: Mapping[str, object], key: str, default: int) -> int:
+        value = raw.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"gates.{key} must be a whole number, at least 1")
+        return value
+
+    def _capped(self, text: str) -> str:
+        """`text`, or its last `log_max_bytes` under a line saying how much was cut."""
+        data = text.encode("utf-8", errors="replace")
+        cut = len(data) - self._log_max_bytes
+        if cut <= 0:
+            return text
+        end = data[cut:].decode("utf-8", errors="ignore")
+        return f"[{cut} bytes cut from the start; gates.log_max_bytes]\n{end}"
 
     @classmethod
     def _seconds(cls, raw: Mapping[str, object], key: str, default: float) -> float:
@@ -348,7 +369,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             log.unlink(missing_ok=True)  # removes a planted symlink, never its target
             handle = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
-                stream.write(text)
+                stream.write(self._capped(text))
         except OSError:
             return ""
         self._prune(log)

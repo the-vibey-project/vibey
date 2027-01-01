@@ -101,6 +101,7 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         lock_backoff: timedelta = timedelta(seconds=30),
         ledger_reader: LedgerReaderInterface,
         max_repair_rounds: int = 3,
+        rerun_failed: bool = True,
         repair_backoff: timedelta = timedelta(minutes=10),
         human_gates: HumanGateRepositoryInterface | None = None,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
@@ -123,6 +124,7 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         self._lock_backoff = lock_backoff
         self._ledger_reader = ledger_reader
         self._max_repair_rounds = max_repair_rounds
+        self._rerun_failed = rerun_failed
         self._repair_backoff = repair_backoff
         self._human_gates = human_gates
         self._worktrees = worktrees
@@ -205,10 +207,21 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                     merge_conflict=False,
                 )
             result = None
+            flaked = ""
             if self._setup is not None and runner.setup:
                 result = await self._setup.ensure(directory, runner.setup)
             if result is None:
-                result = await self._gates.run(tuple(shlex.split(str(command))), cwd=directory)
+                argv = tuple(shlex.split(str(command)))
+                result = await self._gates.run(argv, cwd=directory)
+                # Not a timeout: running a hung suite again only doubles the wait.
+                if self._rerun_failed and result.started and result.returncode not in (0, 124):
+                    again = await self._gates.run(argv, cwd=directory)
+                    if again.returncode == 0:
+                        flaked = (
+                            "flaky: failed once, passed on a re-run. The failure was:\n"
+                            f"{BuildVerifyHandler.gate_output_tail(result)}\n"
+                        )
+                    result = again
             if not result.started and not GateProgram.made_by_the_work(
                 result.program, str(integration_path), str(directory)
             ):
@@ -231,11 +244,8 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                     f"{BuildVerifyHandler.gate_output_tail(result)}"
                 )
                 return await self._fail_or_repair(job, work_item_id, detail, merge_conflict=False)
-            runs.append(
-                GateRun(
-                    str(command), result.returncode, BuildVerifyHandler.gate_output_tail(result)
-                )
-            )
+            output = flaked + BuildVerifyHandler.gate_output_tail(result)
+            runs.append(GateRun(str(command), result.returncode, output))
 
         # REVIEW's evidence is what these gates did, recorded before REVIEW can be
         # entered so review.demo never runs ahead of it. An item with no commands is
