@@ -73,6 +73,7 @@ from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
 from vibey.domain.engine.models.gate_run import GateRun
 from vibey.domain.engine.models.item_evidence import ItemEvidence
+from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.correlation import Correlation
@@ -152,7 +153,26 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
             # No retry changes whose a branch is, so a person decides, now (ADR-0008).
             return Park(HumanGateRequest(kind=Job.FOREIGN_BRANCH_GATE_KIND, prompt=str(refused)))
 
+    async def _still_judged(self, job: JobRecord, work_item_id: str) -> bool:
+        """Whether a build or a verification of this item has yet to finish. A repair
+        queues both while this job waits to retry: merging then would integrate work no
+        verification passed, and remove the checkout that verification runs in."""
+        done = (JobState.SUCCEEDED, JobState.FAILED, JobState.CANCELLED)
+        for kind in ("build.implement", "build.verify"):
+            for other in await self._jobs.list_for_cycle(
+                job.project_id, cycle=job.cycle, kind=kind
+            ):
+                if other.work_item_id == work_item_id and other.state not in done:
+                    return True
+        return False
+
     async def _integrate_owned(self, job: JobRecord, work_item_id: str) -> Queue.Outcome:
+        if await self._still_judged(job, work_item_id):
+            return Defer(
+                retry_at=self._clock.now() + self._repair_backoff,
+                detail=f"{work_item_id!r} is still being built or verified",
+                waiting=True,
+            )
         merge = await self._integration.merge_item(work_item_id)
         if not merge.ok:
             detail = f"merge conflict integrating {job.work_item_id!r}: {merge.detail}"

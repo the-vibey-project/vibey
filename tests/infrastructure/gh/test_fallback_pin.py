@@ -44,6 +44,9 @@ class Distributions:
     def version(self, distribution: str) -> str | None:
         return self.versions.get(distribution)
 
+    def build_identity(self, distribution: str) -> str | None:
+        return None
+
     def installed_from_source(self, distribution: str) -> bool:
         return distribution in self.from_source
 
