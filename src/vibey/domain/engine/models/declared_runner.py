@@ -28,6 +28,8 @@ class DeclaredRunner:
     """Removes them, before an integrated item's checkout is deleted."""
     review_command: str = ""
     """The whole suite, run on the integration branch before REVIEW."""
+    reconcile: tuple[str, ...] = ()
+    """Run on the integration branch after each merge; what they change is committed with it."""
     others: tuple["DeclaredRunner", ...] = ()
     """`[[gates.runners]]`: further runners, each for its own part of the repository."""
 
@@ -85,8 +87,19 @@ class DeclaredRunner:
             shlex.split(review)
         except ValueError as exc:
             raise ValueError(f"gates.review_command cannot be split: {exc}") from exc
+        reconcile = gates.get("reconcile", ())
+        if not isinstance(reconcile, (list, tuple)) or not all(
+            isinstance(command, str) and command.strip() for command in reconcile
+        ):
+            raise ValueError("gates.reconcile must be a list of commands")
+        for command in reconcile:
+            try:
+                shlex.split(command)
+            except ValueError as exc:
+                raise ValueError(f"gates.reconcile cannot be split: {exc}") from exc
         return replace(
             base,
+            reconcile=tuple(command.strip() for command in reconcile),
             review_command=review.strip(),
             services_up=commands_for_services["services_up"],
             services_health=commands_for_services["services_health"],

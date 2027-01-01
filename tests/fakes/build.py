@@ -170,6 +170,8 @@ class InMemoryIntegrationBranch:
         self._refuse = refuse
         self.ensured = 0
         self.merged: list[str] = []
+        self.undone: list[str] = []
+        self.absorbed: list[str] = []
 
     async def ensure(self) -> Path:
         self.ensured += 1
@@ -183,6 +185,16 @@ class InMemoryIntegrationBranch:
         self.merged.append(item_id)
         # The same item answers the same way every time it is merged.
         return self._outcomes.setdefault(item_id, self._default)
+
+    async def undo_merge(self, item_id: str) -> bool:
+        self.undone.append(item_id)
+        return True
+
+    async def changes(self) -> frozenset[str]:
+        return frozenset()
+
+    async def absorb(self, item_id: str, before: frozenset[str]) -> None:
+        self.absorbed.append(item_id)
 
 
 class ScriptedSkillsContext:
