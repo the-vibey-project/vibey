@@ -24,6 +24,7 @@ class MeasurementPresenterInterface(Protocol):
         measurements: Sequence[Measurement],
         read_at: datetime,
         unreadable: int,
+        partial: int,
         cut: bool,
         unread_beyond: int | None,
     ) -> list[str]: ...

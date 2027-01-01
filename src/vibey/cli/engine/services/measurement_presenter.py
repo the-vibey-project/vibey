@@ -27,6 +27,7 @@ class MeasurementPresenter(MeasurementPresenterInterface):
         measurements: Sequence[Measurement],
         read_at: datetime,
         unreadable: int,
+        partial: int,
         cut: bool,
         unread_beyond: int | None,
     ) -> list[str]:
@@ -42,6 +43,8 @@ class MeasurementPresenter(MeasurementPresenterInterface):
         notes: list[str] = []
         if unreadable:
             notes.append(f"{unreadable} unreadable")
+        if partial:
+            notes.append(f"{partial} with unreadable readings")
         if cut:
             notes.append("older ones cut by --limit")
         beyond = "" if unread_beyond is None else f" in the newest {unread_beyond} records read"

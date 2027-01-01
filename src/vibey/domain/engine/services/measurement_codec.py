@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import math
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Final
@@ -127,4 +128,24 @@ class MeasurementCodec(MeasurementCodecInterface):
     def _readings(self, value: object) -> tuple[Reading, ...]:
         if not isinstance(value, Mapping):
             raise TypeError("must be an object")
-        return tuple(Reading(self.METRIC_PARSER.parse(self._text(k)), v) for k, v in value.items())
+        # Each reading stands alone: one that cannot be read is left out (`unreadable`
+        # names it), and the rest of the record, its outcome included, still counts.
+        return tuple(
+            Reading(self.METRIC_PARSER.parse(self._text(k)), v)
+            for k, v in value.items()
+            if self._readable(v)
+        )
+
+    def unreadable(self, payload: Mapping[str, object]) -> tuple[str, ...]:
+        """The names of the readings `decode` leaves out of this payload."""
+        readings = payload.get("readings")
+        if not isinstance(readings, Mapping):
+            return ()
+        return tuple(sorted(str(k) for k, v in readings.items() if not self._readable(v)))
+
+    @staticmethod
+    def _readable(value: object) -> bool:
+        """A number `Reading` accepts."""
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return False
+        return math.isfinite(value) and value >= 0

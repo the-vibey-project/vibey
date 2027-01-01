@@ -93,6 +93,7 @@ class MeasureCommand(MeasureCommandInterface):
         codec = MeasurementCodec()
         found: list[Measurement] = []
         unreadable = 0
+        partial = 0
         truncated = False
         async with self._open_app() as resources:
             fleet = resources.measure.fleet_project_id
@@ -110,6 +111,8 @@ class MeasureCommand(MeasureCommandInterface):
                         found.append(codec.decode(event.payload))
                     except MalformedMeasurement:
                         unreadable += 1
+                    else:
+                        partial += bool(codec.unreadable(event.payload))
             read_at = resources.clock.now()
         wanted = [
             m
@@ -127,6 +130,7 @@ class MeasureCommand(MeasureCommandInterface):
             measurements=shown,
             read_at=read_at,
             unreadable=unreadable,
+            partial=partial,
             cut=len(wanted) > limit or (truncated and not filtered),
             unread_beyond=query.limit if truncated and filtered else None,
         )
