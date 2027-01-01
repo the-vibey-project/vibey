@@ -654,11 +654,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/test_bootstrap.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/unit/test_bootstrap_loop_capabilities.py": {
     "setattr": 3,
     "patch": 0,

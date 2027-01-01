@@ -3047,6 +3047,9 @@ class _PublishedRelease:
     def version(self, distribution: str) -> str | None:
         return "1.0.0" if distribution == Action.FALLBACK_DISTRIBUTION else None
 
+    def build_identity(self, distribution: str) -> str | None:
+        return None
+
     def installed_from_source(self, distribution: str) -> bool:
         return False
 
