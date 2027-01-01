@@ -26,6 +26,7 @@ class ConfigRefresh(ConfigRefreshInterface):
         "notifications",
         "telemetry",
         "deploy",
+        "phases",
     )
     """The tables a refresh may change. Those that widen what a session can reach, spend or
     send off the machine are left to a new project."""

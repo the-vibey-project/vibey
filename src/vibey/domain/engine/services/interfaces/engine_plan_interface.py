@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -32,7 +32,12 @@ class EnginePlanInterface(Protocol):
 
     @staticmethod
     def build_parallelism(
-        *, config_parallelism: int | None, eligible_items: int, cpu_count: int
-    ) -> int:
-        """Return the concurrency bound for BUILD: ``min(config, eligible×2, cpu)``."""
+        *, asked: int, engines: int | None, config_parallelism: int | None, cpu_count: int
+    ) -> tuple[int, str]:
+        """The lanes a worker runs, and what cut them below `asked` (empty when nothing did)."""
+        ...
+
+    @staticmethod
+    def declared_parallelism(config: Mapping[str, object]) -> int | None:
+        """`[phases.build] parallelism` from a project's config, or None when unset."""
         ...

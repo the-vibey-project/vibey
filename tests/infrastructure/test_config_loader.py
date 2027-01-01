@@ -805,3 +805,22 @@ def test_engines_evidence_environment_overrides(tmp_path: Path) -> None:
 def test_a_malformed_evidence_number_names_its_variable() -> None:
     with pytest.raises(ValueError, match="VIBEY_ENGINES_EVIDENCE_CEILING must be a number"):
         ConfigLoader.load_config_from_environment({"VIBEY_ENGINES_EVIDENCE_CEILING": "high"})
+
+
+def test_only_the_build_parallelism_of_phases_reaches_a_project(tmp_path: Path) -> None:
+    config_path = tmp_path / "vibey.toml"
+    config_path.write_text(
+        '[phases.build]\neffort = "standard"\nparallelism = 3\n\n[phases.design]\neffort = "max"\n'
+    )
+
+    assert ConfigLoader.load_runtime_config_from_path(config_path) == {
+        "phases": {"build": {"parallelism": 3}}
+    }
+
+
+def test_a_parallelism_below_one_is_refused_before_persistence(tmp_path: Path) -> None:
+    config_path = tmp_path / "vibey.toml"
+    config_path.write_text("[phases.build]\nparallelism = 0\n")
+
+    with pytest.raises(ValueError, match="phases.build.parallelism"):
+        ConfigLoader.load_runtime_config_from_path(config_path)

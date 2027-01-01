@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.engine_plan import EnginePlan
 from vibey.domain.engine.services.gate_timeout_policy import GateTimeoutPolicy
 from vibey.domain.engine.services.loop_profile_declaration import LoopProfileDeclaration
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
@@ -314,6 +315,11 @@ it to `record_gap` for that worker."""
             dispatch = {key: engines[key] for key in Config.ENGINE_DISPATCH_KEYS if key in engines}
             if dispatch:
                 runtime["engines"] = dispatch
+        phases = data.get("phases")
+        build = phases.get("build") if isinstance(phases, dict) else None
+        if isinstance(build, dict) and "parallelism" in build:
+            # The one key of `[phases]` the worker reads: its lane limit.
+            runtime["phases"] = {"build": {"parallelism": EnginePlan.declared_parallelism(data)}}
         if runtime:
             # Validate the same tables with the domain parser before copying them
             # into the project's stored JSON.  A synthetic project name lets this
