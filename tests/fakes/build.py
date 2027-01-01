@@ -1,6 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The BUILD phase's ports in memory: a lock that refuses, worktrees that exist on disk,
-gates and merges that answer from a script. Each records what it was asked.
+gates and merges that answer from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from a script. Each records what it was asked.
 """
 
 from __future__ import annotations
@@ -18,6 +20,22 @@ from vibey.domain.engine.models.provision_spec import ProvisionSpec
 from vibey.domain.engine.models.router_file import RouterFile
 from vibey.domain.engine.services.provision import Provision
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+
+
+class RecordingWakeLock:
+    """Implements `WakeLockInterface`, remembering whether and how often it was held."""
+
+    def __init__(self) -> None:
+        self.holding = False
+        self.times = 0
+
+    @asynccontextmanager
+    async def held(self) -> AsyncIterator[None]:
+        self.holding, self.times = True, self.times + 1
+        try:
+            yield
+        finally:
+            self.holding = False
 
 
 class InMemoryIntegrationLock:
