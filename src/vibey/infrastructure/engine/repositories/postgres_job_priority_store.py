@@ -12,6 +12,7 @@ from sqlalchemy import (
     ColumnElement,
     Select,
     and_,
+    case,
     func,
     literal,
     or_,
@@ -35,6 +36,7 @@ from vibey.domain.engine.models.priority_refusal import PriorityRefusal
 from vibey.domain.engine.models.queued_job import QueuedJob
 from vibey.domain.engine.models.reorder_conflict import ReorderConflict
 from vibey.domain.engine.models.unknown_job import UnknownJob
+from vibey.domain.engine.services.claim_order import ClaimOrder
 from vibey.domain.engine.services.interfaces.bump_planner_interface import BumpPlannerInterface
 from vibey.domain.engine.services.interfaces.unbump_planner_interface import UnbumpPlannerInterface
 from vibey.domain.engine.services.queue_priority import QueuePriority
@@ -211,6 +213,7 @@ class PostgresJobPriorityStore(PostgresJobPriorityStoreInterface):
                 (jobs.c["state"] == JobState.LEASED.value).desc(),
                 jobs.c["bump_seq"].asc().nulls_last(),
                 jobs.c["priority"].desc(),
+                case((jobs.c["kind"].in_(ClaimOrder.FINISHING_KINDS), 0), else_=1),
                 jobs.c["run_after"],
                 jobs.c["id"],
             )
@@ -283,7 +286,16 @@ class PostgresJobPriorityStore(PostgresJobPriorityStoreInterface):
 
     def _planned(self) -> Select[Any]:
         """The columns the planner reads of a job."""
-        columns = ("id", "phase", "state", "priority", "run_after", "bump_seq", "bump_named")
+        columns = (
+            "id",
+            "phase",
+            "kind",
+            "state",
+            "priority",
+            "run_after",
+            "bump_seq",
+            "bump_named",
+        )
         return select(*(self._jobs.c[name] for name in columns))
 
     async def _clear(
@@ -356,6 +368,7 @@ class PostgresJobPriorityStore(PostgresJobPriorityStoreInterface):
                 depends_on=tuple(sorted(edges.get(row_id, ()))),
                 bump_named=row["bump_named"],
                 phase_known=isinstance(self._rows.phase(row["phase"]), Phase),
+                kind=row["kind"],
             )
             for row_id, row in by_id.items()
         }

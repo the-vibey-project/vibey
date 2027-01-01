@@ -1,14 +1,23 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import json
+from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 
+from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
+from vibey.domain.engine.models.measured_subject import MeasuredSubject
+from vibey.domain.engine.models.measurement import Measurement
+from vibey.domain.engine.models.metric import Metric
 from vibey.domain.engine.models.payload_redaction_class import PayloadRedactionClass
 from vibey.domain.engine.models.private_detail_class import PrivateDetailClass
+from vibey.domain.engine.models.reading import Reading
+from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.domain.engine.services.interfaces.credential_redactor_interface import (
     CredentialRedactorInterface,
 )
 from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.measurement_codec import MeasurementCodec
 from vibey.domain.engine.services.private_detail_patterns import PrivateDetailPatterns
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
@@ -420,7 +429,41 @@ def test_a_turns_token_counts_are_kept_because_they_are_counts() -> None:
     assert CredentialRedactor.redact_payload(payload) == payload
 
 
-def test_only_a_whole_number_under_a_token_count_name_is_kept() -> None:
+@pytest.mark.parametrize("name", ["input_tokens", "output_tokens", "tokens_per_second"])
+def test_a_measured_token_figure_is_kept_as_a_whole_number_or_not(name: str) -> None:
+    payload = {"readings": {name: 1200.0}, name: 37.5}
+
+    assert CredentialRedactor.redact_payload(payload) == payload
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), False, None, {"a": 1}])
+def test_a_token_figure_that_is_not_a_finite_number_is_redacted(value: object) -> None:
+    redacted = CredentialRedactor.redact_payload({"tokens_per_second": value})
+
+    assert redacted["tokens_per_second"] == CredentialShapes.REDACTED
+
+
+def test_a_measurement_survives_redaction_on_its_way_into_the_ledger() -> None:
+    codec, at = MeasurementCodec(), datetime(2027, 1, 1, tzinfo=UTC)
+    measured = Measurement(
+        measurement_id=uuid4(),
+        subject=MeasuredSubject(SubjectKind.LOOP, "claudeloop"),
+        outcome=MeasuredOutcome.OK,
+        started_at=at,
+        ended_at=at,
+        readings=(
+            Reading(Metric.INPUT_TOKENS, 1200),
+            Reading(Metric.OUTPUT_TOKENS, 34),
+            Reading(Metric.TOKENS_PER_SECOND, 17.5),
+        ),
+    )
+
+    stored = json.loads(json.dumps(CredentialRedactor.redact_payload(codec.encode(measured))))
+
+    assert codec.decode(stored) == measured
+
+
+def test_only_a_number_under_a_token_count_name_is_kept() -> None:
     payload = {"input_tokens": "hunter2", "output_tokens": True, "auth_tokens": 1234}
 
     redacted = CredentialRedactor.redact_payload(payload)

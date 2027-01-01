@@ -21,6 +21,7 @@ class QueuedJob:
     """Bumped by name and not since un-bumped; false for a job pulled into the lane."""
     phase_known: bool = True
     """False for a phase a newer vibey wrote; such a job is never written (vibey#287)."""
+    kind: str = ""
 
     @property
     def bumped(self) -> bool:

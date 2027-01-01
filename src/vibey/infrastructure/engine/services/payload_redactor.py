@@ -10,6 +10,7 @@ never the value, so the record is inside the payload the appender digests.
 from __future__ import annotations
 
 import functools
+import math
 import re
 from collections.abc import Mapping
 from typing import Final
@@ -38,10 +39,13 @@ class PayloadRedactor(PayloadRedactorInterface):
         re.IGNORECASE,
     )
 
-    #: The two names a turn's token counts travel under (`TurnCompleted`). Each
-    #: contains "token", and each is a count: a whole number under exactly one of
-    #: these names is kept, anything else under them is redacted as before.
-    _COUNT_KEY_NAMES: Final[frozenset[str]] = frozenset({"input_tokens", "output_tokens"})
+    #: The names token figures travel under: a turn's counts (`TurnCompleted`) and a
+    #: measurement's readings, which are floats. Each contains "token" and none is a
+    #: credential: a finite number under exactly one of these names is kept, anything
+    #: else under them is redacted as before.
+    _COUNT_KEY_NAMES: Final[frozenset[str]] = frozenset(
+        {"input_tokens", "output_tokens", "tokens_per_second"}
+    )
 
     _TEXT_REDACTOR: Final[SecretTextRedactorInterface] = SecretTextRedactor()
 
@@ -88,7 +92,7 @@ class PayloadRedactor(PayloadRedactorInterface):
     def _value(
         self, key: str | None, value: object, path: str, notes: dict[tuple[str, str], None]
     ) -> object:
-        if key in self._COUNT_KEY_NAMES and type(value) is int:
+        if key in self._COUNT_KEY_NAMES and self._is_figure(value):
             return value
         # A sensitive or private key takes the whole value, whatever its type.
         if key is not None:
@@ -114,6 +118,10 @@ class PayloadRedactor(PayloadRedactorInterface):
                 for index, item in enumerate(value)
             ]
         return value
+
+    @staticmethod
+    def _is_figure(value: object) -> bool:
+        return type(value) is int or (type(value) is float and math.isfinite(value))
 
     @staticmethod
     def _whole(

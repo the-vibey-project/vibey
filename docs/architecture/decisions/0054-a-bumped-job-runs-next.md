@@ -321,3 +321,12 @@ without being asked. Refused instead, naming the dependents, so the operator dec
 
 **Record only requests that moved something.** A refused or empty request is exactly the
 one worth reading afterwards (12.d). Every request is recorded.
+
+## Amendment, 2027-01-01: finishing work is claimed before new work
+
+Item 2 said that among un-bumped items "the order is exactly what it was". It has changed in one
+way: after `priority` and before age, `build.verify` and `build.integrate` jobs are claimed ahead
+of every other kind. Claimed oldest first, every independent item was implemented before any was
+checked, so finished items waited and their mistakes were found late. Bumps are unaffected. This
+is the PostgreSQL claim; the RabbitMQ backend delivers in publish order, as it did before.
+

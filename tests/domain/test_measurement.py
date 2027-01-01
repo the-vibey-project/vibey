@@ -130,10 +130,6 @@ def test_decode_ignores_unknown_top_level_keys() -> None:
         {"started_at": "2026-09-18T12:00:00"},
         {"ended_at": "2026-09-18T11:00:00+00:00"},
         {"started_at": 3},
-        {"readings": {"count": -1}},
-        {"readings": {"count": True}},
-        {"readings": {"count": "1"}},
-        {"readings": {"count": float("nan")}},
         {"readings": []},
         {"schema": "other/1"},
         {"schema": 1},
@@ -259,3 +255,24 @@ def test_the_behaviour_classes_satisfy_their_interfaces() -> None:
     assert isinstance(CODEC, MeasurementCodecInterface)
     assert isinstance(LatencySummary(), LatencySummaryInterface)
     assert isinstance(MeasurementSeries(), MeasurementSeriesInterface)
+
+
+@pytest.mark.parametrize("bad", [-1, True, "1", "[REDACTED]", None, float("nan")])
+def test_one_unreadable_reading_costs_only_itself(bad: object) -> None:
+    payload = _payload(readings={"count": bad, "turns": 3})
+
+    assert [(r.metric, r.value) for r in CODEC.decode(payload).readings] == [(Metric.TURNS, 3.0)]
+    assert CODEC.unreadable(payload) == ("count",)
+
+
+@pytest.mark.parametrize("readings", [{"turns": 1}, {}, [], None])
+def test_readings_with_nothing_unreadable_name_nothing(readings: object) -> None:
+    assert CODEC.unreadable(_payload(readings=readings)) == ()
+
+
+@pytest.mark.parametrize(
+    ("value", "said"), [("1", "must be a number"), (True, "must be a number"), (-1, "finite")]
+)
+def test_a_reading_refuses_what_is_not_a_measured_value(value: object, said: str) -> None:
+    with pytest.raises(ValueError, match=said):
+        Reading(Metric.COUNT, value)  # type: ignore[arg-type]

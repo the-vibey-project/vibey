@@ -200,3 +200,30 @@ async def test_runs_of_engines_that_were_not_asked_about_are_ignored() -> None:
     await rig.runs(SLOW, 25, 20.0)
 
     assert await rig.factors() == {FAST: 1.2247, SLOW: 0.866}
+
+
+async def test_an_unreadable_reading_keeps_the_run_and_is_said_once() -> None:
+    """Records already stored with redacted counts: their outcome and latency still count."""
+    rig = _Rig()
+    stored = MeasurementCodec().encode(
+        Measurement(
+            measurement_id=uuid4(),
+            subject=MeasuredSubject(SubjectKind.LOOP, FAST.value),
+            outcome=MeasuredOutcome.OK,
+            started_at=START,
+            ended_at=START,
+            readings=(Reading(Metric.LATENCY_SECONDS, 10.0),),
+        )
+    )
+    stored["readings"] = {"latency_seconds": 10.0, "input_tokens": "[REDACTED]"}
+    await rig.event(stored, job_id=uuid4())
+    await rig.event({"schema": "not-a-measurement"}, job_id=uuid4())
+    await rig.runs(FAST, 24, 10.0)
+    await rig.runs(SLOW, 25, 20.0)
+
+    assert await rig.factors() == {FAST: 1.2247, SLOW: 0.866}
+    await rig.factors()
+
+    warned = [str(line) for line in rig.logger.lines if "evidence_weights." in str(line)]
+    assert sum("evidence_weights.unreadable_readings" in line for line in warned) == 1
+    assert sum("evidence_weights.malformed" in line for line in warned) == 1
