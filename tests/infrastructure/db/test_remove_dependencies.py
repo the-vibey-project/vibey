@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Removing a dependency deletes an edge, so it runs as the database owner on a split
 install: the freed job is claimable, and on RabbitMQ it is dispatched."""
 
