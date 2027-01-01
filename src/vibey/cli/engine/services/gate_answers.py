@@ -174,7 +174,7 @@ class GateAnswers(GateAnswersInterface):
                 # build_implement_handler: a run's capability snapshot cannot be resolved (SP-LOOPS
                 # Phase 4, R9). The fix (`vibey loops marketplace update NAME`, the person's [loops])
                 # happens outside; nothing reads the answer, which retries.
-                Job.LOOP_CAPABILITIES_GATE_KIND: GateAnswers.free_form(),
+                Job.LOOP_CAPABILITIES_GATE_KIND: GateAnswers.any_answer(),
             }
         )
 

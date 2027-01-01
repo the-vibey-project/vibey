@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import functools
-import importlib.metadata
 import logging
 import os
 import platform
@@ -372,6 +371,7 @@ from vibey.infrastructure.engine.services.family_telemetry_measurement_sink impo
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
+from vibey.infrastructure.engine.services.filesystem_checkout import FilesystemCheckout
 from vibey.infrastructure.engine.services.folder_case import FolderCase
 from vibey.infrastructure.engine.services.git_checkout_setup import GitCheckoutSetup
 from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
@@ -462,6 +462,10 @@ from vibey.infrastructure.engine.services.vibey_gh_feasibility_adapter import (
 )
 from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
     VibeySkillsContextCompiler,
+)
+from vibey.infrastructure.gh.services.installed_distributions import InstalledDistributions
+from vibey.infrastructure.gh.services.interfaces.installed_distributions_interface import (
+    InstalledDistributionsInterface,
 )
 from vibey.infrastructure.runners.services.vibey_command import VibeyCommand
 
@@ -1363,6 +1367,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 preflight=GatePreflight(
                     programs=gate_runner, jobs=resources.jobs, checkout=repo_root
                 ),
+                checkout=FilesystemCheckout(repo_root),
             ),
             "build.decompose": BuildDecomposeHandler(
                 review_plan=BuildConfig.from_data(project.config).review_plan,
@@ -2246,16 +2251,18 @@ limit, not a policy limit -- about 1.4 million years."""
         return TomlTrustedTableWriter()
 
     @staticmethod
-    def loops_shipped_source() -> str:
+    def loops_shipped_source(installed: InstalledDistributionsInterface | None = None) -> str:
         """What the marketplace in the installed wheel is locked as: the installed release,
         `vibey-engine <version>` from the package metadata (this module's version when vibey runs
-        from a tree with no metadata). An upgrade is a new source, so the shipped marketplace locks
-        itself again; the same release with other content is a mismatch (SP-LOOPS Task 6)."""
-        try:
-            version = importlib.metadata.version(BootstrapSupport.ENGINE_DISTRIBUTION)
-        except importlib.metadata.PackageNotFoundError:
-            version = VibeyVersion.CURRENT
-        return f"{BootstrapSupport.ENGINE_DISTRIBUTION} {version}"
+        from a tree with no metadata). A build from git or a folder also names itself
+        (`... build <commit>`), since its contents move without its version. An upgrade is a new
+        source, so the shipped marketplace locks itself again; the same build with other content
+        is a mismatch (SP-LOOPS Task 6)."""
+        installed = installed or InstalledDistributions()
+        name = BootstrapSupport.ENGINE_DISTRIBUTION
+        source = f"{name} {installed.version(name) or VibeyVersion.CURRENT}"
+        build = installed.build_identity(name)
+        return source if build is None else f"{source} build {build}"
 
     @staticmethod
     def loops_shipped_root() -> Path:

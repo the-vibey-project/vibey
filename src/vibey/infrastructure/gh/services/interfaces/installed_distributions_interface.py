@@ -35,6 +35,12 @@ class InstalledDistributionsInterface(Protocol):
         """
         ...
 
+    def build_identity(self, distribution: str) -> str | None:
+        """What tells this build from another of the same version: the commit of a VCS
+        install, else a digest of what it installed (its RECORD). `None` for a release or an
+        archive, whose version already names it, and when nothing can be told."""
+        ...
+
     def installs(self, distribution: str, path: Path) -> bool:
         """Whether `path` is a file `distribution` installed — its RECORD lists it."""
         ...
