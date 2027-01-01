@@ -78,3 +78,32 @@ async def test_another_database_error_is_not_mistaken_for_a_refusal(
     with pytest.raises(DBAPIError):
         # jsonb cannot hold a NUL character: a data error, not a missing privilege.
         await jobs.remove_dependencies(uuid4(), (), {"bad": "\u0000"})
+
+
+async def test_a_job_that_still_waits_on_another_is_not_dispatched(
+    owner_database: MigratedDatabase,
+) -> None:
+    project = await owner_database.fetchval(
+        "INSERT INTO project (name, repo_path, config) VALUES ('w', '/tmp/w', '{}') RETURNING id"
+    )
+    jobs = DispatchingJobRecords(owner_database, writer=DispatchOutboxWriter())
+    first, _, third = await jobs.enqueue_batch(
+        [
+            EnqueueRequest(
+                project_id=UUID(str(project)),
+                cycle=1,
+                phase=Phase.BUILD,
+                kind="build.implement",
+                idempotency_key=key,
+                depends_on_keys=after,
+            )
+            for key, after in (("first", ()), ("second", ()), ("third", ("first", "second")))
+        ]
+    )
+
+    assert await jobs.remove_dependencies(third.id, (first.id,), {"freed": True})
+
+    sent = await owner_database.fetchval(
+        "SELECT count(*) FROM job_outbox WHERE payload->>'job_id' = $1", str(third.id)
+    )
+    assert sent == 0
