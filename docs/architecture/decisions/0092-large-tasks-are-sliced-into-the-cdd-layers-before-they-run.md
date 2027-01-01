@@ -129,3 +129,15 @@ changes what counts as a plugin grant.
   `tests/infrastructure/engines/test_descriptors.py`. Each claim is pinned to runner code by
   `tests/meta/loop_runner_facts.py`, and its evidence says the real-run probe is pending until
   the operator records one.
+
+## Amendment, 2027-01-01: a group orders nothing
+
+"**A group runs to completion before the next**" is withdrawn, and with it the consequence that
+barriers serialise groups. On a real plan it turned a planner's 19 dependencies and longest chain
+of 4 into 101 dependencies and a chain of 26: the planner names an epic per feature, so unrelated
+features queued behind each other, and more workers could not help.
+
+A group now says where an item sits and never when it runs. An item waits for what it needs: the
+planner's dependencies and those added for files two items both edit. The slicer has no
+`sequence` step. Named epics are also grouped only when the plan is larger than `max_children`,
+as a smaller plan was always documented to stay stories only.

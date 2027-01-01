@@ -63,6 +63,8 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         items = await self._jobs.list_for_cycle(
             job.project_id, cycle=job.cycle, kind="build.implement"
         )
+        count = f"{len(items)} item{'' if len(items) == 1 else 's'}"
+        lines[-1:] = [f"{count}, longest chain {self._longest_chain(items)}.", ""]
         for item in items:
             lines.append(f"{item.work_item_id}: {item.payload.get('title', '')}")
             after = item.payload.get("depends_on_items")
@@ -92,6 +94,22 @@ class BuildPlanReviewHandler(BuildPlanReviewHandlerInterface):
         )
         lines.append("To start building: vibey answer <this gate's id> --choice build")
         return "\n".join(lines)
+
+    def _longest_chain(self, items: Sequence[JobRecord]) -> int:
+        """The most items that must run one after another: what bounds how far more
+        workers can shorten the build."""
+        needs: dict[str, tuple[str, ...]] = {}
+        for item in items:
+            after = item.payload.get("depends_on_items")
+            needs[str(item.work_item_id)] = (
+                tuple(map(str, after)) if isinstance(after, (list, tuple)) else ()
+            )
+        length: dict[str, int] = {}
+        # Each pass settles at least one more link, whatever order the jobs came back in.
+        for _ in needs:
+            for item_id, after in needs.items():
+                length[item_id] = 1 + max((length.get(dep, 0) for dep in after), default=0)
+        return max(length.values(), default=0)
 
     def _new_folders(self, items: Sequence[JobRecord]) -> dict[str, str]:
         """The topmost folder each planned file would add to the checkout, with the first

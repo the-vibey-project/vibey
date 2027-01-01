@@ -18,8 +18,8 @@ class Slicing(SlicingInterface):
     (ADR-0039) measures delivery at four nested scopes, outermost first: the project
     vision, the phase or milestone, the feature set or epic, and the feature, unit or
     user story. This module lays those scopes over the work-item graph a producer
-    returned, and turns each boundary between sibling groups into an ordering the
-    queue enforces.
+    returned. A group is a label: it adds no dependency, so what may run at once is
+    decided by the items' own dependencies alone.
 
     The work item is the story: the one thing an engine builds. Everything above it is
     a grouping the slicer adds, and only as many layers as the plan's size needs. A
@@ -29,7 +29,7 @@ class Slicing(SlicingInterface):
     before any of it is enqueued, because the handler enqueues it in one transaction.
 
     Groups are consecutive runs of a plan already in dependency order, so a group never
-    depends on a later one and the order that results is acyclic by construction.
+    needs anything from a later one.
     """
 
     DEFAULT_MAX_CHILDREN: Final = 8

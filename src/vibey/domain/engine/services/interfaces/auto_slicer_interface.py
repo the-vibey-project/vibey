@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class AutoSlicerInterface(Protocol):
-    """Lays the project, phase, epic and story layers over a decomposition and orders the
-    groups -- the whole plan at once, never one item at a time."""
+    """Lays the project, phase, epic and story layers over a decomposition -- the whole
+    plan at once, never one item at a time. The layers order nothing."""
 
     @property
     def max_children(self) -> int:
@@ -26,8 +26,4 @@ class AutoSlicerInterface(Protocol):
 
     def slice(self, items: Sequence[WorkItem]) -> Any:
         """The slices of `items`, which must already be in dependency order."""
-        ...
-
-    def sequence(self, items: Sequence[WorkItem], plan: Any) -> tuple[WorkItem, ...]:
-        """`items` with the ordering the slices prescribe added to their dependencies."""
         ...

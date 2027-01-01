@@ -1,8 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import replace
 
 from vibey.domain.engine.models._draft import _Draft
 from vibey.domain.engine.models.slice_layer import SliceLayer
@@ -14,8 +12,9 @@ from vibey.domain.engine.services.slicing import Slicing
 
 
 class AutoSlicer(AutoSlicerInterface):
-    """Slices a decomposition into as many CDD layers as its size calls for, and orders
-    the groups. Stateless but for its one setting; a deployment that wants other rules
+    """Slices a decomposition into as many CDD layers as its size calls for. A group says
+    where an item sits and never when it runs: only the items' own dependencies order them.
+    Stateless but for its one setting; a deployment that wants other rules
     substitutes its own at the `AutoSlicerInterface` seam."""
 
     def __init__(self, *, max_children: int = Slicing.DEFAULT_MAX_CHILDREN) -> None:
@@ -35,7 +34,7 @@ class AutoSlicer(AutoSlicerInterface):
         level = [_Draft(SliceLayer.STORY, item.title, (item.item_id,), ()) for item in items]
         ordinals = {layer: 0 for layer in Slicing.LAYERS_OUTER_TO_INNER}
         layers: tuple[SliceLayer, ...] = Slicing._GROUP_LAYERS_INNER_TO_OUTER
-        if any(item.epic for item in items):
+        if len(items) > self._max_children and any(item.epic for item in items):
             level = self._named_epics(items, level, ordinals)
             layers = layers[1:]
         for layer in layers:
@@ -57,41 +56,6 @@ class AutoSlicer(AutoSlicerInterface):
             self._flatten(draft, None, counters, nodes)
         return SlicePlan(tuple(nodes))
 
-    def sequence(self, items: Sequence[WorkItem], plan: SlicePlan) -> tuple[WorkItem, ...]:
-        """`items` with the ordering the slices prescribe: each group's entry stories also
-        wait for the terminal stories of the group before it, so a group runs to completion
-        before the next begins. Defined for a plan `plan.violations` accepts."""
-        by_id = {item.item_id: item for item in items}
-        extra: dict[str, list[str]] = defaultdict(list)
-        siblings: dict[str | None, list[SliceNode]] = defaultdict(list)
-        for node in plan.nodes:
-            if node.layer is not SliceLayer.STORY:
-                siblings[node.parent_id].append(node)
-        for group in siblings.values():
-            for previous, current in zip(group, group[1:], strict=False):
-                waits_for = self._terminals(previous.item_ids, by_id)
-                for entry in self._entries(current.item_ids, by_id):
-                    extra[entry].extend(waits_for)
-        return tuple(
-            replace(item, depends_on=tuple(dict.fromkeys((*item.depends_on, *extra[item.item_id]))))
-            if extra[item.item_id]
-            else item
-            for item in items
-        )
-
-    @staticmethod
-    def _terminals(item_ids: Sequence[str], by_id: dict[str, WorkItem]) -> list[str]:
-        """The items of a group that nothing else in the group waits for."""
-        inside = set(item_ids)
-        needed = {dep for i in item_ids for dep in by_id[i].depends_on if dep in inside}
-        return [i for i in item_ids if i not in needed]
-
-    @staticmethod
-    def _entries(item_ids: Sequence[str], by_id: dict[str, WorkItem]) -> list[str]:
-        """The items of a group that wait for nothing else in the group."""
-        inside = set(item_ids)
-        return [i for i in item_ids if not any(dep in inside for dep in by_id[i].depends_on)]
-
     def _named_epics(
         self,
         items: Sequence[WorkItem],
@@ -101,7 +65,7 @@ class AutoSlicer(AutoSlicerInterface):
         """Epics from the planner's own names: a run of consecutive items under one `epic` is
         one epic, split by size if it is over the cap, and a run with no name is an epic too,
         titled by its place. A name that returns after other work is a new epic of the same
-        name -- a group is only ever a consecutive run, so the order stays sound."""
+        name -- a group is only ever a consecutive run."""
         runs: list[tuple[str, list[_Draft]]] = []
         for item, story in zip(items, stories, strict=True):
             if runs and runs[-1][0] == item.epic:
