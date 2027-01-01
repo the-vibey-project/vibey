@@ -101,7 +101,9 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             ..., Awaitable[asyncio.subprocess.Process]
         ] = asyncio.create_subprocess_exec,
         environ: Mapping[str, str] | None = None,
+        log_dir: Path | None = None,
     ) -> None:
+        self._log_dir = log_dir
         self._spawn = spawn
         self._launcher = launcher
         self._timeout_seconds = self._positive("timeout_seconds", timeout_seconds)
@@ -146,7 +148,9 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         return tuple(name for name in programs if shutil.which(name, path=path) is None)
 
     @classmethod
-    def from_config(cls, config: Mapping[str, object]) -> SubprocessGateRunner:
+    def from_config(
+        cls, config: Mapping[str, object], *, log_dir: Path | None = None
+    ) -> SubprocessGateRunner:
         """Build a runner from the project's stored config record.
 
         Read off the record's `gates` object the same way `review`,
@@ -157,7 +161,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         """
         raw = config.get("gates")
         if raw is None:
-            return cls()
+            return cls(log_dir=log_dir)
         if not isinstance(raw, Mapping):
             raise ValueError("gates project config must be an object")
         DeclaredRunner.from_config(config)  # refused here, before a project exists
@@ -178,6 +182,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             ),
             isolate_python_env=isolate,
             env_allow=env_allow.entries(),
+            log_dir=log_dir,
         )
 
     @property
@@ -316,29 +321,22 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             log = self._keep(argv, cwd, f"$ {shlex.join(argv)}\n{out}\n[stderr]\n{err}")
         return GateResult(process.returncode or 0, out, err, log_path=log)
 
-    @staticmethod
-    def _keep(argv: tuple[str, ...], cwd: Path, text: str) -> str:
-        """Write a failed gate's whole output under the repository's common git directory:
-        outside every work tree, and kept after the worktree is removed. One file per
-        command and directory, so the path does not differ between identical failures.
-        Returns nothing where there is no git directory or it cannot be written."""
-        with suppress(OSError):
-            for folder in (cwd, *cwd.parents):
-                git = folder / ".git"
-                if not git.exists():
-                    continue
-                if git.is_file():
-                    pointer = git.read_text(encoding="utf-8").strip()
-                    if not pointer.startswith("gitdir: "):
-                        return ""
-                    git = (folder / pointer.removeprefix("gitdir: ")).resolve()
-                    if (git / "commondir").is_file():
-                        git = (
-                            git / (git / "commondir").read_text(encoding="utf-8").strip()
-                        ).resolve()
-                name = hashlib.sha256(f"{cwd}\0{shlex.join(argv)}".encode()).hexdigest()[:16]
-                log = git / "vibey" / "gate-logs" / f"{name}.log"
-                log.parent.mkdir(parents=True, exist_ok=True)
-                log.write_text(text, encoding="utf-8")
-                return str(log)
-        return ""
+    def _keep(self, argv: tuple[str, ...], cwd: Path, text: str) -> str:
+        """Write a failed gate's whole output into `log_dir`. That folder is the
+        orchestrator's, never one derived from the work tree: a gate runs engine-written
+        code, which can rewrite anything it finds there to aim this write elsewhere. One
+        file per command and directory, so identical failures name the same path. Returns
+        nothing when no folder is given or it cannot be written."""
+        if self._log_dir is None:
+            return ""
+        name = hashlib.sha256(f"{cwd}\0{shlex.join(argv)}".encode()).hexdigest()[:16]
+        log = self._log_dir / f"{name}.log"
+        try:
+            self._log_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            log.unlink(missing_ok=True)  # removes a planted symlink, never its target
+            handle = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                stream.write(text)
+        except OSError:
+            return ""
+        return str(log)

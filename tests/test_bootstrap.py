@@ -1555,3 +1555,12 @@ async def test_the_off_route_changes_no_engine_environment(
 
     for environment in environments.values():
         assert not set(ROUTE_VARIABLES) & set(environment)
+
+
+def test_gate_logs_are_kept_in_the_users_state_folder(tmp_path: Path) -> None:
+    assert BootstrapSupport.gate_log_dir({"XDG_STATE_HOME": str(tmp_path)}) == (
+        tmp_path / "vibey" / "gate-logs"
+    )
+    assert BootstrapSupport.gate_log_dir({}) == (
+        Path.home() / ".local" / "state" / "vibey" / "gate-logs"
+    )

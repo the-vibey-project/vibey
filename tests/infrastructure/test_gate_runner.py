@@ -538,39 +538,53 @@ async def test_a_missing_working_directory_is_not_blamed_on_the_program(tmp_path
     assert result.stderr == f"gate command could not start: {gone} is not a directory"
 
 
-async def test_a_failed_gate_keeps_its_whole_output_outside_the_work_tree(tmp_path: Path) -> None:
+async def test_a_failed_gate_keeps_its_whole_output_in_the_orchestrators_folder(
+    tmp_path: Path,
+) -> None:
     """Selah #55: only a tail survived, and a repair had nothing to act on."""
-    common = tmp_path / "repo" / ".git"
-    own = common / "worktrees" / "item"
-    own.mkdir(parents=True)
-    (own / "commondir").write_text("../..\n")
-    worktree = tmp_path / "item"
-    worktree.mkdir()
-    (worktree / ".git").write_text(f"gitdir: {own}\n")
+    logs = tmp_path / "state" / "gate-logs"
+    runner = SubprocessGateRunner.from_config({}, log_dir=logs)
     argv = (sys.executable, "-c", "print('first line'); raise SystemExit(1)")
 
-    result = await SubprocessGateRunner().run(argv, cwd=worktree)
-    again = await SubprocessGateRunner().run(argv, cwd=worktree)
+    result = await runner.run(argv, cwd=tmp_path)
+    again = await runner.run(argv, cwd=tmp_path)
 
     log = Path(result.log_path)
-    assert log.parent == common / "vibey" / "gate-logs"
+    assert log.parent == logs
     assert "first line" in log.read_text()
     assert again.log_path == result.log_path  # stable, so identical failures still compare equal
     assert BuildVerifyHandler.gate_output_tail(result).startswith(f"[full output: {log}]\n")
 
 
-async def test_a_passing_gate_or_a_plain_folder_keeps_no_log(tmp_path: Path) -> None:
-    (tmp_path / ".git").mkdir()
-    (tmp_path / ".git" / "vibey").write_text("a file where the folder would go")
-    passing = await SubprocessGateRunner().run((sys.executable, "-c", "pass"), cwd=tmp_path)
-    unwritable = await SubprocessGateRunner().run(
-        (sys.executable, "-c", "raise SystemExit(2)"), cwd=tmp_path
-    )
-    bare = tmp_path.parent / f"{tmp_path.name}-bare"
-    bare.mkdir()
-    (bare / ".git").write_text("not a pointer")
-    unrecorded = await SubprocessGateRunner().run(
-        (sys.executable, "-c", "raise SystemExit(2)"), cwd=bare
+async def test_a_gate_cannot_aim_its_log_somewhere_else(tmp_path: Path) -> None:
+    """The gate's code can rewrite the work tree, its `.git` included, and can guess a log's
+    name: neither may move the orchestrator's write."""
+    worktree, elsewhere, logs = tmp_path / "item", tmp_path / "elsewhere", tmp_path / "logs"
+    for folder in (worktree, elsewhere):
+        folder.mkdir()
+    (worktree / ".git").write_text(f"gitdir: {elsewhere}\n")
+    victim = tmp_path / "victim"
+    victim.write_text("untouched")
+    runner = SubprocessGateRunner(log_dir=logs)
+    argv = (sys.executable, "-c", "raise SystemExit(1)")
+    log = Path((await runner.run(argv, cwd=worktree)).log_path)
+    log.unlink()
+    log.symlink_to(victim)
+
+    again = await runner.run(argv, cwd=worktree)
+
+    assert victim.read_text() == "untouched"
+    assert not Path(again.log_path).is_symlink()
+    assert list(elsewhere.iterdir()) == []
+
+
+async def test_a_passing_gate_or_an_unwritable_folder_keeps_no_log(tmp_path: Path) -> None:
+    (tmp_path / "logs").write_text("a file where the folder would go")
+    failing = (sys.executable, "-c", "raise SystemExit(2)")
+    unwritable = await SubprocessGateRunner(log_dir=tmp_path / "logs").run(failing, cwd=tmp_path)
+    unasked = await SubprocessGateRunner().run(failing, cwd=tmp_path)
+    passing = await SubprocessGateRunner(log_dir=tmp_path / "ok").run(
+        (sys.executable, "-c", "pass"), cwd=tmp_path
     )
 
-    assert (passing.log_path, unwritable.log_path, unrecorded.log_path) == ("", "", "")
+    assert (unwritable.log_path, unasked.log_path, passing.log_path) == ("", "", "")
