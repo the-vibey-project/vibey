@@ -484,14 +484,16 @@ async def test_a_small_plan_is_sliced_into_stories_only() -> None:
     assert paths == {"skeleton": ["story-skeleton"], "item-2": ["story-item-2"]}
 
 
-async def test_a_large_plan_is_sliced_into_groups_that_run_in_order() -> None:
-    """Twenty items under the default cap of eight become three epics; each epic's first
-    stories wait for the last stories of the epic before it, so the queue -- not the
-    producer's listing -- runs one group to completion before the next."""
+async def test_grouping_a_large_plan_adds_no_dependency() -> None:
+    """Twenty items under three named epics are grouped, and each still waits only for what
+    the producer said it needs: a group is a label, not an order."""
     job = replace(make_job(uuid4()), kind="build.decompose")
     items = (
-        _item("skeleton", acceptance_ids=("AC-1", "AC-2")),
-        *(_item(f"item-{n:02d}", depends_on=("skeleton",)) for n in range(1, 20)),
+        _item("skeleton", acceptance_ids=("AC-1", "AC-2"), epic="start"),
+        *(
+            _item(f"item-{n:02d}", depends_on=("skeleton",), epic=f"feature-{n // 7}")
+            for n in range(1, 20)
+        ),
     )
     jobs = FakeJobRepository()
     handler = BuildDecomposeHandler(specs=Specs(spec()), decomposer=Decomposer(items), jobs=jobs)
@@ -500,14 +502,10 @@ async def test_a_large_plan_is_sliced_into_groups_that_run_in_order() -> None:
 
     assert isinstance(outcome, Success)
     payloads = {r.work_item_id: r.payload for r in _fan_out(jobs)}
-    assert payloads["skeleton"]["slice_path"] == ["epic-1", "story-skeleton"]
-    assert payloads["item-19"]["slice_path"] == ["epic-3", "story-item-19"]
-    # item-19 opens the third epic: it waits for the stories the second epic ends on.
-    assert "item-07" in payloads["item-19"]["depends_on_items"]
-    assert "item-13" in payloads["item-19"]["depends_on_items"]
-    # ...and the queue itself is told, by key, not just the brief.
-    keys = {r.work_item_id: r.idempotency_key for r in _fan_out(jobs)}
-    assert keys["item-19"] != keys["item-07"]
+    assert payloads["item-19"]["slice_titles"][0] == "feature-2"
+    assert {tuple(p["depends_on_items"]) for i, p in payloads.items() if i != "skeleton"} == {
+        ("skeleton",)
+    }
 
 
 async def test_an_unsound_slicing_enqueues_nothing() -> None:
@@ -518,9 +516,6 @@ async def test_an_unsound_slicing_enqueues_nothing() -> None:
 
         def slice(self, items):  # type: ignore[no-untyped-def]
             return SlicePlan(())
-
-        def sequence(self, items, plan):  # type: ignore[no-untyped-def]
-            raise AssertionError("an unsound slicing must be refused before it is sequenced")
 
     job = replace(make_job(uuid4()), kind="build.decompose")
     items = (_item("skeleton", acceptance_ids=("AC-1", "AC-2")),)
@@ -690,6 +685,39 @@ async def test_the_plan_prompt_says_what_each_item_waits_for_and_why() -> None:
 
     assert isinstance(parked, Park)
     assert "c: third\n  after: a (planned), b (app/blocks.py)" in parked.request.prompt
+
+
+@pytest.mark.parametrize(
+    ("after", "summary"),
+    [
+        ({"a": [], "b": ["a"], "c": ["b"], "d": ["a"]}, "4 items, longest chain 3."),
+        # Listed dependents first: the answer does not depend on the order jobs come back in.
+        ({"c": ["b"], "b": ["a"], "a": []}, "3 items, longest chain 3."),
+        ({"a": ["gone"]}, "1 item, longest chain 1."),
+        ({}, "0 items, longest chain 0."),
+    ],
+)
+async def test_the_plan_prompt_says_how_many_items_and_how_long_the_longest_chain(
+    after: dict[str, list[str]], summary: str
+) -> None:
+    job = replace(make_job(uuid4()), kind="build.plan_review")
+    items = [
+        replace(
+            make_job(job.project_id),
+            kind="build.implement",
+            work_item_id=item_id,
+            payload={"title": item_id, "depends_on_items": needs},
+        )
+        for item_id, needs in after.items()
+    ]
+    review = BuildPlanReviewHandler(
+        jobs=FakeJobRepository([job, *items]), gates=FakeHumanGateRepository()
+    )
+
+    parked = await review.handle(job)
+
+    assert isinstance(parked, Park)
+    assert summary in parked.request.prompt
 
 
 async def test_the_plan_prompt_names_folders_the_plan_would_invent(tmp_path: Path) -> None:
