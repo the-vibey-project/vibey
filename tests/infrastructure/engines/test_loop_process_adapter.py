@@ -2142,8 +2142,9 @@ async def test_a_doctor_whose_escaped_child_holds_the_pipes_is_abandoned_after_t
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.delenv("ENGINE_TEST_REAP_MISSING_KEY", raising=False)
     adapter = LoopProcessAdapter(
-        descriptor=_loop_descriptor("escapeloop"), doctor_timeout=1.0, kill_grace_seconds=0.2
+        descriptor=_loop_descriptor("escapeloop"), doctor_timeout=5.0, kill_grace_seconds=0.2
     )
+    # The doctor must be running before the timeout: a loaded macOS runner took over a second.
     loop = asyncio.get_running_loop()
 
     started = loop.time()
@@ -2151,7 +2152,7 @@ async def test_a_doctor_whose_escaped_child_holds_the_pipes_is_abandoned_after_t
         result = await adapter.preflight()
     escaped, doctor = await read_pids(pidfile)
     try:
-        assert loop.time() - started < 10
+        assert loop.time() - started < 20
         assert result.auth_ok is False
         (warning,) = [entry for entry in logs if entry["event"] == "engine_process_not_reaped"]
         assert warning["pid"] == doctor
